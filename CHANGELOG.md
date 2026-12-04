@@ -17,8 +17,11 @@ tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`).
 
 * `@clorat/tarol-oidc`: `oauth4webapi` 3.8.9 (was 3.8.8).
 * Built and tested against Tarol-Net `0.1.0-preview.11`: its authorization middleware's 401 and 403 carry `Tarol-Request-Id`
-  (BC-21); a creation's 201 `id` carries `x-tarol-id` (BC-19); the subject export has a declared schema (BC-20); role-map
-  refusal codes of conditioned and relation grants are listed in `x-tarol-errors`. No API change in the packages.
+  (BC-21), so `Result.requestId` and the "Reference" are there too; a creation's 201 `id` carries `x-tarol-id` (BC-19), so
+  generated clients type it as the aggregate's id (`Created<AuctionId>`, no `asId`); the subject export has a declared schema
+  (BC-20), so `@clorat/tarol-admin`'s generated client types it as `SubjectExportDocument`; role-map refusal codes of
+  conditioned and relation grants are listed in `x-tarol-errors`. The codegen fixture is the sample's document at that commit.
+  No API change in the packages' own code.
 
 ### Added in 0.1.0-preview.6
 

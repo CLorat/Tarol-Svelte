@@ -43,6 +43,8 @@ export interface ErasureView {
   streams: number;
 }
 
+export type JsonObject = object;
+
 export interface ProjectionVersion {
   name: string;
   version: number;
@@ -54,6 +56,30 @@ export interface ProjectionVersion {
 
 export interface RedriveView {
   redriven: number;
+}
+
+export interface SubjectExportDocument {
+  tenant: string;
+  subject: string;
+  exportedAt: string;
+  events: SubjectExportEvent[];
+  states: SubjectExportState[];
+}
+
+export interface SubjectExportEvent {
+  streamType: string;
+  streamId: string;
+  version: number;
+  eventId: string;
+  recordedAt: string;
+  type: string;
+  data: JsonObject;
+}
+
+export interface SubjectExportState {
+  streamType: string;
+  streamId: string;
+  state: JsonObject;
 }
 
 /** The codes TarolAdminDeadLetters answers with, as the backend declares them (x-tarol-errors). */
@@ -183,9 +209,9 @@ export function tarol(client: TarolClient) {
         return client.read<DeadLetterPageView>(r.path, r.query ? { query: r.query } : {}) as Promise<Result<DeadLetterPageView, TarolAdminDeadLettersCode>>;
       },
       /** GET /subjects/{id}/export */
-      tarolAdminExportSubject: (p: { readonly id: string }, query: TarolAdminExportSubjectQuery): Promise<Result<unknown, TarolAdminExportSubjectCode>> => {
+      tarolAdminExportSubject: (p: { readonly id: string }, query: TarolAdminExportSubjectQuery): Promise<Result<SubjectExportDocument, TarolAdminExportSubjectCode>> => {
         const r = requests.tarolAdminExportSubject(p, query);
-        return client.read<unknown>(r.path, r.query ? { query: r.query } : {}) as Promise<Result<unknown, TarolAdminExportSubjectCode>>;
+        return client.read<SubjectExportDocument>(r.path, r.query ? { query: r.query } : {}) as Promise<Result<SubjectExportDocument, TarolAdminExportSubjectCode>>;
       },
       /** GET /dead */
       tarolAdminKinds: (): Promise<Result<string[], TarolAdminKindsCode>> => {

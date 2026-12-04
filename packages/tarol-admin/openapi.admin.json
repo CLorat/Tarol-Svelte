@@ -778,6 +778,13 @@
                   "type": "string"
                 }
               }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectExportDocument"
+                }
+              }
             }
           },
           "400": {
@@ -1068,6 +1075,9 @@
           }
         }
       },
+      "JsonObject": {
+        "type": "object"
+      },
       "ProjectionVersion": {
         "required": [
           "name",
@@ -1114,6 +1124,101 @@
           }
         }
       },
+      "SubjectExportDocument": {
+        "required": [
+          "tenant",
+          "subject",
+          "exportedAt",
+          "events",
+          "states"
+        ],
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubjectExportEvent"
+            }
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubjectExportState"
+            }
+          }
+        }
+      },
+      "SubjectExportEvent": {
+        "required": [
+          "streamType",
+          "streamId",
+          "version",
+          "eventId",
+          "recordedAt",
+          "type",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "streamType": {
+            "type": "string"
+          },
+          "streamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "type": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/JsonObject"
+          }
+        }
+      },
+      "SubjectExportState": {
+        "required": [
+          "streamType",
+          "streamId",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "streamType": {
+            "type": "string"
+          },
+          "streamId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/JsonObject"
+          }
+        }
+      },
       "TarolProblem": {
         "required": [
           "type",
@@ -1140,6 +1245,34 @@
           },
           "detail": {
             "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The codes of several reasons behind one refusal (e.g. every missing prerequisite)"
+          },
+          "confirm": {
+            "required": [
+              "code",
+              "args"
+            ],
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "The code to confirm"
+              },
+              "args": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Values for the message"
+              }
+            },
+            "description": "A warning to confirm (TN-37): send the request again with the header Tarol-Confirm: <code>"
           },
           "traceId": {
             "type": "string",

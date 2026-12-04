@@ -280,8 +280,10 @@ test('the admin UI: ada sees the dead-letter kinds and the projections; ben gets
 
   const ben = await browser.newPage();
   await signIn(ben, 'ben', '/#/admin');
-  // the role check of the admin entry answers before Tarol's code runs: no Tarol-Request-Id, so no reference (BC-21)
-  await expect(ben.getByRole('alert').first()).toHaveText(/^You are not allowed to do this\.\s+Try again$/);
+  // the role check of the admin entry answers before Tarol's code runs; since BC-21 it carries Tarol-Request-Id: a reference
+  await expect(ben.getByRole('alert').first()).toHaveText(
+    /^You are not allowed to do this\.\s*Reference: [0-9a-f]+\s+Try again$/,
+  );
   await ben.close();
 });
 
