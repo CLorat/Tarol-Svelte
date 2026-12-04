@@ -135,9 +135,10 @@ packages), which the `e2e` job now pins; Tarol-Net's ship commit changes no code
 ## 0.1.0-preview.11 (2026-12-04)
 
 Built against Tarol-Net `0.1.0-preview.11`: the head of its ship PR, Tarol-Net #149 (`cf1ce15`: BC-19 … BC-22, N-5, N-16), which
-the `e2e` job now pins. The first pin (`05a5c32`, before the ship PR) failed the e2e on two real gaps **[verified]**: the 401's new
+the `e2e` job now pins (#149's last commit changes only a SignalR test). The first pin (`05a5c32`, before the ship PR) failed the e2e on two real gaps **[verified]**: the 401's new
 `requestId` (BC-21, the test expected none) and the export's `JsonElement` members, whose untyped schema `{}` stopped
 `tarol-codegen`; Tarol-Net #149 types them as `JsonObject` (`type: object`). The codegen fixture, its snapshot and the generated
-clients of `apps/docs` and `@clorat/tarol-admin` are regenerated from the sample's document at that commit. There are no tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`
+clients of `apps/docs` and `@clorat/tarol-admin` are regenerated from the sample's document at that commit. The admin e2e
+now expects the one superseded projection version the sample keeps since BC-22 (`Drop bid-count v1`). There are no tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`
 (SV-20: the next release takes Tarol-Net's version). The packages change only by `oauth4webapi` 3.8.9; the rest since
 `0.1.0-preview.6` is development dependencies (Svelte 5.59.2, Vite 8.4.0, Playwright 1.65.1).

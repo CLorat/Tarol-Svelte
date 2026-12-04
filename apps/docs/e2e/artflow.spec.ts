@@ -275,7 +275,9 @@ test('the admin UI: ada sees the dead-letter kinds and the projections; ben gets
   await page.getByRole('tab', { name: 'Projections' }).click();
   const table = page.getByRole('table', { name: 'Projections' });
   await expect(table.getByRole('row', { name: /auction-list 1 current/ })).toBeVisible();
-  await expect(table.getByRole('button')).toHaveCount(0); // nothing superseded: nothing to drop
+  // the sample keeps bid-count v1 below v2 (BC-22): the one superseded version, the only one with Drop
+  await expect(table.getByRole('button')).toHaveCount(1);
+  await expect(table.getByRole('button', { name: 'Drop bid-count v1' })).toBeVisible();
   await expectAccessible(page);
 
   const ben = await browser.newPage();
