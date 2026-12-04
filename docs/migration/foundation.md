@@ -54,8 +54,9 @@ Each check gets a deliberate violation once, and the failure is recorded:
 * **TypeScript 6.0.3, not 7.0.2.** TypeScript 7 is the latest release, but `typescript-eslint` 8.73.0 declares
   `typescript >=4.8.4 <6.1.0`, `svelte-check` 4.7.8 `^5 || ^6`, and API Extractor 7.60.1 bundles 6.0.3 [verified by
   `npm view … peerDependencies`]. Revisit when they support 7.
-* **Playwright 1.63.0**, the version whose Chromium (build 1243) is preinstalled in the cloud sessions; CI installs the
-  browser of the locked version. Dependabot updates it.
+* **Playwright 1.65.1** (Chromium build 1255) since 2026-12-04; it was 1.63.0, the version whose Chromium 1243 is
+  preinstalled in the cloud sessions. CI installs the browser of the locked version. Dependabot updates `playwright` and
+  `@playwright/test` in one group; the `visual` job's container tag (`ci.yml`) is changed with them by hand.
 * **No third-party action**: pnpm comes from Node's corepack (`packageManager` in `package.json`), so only `actions/*` and
   `github/*` actions are used, pinned to full SHAs (same pins as Tarol-Net; `actions/setup-node` v7.1.0 =
   `949feb2413d6458794dcd2491c4babbbce0c15c1`, resolved with `git ls-remote`).
