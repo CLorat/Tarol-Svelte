@@ -43,7 +43,7 @@ an optimistic bid, settle in a `MenuButton`), a data subject (the admin export a
 OpenAPI document (`pnpm --filter @clorat/tarol-docs generate`; `check:package` fails on a stale file [verified with an edit]; identical to the codegen snapshot, which the codegen contract
 test compares with the live document). Step 9 adds the component catalogue to the same app.
 
-The Playwright project (`apps/docs/playwright.config.ts`, `@playwright/test` 1.63.0, Chromium 1243 as installed):
+The Playwright project (`apps/docs/playwright.config.ts`, `@playwright/test` 1.65.1, Chromium 1255):
 * the **production build** served by `vite preview` on `http://localhost:5173`, calling the sample's API on
   `http://localhost:5080` across origins (`VITE_TAROL_API`; CORS since BC-1, the proxy is gone: backend-fixes.md B1);
 * `e2e/apphost.ts` (run by the `sample` setup project) starts the AppHost (`TAROL_NET`, default `../../../Tarol-Net`) unless `TAROL_E2E_URL` is set or

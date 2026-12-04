@@ -8,9 +8,13 @@ updates:
       lint:
         patterns: ['eslint*', '@eslint/*', 'typescript-eslint', 'globals', 'prettier*', 'svelte-eslint-parser']
       test:
-        patterns: ['vitest', '@vitest/*', 'playwright', 'axe-core']
+        patterns: ['vitest', '@vitest/*', 'playwright', '@playwright/test', 'axe-core']
       build:
         patterns: ['vite', '@sveltejs/*', 'svelte', 'svelte-check', 'typescript', 'size-limit', '@size-limit/*']
+    ignore:
+      # Node 22 is the runtime (.nvmrc, engines): its types follow its major, not the latest Node's
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 10
 
   - package-ecosystem: github-actions
