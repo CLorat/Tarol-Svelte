@@ -10,7 +10,15 @@ The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Package
 `0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
 `0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
 against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
-`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`.
+`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
+tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`).
+
+### Changed in 0.1.0-preview.11
+
+* `@clorat/tarol-oidc`: `oauth4webapi` 3.8.9 (was 3.8.8).
+* Built and tested against Tarol-Net `0.1.0-preview.11`: its authorization middleware's 401 and 403 carry `Tarol-Request-Id`
+  (BC-21); a creation's 201 `id` carries `x-tarol-id` (BC-19); the subject export has a declared schema (BC-20); role-map
+  refusal codes of conditioned and relation grants are listed in `x-tarol-errors`. No API change in the packages.
 
 ### Added in 0.1.0-preview.6
 

@@ -131,3 +131,10 @@ as the work it releases (SV-29). `release.mjs check 0.1.0-preview.5` after `set-
 Built against Tarol-Net `0.1.0-preview.6`: its code is `main` after Tarol-Net #126 (`c9b662b`, Tatalu rounds 2 and 3, the audit
 packages), which the `e2e` job now pins; Tarol-Net's ship commit changes no code. Brings TS-22 … TS-41 (the client side of rounds
 2 and 3). `release.mjs check 0.1.0-preview.6` after `set-version`: 7 packages, 0 problems [verified].
+
+## 0.1.0-preview.11 (2026-12-04)
+
+Built against Tarol-Net `0.1.0-preview.11`: its code is `main` after Tarol-Net #148 (`05a5c32`: BC-19 … BC-22, N-5, N-16), which
+the `e2e` job now pins; Tarol-Net's ship commit changes no code. There are no tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`
+(SV-20: the next release takes Tarol-Net's version). The packages change only by `oauth4webapi` 3.8.9; the rest since
+`0.1.0-preview.6` is development dependencies (Svelte 5.59.2, Vite 8.4.0, Playwright 1.65.1).
