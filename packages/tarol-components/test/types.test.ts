@@ -25,7 +25,7 @@ const graph = { nodes: [] as System[], nodeKey: (s: System) => s.id, label: (s: 
 export const needs: GraphProps<System, { source: string; target: string; links: number }> = {
   ...graph,
   edges: [{ source: 'a', target: 'b', links: 2 }],
-  weight: (e) => e.links,
+  weight: (e: { links: number }) => e.links,
 };
 // @ts-expect-error an edge names its ends `source` and `target` (node keys)
 export const wrongEdge: GraphProps<System, { from: string; to: string }> = { ...graph, edges: [] };

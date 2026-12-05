@@ -16,7 +16,7 @@ enforced by `eng/check-deps.mjs`.
 | `@clorat/tarol-svelte` | Svelte 5 runes: `query`, `change`, `form`, `live`, client context | `tarol-client`, peer `svelte` | ≤ 3 KB |
 | `@clorat/tarol-codegen` | CLI + library (dev only): `/openapi/v1.json` (+ `x-tarol-*`) → typed `changes`, `queries`, ids, rules (SV-4, SV-5) | none at runtime | not shipped to browsers |
 | `@clorat/tarol-design` | tokens (CSS custom properties), themes (light, dark, density), accessible primitives on native elements (SV-9, SV-10), message catalogue de/en | peer `svelte` | CSS ≤ 6 KB, each primitive ≤ 2 KB |
-| `@clorat/tarol-components` | data-bound defaults: `DataTable` (keyset paging, sort, virtualized above 200 rows), `ChangeForm` and fields, `Toaster`, `QueryState` (loading, empty, error), `AppShell` | `tarol-svelte`, `tarol-design` | `DataTable` ≤ 6 KB |
+| `@clorat/tarol-components` | data-bound defaults: `DataTable` (keyset paging, sort, virtualized above 200 rows), `ChangeForm` and fields, `Toaster`, `QueryState` (loading, empty, error), `AppShell`, `ListScreen`, `Graph` (layered layout, no library) | `tarol-svelte`, `tarol-design` | `DataTable` ≤ 6 KB |
 | `@clorat/tarol-admin` (later) | dead letters, re-drive, discard, projection versions, export/erase | `tarol-components` | to be set |
 
 ```
