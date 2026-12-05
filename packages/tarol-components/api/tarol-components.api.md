@@ -131,6 +131,86 @@ export const FormField: Component<Props_3, {}, "">;
 // @public
 export type FormField = ReturnType<typeof FormField>;
 
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const Graph: $$IsomorphicComponent_4;
+
+// @public
+export type Graph<N, E extends GraphEdge> = InstanceType<typeof Graph<N, E>>;
+
+// @public
+export interface GraphEdge {
+    readonly source: string;
+    readonly target: string;
+}
+
+// @public
+export function graphEdgePath(edge: GraphEdgePlace): string;
+
+// @public
+export interface GraphEdgePlace {
+    readonly back: boolean;
+    readonly index: number;
+    readonly points: readonly {
+        readonly x: number;
+        readonly y: number;
+    }[];
+    readonly source: string;
+    readonly target: string;
+}
+
+// @public
+export interface GraphLayout {
+    readonly crossings: number;
+    readonly edges: readonly GraphEdgePlace[];
+    readonly height: number;
+    readonly layers: number;
+    readonly nodes: readonly GraphNodePlace[];
+    readonly rows: number;
+    readonly width: number;
+}
+
+// @public
+export function graphLayout(keys: readonly string[], edges: readonly GraphEdge[], options?: GraphLayoutOptions): GraphLayout;
+
+// @public
+export interface GraphLayoutOptions {
+    readonly gapX?: number | undefined;
+    readonly gapY?: number | undefined;
+    readonly nodeHeight?: number | undefined;
+    readonly nodeWidth?: number | undefined;
+    readonly padding?: number | undefined;
+    readonly sweeps?: number | undefined;
+}
+
+// @public
+export interface GraphNodePlace {
+    readonly key: string;
+    readonly layer: number;
+    readonly row: number;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface GraphProps<N, E extends GraphEdge> {
+    caption: string;
+    dimmed?: ((node: N) => boolean) | undefined;
+    edgeLabel?: ((edge: E) => string) | undefined;
+    edges: readonly E[];
+    href?: ((node: N) => string | undefined) | undefined;
+    label: (node: N) => string;
+    node?: Snippet<[N]> | undefined;
+    nodeHeight?: number | undefined;
+    nodeKey: (node: N) => string;
+    nodes: readonly N[];
+    nodeWidth?: number | undefined;
+    onselect?: ((node: N) => void) | undefined;
+    weight?: ((edge: E) => number) | undefined;
+    zoom?: number | undefined;
+}
+
 // @public
 export function highlight(text: string, highlights?: readonly Highlight_2[]): Segment[];
 
@@ -153,10 +233,10 @@ export interface ListFilter<T = unknown> {
     values?(row: T): readonly string[];
 }
 
-// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_5" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ListScreen: $$IsomorphicComponent_4;
+export const ListScreen: $$IsomorphicComponent_5;
 
 // @public
 export type ListScreen<T> = InstanceType<typeof ListScreen<T>>;

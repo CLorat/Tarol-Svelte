@@ -5,7 +5,9 @@
 
 /** An edge between two node keys: an arrow from `source` to `target` (e.g. from who needs to what is needed). */
 export interface GraphEdge {
+  /** The key of the node the arrow starts at. */
   readonly source: string;
+  /** The key of the node the arrow points to. */
   readonly target: string;
 }
 
@@ -27,19 +29,23 @@ export interface GraphLayoutOptions {
 
 /** A placed box. */
 export interface GraphNodePlace {
+  /** The node's key. */
   readonly key: string;
   /** The layer, from the left (0: nothing points to it, or a cycle was cut there). */
   readonly layer: number;
   /** The position in its layer, from the top. */
   readonly row: number;
-  /** The top left corner. */
+  /** The left side of the box. */
   readonly x: number;
+  /** The top of the box. */
   readonly y: number;
 }
 
 /** A placed arrow. */
 export interface GraphEdgePlace {
+  /** The source's key. */
   readonly source: string;
+  /** The target's key. */
   readonly target: string;
   /** The position of the edge in the input. */
   readonly index: number;
@@ -59,11 +65,13 @@ export interface GraphLayout {
   readonly nodes: readonly GraphNodePlace[];
   /** The drawn edges in input order: no self-loops, no unknown keys, one per (source, target) pair (the first). */
   readonly edges: readonly GraphEdgePlace[];
+  /** The number of layers. */
   readonly layers: number;
   /** The most boxes in one layer. */
   readonly rows: number;
-  /** The size of the picture. */
+  /** The width of the picture. */
   readonly width: number;
+  /** The height of the picture (with the back edges below the boxes). */
   readonly height: number;
   /** The crossings of the forward edges between adjacent layers (back edges run below and are not counted). */
   readonly crossings: number;
