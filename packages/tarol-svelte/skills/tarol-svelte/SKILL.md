@@ -27,7 +27,8 @@ description: >-
    Both revalidate after a push reconnect, coalesce bursts (one read in flight, one after it), and revalidate on window
    focus and after this client's own changes; never refresh by hand or filter messages yourself. A topic whose `stream`
    is another aggregate than the view's takes every message; for a hand-written topic pass `{ topic, subject: null }`.
-   A keyed topic: `live(() => topics.sessionChanged, { key: () => id, onMessage })` (`null` key = not yet).
+   A keyed topic: `live(() => topics.sessionChanged, { key: () => id, onMessage })` (`null` key = not yet). Who is in
+   it (presence): `live(() => topics.sessionPresence, { key: () => id }).message?.data.users` (the whole list each time).
 6. Forms: `changeForm(change, initial, { rules, expectedVersion })`. Bind inputs to `form.values.x`, call
    `form.touch('x')` on blur, show `form.error('x')`. Server 400 errors land on the field with the same path
    (`lines[1].quantity`), with the server's detail in `form.detail(path)` (`3..60`); errors no field shows, and coded

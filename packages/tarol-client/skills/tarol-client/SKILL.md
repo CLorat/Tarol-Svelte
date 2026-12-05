@@ -38,6 +38,8 @@ description: >-
    A **keyed** topic (an application event of Tarol-Net `AddUiEvents`, e.g. one edit session) is subscribed per key:
    `push.subscribe('atlas.session-changed', sessionId, (m) => …)`; only messages with that `key` arrive, the key is
    replayed after a reconnect, the unsubscribe leaves the other keys. Without a key the hub refuses it with `Hub.Key`.
+   A presence topic (Tarol-Net `Presence`) is keyed: right after `subscribe` the hub sends the users subscribed to the key
+   (`data.users`), then the whole list again on each join or leave. Watching it does not list you.
 
 8. Offline (a PWA): `createOutbox({ client, store: idbStore('app'), scope: () => `${tenant}/${subject}` })` from
    `@clorat/tarol-client/outbox` (`idbStore` from `@clorat/tarol-client/idb`). `await outbox.submit(request, { label })`

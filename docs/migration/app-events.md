@@ -53,7 +53,7 @@ reach everyone looking at that session at once. Atlas has no event store, so Tar
   almost identical `liveEvents`.
 * **No type-level enforcement of the key**: `live`'s topic is a thunk that may return either kind; the run-time `TypeError`
   and the generated `keyed: true` say it at the first render. Not measured further.
-* Presence (who is in a session) is not part of the backend step; nothing here for it.
+* Presence: see [Presence](#presence-who-is-in-a-session) below (added after this step).
 
 ## Tests [verified]
 
@@ -70,10 +70,29 @@ reach everyone looking at that session at once. Atlas has no event store, so Tar
   lockfile's Playwright wants a Chromium build that is not installed here [verified]. Contract tests against the sample
   were skipped (no sample running) [unverified against the real hub; the .NET tests of Tarol-Net run the real hub].
 
+## Presence: who is in a session
+
+Tarol-Net added presence (its `docs/migration/messaging.md` §30): `e.Presence("session-presence", of: "session-changed")` makes
+the hub list who is subscribed to each key of `atlas.session-changed` on the keyed topic `atlas.session-presence`. The data is
+the whole list, `UiPresence { users: [{ id, name }] }`, sent to a subscriber right after it subscribes and to every
+subscriber of the key when a user's first connection joins or its last one leaves; the hub orders them. `x-tarol-topics` marks
+it with `"presence": "atlas.session-changed"` and `"keyed": true` [verified by reading Tarol-Net's code and its tests].
+
+* **`@clorat/tarol-codegen`**: `TopicDescription.presence?: string` (new, public). A presence topic is generated as any keyed
+  topic (`{ topic, keyed: true } as Topic<UiPresence, string, true>`; `UiPresence` from the schema) with "who is subscribed to
+  <topic>" in its comment. Test: the value, the type, the comment and the generated `UiPresence` interface; removing the
+  comment's fact fails it [verified].
+* **`@clorat/tarol-client`, `@clorat/tarol-svelte`**: no code change. The client's keyed `subscribe` and `live(…, { key })`
+  already do it: `live(() => topics.sessionPresence, { key: () => id }).message?.data.users` shows the last list, which is the
+  whole list. Skills updated (tarol-client rule 7, tarol-svelte rule 5, tarol-codegen).
+* Decided: no `presence()` rune. A rune would only rename `live(…).message?.data.users`; the list is replaced, not merged, so
+  nothing needs accumulating.
+
 ## Skill evaluation checklist
 
 | Task given to an agent | Expected API | Mistakes to avoid |
 |---|---|---|
 | show the changes of the edit session the user is in, live | `live(() => topics.sessionChanged, { key: () => session.id, onMessage })` | `live(() => topics.sessionChanged)` (TypeError), an `$effect` on `message` (loses a burst), the id in the topic name |
 | follow one session outside a component | `push.subscribe(topics.sessionChanged.topic, id, handler)` | `subscribe(topic, handler)` then filtering by `m.key` (the hub refuses it: `Hub.Key`) |
+| show who is in the edit session | `live(() => topics.sessionPresence, { key: () => id }).message?.data.users` | adding up messages; expecting the watcher to be listed without subscribing to `sessionChanged` |
 | show why a session's updates do not arrive | `onRefused(topic, refusal, key)`, `refusal.code` `Hub.Forbidden` / `Hub.Key` | parsing `refusal.message` |

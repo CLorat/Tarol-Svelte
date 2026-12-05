@@ -38,6 +38,8 @@ export interface TopicDescription {
   readonly publish?: boolean;
   /** Clients subscribe per key (Tarol-Net `AddUiEvents`, `Keyed<T>`): `subscribe(topic, key, handler)`, `live(t, { key })`. */
   readonly keyed?: boolean;
+  /** For a presence topic (Tarol-Net `Presence(name, of)`): the keyed topic whose subscribers it lists, per key. */
+  readonly presence?: string;
 }
 
 /** One operation of the document. */
@@ -565,6 +567,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
             t.subscribe === true ? 'subscribable' : t.subscribe === false ? 'not subscribable' : '',
             t.publish === true ? 'publishable' : '',
             t.keyed === true ? 'keyed: subscribe with a key' : '',
+            typeof t.presence === 'string' ? `who is subscribed to ${t.presence}` : '',
           ].filter(Boolean);
           const keyed = t.keyed === true;
           const params = [payload, stream ? JSON.stringify(stream) : keyed ? 'string' : '', keyed ? 'true' : ''].filter(

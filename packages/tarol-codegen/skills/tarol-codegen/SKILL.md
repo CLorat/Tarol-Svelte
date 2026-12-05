@@ -26,7 +26,9 @@ description: >-
      `live(() => topics.bidPlaced)` are checked names with a typed payload (`PushedMessage<BidPlacedV1>`); the name is
      the part after the system (`artflow.bid-placed` → `bidPlaced`), or the whole name when two systems share it. A
      keyed topic (`"keyed": true`, Tarol-Net `AddUiEvents`) is `{ topic, keyed: true } as Topic<T, string, true>`: pass
-     its key, `live(() => topics.sessionChanged, { key: () => id })` or `push.subscribe(t.topic, id, handler)`.
+     its key, `live(() => topics.sessionChanged, { key: () => id })` or `push.subscribe(t.topic, id, handler)`. A
+     presence topic (`"presence": "<topic>"`, Tarol-Net `Presence`) is keyed too; its payload `UiPresence` is the whole
+     list of users subscribed to that key of `<topic>`: show the last message, never add up messages.
    * `tarol(client).changes.<op>(input, { key, expectedVersion })` and `.queries.<op>(…)` for code outside components.
    * `rules.<op>` for `changeForm(…, { rules })`: the backend's rules and codes per field path (`lines[].quantity`).
 4. Names are the backend's operation ids (its C# type names) in camelCase: `CreateAuction` → `createAuction`.

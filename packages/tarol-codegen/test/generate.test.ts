@@ -412,6 +412,44 @@ describe('Tarol extensions', () => {
     expect(t).toContain('landscapeReloaded: { topic: "atlas.landscape-reloaded" } as Topic<unknown>,');
   });
 
+  it('describes a presence topic (Tarol-Net Presence) as keyed, with the topic it lists', () => {
+    const t = generate({
+      ...doc({
+        UiPresence: {
+          type: 'object',
+          required: ['users'],
+          properties: {
+            users: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['id', 'name'],
+                properties: { id: { type: 'string' }, name: { type: ['null', 'string'] } },
+              },
+            },
+          },
+        },
+      }),
+      'x-tarol-topics': {
+        'atlas.session-presence': {
+          version: 1,
+          schema: { $ref: '#/components/schemas/UiPresence' },
+          subscribe: true,
+          publish: false,
+          keyed: true,
+          presence: 'atlas.session-changed',
+        },
+      },
+    });
+    expect(t).toContain(
+      'sessionPresence: { topic: "atlas.session-presence", keyed: true } as Topic<UiPresence, string, true>,',
+    );
+    expect(t).toContain(
+      '/** atlas.session-presence (version 1, subscribable, keyed: subscribe with a key, who is subscribed to atlas.session-changed) */',
+    );
+    expect(t).toMatch(/export interface UiPresence \{[^}]*users:/s);
+  });
+
   it('names topics by their name after the system, and by the whole name when two systems share it', () => {
     const t = generate({
       ...doc({}),
