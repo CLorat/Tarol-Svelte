@@ -109,6 +109,7 @@ export interface Schema {
 
 // @public
 export interface TopicDescription {
+    readonly keyed?: boolean;
     readonly publish?: boolean;
     readonly schema?: Schema;
     readonly stream?: string;

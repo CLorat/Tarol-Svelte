@@ -27,6 +27,7 @@ description: >-
    Both revalidate after a push reconnect, coalesce bursts (one read in flight, one after it), and revalidate on window
    focus and after this client's own changes; never refresh by hand or filter messages yourself. A topic whose `stream`
    is another aggregate than the view's takes every message; for a hand-written topic pass `{ topic, subject: null }`.
+   A keyed topic: `live(() => topics.sessionChanged, { key: () => id, onMessage })` (`null` key = not yet).
 6. Forms: `changeForm(change, initial, { rules, expectedVersion })`. Bind inputs to `form.values.x`, call
    `form.touch('x')` on blur, show `form.error('x')`. Server 400 errors land on the field with the same path
    (`lines[1].quantity`), with the server's detail in `form.detail(path)` (`3..60`); errors no field shows, and coded
@@ -81,7 +82,8 @@ description: >-
 | no `setTarol` above the component | `Error: tarol-svelte: call setTarol(client) in a parent component first` |
 | `live()` without a push connection | `Error: tarol-svelte: live() needs a push connection` |
 | a hand-typed topic string (`'artflow.bid-placd'`) | no type error; the hub refuses it (`Hub.Forbidden` in `onRefused`) and the page never updates: use `topics.<name>` |
-| `live()` plus an `$effect` comparing `message.subject` to re-read a view | lossy: `live()` keeps only the last message of a burst; use `query(…, { live })` |
+| an `$effect` on `live().message` to act per message | lossy (only the last of a burst): pass `onMessage`, or `query(…, { live })` |
+| `live(() => topics.x)` for a keyed topic, no `key` | `TypeError: … is keyed` |
 | a saga's topic on a view without `subject: null` | its messages carry the saga's stream id, so the view never updates |
 | refetching after `submit()` | unnecessary: queries revalidate after own changes (with `Tarol-Read-After`); to show "Saved" only once they did, pass `awaitRevalidation: true` |
 | `{@html}` of server text | never; render text |

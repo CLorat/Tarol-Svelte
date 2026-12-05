@@ -391,6 +391,27 @@ describe('Tarol extensions', () => {
     expect(() => generate(doc(changed, paths))).toThrow(/x-tarol-email/);
   });
 
+  it('marks keyed topics (Tarol-Net AddUiEvents) in the value and the type', () => {
+    const t = generate({
+      ...doc({ SessionChanged: { type: 'object', properties: { sessionId: { type: 'string' } } } }),
+      'x-tarol-topics': {
+        'atlas.session-changed': {
+          version: 1,
+          schema: { $ref: '#/components/schemas/SessionChanged' },
+          subscribe: true,
+          publish: false,
+          keyed: true,
+        },
+        'atlas.landscape-reloaded': { version: 2, subscribe: true, publish: false },
+      },
+    });
+    expect(t).toContain(
+      'sessionChanged: { topic: "atlas.session-changed", keyed: true } as Topic<SessionChanged, string, true>,',
+    );
+    expect(t).toContain('/** atlas.session-changed (version 1, subscribable, keyed: subscribe with a key) */');
+    expect(t).toContain('landscapeReloaded: { topic: "atlas.landscape-reloaded" } as Topic<unknown>,');
+  });
+
   it('names topics by their name after the system, and by the whole name when two systems share it', () => {
     const t = generate({
       ...doc({}),

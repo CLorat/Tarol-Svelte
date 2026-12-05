@@ -23,17 +23,25 @@ export interface PushedMessage<T = unknown> {
   readonly revision?: number | null;
   /** The event's `Tarol-Position` (`<tx>.<pos>`), to read after it; `null` for a client's publish and an older backend. */
   readonly position?: string | null;
+  /**
+   * The key of a keyed application event (Tarol-Net `AddUiEvents`, `Keyed<T>`), e.g. an edit session's id: the key the
+   * client subscribed with (`subscribe(topic, key, handler)`). Absent for every other message.
+   */
+  readonly key?: string | null;
 }
 
 /**
  * A UI push topic as `@clorat/tarol-codegen` generates it from the backend's `x-tarol-topics`: its name, the aggregate its
- * messages are about (their `subject` is that stream's id) and, as a type only, its payload. Pass it as a live topic.
+ * messages are about (their `subject` is that stream's id), whether clients subscribe per key and, as a type only, its
+ * payload. Pass it as a live topic.
  */
-export interface Topic<T = unknown, S extends string = string> {
+export interface Topic<T = unknown, S extends string = string, K extends boolean = boolean> {
   /** The topic, `<system>.<name>`. */
   readonly topic: string;
   /** The aggregate type whose id is the messages' `subject`, when the backend knows it. */
   readonly stream?: S;
+  /** `true` for a keyed topic: subscribe with a key (`subscribe(topic, key, handler)`); absent otherwise. */
+  readonly keyed?: K;
   /** Never set: carries the payload type `T` for `PushedMessage<T>`. */
   readonly payload?: T;
 }
@@ -55,8 +63,8 @@ export interface PushOptions {
   readonly delays?: readonly number[];
   /** Random source for the jitter; tests pass a constant. */
   readonly random?: () => number;
-  /** A refused subscription, e.g. `{ code: 'Hub.Forbidden', detail: 'Subscribe billing.secret' }`. */
-  readonly onRefused?: (topic: string, refusal: HubRefusal) => void;
+  /** A refused subscription, e.g. `{ code: 'Hub.Forbidden', detail: 'Subscribe billing.secret' }`; `key` for a keyed one. */
+  readonly onRefused?: (topic: string, refusal: HubRefusal, key?: string) => void;
   /** A handler threw; the other handlers still run. Default: the browser's `reportError`, when there is one. */
   readonly onError?: (error: unknown) => void;
 }
@@ -65,6 +73,11 @@ export interface PushOptions {
 export interface PushClient {
   /** Subscribes a handler; the subscription survives reconnects. Returns the unsubscribe. */
   subscribe<T = unknown>(topic: string, handler: (message: PushedMessage<T>) => void): () => void;
+  /**
+   * Subscribes a handler to one key of a keyed topic (hub `SubscribeKey`), e.g. the changes of one edit session; the
+   * subscription survives reconnects. Returns the unsubscribe. Only messages with this key reach the handler.
+   */
+  subscribe<T = unknown>(topic: string, key: string, handler: (message: PushedMessage<T>) => void): () => void;
   /** Publishes to a client topic; resolves with the hub's refusal, or `null` when accepted. */
   publish(topic: string, data: unknown): Promise<HubRefusal | null>;
   /** Called after every reconnect (not the first connect): the server has no replay, so refetch state over HTTP. */
@@ -79,8 +92,8 @@ export interface PushClient {
 
 /**
  * A refusal of the hub: `HubException` messages are `<code>: <detail>`, and SignalR may wrap them in its own text.
- * Codes: `Hub.Forbidden` (the topic is not readable or writable for the user), `Hub.Topic` (not a topic name),
- * `Auth.Tenant` (no usable tenant claim); the client adds `Hub.Disconnected` (not connected, the call was not sent) and
+ * Codes: `Hub.Forbidden` (the topic or key is not readable or writable for the user), `Hub.Topic` (not a topic name),
+ * `Hub.Key` (a keyed topic without a key, a key for another topic, or not a key), `Auth.Tenant` (no usable tenant claim); the client adds `Hub.Disconnected` (not connected, the call was not sent) and
  * `Hub.Error` (any other text). Codes are message ids like the HTTP codes (philosophy P7).
  */
 export interface HubRefusal {
@@ -92,7 +105,7 @@ export interface HubRefusal {
   readonly message: string;
 }
 
-const hubCodes = ['Hub.Forbidden', 'Hub.Topic', 'Auth.Tenant'];
+const hubCodes = ['Hub.Forbidden', 'Hub.Topic', 'Hub.Key', 'Auth.Tenant'];
 
 /** Reads a hub error message as a {@link HubRefusal}: the first known `<code>: ` inside it, else `Hub.Error`. */
 export function hubRefusal(message: string): HubRefusal {
@@ -115,6 +128,23 @@ export function isTopic(topic: string): boolean {
   return topic.length <= 200 && topicRule.test(topic);
 }
 
+// eslint-disable-next-line no-control-regex -- the hub's rule for keys is exactly "no control characters"
+const controlChar = /[\u0000-\u001f\u007f-\u009f]/;
+
+/** `true` for a valid key of a keyed topic: 1 to 200 characters, no control characters (Tarol-Net's hub rule). */
+export function isKey(key: string): boolean {
+  return key.length > 0 && key.length <= 200 && !controlChar.test(key);
+}
+
+/** One server subscription: a topic, or one key of a keyed topic. A topic has no whitespace, so `topic key` is unique. */
+interface Target {
+  readonly topic: string;
+  readonly key: string | null;
+  readonly handlers: Set<(m: PushedMessage) => void>;
+}
+
+const targetId = (topic: string, key: string | null | undefined): string => (key == null ? topic : `${topic} ${key}`);
+
 type Pending = (error: HubRefusal | null) => void;
 
 /**
@@ -125,7 +155,7 @@ type Pending = (error: HubRefusal | null) => void;
 export function connectPush(options: PushOptions): PushClient {
   const delays = options.delays ?? [0, 1000, 2000, 5000, 10000];
   const random = options.random ?? Math.random;
-  const handlers = new Map<string, Set<(m: PushedMessage) => void>>();
+  const targets = new Map<string, Target>();
   const reconnects = new Set<() => void>();
   const states = new Set<(s: PushState) => void>();
   const pending = new Map<string, Pending>();
@@ -163,7 +193,7 @@ export function connectPush(options: PushOptions): PushClient {
     });
 
   const deliver = (msg: PushedMessage): void => {
-    for (const h of handlers.get(msg.topic) ?? []) {
+    for (const h of targets.get(targetId(msg.topic, msg.key))?.handlers ?? []) {
       try {
         h(msg);
       } catch (error) {
@@ -173,12 +203,16 @@ export function connectPush(options: PushOptions): PushClient {
     }
   };
 
-  const subscribeOnServer = (topic: string): void => {
-    void invoke('Subscribe', [topic]).then((error) => {
+  const subscribeOnServer = (target: Target): void => {
+    const call =
+      target.key === null ? invoke('Subscribe', [target.topic]) : invoke('SubscribeKey', [target.topic, target.key]);
+    void call.then((error) => {
       // Hub.Disconnected is retried by the replay after the next connect; a hub refusal drops the handlers
       if (error !== null && error !== disconnected) {
-        handlers.delete(topic);
-        options.onRefused?.(topic, error);
+        const id = targetId(target.topic, target.key);
+        if (targets.get(id) === target) targets.delete(id);
+        if (target.key === null) options.onRefused?.(target.topic, error);
+        else options.onRefused?.(target.topic, error, target.key);
       }
     });
   };
@@ -261,7 +295,7 @@ export function connectPush(options: PushOptions): PushClient {
             ping = setInterval(() => {
               send({ type: 6 });
             }, 15_000);
-            for (const topic of handlers.keys()) subscribeOnServer(topic);
+            for (const target of targets.values()) subscribeOnServer(target);
             if (connectedOnce) for (const l of reconnects) l();
             connectedOnce = true;
           } else if (m.type === 1 && m.target === 'message') {
@@ -293,19 +327,29 @@ export function connectPush(options: PushOptions): PushClient {
     get state() {
       return state;
     },
-    subscribe<T>(topic: string, handler: (m: PushedMessage<T>) => void) {
+    subscribe<T>(
+      topic: string,
+      keyOrHandler: string | ((m: PushedMessage<T>) => void),
+      keyedHandler?: (m: PushedMessage<T>) => void,
+    ) {
       if (!isTopic(topic)) throw new TypeError(`not a topic: ${topic} (<system>.<name>, at most 200 characters)`);
-      let set = handlers.get(topic);
-      const first = !set;
-      if (!set) handlers.set(topic, (set = new Set()));
+      const key = typeof keyOrHandler === 'string' ? keyOrHandler : null;
+      const handler = typeof keyOrHandler === 'string' ? keyedHandler : keyOrHandler;
+      if (typeof handler !== 'function') throw new TypeError('subscribe needs a handler');
+      if (key !== null && !isKey(key))
+        throw new TypeError(`not a key: ${key} (1 to 200 characters, no control characters)`);
+      const id = targetId(topic, key);
+      let target = targets.get(id);
+      const first = !target;
+      if (!target) targets.set(id, (target = { topic, key, handlers: new Set() }));
       const h = handler as (m: PushedMessage) => void;
-      set.add(h);
-      if (first && state === 'connected') subscribeOnServer(topic);
+      target.handlers.add(h);
+      if (first && state === 'connected') subscribeOnServer(target);
+      const mine = target;
       return () => {
-        const current = handlers.get(topic);
-        if (!current?.delete(h) || current.size > 0) return;
-        handlers.delete(topic);
-        void invoke('Unsubscribe', [topic]);
+        if (!mine.handlers.delete(h) || mine.handlers.size > 0 || targets.get(id) !== mine) return;
+        targets.delete(id);
+        void (key === null ? invoke('Unsubscribe', [topic]) : invoke('UnsubscribeKey', [topic, key]));
       };
     },
     publish(topic, data) {

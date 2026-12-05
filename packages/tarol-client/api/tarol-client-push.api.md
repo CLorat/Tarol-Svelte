@@ -18,6 +18,9 @@ export interface HubRefusal {
 export function hubRefusal(message: string): HubRefusal;
 
 // @public
+export function isKey(key: string): boolean;
+
+// @public
 export function isTopic(topic: string): boolean;
 
 // @public
@@ -28,12 +31,14 @@ export interface PushClient {
     publish(topic: string, data: unknown): Promise<HubRefusal | null>;
     readonly state: PushState;
     subscribe<T = unknown>(topic: string, handler: (message: PushedMessage<T>) => void): () => void;
+    subscribe<T = unknown>(topic: string, key: string, handler: (message: PushedMessage<T>) => void): () => void;
 }
 
 // @public
 export interface PushedMessage<T = unknown> {
     readonly data: T;
     readonly id: string;
+    readonly key?: string | null;
     readonly position?: string | null;
     readonly revision?: number | null;
     readonly sender: string;
@@ -48,7 +53,7 @@ export interface PushOptions {
     readonly delays?: readonly number[];
     readonly fetch?: typeof fetch;
     readonly onError?: (error: unknown) => void;
-    readonly onRefused?: (topic: string, refusal: HubRefusal) => void;
+    readonly onRefused?: (topic: string, refusal: HubRefusal, key?: string) => void;
     readonly random?: () => number;
     // Warning: (ae-forgotten-export) The symbol "TokenProvider" needs to be exported by the entry point push.d.ts
     readonly tokens?: TokenProvider;
@@ -60,7 +65,8 @@ export interface PushOptions {
 export type PushState = 'connecting' | 'connected' | 'reconnecting' | 'closed';
 
 // @public
-export interface Topic<T = unknown, S extends string = string> {
+export interface Topic<T = unknown, S extends string = string, K extends boolean = boolean> {
+    readonly keyed?: K;
     readonly payload?: T;
     readonly stream?: S;
     readonly topic: string;
