@@ -16,6 +16,12 @@ export const en: Catalogue = {
   'ui.entries': ', entries: {count}',
   'ui.noEntries': 'No entries.',
   'ui.confirm': 'Confirm',
+  // the list screen's texts (tarol-components ListScreen), here for the same reason
+  'ui.search': 'Search',
+  'ui.any': 'All',
+  'ui.count': '{shown} of {total}',
+  'ui.countLoaded': '{shown} loaded',
+  'ui.csv': 'Download CSV',
   Required: 'This field is required.',
   Range: 'Enter a value between {min} and {max}.',
   'Range.min': 'Enter a value of at least {min}.',

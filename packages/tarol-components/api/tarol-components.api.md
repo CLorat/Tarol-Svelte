@@ -141,6 +141,46 @@ interface Highlight_2 {
 }
 export { Highlight_2 as Highlight }
 
+// @public
+export interface ListFilter<T = unknown> {
+    readonly key: string;
+    readonly label: string;
+    readonly options?: readonly {
+        readonly value: string;
+        readonly label: string;
+    }[];
+    textOf?(value: string): string;
+    values?(row: T): readonly string[];
+}
+
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ListScreen: $$IsomorphicComponent_4;
+
+// @public
+export type ListScreen<T> = InstanceType<typeof ListScreen<T>>;
+
+// @public
+export type ListScreenProps<T> = {
+    title: string;
+    columns: readonly Column<NoInfer<T>>[];
+    filters?: readonly ListFilter<NoInfer<T>>[] | undefined;
+    rowKey: (row: T) => string;
+    cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
+    chosen?: Readonly<Record<string, string | null>> | undefined;
+    search?: string | null | undefined;
+    sort?: string | undefined;
+    sortDirection?: SortDirection | undefined;
+    csv?: string | undefined;
+} & ({
+    rows: readonly T[];
+    list?: undefined;
+} | {
+    list: List<T>;
+    rows?: undefined;
+});
+
 // Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
 //
 // @public
