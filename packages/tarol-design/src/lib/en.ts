@@ -22,6 +22,12 @@ export const en: Catalogue = {
   'ui.count': '{shown} of {total}',
   'ui.countLoaded': '{shown} loaded',
   'ui.csv': 'Download CSV',
+  // the graph's texts (tarol-components Graph), here for the same reason
+  'ui.zoomIn': 'Zoom in',
+  'ui.zoomOut': 'Zoom out',
+  'ui.zoomFit': 'Fit',
+  'ui.graphEdges': 'The arrows as a list',
+  'ui.graphEdge': '{source} → {target}',
   Required: 'This field is required.',
   Range: 'Enter a value between {min} and {max}.',
   'Range.min': 'Enter a value of at least {min}.',

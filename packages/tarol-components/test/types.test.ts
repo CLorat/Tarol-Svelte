@@ -1,6 +1,6 @@
 import type { List } from '@clorat/tarol-svelte';
 import { describe, expect, it } from 'vitest';
-import type { Column, DataTableProps } from '../src/lib/index.js';
+import type { Column, DataTableProps, GraphProps } from '../src/lib/index.js';
 import type { Row } from './fake.js';
 
 // Type tests: svelte-check (`pnpm typecheck`) fails on an unused @ts-expect-error, so each line must stay an error.
@@ -17,8 +17,21 @@ export const neither: DataTableProps<Row> = { ...common };
 // @ts-expect-error sortBy reads the row's type
 export const wrongRow: Column<Row> = { key: 'bids', header: 'Bids', sortBy: (r: { other: number }) => r.other };
 
+interface System {
+  id: string;
+  name: string;
+}
+const graph = { nodes: [] as System[], nodeKey: (s: System) => s.id, label: (s: System) => s.name, caption: 'Map' };
+export const needs: GraphProps<System, { source: string; target: string; links: number }> = {
+  ...graph,
+  edges: [{ source: 'a', target: 'b', links: 2 }],
+  weight: (e: { links: number }) => e.links,
+};
+// @ts-expect-error an edge names its ends `source` and `target` (node keys)
+export const wrongEdge: GraphProps<System, { from: string; to: string }> = { ...graph, edges: [] };
+
 describe('DataTableProps', () => {
   it('is checked by svelte-check (this file compiles only with the errors above)', () => {
-    expect([overList, overRows, both, neither, wrongRow]).toHaveLength(5);
+    expect([overList, overRows, both, neither, wrongRow, needs, wrongEdge]).toHaveLength(7);
   });
 });

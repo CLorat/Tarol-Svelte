@@ -1237,6 +1237,126 @@
       }
     ]
   },
+  "Graph": {
+    "package": "@clorat/tarol-components",
+    "name": "Graph",
+    "doc": "A directed graph in layers from left to right (`graphLayout`): a box per node with a snippet for its content, an arrow per edge from `source` to `target` (its width from `weight`), a cycle's back arrow routed below the boxes. A box is a link (`href`), a button (`onselect`) or plain; the boxes are in the tab order by layer, then row. Hovering or focusing a box marks its arrows. The arrows are repeated as a list below the picture. Zoom buttons, and dragging the background (or scrolling) pans. Needs a ThemeRoot (texts).",
+    "extends": "",
+    "props": [
+      {
+        "name": "nodes",
+        "type": "readonly N[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The nodes, in their tie order (e.g. sorted by name): the layout keeps it where nothing else decides."
+      },
+      {
+        "name": "edges",
+        "type": "readonly E[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The edges: an arrow from `source` to `target` (node keys). Self-loops and unknown keys are not drawn."
+      },
+      {
+        "name": "nodeKey",
+        "type": "(node: N) => string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "A stable, unique key per node: what `source` and `target` name."
+      },
+      {
+        "name": "label",
+        "type": "(node: N) => string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The node's name: the box's text without a `node` snippet, and the name in the list of arrows."
+      },
+      {
+        "name": "caption",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The name of the picture (the app's own, translated)."
+      },
+      {
+        "name": "node",
+        "type": "Snippet<[N]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Renders a box's content (phrasing content: it may sit in a link or a button). Default: `label`."
+      },
+      {
+        "name": "href",
+        "type": "((node: N) => string | undefined)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The box links here (an `<a>`)."
+      },
+      {
+        "name": "onselect",
+        "type": "((node: N) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The box is a button that calls this (when it has no `href`)."
+      },
+      {
+        "name": "edgeLabel",
+        "type": "((edge: E) => string)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The text of an arrow: its tooltip and its entry in the list (e.g. the links it stands for)."
+      },
+      {
+        "name": "weight",
+        "type": "((edge: E) => number)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The arrow's weight: its width is `1 + weight / 2`, from 1 to 4 px. Default 1."
+      },
+      {
+        "name": "dimmed",
+        "type": "((node: N) => boolean)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Draws the box with a dashed border on a muted background (e.g. a retired system)."
+      },
+      {
+        "name": "nodeWidth",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "210",
+        "doc": "The width of every box in pixels. Default 210."
+      },
+      {
+        "name": "nodeHeight",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "84",
+        "doc": "The height of every box in pixels. Default 84."
+      },
+      {
+        "name": "zoom",
+        "type": "number",
+        "optional": true,
+        "bindable": true,
+        "default": "1",
+        "doc": "The zoom factor, 0.25 to 2 (bindable). Default 1."
+      }
+    ]
+  },
   "ListScreen": {
     "package": "@clorat/tarol-components",
     "name": "ListScreen",

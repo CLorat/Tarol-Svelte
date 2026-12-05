@@ -4,6 +4,15 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (graph, Tarol Atlas; docs/migration/graph.md)
+
+* `@clorat/tarol-components`: `Graph` (boxes and arrows in layers from left to right: a box is a link, a button or
+  plain with a `node` snippet; arrows with `weight` and `edgeLabel`, repeated as a list; `dimmed` boxes; zoom and pan),
+  `GraphProps`, `graphLayout(keys, edges, options)` (deterministic: cycles cut, longest-path layers, an edge that skips
+  a layer through the gaps, barycentre sweeps), `graphEdgePath`, `GraphEdge`, `GraphLayout`, `GraphLayoutOptions`,
+  `GraphNodePlace`, `GraphEdgePlace`; the skill `tarol-graph`.
+* `@clorat/tarol-design`: `en`/`de` texts `ui.zoomIn`, `ui.zoomOut`, `ui.zoomFit`, `ui.graphEdges`, `ui.graphEdge`.
+
 ### Added (list screen, Tarol Atlas; docs/migration/list-screen.md)
 
 * `@clorat/tarol-components`: `DataTable` takes `rows` (an array) instead of `list`: the headers sort in the browser by
