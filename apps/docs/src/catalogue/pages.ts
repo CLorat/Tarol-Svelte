@@ -23,6 +23,8 @@ import DateField from './examples/DateField.svelte';
 import DateFieldSource from './examples/DateField.svelte?raw';
 import DetailLayout from './examples/DetailLayout.svelte';
 import DetailLayoutSource from './examples/DetailLayout.svelte?raw';
+import Graph from './examples/Graph.svelte';
+import GraphSource from './examples/Graph.svelte?raw';
 import ListScreen from './examples/ListScreen.svelte';
 import ListScreenSource from './examples/ListScreen.svelte?raw';
 import Dialog from './examples/Dialog.svelte';
@@ -173,6 +175,16 @@ export const pages: readonly CataloguePage[] = [
     keys: [
       ['Tab', 'search, filters, "Download CSV", then the table'],
       ['as DataTable', 'in the table'],
+    ],
+  },
+  {
+    name: 'Graph',
+    example: Graph,
+    source: GraphSource,
+    keys: [
+      ['Tab', 'zoom buttons, then the boxes by layer (left to right), then row (top to bottom)'],
+      ['Enter', 'follows a box\'s link (href); Enter or Space presses a box button (onselect)'],
+      ['Arrow keys', 'scroll the picture when it has no links or buttons (it is focusable then)'],
     ],
   },
   {
