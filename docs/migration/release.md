@@ -142,3 +142,12 @@ clients of `apps/docs` and `@clorat/tarol-admin` are regenerated from the sample
 now expects the one superseded projection version the sample keeps since BC-22 (`Drop bid-count v1`). There are no tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`
 (SV-20: the next release takes Tarol-Net's version). The packages change only by `oauth4webapi` 3.8.9; the rest since
 `0.1.0-preview.6` is development dependencies (Svelte 5.59.2, Vite 8.4.0, Playwright 1.65.1).
+
+## 0.1.0-preview.12 (2026-12-05)
+
+Built against Tarol-Net `0.1.0-preview.12`: `main` after Tarol-Net #150 (`4aaab83`: application events, keyed topics, presence,
+messaging.md §29–§30), which the `e2e` job now pins; Tarol-Net's ship PR #151 changes no code. Brings the keyed `subscribe`,
+codegen's `keyed` and `presence` topics and `live(…, { key, onMessage })` (docs/migration/app-events.md). The sample's document
+is unchanged by it (no application events there: `keyed` and `presence` are written only for such topics) **[verified by
+reading]**, so the codegen fixture and the generated clients stay as they are; the release CI's e2e checks that against the
+pinned backend.
