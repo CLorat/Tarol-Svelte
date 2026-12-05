@@ -9,7 +9,7 @@ export { default as QueryState } from './QueryState.svelte';
 export type { QueryStateSource } from './QueryState.svelte';
 export { default as SearchBox } from './SearchBox.svelte';
 export type { SearchHit } from './SearchBox.svelte';
-export type { Column } from './column.js';
+export type { Column, SortDirection } from './column.js';
 export type { DataTableProps } from './DataTable.svelte';
 export type { DetailLayoutProps } from './DetailLayout.svelte';
 export { highlight } from './highlight.js';

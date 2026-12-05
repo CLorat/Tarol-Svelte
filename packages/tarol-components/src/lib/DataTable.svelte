@@ -1,30 +1,34 @@
 <!--
   @component
   A table over a keyset `list(...)`: column headers that switch the backend sort, a "load more" button for the next page,
-  and virtual scrolling above `virtualizeAbove` rows (only the visible rows are in the DOM). Cells are a snippet, so any
-  formatting or component fits. It is a WAI-ARIA data grid: one tab stop; arrow keys move between cells, Home/End to the
+  and virtual scrolling above `virtualizeAbove` rows (only the visible rows are in the DOM). Or over `rows` in memory
+  (rows the app computed: a join, a count): the headers sort in the browser by the column's `sortBy`, a second click
+  reverses. Cells are a snippet, so any formatting or component fits; without one a cell is the column's `text`. It is a WAI-ARIA data grid: one tab stop; arrow keys move between cells, Home/End to the
   row's ends, Ctrl+Home/End to the first and last cell, Page Up/Down by 10 rows (scrolling virtual rows into the DOM). A
   cell with one widget (a link, a button, the sort button) focuses that widget instead of the cell.
 -->
 <script module lang="ts">
   import type { List } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
-  import type { Column } from './column.js';
+  import type { Column, SortDirection } from './column.js';
 
-  /** The props of DataTable. */
-  export interface DataTableProps<T> {
-    /** The list from `list(...)`. */
-    list: List<T>;
-    /** The columns, in order. */
-    columns: readonly Column[];
-    /** Renders one cell. */
-    cell: Snippet<[T, Column]>;
+  /** The props of DataTable: the common ones and either `list` or `rows`. */
+  export type DataTableProps<T> = {
+    /** The columns, in order. (`NoInfer`: a `Column[]` of an app, i.e. `Column<unknown>`, does not widen `T`.) */
+    columns: readonly Column<NoInfer<T>>[];
+    /** Renders one cell. Default: the column's `text` of the row. */
+    cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
     /** A stable key per row (usually the id). */
     rowKey: (row: T) => string;
     /** The table's accessible name (the app's own text). */
     caption: string;
-    /** The backend sort value in use (bindable): the list's request should read it. */
+    /**
+     * The sort in use (bindable). Over a `list`: the backend sort value, which the list's request should read. Over
+     * `rows`: the key of the sorted column (none: the rows' own order).
+     */
     sort?: string | undefined;
+    /** The direction of the sort over `rows` (bindable); default the column's `sortFirst`. Unused over a `list`. */
+    sortDirection?: SortDirection | undefined;
     /** Render only visible rows when there are more than this. Default 200 (docs/migration/design.md). */
     virtualizeAbove?: number | undefined;
     /**
@@ -36,7 +40,18 @@
     rowHeight?: number | undefined;
     /** The height of the scroll area when virtualized. Default `70vh`. */
     maxHeight?: string | undefined;
-  }
+  } & (
+    | {
+        /** The list from `list(...)`: backend sort, paging with "load more". */
+        list: List<T>;
+        rows?: undefined;
+      }
+    | {
+        /** Rows in memory, sorted in the browser by the columns' `sortBy`; no paging. */
+        rows: readonly T[];
+        list?: undefined;
+      }
+  );
 
   const focusable = 'a[href], button, input, select, textarea, [tabindex]:not(td):not(th)';
 </script>
@@ -44,20 +59,41 @@
 <script lang="ts" generics="T">
   import { Button, getMessages } from '@clorat/tarol-design';
   import { tick, untrack } from 'svelte';
+  import { sortRows } from './column.js';
 
   let {
     list,
+    rows: given,
     filter,
     columns,
     cell,
     rowKey,
     caption,
     sort = $bindable(),
+    sortDirection = $bindable(),
     virtualizeAbove = 200,
     rowHeight = 40,
     maxHeight = '70vh',
   }: DataTableProps<T> = $props();
-  const rows = $derived(filter ? list.items.filter(filter) : list.items);
+  const source = $derived(list ? list.items : (given ?? []));
+  const kept = $derived(filter ? source.filter(filter) : source);
+  // over rows: the sorted column and its direction (a list is sorted by the backend)
+  const sorted = $derived(list ? undefined : columns.find((c) => c.sortBy && c.key === sort));
+  const direction = $derived<SortDirection>(sortDirection ?? sorted?.sortFirst ?? 'ascending');
+  const rows = $derived(sortRows(kept, sorted, direction));
+  // a header's sort state: undefined (not sortable), or whether it is the sort in use and its direction
+  const sortOf = (c: (typeof columns)[number]): { on: boolean; direction: SortDirection } | undefined =>
+    list
+      ? c.sort && { on: sort === c.sort.value, direction: c.sort.direction }
+      : c.sortBy && { on: sort === c.key, direction: sort === c.key ? direction : (c.sortFirst ?? 'ascending') };
+  function sortBy(c: (typeof columns)[number]): void {
+    if (list) sort = c.sort?.value;
+    else if (sort === c.key) sortDirection = direction === 'ascending' ? 'descending' : 'ascending';
+    else {
+      sort = c.key;
+      sortDirection = c.sortFirst ?? 'ascending';
+    }
+  }
 
   const t = getMessages();
   let scrollTop = $state(0);
@@ -170,7 +206,7 @@
     class="t-table"
     role="grid"
     aria-rowcount={rows.length + 1}
-    aria-busy={list.loading || undefined}
+    aria-busy={list?.loading === true || undefined}
     onkeydown={keydown}
     onfocusin={(e) => {
       const cell = (e.target as HTMLElement).closest<HTMLTableCellElement>('td, th');
@@ -185,17 +221,24 @@
     <thead>
       <tr aria-rowindex="1">
         {#each columns as c (c.key)}
+          {@const s = sortOf(c)}
           <th
             scope="col"
             style:width={c.width}
             style:text-align={c.align === 'end' ? 'end' : undefined}
-            aria-sort={c.sort && sort === c.sort.value ? c.sort.direction : undefined}
+            aria-sort={s?.on ? s.direction : undefined}
           >
-            {#if c.sort}
-              {@const s = c.sort}
-              <button type="button" class="t-sort" aria-pressed={sort === s.value} onclick={() => (sort = s.value)}>
+            {#if s}
+              <button
+                type="button"
+                class="t-sort"
+                aria-pressed={s.on}
+                onclick={() => {
+                  sortBy(c);
+                }}
+              >
                 {c.header}
-                {#if sort === s.value}
+                {#if s.on}
                   <span class="t-visually-hidden">
                     ({t(s.direction === 'descending' ? 'ui.sortDescending' : 'ui.sortAscending')})
                   </span>
@@ -221,7 +264,9 @@
       {#each visible as row, i (rowKey(row))}
         <tr aria-rowindex={first + i + 2} style:height={virtual ? `${String(rowHeight)}px` : undefined}>
           {#each columns as c (c.key)}
-            <td style:text-align={c.align === 'end' ? 'end' : undefined}>{@render cell(row, c)}</td>
+            <td class:t-wrap={c.wrap} style:text-align={c.align === 'end' ? 'end' : undefined}>
+              {#if cell}{@render cell(row, c)}{:else}{c.text?.(row)}{/if}
+            </td>
           {/each}
         </tr>
       {/each}
@@ -229,7 +274,7 @@
     </tbody>
   </table>
 </div>
-{#if list.hasMore}
+{#if list?.hasMore}
   <div class="t-table-more">
     <Button variant="secondary" loading={list.loading} onclick={() => list.more()}>{t('ui.more')}</Button>
   </div>
@@ -251,6 +296,9 @@
     border-bottom: 1px solid var(--t-color-border);
     text-align: start;
     white-space: nowrap;
+  }
+  td.t-wrap {
+    white-space: normal;
   }
   th {
     position: sticky;

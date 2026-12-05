@@ -62,15 +62,19 @@ export const ChangeForm: Component<Props_2, {}, "">;
 export type ChangeForm = ReturnType<typeof ChangeForm>;
 
 // @public
-export interface Column {
+export interface Column<T = unknown> {
     readonly align?: 'start' | 'end';
     readonly header: string;
     readonly key: string;
     readonly sort?: {
         readonly value: string;
-        readonly direction: 'ascending' | 'descending';
+        readonly direction: SortDirection;
     };
+    sortBy?(row: T): string | number;
+    readonly sortFirst?: SortDirection;
+    text?(row: T): string;
     readonly width?: string;
+    readonly wrap?: boolean;
 }
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_2" needs to be exported by the entry point index.d.ts
@@ -82,18 +86,24 @@ export const DataTable: $$IsomorphicComponent_2;
 export type DataTable<T> = InstanceType<typeof DataTable<T>>;
 
 // @public
-export interface DataTableProps<T> {
-    caption: string;
-    cell: Snippet<[T, Column]>;
-    columns: readonly Column[];
-    filter?: ((row: T) => boolean) | undefined;
-    list: List<T>;
-    maxHeight?: string | undefined;
-    rowHeight?: number | undefined;
+export type DataTableProps<T> = {
+    columns: readonly Column<NoInfer<T>>[];
+    cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
     rowKey: (row: T) => string;
+    caption: string;
     sort?: string | undefined;
+    sortDirection?: SortDirection | undefined;
     virtualizeAbove?: number | undefined;
-}
+    filter?: ((row: T) => boolean) | undefined;
+    rowHeight?: number | undefined;
+    maxHeight?: string | undefined;
+} & ({
+    list: List<T>;
+    rows?: undefined;
+} | {
+    rows: readonly T[];
+    list?: undefined;
+});
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_3" needs to be exported by the entry point index.d.ts
 //
@@ -177,6 +187,9 @@ export interface Segment {
 
 // @public
 export function setAt(root: object, path: string, value: unknown): void;
+
+// @public
+export type SortDirection = 'ascending' | 'descending';
 
 // (No @packageDocumentation comment for this package)
 
