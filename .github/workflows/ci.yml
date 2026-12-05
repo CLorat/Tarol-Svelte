@@ -56,9 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Tarol-Net v0.1.0-preview.11's code (#149: BC-19 … BC-22, N-5, N-16, the export's data typed as objects; a later
-      # commit there changes only a test)
-      TAROL_NET_COMMIT: cf1ce156ed7e400edbe1735273d11ba7034c6367
+      # Tarol-Net v0.1.0-preview.12's code (main after #150: application events, keyed topics, presence; its ship PR #151
+      # changes no code)
+      TAROL_NET_COMMIT: 4aaab831b277b630128a2bc688c897c86967cb32
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

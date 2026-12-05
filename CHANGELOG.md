@@ -4,15 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added (keyed push topics for application events, Tarol Atlas; docs/migration/app-events.md)
-
-* `@clorat/tarol-client/push`: `subscribe(topic, key, handler)` (hub `SubscribeKey`, replayed after a reconnect),
-  `PushedMessage.key`, `Topic.keyed`, `isKey`, `onRefused`'s `key`, the `Hub.Key` refusal. Needs a Tarol-Net with
-  `AddUiEvents` (Tarol-Net messaging.md §29).
-* `@clorat/tarol-codegen`: keyed topics of `x-tarol-topics` as `{ topic, keyed: true } as Topic<T, string, true>`.
-* `@clorat/tarol-svelte`: `live(topic, { key, onMessage, push })`; the second argument may still be a `PushClient`.
-* `@clorat/tarol-codegen`: presence topics (`"presence"` in `x-tarol-topics`, Tarol-Net `Presence`; `TopicDescription.presence`).
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -20,7 +11,16 @@ The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Package
 `0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
 against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
 `0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
-tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`).
+tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`.
+
+### Added in 0.1.0-preview.12 (keyed topics and presence for application events, Tarol Atlas; docs/migration/app-events.md)
+
+* `@clorat/tarol-client/push`: `subscribe(topic, key, handler)` (hub `SubscribeKey`, replayed after a reconnect),
+  `PushedMessage.key`, `Topic.keyed`, `isKey`, `onRefused`'s `key`, the `Hub.Key` refusal. Needs a Tarol-Net with
+  `AddUiEvents` (Tarol-Net messaging.md §29).
+* `@clorat/tarol-codegen`: keyed topics of `x-tarol-topics` as `{ topic, keyed: true } as Topic<T, string, true>`.
+* `@clorat/tarol-svelte`: `live(topic, { key, onMessage, push })`; the second argument may still be a `PushClient`.
+* `@clorat/tarol-codegen`: presence topics (`"presence"` in `x-tarol-topics`, Tarol-Net `Presence`; `TopicDescription.presence`).
 
 ### Changed in 0.1.0-preview.11
 
