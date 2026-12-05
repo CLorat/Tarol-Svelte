@@ -56,8 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Tarol-Net v0.1.0-preview.6 (main after #126: Tatalu rounds 2 and 3; the ship commit changes no code)
-      TAROL_NET_COMMIT: c9b662b77d5da9c25c2c4def196c45a6aaadbce6
+      # Tarol-Net v0.1.0-preview.11's code (#149: BC-19 … BC-22, N-5, N-16, the export's data typed as objects; a later
+      # commit there changes only a test)
+      TAROL_NET_COMMIT: cf1ce156ed7e400edbe1735273d11ba7034c6367
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

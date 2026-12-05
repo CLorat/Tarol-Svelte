@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { asId, createClient } from '@clorat/tarol-client';
+import { createClient } from '@clorat/tarol-client';
 import { describe, expect, it } from 'vitest';
 import { generate, type OpenApiDocument } from '../src/generate.js';
 import { tarol } from './__snapshots__/artflow.js';
@@ -49,7 +49,7 @@ describe.runIf(run)('generated client against samples/Sagas', () => {
     const bob = tarol(createClient({ baseUrl: api, tokens: { token: () => b, tenant: () => 's' } }));
     const created = await alice.changes.createAuction({ reserve: 100 });
     if (!created.ok) throw new Error(JSON.stringify(created.violation));
-    const auction = asId<'Auction'>(created.value.id); // the 201 id has no x-tarol-id yet (BC-19)
+    const auction = created.value.id; // an AuctionId: the 201 id carries x-tarol-id (BC-19)
     expect(await bob.changes.placeBid({ auction, amount: 150 }, { expectedVersion: 1 })).toMatchObject({
       ok: true,
       version: 2,

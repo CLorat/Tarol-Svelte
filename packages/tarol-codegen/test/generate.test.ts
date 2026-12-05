@@ -92,8 +92,8 @@ const api = tarol(createClient({ baseUrl: '/api' }));
 export async function run(): Promise<void> {
   const created = await api.changes.createAuction({ reserve: 100 });
   if (!created.ok) return;
-  // the 201 id carries no x-tarol-id yet (BC-19): brand it once
-  const auction = asId<'Auction'>(created.value.id);
+  // the 201 id carries x-tarol-id (BC-19): already an AuctionId, no branding
+  const auction = created.value.id;
   const bid = await api.changes.placeBid({ auction, amount: 150 }, { expectedVersion: created.value.version });
   if (!bid.ok && bid.violation.kind === 'error') {
     const code: PlaceBidCode | ClientCode = bid.violation.code;
@@ -103,8 +103,9 @@ export async function run(): Promise<void> {
   }
   const listed: readonly string[] = errors.placeBid;
   void listed;
+  const plain: string = created.value.id;
   // @ts-expect-error a plain string is not an auction's id
-  await api.changes.settleAuction({ auction: created.value.id });
+  await api.changes.settleAuction({ auction: plain });
   await api.changes.settleAuction({ auction }); // a change whose body schema is empty
   const page = await api.queries.auctionSearch({ sort: 'HighestBid', limit: 20 });
   if (page.ok) for (const a of page.value.items) a.highestBid.toFixed(2);
@@ -712,7 +713,7 @@ describe('typed creations (TS-11, Tatalu FB-F02.1-8)', () => {
   const code = generate(fixture, { source: 'artflow.openapi.json' });
 
   it('types the request of a creation with its result, so changeForm and client.change infer it', () => {
-    expect(code).toContain('createAuction: (body: CreateAuctionInput): ChangeRequest<Created> =>');
+    expect(code).toContain('createAuction: (body: CreateAuctionInput): ChangeRequest<Created<AuctionId>> =>');
     const usage = `
 import { createClient, type Created } from '@clorat/tarol-client';
 import { changeForm } from '@clorat/tarol-svelte';

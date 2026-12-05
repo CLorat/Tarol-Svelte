@@ -77,6 +77,12 @@ export interface ErasureView {
   streams: number;
 }
 
+export type JsonObject = object;
+
+export interface NoteAuction {
+  text: string;
+}
+
 export interface PlaceBid {
   amount: number;
 }
@@ -95,6 +101,30 @@ export interface RedriveView {
 }
 
 export type SettleAuction = object;
+
+export interface SubjectExportDocument {
+  tenant: string;
+  subject: string;
+  exportedAt: string;
+  events: SubjectExportEvent[];
+  states: SubjectExportState[];
+}
+
+export interface SubjectExportEvent {
+  streamType: string;
+  streamId: string;
+  version: number;
+  eventId: string;
+  recordedAt: string;
+  type: string;
+  data: JsonObject;
+}
+
+export interface SubjectExportState {
+  streamType: string;
+  streamId: string;
+  state: JsonObject;
+}
 
 /** The codes AuctionSearch answers with, as the backend declares them (x-tarol-errors). */
 export type AuctionSearchCode = "Auth.Forbidden" | "Projection.Building";
@@ -139,6 +169,12 @@ export type MyAuctionsQuery = {
   readonly count?: boolean | undefined;
 };
 
+/** The codes NoteAuction answers with, as the backend declares them (x-tarol-errors). */
+export type NoteAuctionCode = "Auction.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+
+/** The input of NoteAuction. */
+export type NoteAuctionInput = { readonly auction: AuctionId } & NoteAuction;
+
 /** The codes PlaceBid answers with, as the backend declares them (x-tarol-errors). */
 export type PlaceBidCode = "Auction.NotFound" | "Auction.Settled" | "Auth.Forbidden" | "Bid.TooLow" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
@@ -146,7 +182,7 @@ export type PlaceBidCode = "Auction.NotFound" | "Auction.Settled" | "Auth.Forbid
 export type PlaceBidInput = { readonly auction: AuctionId } & PlaceBid;
 
 /** The codes SettleAuction answers with, as the backend declares them (x-tarol-errors). */
-export type SettleAuctionCode = "Auction.NotFound" | "Auction.Settled" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
+export type SettleAuctionCode = "Auction.NotFound" | "Auction.NotSeller" | "Auction.Settled" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
 
 /** The input of SettleAuction. */
 export type SettleAuctionInput = { readonly auction: AuctionId } & SettleAuction;
@@ -247,9 +283,11 @@ export const requests = {
   /** GET /auctions/{auction} */
   auctionView: ({ auction }: { readonly auction: AuctionId }): ReadRequest => ({ path: `/auctions/${enc(auction)}`, subject: auction, stream: "Auction" }),
   /** POST /auctions */
-  createAuction: (body: CreateAuctionInput): ChangeRequest<Created> => ({ method: 'POST', path: `/auctions`, body }),
+  createAuction: (body: CreateAuctionInput): ChangeRequest<Created<AuctionId>> => ({ method: 'POST', path: `/auctions`, body }),
   /** GET /my/auctions */
   myAuctions: (query: MyAuctionsQuery = {}): ReadRequest => ({ path: `/my/auctions`, query }),
+  /** POST /auctions/{auction}/notes */
+  noteAuction: ({ auction, ...body }: NoteAuctionInput): ChangeRequest => ({ method: 'POST', path: `/auctions/${enc(auction)}/notes`, body }),
   /** POST /auctions/{auction}/bids */
   placeBid: ({ auction, ...body }: PlaceBidInput): ChangeRequest => ({ method: 'POST', path: `/auctions/${enc(auction)}/bids`, body }),
   /** POST /auctions/{auction}/settle */
@@ -281,6 +319,9 @@ export const rules = {
   createAuction: {
     "reserve": [{"rule":"Required","code":"Required"}, {"rule":"Range","code":"Range","min":1,"max":1000000}],
   },
+  noteAuction: {
+    "text": [{"rule":"Required","code":"Required"}],
+  },
   placeBid: {
     "amount": [{"rule":"Required","code":"Required"}],
   },
@@ -292,8 +333,9 @@ export const errors = {
   auctionView: ["Auction.NotFound", "Auth.Forbidden"],
   createAuction: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   myAuctions: ["Auth.Forbidden", "Projection.Building"],
+  noteAuction: ["Auction.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   placeBid: ["Auction.NotFound", "Auction.Settled", "Auth.Forbidden", "Bid.TooLow", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
-  settleAuction: ["Auction.NotFound", "Auction.Settled", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  settleAuction: ["Auction.NotFound", "Auction.NotSeller", "Auction.Settled", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   tarolAdminDeadLetters: ["Admin.Query", "Admin.Kind", "Auth.Forbidden"],
   tarolAdminDiscard: ["Admin.Kind", "Admin.NotFound", "Auth.Forbidden"],
   tarolAdminDropProjection: ["Projection.Drop", "Auth.Forbidden"],
@@ -311,8 +353,11 @@ export function tarol(client: TarolClient) {
   return {
     changes: {
       /** POST /auctions */
-      createAuction: (input: CreateAuctionInput, options?: ChangeOptions): Promise<Result<Created, CreateAuctionCode>> =>
-        client.change<Created>(requests.createAuction(input), options) as Promise<Result<Created, CreateAuctionCode>>,
+      createAuction: (input: CreateAuctionInput, options?: ChangeOptions): Promise<Result<Created<AuctionId>, CreateAuctionCode>> =>
+        client.change<Created<AuctionId>>(requests.createAuction(input), options) as Promise<Result<Created<AuctionId>, CreateAuctionCode>>,
+      /** POST /auctions/{auction}/notes */
+      noteAuction: (input: NoteAuctionInput, options?: ChangeOptions): Promise<Result<undefined, NoteAuctionCode>> =>
+        client.change(requests.noteAuction(input), options) as Promise<Result<undefined, NoteAuctionCode>>,
       /** POST /auctions/{auction}/bids */
       placeBid: (input: PlaceBidInput, options?: ChangeOptions): Promise<Result<undefined, PlaceBidCode>> =>
         client.change(requests.placeBid(input), options) as Promise<Result<undefined, PlaceBidCode>>,
@@ -357,9 +402,9 @@ export function tarol(client: TarolClient) {
         return client.read<DeadLetterPageView>(r.path, r.query ? { query: r.query } : {}) as Promise<Result<DeadLetterPageView, TarolAdminDeadLettersCode>>;
       },
       /** GET /tarol/admin/subjects/{id}/export */
-      tarolAdminExportSubject: (p: { readonly id: string }, query: TarolAdminExportSubjectQuery): Promise<Result<unknown, TarolAdminExportSubjectCode>> => {
+      tarolAdminExportSubject: (p: { readonly id: string }, query: TarolAdminExportSubjectQuery): Promise<Result<SubjectExportDocument, TarolAdminExportSubjectCode>> => {
         const r = requests.tarolAdminExportSubject(p, query);
-        return client.read<unknown>(r.path, r.query ? { query: r.query } : {}) as Promise<Result<unknown, TarolAdminExportSubjectCode>>;
+        return client.read<SubjectExportDocument>(r.path, r.query ? { query: r.query } : {}) as Promise<Result<SubjectExportDocument, TarolAdminExportSubjectCode>>;
       },
       /** GET /tarol/admin/dead */
       tarolAdminKinds: (): Promise<Result<string[], TarolAdminKindsCode>> => {

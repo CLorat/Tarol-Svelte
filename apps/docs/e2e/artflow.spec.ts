@@ -275,13 +275,17 @@ test('the admin UI: ada sees the dead-letter kinds and the projections; ben gets
   await page.getByRole('tab', { name: 'Projections' }).click();
   const table = page.getByRole('table', { name: 'Projections' });
   await expect(table.getByRole('row', { name: /auction-list 1 current/ })).toBeVisible();
-  await expect(table.getByRole('button')).toHaveCount(0); // nothing superseded: nothing to drop
+  // the sample keeps bid-count v1 below v2 (BC-22): the one superseded version, the only one with Drop
+  await expect(table.getByRole('button')).toHaveCount(1);
+  await expect(table.getByRole('button', { name: 'Drop bid-count v1' })).toBeVisible();
   await expectAccessible(page);
 
   const ben = await browser.newPage();
   await signIn(ben, 'ben', '/#/admin');
-  // the role check of the admin entry answers before Tarol's code runs: no Tarol-Request-Id, so no reference (BC-21)
-  await expect(ben.getByRole('alert').first()).toHaveText(/^You are not allowed to do this\.\s+Try again$/);
+  // the role check of the admin entry answers before Tarol's code runs; since BC-21 it carries Tarol-Request-Id: a reference
+  await expect(ben.getByRole('alert').first()).toHaveText(
+    /^You are not allowed to do this\.\s*Reference: [0-9a-f]+\s+Try again$/,
+  );
   await ben.close();
 });
 

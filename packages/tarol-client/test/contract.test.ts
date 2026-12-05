@@ -162,10 +162,15 @@ describe.runIf(run)('contract with samples/Sagas', () => {
 
   it('reports a missing token as Auth.Required', async () => {
     const anonymous = createClient({ baseUrl: api });
-    expect(await anonymous.read('/auctions')).toEqual({
+    const answer = await anonymous.read('/auctions');
+    // the authorization middleware's answer is stamped too (BC-21)
+    const requestId = answer.ok ? undefined : answer.requestId;
+    expect(requestId).toMatch(/^[0-9a-f]+$/);
+    expect(answer).toEqual({
       ok: false,
       status: 401,
       violation: { kind: 'error', code: 'Auth.Required' },
+      requestId,
     });
   });
 });

@@ -648,7 +648,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
 
   function viewType(o: Op): string {
     const s = success(o);
-    // the admin entry's subject export documents no schema (Tarol-Svelte BC-20): the only untyped answer
+    // an admin answer without a schema (the subject export before Tarol-Net 0.1.0-preview.11, BC-20) stays readable as unknown
     if (!s && o.kind === 'admin') return 'unknown';
     if (!s) throw new GenerateError(`${o.pointer}/responses/200`, 'a view needs a JSON schema for 200');
     return ts(s, `${o.pointer}/responses/200/content/application~1json/schema`);
