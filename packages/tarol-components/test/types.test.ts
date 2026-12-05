@@ -4,7 +4,7 @@ import type { Column, DataTableProps } from '../src/lib/index.js';
 import type { Row } from './fake.js';
 
 // Type tests: svelte-check (`pnpm typecheck`) fails on an unused @ts-expect-error, so each line must stay an error.
-declare const auctions: List<Row>;
+const auctions = {} as List<Row>; // only its type matters
 const columns: Column[] = [{ key: 'title', header: 'Title' }]; // an app's Column[] (Column<unknown>) still fits
 const common = { columns, rowKey: (r: Row) => r.id, caption: 'Auctions' };
 
