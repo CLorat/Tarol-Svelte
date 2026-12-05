@@ -11,9 +11,16 @@
   setTarol(untrack(() => props.client));
   let sort = $state<string | undefined>('HighestBid');
   const auctions = list<Row>(() => ({ path: '/auctions', query: { sort, limit: untrack(() => props.limit ?? 2) } }));
-  const columns: Column[] = [
+  const columns: Column<Row>[] = [
     { key: 'title', header: 'Title', sort: { value: 'Title', direction: 'ascending' } },
-    { key: 'bids', header: 'Bids', align: 'end', sort: { value: 'HighestBid', direction: 'descending' } },
+    {
+      key: 'bids',
+      header: 'Bids',
+      align: 'end',
+      sort: { value: 'HighestBid', direction: 'descending' },
+      // ignored by a list table: the backend sorts (a client sort would reorder the backend's page)
+      sortBy: (r) => -r.bids,
+    },
   ];
 </script>
 

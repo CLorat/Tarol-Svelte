@@ -26,7 +26,8 @@ description: >-
    error are wired with `aria-describedby`/`aria-invalid`. `NumberField` binds `number | null`. `Checkbox` (a consent,
    a yes/no setting) takes the same props and binds `checked`; the box comes before its label. `Select` (native select,
    `placeholder`) and `RadioGroup` (a fieldset named by its legend, 44 px options) take `options={[{ value, label }]}` and
-   bind the value or `null`; `TextField type="time"` binds `HH:mm`.
+   bind the value or `null`; `TextField type="time"` binds `HH:mm`. A filter's `Select` takes `anyLabel="All"`: a first
+   entry that can be chosen again and sets `null`. Your `onchange` on a `Select` runs after the bound value is set.
 5. Dialogs: `<Dialog bind:open title>` on the native `<dialog>`: focus moves in, Escape and backdrop close it (unless
    `dismissible={false}`), focus returns to the opener. Put actions in the `footer` snippet.
 6. Toasts: `getToasts().show(text, { kind: 'success' | 'info' | 'error' })` inside a ThemeRoot; errors stay until dismissed
@@ -70,6 +71,7 @@ description: >-
 
 | Mistake | What happens |
 |---|---|
+| a `'*'` option meaning "all" in a filter `Select` | the app maps `'*'` back to `null` by hand; use `anyLabel` (`null` is the cleared value) |
 | no `ThemeRoot` | tokens do not apply; `getToasts()` throws `tarol-design: getToasts() needs a ThemeRoot above the component` |
 | `<div role="dialog">` with a hand-written focus trap | use `Dialog`; the native element makes the page inert |
 | `<ThemeRoot locale="de">` without `messages={de}` | the `lang` attribute is German but the built-in texts stay English |

@@ -41,6 +41,12 @@ describe('DataTable in QueryState and AppShell', () => {
     const f = fakeClient(3);
     render(Table, { client: f.client });
     await expect.element(page.getByRole('columnheader', { name: /Bids/ })).toHaveAttribute('aria-sort', 'descending');
+    // the rows stay in the backend's order: a list table never sorts in the browser (the Bids column has a sortBy)
+    await expect.element(page.getByRole('gridcell', { name: 'Auction 1' })).toBeInTheDocument();
+    expect([...document.querySelectorAll('tbody tr')].map((r) => r.querySelector('td')?.textContent.trim())).toEqual([
+      'Auction 0',
+      'Auction 1',
+    ]);
     await page.getByRole('button', { name: /^Title/ }).click();
     await expect.element(page.getByTestId('sort')).toHaveTextContent('Title');
     await expect.element(page.getByRole('columnheader', { name: /Title/ })).toHaveAttribute('aria-sort', 'ascending');

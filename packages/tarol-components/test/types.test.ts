@@ -1,0 +1,24 @@
+import type { List } from '@clorat/tarol-svelte';
+import { describe, expect, it } from 'vitest';
+import type { Column, DataTableProps } from '../src/lib/index.js';
+import type { Row } from './fake.js';
+
+// Type tests: svelte-check (`pnpm typecheck`) fails on an unused @ts-expect-error, so each line must stay an error.
+const auctions = {} as List<Row>; // only its type matters
+const columns: Column[] = [{ key: 'title', header: 'Title' }]; // an app's Column[] (Column<unknown>) still fits
+const common = { columns, rowKey: (r: Row) => r.id, caption: 'Auctions' };
+
+export const overList: DataTableProps<Row> = { ...common, list: auctions };
+export const overRows: DataTableProps<Row> = { ...common, rows: [] };
+// @ts-expect-error a table takes a list or rows, not both
+export const both: DataTableProps<Row> = { ...common, list: auctions, rows: [] };
+// @ts-expect-error a table needs a list or rows
+export const neither: DataTableProps<Row> = { ...common };
+// @ts-expect-error sortBy reads the row's type
+export const wrongRow: Column<Row> = { key: 'bids', header: 'Bids', sortBy: (r: { other: number }) => r.other };
+
+describe('DataTableProps', () => {
+  it('is checked by svelte-check (this file compiles only with the errors above)', () => {
+    expect([overList, overRows, both, neither, wrongRow]).toHaveLength(5);
+  });
+});

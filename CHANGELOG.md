@@ -4,6 +4,22 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (list screen, Tarol Atlas; docs/migration/list-screen.md)
+
+* `@clorat/tarol-components`: `DataTable` takes `rows` (an array) instead of `list`: the headers sort in the browser by
+  `Column.sortBy`, starting in `sortFirst`, a second click reverses (`bind:sortDirection`). `Column<T>` with `sortBy`,
+  `sortFirst`, `text` (the default cell, the CSV value, the search text) and `wrap`. `ListScreen` (title with "n of m",
+  filters with "All", search, CSV download), `ListFilter`, `toCsv(columns, rows)` (RFC 4180, formula guard),
+  `SortDirection`.
+* `@clorat/tarol-design`: `Select` `anyLabel` (a choosable first entry that sets `null`); `en`/`de` texts `ui.search`,
+  `ui.any`, `ui.count`, `ui.countLoaded`, `ui.csv`.
+
+### Changed
+
+* `@clorat/tarol-design`: a caller's `onchange` on `Select` now runs (after the bound value is set); it was dropped.
+* `@clorat/tarol-components`: `DataTableProps<T>` is a type alias (`list` or `rows`, exactly one); `cell` is optional.
+  A table over a `list` behaves as before.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

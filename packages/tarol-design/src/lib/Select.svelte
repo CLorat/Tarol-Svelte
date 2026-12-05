@@ -1,7 +1,8 @@
 <!--
   @component
   A labelled choice from a list on the native `select` (keyboard, type-ahead and the phone's picker come from the browser).
-  The value is the chosen option's `value`, or `null` while the placeholder is shown.
+  The value is the chosen option's `value`, or `null` while the placeholder (or the `anyLabel` entry) is shown. The
+  caller's `onchange` runs after the select's own handler, so the bound value is already set.
 -->
 <script module lang="ts">
   import type { HTMLSelectAttributes } from 'svelte/elements';
@@ -16,6 +17,10 @@
     value?: V | null | undefined;
     /** The text of the empty first entry (e.g. "Choose …"); it cannot be chosen again. */
     placeholder?: string | undefined;
+    /**
+     * The text of a first entry that can be chosen and sets `null` (e.g. "All" for a filter); replaces the placeholder.
+     */
+    anyLabel?: string | undefined;
     /** Help text under the select. */
     hint?: string | undefined;
     /** The error text, already translated. */
@@ -33,9 +38,11 @@
     options,
     value = $bindable(null),
     placeholder = '',
+    anyLabel,
     hint,
     error,
     required = false,
+    onchange,
     ...rest
   }: SelectProps<V> = $props();
 </script>
@@ -51,9 +58,10 @@
       onchange={(e) => {
         const v = e.currentTarget.value;
         value = options.find((o) => o.value === v)?.value ?? null;
+        onchange?.(e);
       }}
     >
-      <option value="" disabled>{placeholder}</option>
+      <option value="" disabled={anyLabel === undefined}>{anyLabel ?? placeholder}</option>
       {#each options as option (option.value)}
         <option value={option.value}>{option.label}</option>
       {/each}

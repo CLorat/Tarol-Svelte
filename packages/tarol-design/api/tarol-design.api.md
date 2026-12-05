@@ -153,6 +153,7 @@ export type Select<V extends string> = InstanceType<typeof Select<V>>;
 
 // @public
 export interface SelectProps<V extends string> extends Omit<HTMLSelectAttributes, 'value'> {
+    anyLabel?: string | undefined;
     error?: string | undefined;
     hint?: string | undefined;
     label: string;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../dist/tokens.css';
 import { expectAccessible } from './axe.js';
+import AnySelect from './fixtures/AnySelect.svelte';
 import Choices from './fixtures/Choices.svelte';
 import Consent from './fixtures/Consent.svelte';
 import DialogHost from './fixtures/DialogHost.svelte';
@@ -109,6 +110,24 @@ describe('select and radio group (TS-16)', () => {
     await userEvent.selectOptions(select, 'Schleswig-Holstein');
     expect(values()['state']).toBe('SH');
     await expectAccessible();
+  });
+
+  it('anyLabel is a choosable first entry that sets null, so a filter can be cleared', async () => {
+    render(AnySelect);
+    const select = page.getByRole('combobox', { name: 'State' });
+    expect(values()['state']).toBe('SH');
+    await userEvent.selectOptions(select, 'All states');
+    expect(values()['state']).toBeNull();
+    await expect.element(select).toHaveValue('');
+    await userEvent.selectOptions(select, 'Hamburg');
+    expect(values()['state']).toBe('HH');
+    await expectAccessible();
+  });
+
+  it("runs the caller's onchange after its own handler (the bound value is already set)", async () => {
+    render(AnySelect);
+    await userEvent.selectOptions(page.getByRole('combobox', { name: 'State' }), 'Hamburg');
+    expect(values()).toEqual({ state: 'HH', changes: ['HH'] });
   });
 
   it('a radio group is a fieldset with a legend, hint and error, arrow keys move the choice, targets are 44 px', async () => {

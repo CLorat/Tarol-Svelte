@@ -62,15 +62,19 @@ export const ChangeForm: Component<Props_2, {}, "">;
 export type ChangeForm = ReturnType<typeof ChangeForm>;
 
 // @public
-export interface Column {
+export interface Column<T = unknown> {
     readonly align?: 'start' | 'end';
     readonly header: string;
     readonly key: string;
     readonly sort?: {
         readonly value: string;
-        readonly direction: 'ascending' | 'descending';
+        readonly direction: SortDirection;
     };
+    sortBy?(row: T): string | number;
+    readonly sortFirst?: SortDirection;
+    text?(row: T): string;
     readonly width?: string;
+    readonly wrap?: boolean;
 }
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_2" needs to be exported by the entry point index.d.ts
@@ -82,18 +86,24 @@ export const DataTable: $$IsomorphicComponent_2;
 export type DataTable<T> = InstanceType<typeof DataTable<T>>;
 
 // @public
-export interface DataTableProps<T> {
-    caption: string;
-    cell: Snippet<[T, Column]>;
-    columns: readonly Column[];
-    filter?: ((row: T) => boolean) | undefined;
-    list: List<T>;
-    maxHeight?: string | undefined;
-    rowHeight?: number | undefined;
+export type DataTableProps<T> = {
+    columns: readonly Column<NoInfer<T>>[];
+    cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
     rowKey: (row: T) => string;
+    caption: string;
     sort?: string | undefined;
+    sortDirection?: SortDirection | undefined;
     virtualizeAbove?: number | undefined;
-}
+    filter?: ((row: T) => boolean) | undefined;
+    rowHeight?: number | undefined;
+    maxHeight?: string | undefined;
+} & ({
+    list: List<T>;
+    rows?: undefined;
+} | {
+    rows: readonly T[];
+    list?: undefined;
+});
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_3" needs to be exported by the entry point index.d.ts
 //
@@ -130,6 +140,46 @@ interface Highlight_2 {
     readonly start: number;
 }
 export { Highlight_2 as Highlight }
+
+// @public
+export interface ListFilter<T = unknown> {
+    readonly key: string;
+    readonly label: string;
+    readonly options?: readonly {
+        readonly value: string;
+        readonly label: string;
+    }[];
+    textOf?(value: string): string;
+    values?(row: T): readonly string[];
+}
+
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ListScreen: $$IsomorphicComponent_4;
+
+// @public
+export type ListScreen<T> = InstanceType<typeof ListScreen<T>>;
+
+// @public
+export type ListScreenProps<T> = {
+    title: string;
+    columns: readonly Column<NoInfer<T>>[];
+    filters?: readonly ListFilter<NoInfer<T>>[] | undefined;
+    rowKey: (row: T) => string;
+    cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
+    chosen?: Readonly<Record<string, string | null>> | undefined;
+    search?: string | null | undefined;
+    sort?: string | undefined;
+    sortDirection?: SortDirection | undefined;
+    csv?: string | undefined;
+} & ({
+    rows: readonly T[];
+    list?: undefined;
+} | {
+    list: List<T>;
+    rows?: undefined;
+});
 
 // Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
 //
@@ -177,6 +227,12 @@ export interface Segment {
 
 // @public
 export function setAt(root: object, path: string, value: unknown): void;
+
+// @public
+export type SortDirection = 'ascending' | 'descending';
+
+// @public
+export function toCsv<T>(columns: readonly Column<T>[], rows: readonly T[]): string;
 
 // (No @packageDocumentation comment for this package)
 
