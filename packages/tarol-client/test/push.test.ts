@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { connectPush, hubRefusal, isTopic, type PushOptions } from '../src/push.js';
+import { connectPush, hubRefusal, isKey, isTopic, type PushOptions } from '../src/push.js';
 
 const RS = '\u001e';
 
@@ -80,6 +80,15 @@ const message = (topic: string, data: unknown) => ({
   target: 'message',
   arguments: [
     { topic, id: '1', version: 1, subject: null, time: '2026-11-19T00:00:00+00:00', sender: 'artflow', data },
+  ],
+});
+
+/** A message of a keyed application event (Tarol-Net AddUiEvents): sender = the application, the key set. */
+const keyed = (topic: string, key: string, data: unknown) => ({
+  type: 1,
+  target: 'message',
+  arguments: [
+    { topic, id: '2', version: 1, subject: null, time: '2026-12-05T00:00:00+00:00', sender: 'atlas', data, key },
   ],
 });
 
@@ -297,6 +306,110 @@ describe('push', () => {
     expect(isTopic('a.' + 'x'.repeat(199))).toBe(false);
     const p = connect();
     expect(() => p.subscribe('bad', () => undefined)).toThrow(TypeError);
+    p.close();
+  });
+});
+
+describe('push: keyed topics (Tarol-Net AddUiEvents)', () => {
+  it('subscribes one key with SubscribeKey and delivers only that key to its handler', async () => {
+    const p = connect();
+    const s1: unknown[] = [];
+    const s2: unknown[] = [];
+    const all: unknown[] = [];
+    p.subscribe('atlas.session-changed', 's-1', (m) => s1.push(m.data));
+    p.subscribe('atlas.session-changed', 's-2', (m) => s2.push(m.data));
+    p.subscribe('atlas.landscape-reloaded', (m) => all.push(m.data));
+    await handshake();
+    expect(
+      last()
+        .invocations('SubscribeKey')
+        .map((i) => i.arguments),
+    ).toEqual([
+      ['atlas.session-changed', 's-1'],
+      ['atlas.session-changed', 's-2'],
+    ]);
+    expect(
+      last()
+        .invocations('Subscribe')
+        .map((i) => i.arguments),
+    ).toEqual([['atlas.landscape-reloaded']]);
+    last().push(
+      keyed('atlas.session-changed', 's-1', { revision: 1 }),
+      keyed('atlas.session-changed', 's-3', { revision: 9 }),
+      message('atlas.session-changed', { unkeyed: true }),
+      message('atlas.landscape-reloaded', { revision: 2 }),
+    );
+    expect(s1).toEqual([{ revision: 1 }]);
+    expect(s2).toEqual([]);
+    expect(all).toEqual([{ revision: 2 }]);
+    p.close();
+  });
+
+  it('replays the keyed subscriptions with their keys after a reconnect', async () => {
+    const p = connect();
+    p.subscribe('atlas.session-changed', 's-1', () => undefined);
+    await handshake();
+    last().drop();
+    await handshake();
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(
+      last()
+        .invocations('SubscribeKey')
+        .map((i) => i.arguments),
+    ).toEqual([['atlas.session-changed', 's-1']]);
+    expect(last().invocations('Subscribe')).toEqual([]);
+    p.close();
+  });
+
+  it('unsubscribes the key with UnsubscribeKey when its last handler goes, and keeps the other keys', async () => {
+    const p = connect();
+    const off1 = p.subscribe('atlas.session-changed', 's-1', () => undefined);
+    const off1b = p.subscribe('atlas.session-changed', 's-1', () => undefined);
+    const got: unknown[] = [];
+    p.subscribe('atlas.session-changed', 's-2', (m) => got.push(m.key));
+    await handshake();
+    off1();
+    expect(last().invocations('UnsubscribeKey')).toEqual([]);
+    off1b();
+    expect(
+      last()
+        .invocations('UnsubscribeKey')
+        .map((i) => i.arguments),
+    ).toEqual([['atlas.session-changed', 's-1']]);
+    last().push(keyed('atlas.session-changed', 's-2', {}));
+    expect(got).toEqual(['s-2']);
+    p.close();
+  });
+
+  it('drops a refused key and reports it with the key', async () => {
+    const refused = vi.fn();
+    const p = connect({ onRefused: refused });
+    const handler = vi.fn();
+    p.subscribe('atlas.session-changed', 's-9', handler);
+    await handshake();
+    last().complete('SubscribeKey', 'HubException: Hub.Forbidden: Subscribe atlas.session-changed s-9');
+    await settle();
+    expect(refused).toHaveBeenCalledWith(
+      'atlas.session-changed',
+      expect.objectContaining({ code: 'Hub.Forbidden' }),
+      's-9',
+    );
+    last().push(keyed('atlas.session-changed', 's-9', {}));
+    expect(handler).not.toHaveBeenCalled();
+    p.close();
+  });
+
+  it('reads Hub.Key and refuses a key that the hub would refuse, before sending it', () => {
+    expect(hubRefusal('Hub.Key: atlas.session-changed is keyed: subscribe with a key (SubscribeKey)').code).toBe(
+      'Hub.Key',
+    );
+    expect(isKey('s-1')).toBe(true);
+    expect(isKey('a/b c')).toBe(true);
+    expect(isKey('')).toBe(false);
+    expect(isKey('a\nb')).toBe(false);
+    expect(isKey('k'.repeat(201))).toBe(false);
+    const p = connect();
+    expect(() => p.subscribe('atlas.session-changed', '', () => undefined)).toThrow(TypeError);
     p.close();
   });
 });

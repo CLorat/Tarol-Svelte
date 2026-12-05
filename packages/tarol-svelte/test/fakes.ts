@@ -51,11 +51,19 @@ export function fakePush() {
   const handlers = new Map<string, Set<(m: PushedMessage) => void>>();
   const reconnects = new Set<() => void>();
   const push: PushClient = {
-    subscribe: <T>(topic: string, h: (m: PushedMessage<T>) => void) => {
-      const set = handlers.get(topic) ?? new Set();
-      handlers.set(topic, set);
-      set.add(h as (m: PushedMessage) => void);
-      return () => set.delete(h as (m: PushedMessage) => void);
+    // keyed subscriptions are under `topic key` (as tarol-client's own map)
+    subscribe: (
+      topic: string,
+      keyOrHandler: string | ((m: PushedMessage) => void),
+      keyed?: (m: PushedMessage) => void,
+    ) => {
+      const id = typeof keyOrHandler === 'string' ? `${topic} ${keyOrHandler}` : topic;
+      const h = typeof keyOrHandler === 'string' ? keyed : keyOrHandler;
+      if (!h) throw new TypeError('no handler');
+      const set = handlers.get(id) ?? new Set();
+      handlers.set(id, set);
+      set.add(h);
+      return () => set.delete(h);
     },
     publish: () => Promise.resolve(null),
     onReconnect: (l) => {
@@ -70,7 +78,8 @@ export function fakePush() {
     push,
     handlers,
     emit(topic: string, data: unknown, subject: string | null = null, extra: Partial<PushedMessage> = {}) {
-      for (const h of handlers.get(topic) ?? [])
+      const id = extra.key == null ? topic : `${topic} ${extra.key}`;
+      for (const h of handlers.get(id) ?? [])
         h({ topic, id: '1', version: 1, subject, time: '', sender: 's', data, ...extra });
     },
     reconnect() {

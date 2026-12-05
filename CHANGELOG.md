@@ -4,6 +4,15 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (keyed push topics for application events, Tarol Atlas; docs/migration/app-events.md)
+
+* `@clorat/tarol-client/push`: `subscribe(topic, key, handler)` (hub `SubscribeKey`, replayed after a reconnect),
+  `PushedMessage.key`, `Topic.keyed`, `isKey`, `onRefused`'s `key`, the `Hub.Key` refusal. Needs a Tarol-Net with
+  `AddUiEvents` (Tarol-Net messaging.md §29).
+* `@clorat/tarol-codegen`: keyed topics of `x-tarol-topics` as `{ topic, keyed: true } as Topic<T, string, true>`.
+* `@clorat/tarol-svelte`: `live(topic, { key, onMessage, push })`; the second argument may still be a `PushClient`.
+* `@clorat/tarol-codegen`: presence topics (`"presence"` in `x-tarol-topics`, Tarol-Net `Presence`; `TopicDescription.presence`).
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

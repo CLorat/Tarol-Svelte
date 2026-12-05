@@ -133,7 +133,14 @@ export interface Live<T> {
 }
 
 // @public
-export function live<T = unknown>(topic: () => string | Topic<T> | null, push?: PushClient): Live<T>;
+export function live<T = unknown>(topic: () => string | Topic<T> | null, options?: PushClient | LiveOptions<T>): Live<T>;
+
+// @public
+export interface LiveOptions<T = unknown> {
+    readonly key?: () => string | null | undefined;
+    readonly onMessage?: (message: PushedMessage<T>) => void;
+    readonly push?: PushClient;
+}
 
 // @public
 export interface LiveTopic {
