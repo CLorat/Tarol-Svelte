@@ -151,3 +151,14 @@ codegen's `keyed` and `presence` topics and `live(…, { key, onMessage })` (doc
 is unchanged by it (no application events there: `keyed` and `presence` are written only for such topics) **[verified by
 reading]**, so the codegen fixture and the generated clients stay as they are; the release CI's e2e checks that against the
 pinned backend.
+
+## 0.1.0-preview.13 (2026-12-05)
+
+Built against Tarol-Net `0.1.0-preview.13`: `main` after Tarol-Net #158 (`96faeba`: Tarol Atlas upstream requests 01 to 04 —
+copied query columns, `[Unique]` keys, `MapAudit` in the OpenAPI document, several audit targets in one query — and N-19, set
+filters from the request), which the `e2e` job now pins; Tarol-Net's ship PR #159 changes no code. Brings the `Graph` and the
+list screen (`ListScreen`, sortable `DataTable` over `rows`, `toCsv`; docs/migration/graph.md, list-screen.md). The sample's
+document at `96faeba` equals the codegen fixture except for the server URL (the API started alone against PostgreSQL, its
+`/openapi/v1.json` compared member by member; the client generated from it is the committed one) **[verified]**, so the
+fixture and the generated clients stay as they are. The full e2e was not run here (Docker Hub refused the image pulls with
+429); the release CI's `e2e` job runs it against the pinned backend.

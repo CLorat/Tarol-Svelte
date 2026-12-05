@@ -4,7 +4,17 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added (graph, Tarol Atlas; docs/migration/graph.md)
+## [0.1.0]
+
+The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
+`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
+`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
+against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
+`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
+tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
+`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`.
+
+### Added in 0.1.0-preview.13 (graph, Tarol Atlas; docs/migration/graph.md)
 
 * `@clorat/tarol-components`: `Graph` (boxes and arrows in layers from left to right: a box is a link, a button or
   plain with a `node` snippet; arrows with `weight` and `edgeLabel`, repeated as a list; `dimmed` boxes; zoom and pan),
@@ -13,7 +23,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   `GraphNodePlace`, `GraphEdgePlace`; the skill `tarol-graph`.
 * `@clorat/tarol-design`: `en`/`de` texts `ui.zoomIn`, `ui.zoomOut`, `ui.zoomFit`, `ui.graphEdges`, `ui.graphEdge`.
 
-### Added (list screen, Tarol Atlas; docs/migration/list-screen.md)
+### Added in 0.1.0-preview.13 (list screen, Tarol Atlas; docs/migration/list-screen.md)
 
 * `@clorat/tarol-components`: `DataTable` takes `rows` (an array) instead of `list`: the headers sort in the browser by
   `Column.sortBy`, starting in `sortFirst`, a second click reverses (`bind:sortDirection`). `Column<T>` with `sortBy`,
@@ -23,20 +33,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-design`: `Select` `anyLabel` (a choosable first entry that sets `null`); `en`/`de` texts `ui.search`,
   `ui.any`, `ui.count`, `ui.countLoaded`, `ui.csv`.
 
-### Changed
+### Changed in 0.1.0-preview.13
 
 * `@clorat/tarol-design`: a caller's `onchange` on `Select` now runs (after the bound value is set); it was dropped.
 * `@clorat/tarol-components`: `DataTableProps<T>` is a type alias (`list` or `rows`, exactly one); `cell` is optional.
   A table over a `list` behaves as before.
-
-## [0.1.0]
-
-The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
-`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
-`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
-against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
-`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
-tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`.
 
 ### Added in 0.1.0-preview.12 (keyed topics and presence for application events, Tarol Atlas; docs/migration/app-events.md)
 
