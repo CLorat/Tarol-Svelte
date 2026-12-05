@@ -498,7 +498,7 @@
   "Select": {
     "package": "@clorat/tarol-design",
     "name": "Select",
-    "doc": "A labelled choice from a list on the native `select` (keyboard, type-ahead and the phone's picker come from the browser). The value is the chosen option's `value`, or `null` while the placeholder is shown.",
+    "doc": "A labelled choice from a list on the native `select` (keyboard, type-ahead and the phone's picker come from the browser). The value is the chosen option's `value`, or `null` while the placeholder (or the `anyLabel` entry) is shown. The caller's `onchange` runs after the select's own handler, so the bound value is already set.",
     "extends": "Omit<HTMLSelectAttributes, 'value'>",
     "props": [
       {
@@ -532,6 +532,14 @@
         "bindable": false,
         "default": "''",
         "doc": "The text of the empty first entry (e.g. \"Choose …\"); it cannot be chosen again."
+      },
+      {
+        "name": "anyLabel",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The text of a first entry that can be chosen and sets `null` (e.g. \"All\" for a filter); replaces the placeholder."
       },
       {
         "name": "hint",
@@ -992,32 +1000,24 @@
   "DataTable": {
     "package": "@clorat/tarol-components",
     "name": "DataTable",
-    "doc": "A table over a keyset `list(...)`: column headers that switch the backend sort, a \"load more\" button for the next page, and virtual scrolling above `virtualizeAbove` rows (only the visible rows are in the DOM). Cells are a snippet, so any formatting or component fits. It is a WAI-ARIA data grid: one tab stop; arrow keys move between cells, Home/End to the row's ends, Ctrl+Home/End to the first and last cell, Page Up/Down by 10 rows (scrolling virtual rows into the DOM). A cell with one widget (a link, a button, the sort button) focuses that widget instead of the cell.",
+    "doc": "A table over a keyset `list(...)`: column headers that switch the backend sort, a \"load more\" button for the next page, and virtual scrolling above `virtualizeAbove` rows (only the visible rows are in the DOM). Or over `rows` in memory (rows the app computed: a join, a count): the headers sort in the browser by the column's `sortBy`, a second click reverses. Cells are a snippet, so any formatting or component fits; without one a cell is the column's `text`. It is a WAI-ARIA data grid: one tab stop; arrow keys move between cells, Home/End to the row's ends, Ctrl+Home/End to the first and last cell, Page Up/Down by 10 rows (scrolling virtual rows into the DOM). A cell with one widget (a link, a button, the sort button) focuses that widget instead of the cell.",
     "extends": "",
     "props": [
       {
-        "name": "list",
-        "type": "List<T>",
-        "optional": false,
-        "bindable": false,
-        "default": null,
-        "doc": "The list from `list(...)`."
-      },
-      {
         "name": "columns",
-        "type": "readonly Column[]",
+        "type": "readonly Column<NoInfer<T>>[]",
         "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "The columns, in order."
+        "doc": "The columns, in order. (`NoInfer`: a `Column[]` of an app, i.e. `Column<unknown>`, does not widen `T`.)"
       },
       {
         "name": "cell",
-        "type": "Snippet<[T, Column]>",
-        "optional": false,
+        "type": "Snippet<[NoInfer<T>, Column<NoInfer<T>>]>",
+        "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "Renders one cell."
+        "doc": "Renders one cell. Default: the column's `text` of the row."
       },
       {
         "name": "rowKey",
@@ -1041,7 +1041,15 @@
         "optional": true,
         "bindable": true,
         "default": "",
-        "doc": "The backend sort value in use (bindable): the list's request should read it."
+        "doc": "The sort in use (bindable). Over a `list`: the backend sort value, which the list's request should read. Over `rows`: the key of the sorted column (none: the rows' own order)."
+      },
+      {
+        "name": "sortDirection",
+        "type": "SortDirection",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The direction of the sort over `rows` (bindable); default the column's `sortFirst`. Unused over a `list`."
       },
       {
         "name": "virtualizeAbove",
@@ -1074,6 +1082,22 @@
         "bindable": false,
         "default": "'70vh'",
         "doc": "The height of the scroll area when virtualized. Default `70vh`."
+      },
+      {
+        "name": "list",
+        "type": "List<T>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The list from `list(...)`: backend sort, paging with \"load more\"."
+      },
+      {
+        "name": "rows",
+        "type": "readonly T[]",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Rows in memory, sorted in the browser by the columns' `sortBy`; no paging."
       }
     ]
   },
@@ -1210,6 +1234,110 @@
         "bindable": false,
         "default": "false",
         "doc": "Marks the field as required."
+      }
+    ]
+  },
+  "ListScreen": {
+    "package": "@clorat/tarol-components",
+    "name": "ListScreen",
+    "doc": "A list page: the title with \"n of m\", a row of filters (each with an \"All\" entry), a search, the DataTable with sortable headers, and \"Download CSV\" of exactly the rows shown. Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV has the rows loaded so far. Needs a ThemeRoot (texts).",
+    "extends": "",
+    "props": [
+      {
+        "name": "title",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The page's heading (`h1`)."
+      },
+      {
+        "name": "columns",
+        "type": "readonly Column<NoInfer<T>>[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The columns: `text` is the cell, the search text and the CSV value; `sortBy` (rows) or `sort` (list) sorts."
+      },
+      {
+        "name": "filters",
+        "type": "readonly ListFilter<NoInfer<T>>[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The filters, in order."
+      },
+      {
+        "name": "rowKey",
+        "type": "(row: T) => string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "A stable key per row (usually the id)."
+      },
+      {
+        "name": "cell",
+        "type": "Snippet<[NoInfer<T>, Column<NoInfer<T>>]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Renders one cell. Default: the column's `text`."
+      },
+      {
+        "name": "chosen",
+        "type": "Readonly<Record<string, string | null>>",
+        "optional": true,
+        "bindable": true,
+        "default": "{}",
+        "doc": "The chosen value per filter key, `null` for \"All\" (bindable). Over a `list`, its query reads them."
+      },
+      {
+        "name": "search",
+        "type": "string | null",
+        "optional": true,
+        "bindable": true,
+        "default": "''",
+        "doc": "The search text (bindable). Over `rows` only: a list has no text filter (use SearchBox)."
+      },
+      {
+        "name": "sort",
+        "type": "string",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The sort (bindable), as DataTable's `sort`."
+      },
+      {
+        "name": "sortDirection",
+        "type": "SortDirection",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The sort direction over `rows` (bindable), as DataTable's `sortDirection`."
+      },
+      {
+        "name": "csv",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The CSV file's name without `.csv`; without it there is no \"Download CSV\"."
+      },
+      {
+        "name": "rows",
+        "type": "readonly T[]",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Rows in memory: filtered, searched and sorted in the browser."
+      },
+      {
+        "name": "list",
+        "type": "List<T>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The list from `list(...)`: its query reads `chosen` and `sort`."
       }
     ]
   },

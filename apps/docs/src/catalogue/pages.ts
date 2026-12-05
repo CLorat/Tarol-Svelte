@@ -23,6 +23,8 @@ import DateField from './examples/DateField.svelte';
 import DateFieldSource from './examples/DateField.svelte?raw';
 import DetailLayout from './examples/DetailLayout.svelte';
 import DetailLayoutSource from './examples/DetailLayout.svelte?raw';
+import ListScreen from './examples/ListScreen.svelte';
+import ListScreenSource from './examples/ListScreen.svelte?raw';
 import Dialog from './examples/Dialog.svelte';
 import DialogSource from './examples/Dialog.svelte?raw';
 import Field from './examples/Field.svelte';
@@ -162,6 +164,15 @@ export const pages: readonly CataloguePage[] = [
       ['Home, End', 'first, last cell of the row'],
       ['Ctrl+Home, Ctrl+End', 'first, last cell of the table'],
       ['Page Down/Up', '10 rows (virtual rows are scrolled in)'],
+    ],
+  },
+  {
+    name: 'ListScreen',
+    example: ListScreen,
+    source: ListScreenSource,
+    keys: [
+      ['Tab', 'search, filters, "Download CSV", then the table'],
+      ['as DataTable', 'in the table'],
     ],
   },
   {

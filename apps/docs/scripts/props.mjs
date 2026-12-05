@@ -10,6 +10,16 @@ const root = new URL('../../../packages/', import.meta.url).pathname;
 const out = new URL('../src/catalogue/props.json', import.meta.url).pathname;
 const packages = ['tarol-design', 'tarol-components', 'tarol-admin'];
 
+function flatten(type, inUnion) {
+  if (ts.isParenthesizedTypeNode(type)) return flatten(type.type, inUnion);
+  if (ts.isIntersectionTypeNode(type)) return type.types.flatMap((t) => flatten(t, inUnion));
+  if (ts.isUnionTypeNode(type)) return type.types.flatMap((t) => flatten(t, true));
+  if (!ts.isTypeLiteralNode(type)) return [];
+  return type.members
+    .filter((m) => ts.isPropertySignature(m) && m.type?.kind !== ts.SyntaxKind.UndefinedKeyword)
+    .map((m) => ({ m, optional: inUnion || m.questionToken !== undefined }));
+}
+
 function component(file) {
   const source = readFileSync(file, 'utf8');
   const doc = /<!--\s*@component\s*([\s\S]*?)-->/.exec(source)?.[1].replace(/\s+/g, ' ').trim() ?? '';
@@ -20,6 +30,9 @@ function component(file) {
   const defaults = {};
   sf.forEachChild(function visit(node) {
     if (ts.isInterfaceDeclaration(node) && (node.name.text === 'Props' || node.name.text === `${name}Props`)) props = node;
+    // `type <Name>Props<T> = { … } & ({ list } | { rows })`: the members of every object type in it; a member of one
+    // branch of a union is optional (the other branch omits it), its `?: undefined` twin is left out
+    if (ts.isTypeAliasDeclaration(node) && node.name.text === `${name}Props`) props = { entries: flatten(node.type, false) };
     // `let { a = 1, b = $bindable(2) }: Props = $props()` holds the defaults
     if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer?.getText(sf).startsWith('$props')) {
       for (const e of node.name.elements)
@@ -28,10 +41,11 @@ function component(file) {
     node.forEachChild(visit);
   });
   const extendsText = props?.heritageClauses?.map((h) => h.types.map((t) => t.getText(sf)).join(', ')).join(', ') ?? '';
-  const members = (props?.members ?? []).filter(ts.isPropertySignature).map((m) => ({
+  const signatures = props?.entries ?? (props?.members ?? []).filter(ts.isPropertySignature).map((m) => ({ m, optional: m.questionToken !== undefined }));
+  const members = signatures.map(({ m, optional }) => ({
     name: m.name.getText(sf),
     type: (m.type?.getText(sf) ?? 'unknown').replace(/\s*\|\s*undefined$/, '').replace(/\s+/g, ' '),
-    optional: m.questionToken !== undefined,
+    optional,
     bindable: /\$bindable/.test(scripts.match(new RegExp(`\\b${m.name.getText(sf)}\\s*=\\s*\\$bindable`))?.[0] ?? ''),
     default: defaults[m.name.getText(sf)] ?? null,
     doc: ts.getJSDocCommentsAndTags(m).map((d) => (typeof d.comment === 'string' ? d.comment : '')).join(' ').replace(/\s+/g, ' ').trim(),
