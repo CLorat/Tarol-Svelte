@@ -191,6 +191,9 @@ export function setAt(root: object, path: string, value: unknown): void;
 // @public
 export type SortDirection = 'ascending' | 'descending';
 
+// @public
+export function toCsv<T>(columns: readonly Column<T>[], rows: readonly T[]): string;
+
 // (No @packageDocumentation comment for this package)
 
 ```

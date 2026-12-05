@@ -15,3 +15,4 @@ export type { DetailLayoutProps } from './DetailLayout.svelte';
 export { highlight } from './highlight.js';
 export type { Highlight, Segment } from './highlight.js';
 export { setAt } from './paths.js';
+export { toCsv } from './csv.js';
