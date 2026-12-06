@@ -235,6 +235,149 @@ describe('schema constructs', () => {
   });
 });
 
+describe('array query values: a set filter, ?roles=a&roles=b (Tarol-Net N-19, Tarol Atlas tarol-svelte-03)', () => {
+  const page = (row: string) => ({
+    '200': {
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['items', 'next'],
+            properties: {
+              items: { type: 'array', items: { $ref: `#/components/schemas/${row}` } },
+              next: { type: ['null', 'string'] },
+            },
+          },
+        },
+      },
+    },
+  });
+  const schemas: Record<string, Schema> = {
+    VendorRole: { enum: ['Supplier', 'Carrier'], type: 'string' },
+    Vendor: {
+      type: 'object',
+      required: ['id', 'name'],
+      properties: { id: { type: 'string', format: 'uuid', 'x-tarol-id': 'Vendor' }, name: { type: 'string' } },
+    },
+    Line: { type: 'object', properties: { sku: { type: 'string' } } },
+  };
+  const array = (items: Schema): Schema => ({ type: 'array', items });
+  const paths: OpenApiDocument['paths'] = {
+    '/vendors': {
+      get: {
+        operationId: 'VendorList',
+        'x-tarol-kind': 'list',
+        parameters: [
+          { name: 'roles', in: 'query', schema: array({ $ref: '#/components/schemas/VendorRole' }) },
+          { name: 'states', in: 'query', schema: array({ enum: ['Open', 'Paid'], type: 'string' }) },
+          { name: 'tags', in: 'query', schema: array({ type: 'string' }) },
+          { name: 'vendors', in: 'query', schema: array({ type: 'string', format: 'uuid', 'x-tarol-id': 'Vendor' }) },
+          { name: 'plain', in: 'query', schema: array({ type: 'string', format: 'uuid' }) },
+          { name: 'sizes', in: 'query', schema: array({ type: 'integer', format: 'int32' }) },
+          { name: 'after', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', format: 'int32' } },
+        ],
+        responses: page('Vendor'),
+      },
+    },
+    '/admin/purge': {
+      post: {
+        operationId: 'AdminPurge',
+        'x-tarol-kind': 'admin',
+        parameters: [{ name: 'kinds', in: 'query', required: true, schema: array({ type: 'string' }) }],
+        responses: { '204': {} },
+      },
+    },
+  };
+  const code = generate(doc(schemas, paths));
+
+  it('types an array parameter as a readonly array of its items: enums, branded ids, strings, numbers', () => {
+    expect(code).toContain('  readonly roles?: readonly VendorRole[] | undefined;');
+    expect(code).toContain('  readonly states?: readonly ("Open" | "Paid")[] | undefined;');
+    expect(code).toContain('  readonly tags?: readonly string[] | undefined;');
+    expect(code).toContain('  readonly vendors?: readonly VendorId[] | undefined;');
+    expect(code).toContain('  readonly plain?: readonly string[] | undefined;');
+    expect(code).toContain('  readonly sizes?: readonly number[] | undefined;');
+    expect(code).toContain('export type AdminPurgeInput = { readonly kinds: readonly string[] };');
+  });
+
+  it('repeats the key per element in the query string of a change, in order; an empty array sends nothing', async () => {
+    const js = ts.transpileModule(code, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const file = join(mkdtempSync(join(tmpdir(), 'tarol-codegen-')), 'api.mjs');
+    writeFileSync(file, js);
+    const m = (await import(file)) as {
+      requests: { adminPurge: (input: { kinds: readonly string[] }) => { path: string } };
+    };
+    expect(m.requests.adminPurge({ kinds: ['b', 'a,c'] }).path).toBe('/admin/purge?kinds=b&kinds=a%2Cc');
+    expect(m.requests.adminPurge({ kinds: [] }).path).toBe('/admin/purge');
+  });
+
+  it('refuses an array of objects or of nullable items in the query', () => {
+    const bad = (items: Schema) =>
+      generate(
+        doc(schemas, {
+          '/x': {
+            get: {
+              operationId: 'X',
+              'x-tarol-kind': 'list',
+              parameters: [{ name: 'q', in: 'query', schema: array(items) }],
+              responses: page('Vendor'),
+            },
+          },
+        }),
+      );
+    expect(() => bad({ $ref: '#/components/schemas/Line' })).toThrow(
+      '#/paths/~1x/get/parameters/0/schema/items: a query array of other values than strings, numbers or booleans',
+    );
+    expect(() => bad({ type: ['null', 'string'] })).toThrow(GenerateError);
+    expect(() => bad({ type: 'array', items: { type: 'string' } })).toThrow(GenerateError);
+  });
+
+  it('compiles, and the generated list query fits client.read, query(), list() and the typed calls', () => {
+    const usage = `
+import { asId, createClient, type QueryValue, type ReadOptions } from '@clorat/tarol-client';
+import { list } from '@clorat/tarol-svelte';
+import { requests, tarol, type VendorListQuery, type VendorRole } from './api.js';
+
+const client = createClient({ baseUrl: '/api' });
+const roles: readonly VendorRole[] = ['Supplier'];
+const q: VendorListQuery = {
+  roles,
+  states: ['Open', 'Paid'],
+  tags: ['a', 'b'],
+  vendors: [asId<'Vendor'>('01a1fa49-3098-785c-817a-9f7832ceea0e')],
+  plain: [],
+  sizes: [1, 2],
+  limit: 20,
+};
+const asRecord: Readonly<Record<string, QueryValue>> = q;
+const options: ReadOptions = { query: q };
+void asRecord;
+void options;
+export async function run(): Promise<void> {
+  const r = requests.vendorList(q);
+  await client.read(r.path, r.query ? { query: r.query } : {});
+  await client.read('/vendors', { query: q });
+  const page = await tarol(client).queries.vendorList({ roles: ['Carrier'] });
+  if (page.ok) for (const v of page.value.items) v.name.toUpperCase();
+  await tarol(client).changes.adminPurge({ kinds: ['Dead'] });
+  // @ts-expect-error not a role of the backend
+  await tarol(client).queries.vendorList({ roles: ['Buyer'] });
+  // @ts-expect-error a plain string is not a vendor's id
+  await tarol(client).queries.vendorList({ vendors: ['x'] });
+  // @ts-expect-error an array of objects is no query value
+  await client.read('/x', { query: { lines: [{ sku: 'a' }] } });
+}
+export function screen(): void {
+  list(() => requests.vendorList({ roles: ['Supplier', 'Carrier'] }));
+}
+`;
+    expect(typecheck({ 'api.ts': code, 'usage.ts': usage })).toEqual([]);
+  });
+});
+
 describe('errors instead of any', () => {
   const fails = (d: OpenApiDocument, pointer: string) => {
     expect(() => generate(d)).toThrow(GenerateError);
