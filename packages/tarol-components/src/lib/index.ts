@@ -26,7 +26,10 @@ export type { Highlight, Segment } from './highlight.js';
 export { setAt } from './paths.js';
 export { toCsv } from './csv.js';
 export { default as ScreenApp } from './ScreenApp.svelte';
-export type { ScreenAppProps } from './ScreenApp.svelte';
+export type { FindingsPage, ScreenAppProps } from './ScreenApp.svelte';
+export { default as Findings } from './Findings.svelte';
+export { default as RecordFields } from './RecordFields.svelte';
+export { default as RecordTable } from './RecordTable.svelte';
 export { default as ScreenList } from './ScreenList.svelte';
 export { default as ScreenDetail } from './ScreenDetail.svelte';
 export { default as CommandForm } from './CommandForm.svelte';
@@ -34,21 +37,25 @@ export { default as ReferenceField } from './ReferenceField.svelte';
 export { getScreenContext, setScreenContext } from './screen-context.js';
 export type { CellSnippet, InputSnippet, ScreenContext, ScreenOverrides, ValueSnippet } from './screen-context.js';
 export {
+  blankRecord,
   cleanInput,
   createActions,
   changeActions,
   detailRoute,
   fieldKind,
+  findingText,
   formatValue,
   hashPath,
   initialInput,
   matchRoute,
+  memberLabel,
   routesOf,
 } from './screens.js';
 export type {
   ChangeShape,
   FieldKind,
   FieldShape,
+  Finding,
   ReadModel,
   ReadShape,
   Route,

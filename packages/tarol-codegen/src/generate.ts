@@ -547,12 +547,14 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       const callArgs = [
         pathParams.length ? `p: ${pathType}` : '',
         queryParams.length ? `query${queryRequired ? '' : '?'}: ${queryType}` : '',
+        // the rest of a read's settings (S-9): `readAfter` another client's position, `signal`
+        "options: Omit<ReadOptions, 'query'> = {}",
       ]
         .filter(Boolean)
         .join(', ');
       const forward = [pathParams.length ? 'p' : '', queryParams.length ? 'query' : ''].filter(Boolean).join(', ');
       queries.push(
-        `${doc(o.op.summary ?? o.op.description ?? `${o.method} ${o.path}`, '      ')}      ${o.name}: (${callArgs}): Promise<Result<${result}${codeArg}>> => {\n        const r = requests.${o.name}(${forward});\n        return client.read<${result}>(r.path, r.query ? { query: r.query } : {})${code ? ` as Promise<Result<${result}${codeArg}>>` : ''};\n      },`,
+        `${doc(o.op.summary ?? o.op.description ?? `${o.method} ${o.path}`, '      ')}      ${o.name}: (${callArgs}): Promise<Result<${result}${codeArg}>> => {\n        const r = requests.${o.name}(${forward});\n        return client.read<${result}>(r.path, r.query ? { ...options, query: r.query } : options)${code ? ` as Promise<Result<${result}${codeArg}>>` : ''};\n      },`,
       );
     } else {
       const body = bodySchema(o);
@@ -652,7 +654,8 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         // a record: its members, one level per schema (a recursive record stops at its second visit)
         if (!r.properties || (refName && seen.has(refName))) return { type: 'unknown', ...flags };
         const next = refName ? new Set(seen).add(refName) : seen;
-        return { type: 'record', fields: fieldsOf(r, next), ...flags };
+        // its schema name names its members in the model's texts (`field.<Record>.<member>`, S-6)
+        return { type: 'record', ...(refName ? { record: refName } : {}), fields: fieldsOf(r, next), ...flags };
       }
     }
   };
@@ -795,9 +798,16 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       ].join('\n'),
     );
   // only the client types the module uses (an admin-only document has no creation and no list)
-  const used = ['ChangeOptions', 'ChangeRequest', 'Created', 'Page', 'QueryValue', 'Result', 'TarolClient'].filter(
-    (n) => new RegExp(`\\b${n}\\b`).test(text.replace('%IMPORTS%', '')),
-  );
+  const used = [
+    'ChangeOptions',
+    'ChangeRequest',
+    'Created',
+    'Page',
+    'QueryValue',
+    'ReadOptions',
+    'Result',
+    'TarolClient',
+  ].filter((n) => new RegExp(`\\b${n}\\b`).test(text.replace('%IMPORTS%', '')));
   text = text.replace('%IMPORTS%', [...used, ...(ids.size ? ['Id'] : [])].join(', '));
   if (topicDoc.length)
     text = text.replace(
@@ -880,7 +890,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
 /**
  * The shape of one field as `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
  * `uuid`, `id` (of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of `of`),
- * `record` (its `fields`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
+ * `record` (its `fields`, and its schema name `record`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
  */
 export interface FieldShape {
   /** The kind of value, one of those listed above. */
@@ -899,6 +909,8 @@ export interface FieldShape {
   readonly of?: FieldShape;
   /** The members of a `record`. */
   readonly fields?: Readonly<Record<string, FieldShape>>;
+  /** A `record`'s schema name (the model's record: its members' labels are `field.<record>.<member>`). */
+  readonly record?: string;
 }
 
 function sortedRecord<T>(o: Record<string, T>): Record<string, T> {

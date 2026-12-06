@@ -4,19 +4,35 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
+### Added (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
 
-* `@clorat/tarol-components`: ScreenApp's `icons` prop, an icon per screen (by its name: `{ SystemsScreen: icon }`)
+* `@clorat/tarol-codegen`: a record's shape carries its schema name (`record`), so its members are named by the model's
+  texts (`field.<Record>.<member>`); typed queries take `ReadOptions` after their query
+  (`api.queries.x(query, { readAfter, signal })`).
+* `@clorat/tarol-components`: `CommandForm` edits a record (one input per member) and a list of records (a row per entry,
+  Add and Remove) through `RecordFields`; a detail shows a record or a list of records as a table (`RecordTable`) with
+  member labels and references by name and link; `formatValue` labels a record's members from the texts and
+  `referencedAggregates` finds the references inside records; `Findings` (a page of `GET /findings`) and `ScreenApp`'s
+  `findings` option (a route, a navigation entry with a count); navigation group headings from the texts `nav.<group>`,
+  in the model's case, and navigation links in the accent colour. New exports: `Findings`, `RecordFields`, `RecordTable`,
+  `blankRecord`, `findingText`, `memberLabel`, `Finding`, `FindingsPage`.
+* `@clorat/tarol-design`: `ui.add`, `ui.entry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`, `de`.
+* `@clorat/tarol-components` (Tarol Atlas's request, not ThermoSphere's): ScreenApp's `icons` prop, an icon per screen (by its name: `{ SystemsScreen: icon }`)
   before its title in the navigation, e.g. an inline `<svg>` (sized to 1.25em). It is decorative: hidden from assistive
   technology, the title still names the link. Screens without one show their title alone, as before.
 
 ### Changed
 
+* `@clorat/tarol-components`: `fieldKind` answers `record` and `records` where it answered `unsupported`; an `inputs`
+  override still wins. A required record field starts with its members (`initialInput`). Navigation group headings are no
+  longer upper case.
 * `@clorat/tarol-components`: AppShell's side navigation has a look of its own: links without underline, each a padded
   row with rounded corners, a hover background, the current page (`aria-current="page"`) on a muted background with an
   accent bar, a focus ring; an icon before a link's text lines up. It applies to an app's own `nav` entries and to
   ScreenApp's; ScreenApp's group headings line up with the links. Before, the links had the browser's default look (Tarol
-  Atlas: "looks from the starting times of the internet"). The AppShell visual baselines are new.
+  Atlas: "looks from the starting times of the internet"). ScreenApp's links keep the accent colour (S-8) through the
+  new custom property `--t-shell-nav-link` (AppShell's link colour; default `--t-color-fg`); its hover underline and bold
+  current page give way to the row's hover and current-page marks. The AppShell and ScreenApp visual baselines are new.
 
 ## [0.1.0]
 

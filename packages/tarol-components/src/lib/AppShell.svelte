@@ -96,7 +96,8 @@
     gap: var(--t-space-2);
     padding: var(--t-space-2) var(--t-space-3);
     border-radius: var(--t-radius-2);
-    color: var(--t-color-fg);
+    /* a content (ScreenApp) sets the links' colour through --t-shell-nav-link, whatever order the styles load in */
+    color: var(--t-shell-nav-link, var(--t-color-fg));
     text-decoration: none;
   }
   .t-shell-nav :global(a svg) {
@@ -157,12 +158,8 @@
       background: var(--t-color-bg);
     }
     .t-shell[data-nav='bottom'] .t-shell-nav :global(ul) {
-      display: flex;
       flex-direction: row;
       gap: 0;
-      margin: 0;
-      padding: 0;
-      list-style: none;
     }
     .t-shell[data-nav='bottom'] .t-shell-nav :global(li) {
       flex: 1 1 0;
