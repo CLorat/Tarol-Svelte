@@ -69,7 +69,7 @@ What the defaults do:
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
 * **Findings** (`findings={{ route: '/findings', title, count: { code: [...] } }}`): a page of `GET /findings` with each
   finding's severity, its message `finding.<code>` with its values (an instant in the locale) and a link to its item, read
-  again every 15 s; the navigation entry counts `count` (default: the errors). `Findings` alone needs a `ScreenApp`.
+  again every 15 s; the navigation entry shows the backend's total for `count` (default: the errors). `Findings` alone needs a `ScreenApp`.
 * **Form** per command, from `shapes.changes.<request>`: text with the backend's rules checked in the browser, numbers,
   dates, date-times, times, boxes, enum selects, a reference as a `Combobox` over the aggregate's picker list (`picker` in
   the model when it has two lists), several for a list of references, boxes for a list of enum values, one line per entry

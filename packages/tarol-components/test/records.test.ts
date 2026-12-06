@@ -47,12 +47,26 @@ function client() {
       const query = o?.query ?? {};
       reads.push({ path, query });
       const pageOf = (items: unknown[]) => ok({ items, next: null }) as Result<T>;
+      // as Tarol-Net answers: `limit` rows, and with `count` the total of the filter
+      const pageOfLimited = (items: unknown[]) =>
+        ok({
+          items: items.slice(0, typeof query['limit'] === 'number' ? query['limit'] : 200),
+          next: null,
+          ...(query['count'] === true ? { total: items.length } : {}),
+        }) as Result<T>;
       if (path === '/trailers') return Promise.resolve(pageOf([{ id: 't1', name: 'T-17' }]));
       if (path === '/probe-types') return Promise.resolve(pageOf(probes));
       if (path === '/findings') {
         const codes = query['code'];
+        const severities = query['severity'];
         return Promise.resolve(
-          pageOf(Array.isArray(codes) ? findings.filter((f) => codes.includes(f.code)) : findings),
+          pageOfLimited(
+            findings.filter(
+              (f) =>
+                (!Array.isArray(codes) || codes.includes(f.code)) &&
+                (!Array.isArray(severities) || severities.includes(f.severity)),
+            ),
+          ),
         );
       }
       if (path === '/trailers/t1')
@@ -112,7 +126,7 @@ describe('records', () => {
     await first.getByRole('spinbutton', { name: /^Lowest/ }).fill('3');
     await first.getByRole('combobox', { name: /^Probe/ }).fill('PT');
     await page.getByRole('option', { name: 'PT-100' }).click();
-    await policies.getByRole('button', { name: 'Remove Entry 2' }).click();
+    await policies.getByRole('group', { name: 'Entry 2' }).getByRole('button', { name: 'Remove' }).click();
     expect(policies.getByRole('group', { name: 'Entry 2' }).elements()).toHaveLength(0);
     await expectAccessible();
     await page.getByRole('dialog').getByRole('button', { name: 'Define trailer' }).click();
@@ -147,12 +161,23 @@ describe('navigation and findings', () => {
     expect(getComputedStyle(link).color).toBe(getComputedStyle(probe).color);
   });
 
+  it("marks only the screen shown as current, also below another screen's route", async () => {
+    render(client().client, '#/trailers/kinds');
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('link', { name: 'Trailer kinds' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Trailers' }).element().getAttribute('aria-current')).toBeNull();
+    location.hash = '#/trailers/t1';
+    await expect.element(nav.getByRole('link', { name: 'Trailers' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Trailer kinds' }).element().getAttribute('aria-current')).toBeNull();
+  });
+
   it('lists the findings with their messages, values and links, and counts what needs someone now', async () => {
     const c = client();
     render(c.client, '#/attention', true);
     const nav = page.getByRole('navigation', { name: 'Screens' });
     await expect.element(nav.getByRole('link', { name: /Needs attention/ })).toHaveAttribute('aria-current', 'page');
-    await expect.element(nav.getByRole('status')).toHaveTextContent('1');
+    // the backend's total of the count's filter, though one row is read
+    await expect.element(nav.getByRole('status')).toHaveTextContent('2');
     const since = new Date('2026-12-06T08:20:00Z').toLocaleString(undefined, {
       dateStyle: 'short',
       timeStyle: 'short',
@@ -165,9 +190,13 @@ describe('navigation and findings', () => {
     expect(page.getByRole('link', { name: 'probe-old' }).elements()).toHaveLength(0);
     await expect.element(page.getByText('Error', { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText('Warning', { exact: true })).toBeInTheDocument();
-    expect(c.reads.some((r) => r.path === '/findings' && JSON.stringify(r.query) === '{"code":["trailer-open"]}')).toBe(
-      true,
-    );
+    expect(
+      c.reads.some(
+        (r) =>
+          r.path === '/findings' &&
+          JSON.stringify(r.query) === '{"severity":["Error","Warning"],"count":true,"limit":1}',
+      ),
+    ).toBe(true);
     await expectAccessible();
   });
 });

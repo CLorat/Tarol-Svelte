@@ -78,6 +78,14 @@
       [{ request: 'defineTrailer', label: 'command.DefineTrailer', aggregate: 'Trailer', kind: 'create' }],
       'Assets',
     ),
+    // a list below another screen's route: only the screen shown is the current one in the navigation
+    screen(
+      'TrailerKindsScreen',
+      '/trailers/kinds',
+      [{ kind: 'list', request: 'probeTypes', aggregate: 'ProbeType', route: '/trailers/kinds' }],
+      [],
+      'Assets',
+    ),
     screen(
       'ProbeTypesScreen',
       '/probe-types',
@@ -106,6 +114,7 @@
   const texts: Readonly<Record<string, string>> = {
     'screen.TrailersScreen': 'Trailers',
     'screen.ProbeTypesScreen': 'Probe types',
+    'screen.TrailerKindsScreen': 'Trailer kinds',
     'nav.Assets': 'Fleet assets',
     'command.DefineTrailer': 'Define trailer',
     'field.Policy.kind': 'Sensor type',
@@ -131,7 +140,12 @@
       {texts}
       title="Fleet"
       navLabel="Screens"
-      findings={{ route: '/attention', title: 'Needs attention', count: { code: ['trailer-open'] }, refresh: 0 }}
+      findings={{
+        route: '/attention',
+        title: 'Needs attention',
+        count: { severity: ['Error', 'Warning'] },
+        refresh: 0,
+      }}
     />
   {:else}
     <ScreenApp {app} {api} roles={['clerk']} {texts} title="Fleet" navLabel="Screens" />
