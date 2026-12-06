@@ -37,6 +37,11 @@
     actions?: Snippet | undefined;
     /** The route of `#/` and of an empty hash. Default: the first screen the caller may open. */
     home?: string | undefined;
+    /**
+     * The hash path the app lives below (`/admin`: `#/admin/rentals/1`), when it is part of a page with a router of its
+     * own. Default: none, the app owns the whole hash.
+     */
+    base?: string | undefined;
   }
 
   export type { ScreenModel };
@@ -61,6 +66,7 @@
     nav: navExtra,
     actions,
     home,
+    base = '',
     screens,
     pages,
     cells,
@@ -71,7 +77,9 @@
   const t = getMessages();
   const uid = $props.id();
   const open = $derived(app.navigation(roles));
-  let path = $state(typeof location === 'undefined' ? '/' : hashPath(location.hash));
+  // svelte-ignore state_referenced_locally
+  let path = $state(typeof location === 'undefined' ? '/' : hashPath(location.hash, base));
+  const hashOf = (route: string): string => `#${base}${route}`;
 
   setScreenContext({
     get app() {
@@ -94,8 +102,9 @@
     },
     href(aggregate, id) {
       const r = detailRoute(app, open, aggregate, id);
-      return r === undefined ? undefined : `#${r}`;
+      return r === undefined ? undefined : hashOf(r);
     },
+    link: hashOf,
     go(to) {
       location.hash = to;
     },
@@ -103,7 +112,7 @@
 
   $effect(() => {
     const changed = (): void => {
-      path = hashPath(location.hash);
+      path = hashPath(location.hash, base);
     };
     addEventListener('hashchange', changed);
     return () => {
@@ -138,7 +147,10 @@
 </script>
 
 {#snippet link(s: ScreenModel)}
-  <a href="#{s.route}" aria-current={current === s.route || current.startsWith(`${s.route}/`) ? 'page' : undefined}>
+  <a
+    href={hashOf(s.route)}
+    aria-current={current === s.route || current.startsWith(`${s.route}/`) ? 'page' : undefined}
+  >
     {titleOf(s)}
   </a>
 {/snippet}
@@ -176,7 +188,7 @@
         {#if m.read.kind === 'list' && lists.length > 1}
           <nav class="t-screen-lists" aria-label={titleOf(m.screen)}>
             {#each lists as l (l.request)}
-              <a href="#{l.route}" aria-current={l === m.read ? 'page' : undefined}>
+              <a href={hashOf(l.route)} aria-current={l === m.read ? 'page' : undefined}>
                 {text(texts, [`read.${l.request.charAt(0).toUpperCase()}${l.request.slice(1)}`], humanize(l.request))}
               </a>
             {/each}
@@ -190,7 +202,7 @@
       {/if}
     {:else}
       <h1>{t('ui.notFound')}</h1>
-      <p><a href="#{start}">{t('ui.home')}</a></p>
+      <p><a href={hashOf(start)}>{t('ui.home')}</a></p>
     {/if}
   {/key}
 </AppShell>

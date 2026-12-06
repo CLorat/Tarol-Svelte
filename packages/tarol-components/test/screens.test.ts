@@ -97,6 +97,9 @@ describe('routes', () => {
     expect(matchRoute('/rentals', '/station')).toBeUndefined();
     expect(hashPath('#/invoices/1')).toBe('/invoices/1');
     expect(hashPath('')).toBe('/');
+    expect(hashPath('#/docs/app/rentals/1', '/docs/app')).toBe('/rentals/1');
+    expect(hashPath('#/docs/app', '/docs/app')).toBe('/');
+    expect(hashPath('#/docs/apps/rentals', '/docs/app')).toBe('/');
   });
 
   it('links a record to the detail of a screen the caller may open', () => {

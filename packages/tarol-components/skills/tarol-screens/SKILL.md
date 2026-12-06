@@ -74,7 +74,8 @@ What the defaults do:
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:
 `(form, path, label)`; set `form.values[path]` and call `form.touch(path)`), `routes` (`(params)`), `nav` (extra `<li>`
-entries), `actions` (header), `home` (the route of `#/`).
+entries), `actions` (header), `home` (the route of `#/`), `base` (the hash path the app lives below when the page has a
+hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
 
 ## Common mistakes
 

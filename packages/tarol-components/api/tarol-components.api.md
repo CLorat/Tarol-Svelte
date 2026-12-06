@@ -273,7 +273,7 @@ export interface GraphProps<N, E extends GraphEdge> {
 }
 
 // @public
-export function hashPath(hash: string): string;
+export function hashPath(hash: string, base?: string): string;
 
 // @public
 export function highlight(text: string, highlights?: readonly Highlight_2[]): Segment[];
@@ -429,6 +429,7 @@ export interface ScreenAppProps extends ScreenOverrides {
     actions?: Snippet | undefined;
     api: ScreenApi;
     app: ScreenAppModel;
+    base?: string | undefined;
     home?: string | undefined;
     nav?: Snippet | undefined;
     navLabel: string;
@@ -442,8 +443,9 @@ export interface ScreenAppProps extends ScreenOverrides {
 export interface ScreenContext {
     readonly api: ScreenApi;
     readonly app: ScreenAppModel;
-    go(path: string): void;
+    go(link: string): void;
     href(aggregate: string, id: string): string | undefined;
+    link(route: string): string;
     readonly open: readonly ScreenModel[];
     readonly overrides: ScreenOverrides;
     readonly roles: readonly string[];

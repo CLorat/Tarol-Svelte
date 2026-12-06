@@ -8,7 +8,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 * `@clorat/tarol-components`: `ScreenApp` (an app from Tarol-Language's `screens.ts` and tarol-codegen's `shapes`: hash
   router, navigation by role, a default list per list read, a detail per view, a form per command, not-found, overrides
-  for a screen, page, cell, detail field, aside, form input and extra routes), `ScreenList`, `ScreenDetail`,
+  for a screen, page, cell, detail field, aside, form input and extra routes; `base` to live below a page's own hash
+  router), `ScreenList`, `ScreenDetail`,
   `CommandForm`, `ReferenceField`, the screen context and the model functions (`fieldKind`, `initialInput`, `cleanInput`,
   `routesOf`, `matchRoute`, `hashPath`, `detailRoute`, `createActions`, `changeActions`, `formatValue`) and types;
   `FormField` types `datetime` and `textarea`.

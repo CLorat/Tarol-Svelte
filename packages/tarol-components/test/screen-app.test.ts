@@ -92,9 +92,9 @@ function rentalsClient() {
   };
 }
 
-function render(client: TarolClient, roles: readonly string[], hash = '', overrides = false): void {
+function render(client: TarolClient, roles: readonly string[], hash = '', overrides = false, base?: string): void {
   location.hash = hash;
-  app = mount(Screens, { target: document.body, props: { client, roles, overrides } });
+  app = mount(Screens, { target: document.body, props: { client, roles, overrides, ...(base ? { base } : {}) } });
   flushSync();
 }
 
@@ -197,6 +197,28 @@ describe('the default list', () => {
       .poll(() => c.changes.map((x) => [x.method, x.path, x.body]))
       .toEqual([['POST', '/rentals', { bike: 'B-9', note: null }]]);
     await expect.poll(() => location.hash).toBe('#/rentals/r9');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'B-9' })).toBeInTheDocument();
+  });
+
+  it('lives below a base in a page with a router of its own: routes, links and the new record', async () => {
+    const c = rentalsClient();
+    c.answerWith((r) => {
+      c.rentals.push({ ...c.rentals[0], id: 'r9', bike: (r.body as Row)['bike'] });
+      return ok({ id: 'r9', version: 1 }, 201);
+    });
+    // a hash outside the base is the page's own: the app shows its home
+    render(c.client, ['rider'], '#/components/Other', false, '/docs/app');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'My rentals' })).toBeInTheDocument();
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('link', { name: 'Station' })).toHaveAttribute('href', '#/docs/app/station');
+    await expect
+      .element(page.getByRole('grid').getByRole('link', { name: 'B-1' }))
+      .toHaveAttribute('href', '#/docs/app/rentals/r1');
+    await page.getByRole('button', { name: 'Start rental' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start rental' });
+    await dialog.getByRole('textbox', { name: /^Bike/ }).fill('B-9');
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect.poll(() => location.hash).toBe('#/docs/app/rentals/r9');
     await expect.element(page.getByRole('heading', { level: 1, name: 'B-9' })).toBeInTheDocument();
   });
 });

@@ -51,8 +51,10 @@ export interface ScreenContext {
   readonly open: readonly ScreenModel[];
   /** The hash link to an aggregate's record, or `undefined` when no screen shows it. */
   href(aggregate: string, id: string): string | undefined;
-  /** Goes to a route (`/rentals/1`). */
-  go(path: string): void;
+  /** The hash link of a route (`/rentals/1` → `#/rentals/1`, below the app's `base`). */
+  link(route: string): string;
+  /** Goes to a hash link from `href` or `link` (`#/rentals/1`). */
+  go(link: string): void;
 }
 
 const key = Symbol('tarol-screens');

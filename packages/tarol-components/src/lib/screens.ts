@@ -309,9 +309,13 @@ export function matchRoute(pattern: string, path: string): Readonly<Record<strin
   return params;
 }
 
-/** The path of the route in the URL's hash (`#/rentals/1` → `/rentals/1`); `/` when there is none. */
-export function hashPath(hash: string): string {
-  const p = hash.replace(/^#/, '');
+/**
+ * The path of the route in the URL's hash (`#/rentals/1` → `/rentals/1`); `/` when there is none. With a `base`
+ * (`/admin`), the path below it (`#/admin/rentals/1` → `/rentals/1`), and `/` for a hash outside it.
+ */
+export function hashPath(hash: string, base = ''): string {
+  let p = hash.replace(/^#/, '');
+  if (base) p = p === base || p.startsWith(`${base}/`) ? p.slice(base.length) : '';
   return p.startsWith('/') ? p : '/';
 }
 

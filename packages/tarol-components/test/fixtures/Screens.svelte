@@ -9,7 +9,7 @@
   import { app } from '../../../../apps/screens/src/rentals/screens.js';
   import { ScreenApp } from '../../src/lib/index.js';
 
-  const props: { client: TarolClient; roles: readonly string[]; overrides?: boolean } = $props();
+  const props: { client: TarolClient; roles: readonly string[]; overrides?: boolean; base?: string } = $props();
   setTarol(untrack(() => props.client));
   const api = { requests, rules, shapes };
 </script>
@@ -40,6 +40,6 @@
       asides={{ rentalDetails: history }}
     />
   {:else}
-    <ScreenApp {app} {api} roles={props.roles} texts={en} title="Rentals" navLabel="Screens" />
+    <ScreenApp {app} {api} roles={props.roles} texts={en} title="Rentals" navLabel="Screens" base={props.base} />
   {/if}
 </ThemeRoot>

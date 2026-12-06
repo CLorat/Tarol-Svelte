@@ -81,7 +81,7 @@
   // svelte-ignore state_referenced_locally
   const own = screen.reads.find((r) => r.kind === 'view' && r.aggregate === Agg && r.route.includes(':id'));
   const detail = (id: string): string | undefined =>
-    own ? `#${own.route.replace(':id', encodeURIComponent(id))}` : ctx.href(Agg, id);
+    own ? ctx.link(own.route.replace(':id', encodeURIComponent(id))) : ctx.href(Agg, id);
 
   const filters: ListFilter<Row>[] = Object.entries(shape.filters ?? {}).flatMap(([name, f]) => {
     const item = f.type === 'list' ? f.of : f;
@@ -134,7 +134,7 @@
   function created(a: ScreenActionModel, c: Created | undefined): void {
     open = false;
     const to = c?.id ? (a.aggregate === Agg ? detail(c.id) : ctx.href(a.aggregate, c.id)) : undefined;
-    if (to) ctx.go(to.slice(1));
+    if (to) ctx.go(to);
   }
 </script>
 
