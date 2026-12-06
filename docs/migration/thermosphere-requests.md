@@ -52,6 +52,8 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
   * `ScreenApp`: option `findings` (`FindingsPage`: `route`, `title`, `filter`, `count`, `empty`, `refresh`,
     `fallback`) adds the page and a navigation entry with the number of findings `count` selects (default: the errors), the backend's
     `total` (`count=true`, one row read).
+  * `ScreenList` reads the names of the references inside the records its columns show (before: only the model's
+    references), so a list cell names them as a detail does.
   * `ScreenApp`'s navigation marks only the screen shown as current (before: also a screen whose route is a prefix of
     the current one, `/assets` on `/assets/types`).
   * `ScreenApp`'s navigation: a group's heading is the text `nav.<group>` (else the group's name), no longer upper case;

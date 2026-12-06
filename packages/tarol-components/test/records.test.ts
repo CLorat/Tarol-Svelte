@@ -54,7 +54,10 @@ function client() {
           next: null,
           ...(query['count'] === true ? { total: items.length } : {}),
         }) as Result<T>;
-      if (path === '/trailers') return Promise.resolve(pageOf([{ id: 't1', name: 'T-17' }]));
+      if (path === '/trailers')
+        return Promise.resolve(
+          pageOf([{ id: 't1', name: 'T-17', policies: [{ kind: 'Air', minimum: 2, probe: 'p1' }] }]),
+        );
       if (path === '/probe-types') return Promise.resolve(pageOf(probes));
       if (path === '/findings') {
         const codes = query['code'];
@@ -110,6 +113,13 @@ describe('records', () => {
     await expect.element(table.getByRole('link', { name: 'PT-100' })).toHaveAttribute('href', '#/probe-types/p1');
     await expect.element(table.getByRole('link', { name: 'Door switch' })).toBeInTheDocument();
     await expectAccessible();
+  });
+
+  it('names a reference inside the records of a list column, as a detail does', async () => {
+    render(client().client, '#/trailers');
+    await expect
+      .element(page.getByRole('gridcell', { name: 'Sensor type: Air temperature; Lowest: 2; Probe: PT-100' }))
+      .toBeInTheDocument();
   });
 
   it('edits a list of records in the default form: a row per entry, add and remove, and sends them', async () => {

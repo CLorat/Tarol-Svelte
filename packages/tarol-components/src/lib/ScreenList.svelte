@@ -52,7 +52,6 @@
   const references = model?.references ?? {};
   const copies = model?.copies ?? {};
   const Agg = model?.aggregate ?? '';
-  const names = referenceNames(ctx, referencedAggregates({}, references));
   const label = (name: string): string =>
     text(
       ctx.texts,
@@ -65,6 +64,13 @@
   const visible = (model?.columns ?? Object.keys(shape.fields).filter((k) => k !== 'id')).filter(
     (c) => !followed.has(c),
   );
+  // the model's references, and those inside the records a column shows (a fixed child's asset type), read once by name
+  const inRecords = Object.fromEntries(
+    visible
+      .map((c) => [c, shape.fields[c]] as const)
+      .filter(([, f]) => f?.type === 'record' || (f?.type === 'list' && f.of?.type === 'record')),
+  );
+  const names = referenceNames(ctx, referencedAggregates(inRecords, references));
   const columns: Column<Row>[] = visible.map((name) => {
     const s = shapeOf(name);
     const sort = sortOf(shape, name);

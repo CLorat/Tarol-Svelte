@@ -45,6 +45,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   backend's name. Found by Tarol Atlas's `Interface` aggregate.
 * `@clorat/tarol-components`: the navigation marks only the screen shown as current. A screen whose route starts with
   another's (`/assets/types` below `/assets`) marked both.
+* `@clorat/tarol-components`: a list column of records names the references inside them (a fixed child's asset type), as
+  a detail does; it showed their ids.
 
 ## [0.1.0]
 

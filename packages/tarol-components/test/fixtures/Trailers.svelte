@@ -31,7 +31,11 @@
       },
     },
     reads: {
-      trailers: { kind: 'list', params: {}, fields: { id: { type: 'uuid' }, name: { type: 'text' } } },
+      trailers: {
+        kind: 'list',
+        params: {},
+        fields: { id: { type: 'uuid' }, name: { type: 'text' }, policies: { type: 'list', of: policy } },
+      },
       trailerDetails: {
         kind: 'view',
         params: { trailer: { type: 'id', id: 'Trailer' } },
@@ -100,7 +104,7 @@
   const app: ScreenAppModel = {
     screens,
     reads: {
-      trailers: { kind: 'list', aggregate: 'Trailer', columns: ['name'] },
+      trailers: { kind: 'list', aggregate: 'Trailer', columns: ['name', 'policies'] },
       trailerDetails: { kind: 'view', aggregate: 'Trailer' },
       probeTypes: { kind: 'list', aggregate: 'ProbeType', columns: ['name'] },
       probeTypeDetails: { kind: 'view', aggregate: 'ProbeType' },
