@@ -15,7 +15,8 @@ in the [philosophy](../architecture/philosophy.md).
   `TarolAuditQuery.target?: readonly string[]` and the client repeats the key (step 16).
 * `AuditQuery.MaxTargets = 100`, `MaxLimit = 200`, default limit 50; more than 100 targets is a 400
   `Invalid.Field("target", "Range", …)` (`AuditLog.cs:45`). The maximum is **not** in the OpenAPI document except as
-  prose, and `x-tarol-constants` holds only an app's `[ContractConstant]`s: BC-27.
+  prose, and `x-tarol-constants` holds only an app's `[ContractConstant]`s: BC-27, since closed by Tarol-Net #164 (see
+  "The server's bounds" below).
 * `AuditRow`: `id, at, kind (Created | Changed | Removed | Read | Denied), actor { kind, id, onBehalfOf? }, streamType,
   target, stream, event?, field?, before, after`; keyset paging with `after` / `next`, newest first.
 * The event is the stored alias: `snake(root)[.snake(entity)].snake(event)` (`item.was_retired`,
@@ -43,7 +44,8 @@ in the [philosophy](../architecture/philosophy.md).
 
 * New `changeHistory(read, targets, options)`: `read` is the generated audit read (`requests.tarolAudit`), `targets` a
   function returning the ids or `null`. Options: those of `query`/`list` (`live`, `revalidateOnFocus`,
-  `revalidateOnChange`, `tarol`) and `maxTargets` (default 100, BC-27), `limit` (default 50), `access` (keep
+  `revalidateOnChange`, `tarol`), `limits` (the generated `limits.tarolAudit`), `maxTargets` (default
+  `limits.target.maxItems`, else 100), `limit` (default 50), `access` (keep
   `Read`/`Denied`, default `false`). State: `items` (changes), `hasMore`, `loading`, `ready`, `violation`, `requestId`,
   `stale`, `more()`, `refresh()`.
 * New pure functions `chunkTargets`, `compareRows`, `mergePages`, `toChanges`; types `HistoryRow`, `HistoryQuery`,
@@ -84,9 +86,27 @@ in the [philosophy](../architecture/philosophy.md).
 * `history.html`: an item page with the generated client (`src/history/api.ts`, checked by `check:package`),
   `changeHistory` and `ChangeHistory`.
 * Playwright projects `history host` (starts the host unless `TAROL_HISTORY_URL` is set or one answers) and `history`;
-  `pnpm e2e` runs them. The CI e2e job builds and starts the host and pins Tarol-Net at `c9acfe0` (was `b2fe649`;
-  between them only Tarol.Audit changed: `git diff --stat b2fe649 c9acfe0` touches no sample).
+  `pnpm e2e` runs them. The CI e2e job builds and starts the host and pins Tarol-Net at `f218a22` (main after #164;
+  was `b2fe649`; between them no sample changed: `git diff --stat b2fe649 f218a22 -- samples` is empty).
 * The catalogue's in-memory client answers `GET /history`; a ChangeHistory page.
+
+## The server's bounds (BC-27, Tarol-Net #164)
+
+Tarol-Net #164 (merged 2026-12-06, `main` `f218a22`) publishes `maxItems: 100` on the audit's `target` and `minimum: 1`,
+`maximum: 200` on `limit` **[verified on the host's `/openapi/v1.json`]**. Taken up here:
+
+* `@clorat/tarol-codegen`: a new export `limits` with each read's query bounds, numbers (Tarol-Net writes `minimum` and
+  `maximum` as strings), e.g. `limits.tarolAudit = { target: { maxItems: 100 }, limit: { minimum: 1, maximum: 200 } }`;
+  a bound that is not a number is a `GenerateError`; no export when no read has bounds, so ArtFlow's and the admin's
+  generated files are unchanged.
+* `@clorat/tarol-svelte`: `ChangeHistoryOptions.limits` (`HistoryLimits`): the chunk size is `target.maxItems`, the
+  page size is clamped to `limit.minimum … limit.maximum`.
+* `apps/docs`: `src/history/openapi.json` from the host built at `f218a22` (only the three bounds differ),
+  `api.ts` regenerated, the page passes `limits.tarolAudit`.
+* Tests **[verified]**: codegen "exports maxItems, minimum and maximum …" (typechecks with `changeHistory`) and "writes no
+  limits without bounds, and refuses …"; loader "splits and pages by the bounds the server publishes" (250 ids,
+  `maxItems` 40 → 7 requests; `limit` 500 sent as 30). Each fails when broken: codegen without `maxItems`; codegen
+  copying the string (`minimum: 1.0`); loader ignoring `maxItems`; loader not clamping `limit`.
 
 ## Decisions
 
@@ -102,7 +122,7 @@ in the [philosophy](../architecture/philosophy.md).
   does not guess from the field name.
 * **Revalidation like a list.** Focus, own changes (with `Tarol-Read-After`) and `live` topics; a message about another
   object is skipped, unless it is about a stream the history already shows (an entity's aggregate).
-* **`maxTargets` is an option with the server's value as default** until the backend publishes it (BC-27); the loader
+* **The chunk size comes from the server** (`limits.tarolAudit.target.maxItems`, BC-27 / Tarol-Net #164), `maxTargets` overrides it; the loader
   never works around a refusal by retrying with smaller chunks.
 * **Non-generic component.** A generic `ChangeHistory<R>` tripped `no-unnecessary-type-arguments` at every use; the
   history's type is `ChangeHistory` (default row type). The loader stays generic.
@@ -118,7 +138,7 @@ read requires; the reason is in the code.
 | Bundle | gzip / brotli | Budget |
 |---|---|---|
 | tarol-svelte bindings (unchanged API) | 4.43 / 3.95 kB (main 4,411 → 4,431 B gzip: `accepts`) | 5.25 kB |
-| `changeHistory` with `setTarol` (the read loop of `query`) | 2.76 / 2.47 kB | 3.25 kB (new) |
+| `changeHistory` with `setTarol` (the read loop of `query`) | 2.81 / 2.51 kB (2.76 / 2.47 before `limits`) | 3.25 kB (new) |
 | `ChangeHistory` (with QueryState; tarol-design external) | 4.59 / 3.96 kB | 5 kB (new) |
 | tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.36 kB gzip (main 3.17: 13 texts in two languages, `has`) | 3.5 kB (was 3.25) |
 | `DetailLayout` (a detail page without the history) | 2.26 kB gzip | 2.5 kB |
@@ -188,9 +208,9 @@ import them pay nothing (tree-shaken: the bindings bundle grew by the 20 B of `a
   and tarol-design.
 * **[verified]** `apps/docs`: typecheck 0 errors; `history` e2e 3 of 3 (host started and stopped by the setup);
   catalogue 74 of 74.
-* **[verified]** The host builds with warnings as errors against Tarol-Net `c9acfe0`; curl showed the rows of
+* **[verified]** The host builds with warnings as errors against Tarol-Net `c9acfe0` and again at `f218a22`; curl showed the rows of
   `Created`, `item.renamed` (Lamp → Desk lamp) and `item.was_retired`.
-* **[unverified]** The CI e2e job with the bumped pin (the artflow suite against the sample at `c9acfe0`): Docker is not
+* **[unverified]** The CI e2e job with the bumped pin (the artflow suite against the sample at `f218a22`): Docker is not
   available here; only Tarol.Audit changed since the old pin.
 * The browser tests ran with the container's pre-installed Chromium (the lockfile's Playwright wants build 1255, the
   container has 1243; a local symlink, nothing committed), as in steps 13 to 16.

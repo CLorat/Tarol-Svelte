@@ -14,6 +14,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   `field.<Owner>.<field>`, `enum.<Type>.<Value>`, ids named by `label`, values in the locale, withheld values, Load
   more, snippets `change`/`value`/`empty`, `showTarget`, `rows`), `batchLabels`, `changeEventId`, `changeFieldId`.
 * `@clorat/tarol-design`: `Translate.has(id)` (optional) and the `ui.history*` texts in `en` and `de`.
+* `@clorat/tarol-codegen`: `limits.<read>.<param>` with a read's query bounds (`minItems`, `maxItems`, `minimum`,
+  `maximum`, as numbers) when the document has them (Tarol-Net #164); no `limits` export otherwise.
+* `@clorat/tarol-svelte`: `changeHistory(…, { limits: limits.tarolAudit })` splits ids by the server's `target.maxItems`
+  and caps `limit` at its `maximum` (`HistoryLimits`).
 
 ## [0.1.0]
 
