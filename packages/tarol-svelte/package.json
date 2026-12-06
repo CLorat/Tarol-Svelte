@@ -30,7 +30,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --output machine",
-    "size": "node ../../eng/bundle-svelte.mjs dist/index.js .size/bundle.js \"query, list, changeForm, live, setTarol\" && size-limit",
+    "size": "node ../../eng/bundle-svelte.mjs dist/index.js .size/bundle.js \"query, list, changeForm, live, setTarol\" && node ../../eng/bundle-svelte.mjs dist/index.js .size/history.js \"changeHistory, setTarol\" && size-limit",
     "check:package": "publint --strict && attw --pack . --profile esm-only",
     "api:update": "api-extractor run --local",
     "api:check": "api-extractor run"
@@ -52,6 +52,18 @@
       "name": "svelte bindings (brotli)",
       "path": ".size/bundle.js",
       "limit": "5.25 kB",
+      "brotli": true
+    },
+    {
+      "name": "changeHistory (with the read loop of query)",
+      "path": ".size/history.js",
+      "limit": "3.25 kB",
+      "gzip": true
+    },
+    {
+      "name": "changeHistory (brotli)",
+      "path": ".size/history.js",
+      "limit": "3.25 kB",
       "brotli": true
     }
   ],

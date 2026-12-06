@@ -1,4 +1,4 @@
-import type { Page, ReadOptions } from '@clorat/tarol-client';
+import type { Page, ReadOptions, Result } from '@clorat/tarol-client';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { changeHistory, mergePages, toChanges, type HistoryQuery, type HistoryRow } from '../src/index.js';
@@ -51,8 +51,14 @@ function server(all: HistoryRow[]) {
   return (path: string, o?: ReadOptions) => {
     const q = o?.query ?? {};
     const targets = q['target'] as readonly string[];
-    if (targets.length > 100)
-      return { ok: false as const, status: 400, violation: { kind: 'invalid' as const, errors: {} } };
+    if (targets.length > 100) {
+      const refused: Result<unknown> = {
+        ok: false,
+        status: 400,
+        violation: { kind: 'invalid', errors: { target: ['Range'] }, details: {} },
+      };
+      return refused;
+    }
     const limit = Number(q['limit']);
     const from = typeof q['after'] === 'string' ? Number(q['after']) : 0;
     const mine = all
@@ -60,7 +66,7 @@ function server(all: HistoryRow[]) {
       .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1));
     const items = mine.slice(from, from + limit);
     const page: Page<HistoryRow> = { items, next: from + limit < mine.length ? String(from + limit) : null };
-    return okResult({ ...page, path });
+    return okResult<unknown>({ ...page, path });
   };
 }
 

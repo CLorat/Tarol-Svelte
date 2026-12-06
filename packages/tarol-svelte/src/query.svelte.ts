@@ -244,7 +244,8 @@ export function track<T>(
             const other = spec.stream !== undefined && current?.stream !== undefined && spec.stream !== current.stream;
             const subject = spec.subject === undefined ? (other ? null : current?.subject) : spec.subject;
             if (subject != null && m.subject !== subject) return;
-            if (spec.subject === undefined && m.subject != null && current?.accepts && !current.accepts(m.subject)) return;
+            if (spec.subject === undefined && m.subject != null && current?.accepts && !current.accepts(m.subject))
+              return;
             // the cache already has this revision (e.g. this client's own change): nothing to read (BC-23)
             if (subject != null && m.revision != null && current?.known?.(m.revision)) return;
             void coalesced(m.position ?? undefined);
