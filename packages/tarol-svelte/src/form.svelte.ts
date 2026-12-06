@@ -55,6 +55,12 @@ export interface FormOptions<T, I = unknown> {
    * started from (a 409 rather than a silent overwrite) until the user changes nothing or resolves every conflict (SV-26).
    */
   readonly from?: () => Partial<I> | undefined;
+  /**
+   * The input a coded refusal belongs to, where the answer names no field: code → field path (Tarol-Language's
+   * `errorFields`, e.g. `{ 'Rental.BikeOut': 'bike' }` for a unique key's 409). The code is shown at that field, like a
+   * 400's field error, instead of above the submit button.
+   */
+  readonly errorFields?: Readonly<Record<string, string>>;
 }
 
 /** The reactive state of a form bound to one backend change. */
@@ -344,7 +350,15 @@ export function changeForm<I extends object, T = undefined>(
                   details: Object.fromEntries(orphans.map(([p]) => [p, details[p] ?? []])),
                 }
               : undefined;
-        } else formError = r.violation;
+        } else {
+          const path = options.errorFields?.[r.violation.code];
+          if (path === undefined) formError = r.violation;
+          else {
+            // a refusal about one input (a unique key's 409): at that field, as a 400's field error
+            serverErrors = { [path]: [r.violation.code] };
+            serverDetails = {};
+          }
+        }
         return r;
       } finally {
         rollback?.(); // the change threw (aborted): nothing was confirmed

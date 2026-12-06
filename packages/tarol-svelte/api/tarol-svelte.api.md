@@ -93,6 +93,7 @@ export interface FormOptions<T, I = unknown> {
     readonly awaitRevalidation?: boolean;
     readonly client?: TarolClient;
     readonly draft?: string | DraftOptions;
+    readonly errorFields?: Readonly<Record<string, string>>;
     readonly expectedVersion?: () => number | undefined;
     readonly from?: () => Partial<I> | undefined;
     readonly onSuccess?: (result: Extract<Result<T>, {

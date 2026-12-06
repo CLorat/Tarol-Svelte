@@ -113,6 +113,24 @@ describe('changeForm', () => {
     expect(f.changes[2]?.request.body).toEqual({ ...initial, customer: 'Grace' });
   });
 
+  it('shows a coded refusal at the field errorFields names (a unique key’s 409), and the rest as formError', async () => {
+    const f = fakeClient(() => okResult(1));
+    const form = root(() =>
+      changeForm(placeOrder, initial, { client: f.client, errorFields: { 'Order.CustomerTaken': 'customer' } }),
+    );
+    f.answerChanges(() => ({ ok: false, status: 409, violation: { kind: 'error', code: 'Order.CustomerTaken' } }));
+    await form.submit();
+    expect(form.formError).toBeUndefined();
+    expect(form.error('customer')).toBe('Order.CustomerTaken');
+    // editing the field clears the server's verdict on the old value
+    form.values.customer = 'Grace';
+    form.touch('customer');
+    expect(form.error('customer')).toBeUndefined();
+    f.answerChanges(() => ({ ok: false, status: 409, violation: { kind: 'error', code: 'Stream.VersionConflict' } }));
+    await form.submit();
+    expect(form.formError).toEqual({ kind: 'error', code: 'Stream.VersionConflict' });
+  });
+
   it('reports coded errors and paths no field shows as formError', async () => {
     const f = fakeClient(() => okResult(1));
     const form = root(() => changeForm(placeOrder, initial, { client: f.client }));
