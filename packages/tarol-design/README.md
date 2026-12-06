@@ -25,7 +25,7 @@ depend on any Tarol package, and nothing applies outside `ThemeRoot` (no global 
 | `ThemeRoot` | `theme` (`auto`/`light`/`dark`), `density`, `motion` (`auto`/`reduce`: duration tokens 0), `locale`, `messages` (catalogues, tried in order), the toast region |
 | Primitives | `Button`, `Field`, `TextField`, `NumberField`, `DateField` (native date input, ISO value), `Checkbox` (a consent: box, label, hint, error), `Select` (native select with a placeholder), `RadioGroup` (fieldset of radio buttons), `Dialog` (native `<dialog>`), `Toaster`/`getToasts`, `Spinner`, `Skeleton`, `VisuallyHidden` |
 | Widgets (WAI-ARIA APG, on `popover`) | `Combobox` (list autocomplete; `filter={false}` + `onquery` for a server search), `MenuButton` (actions), `Tabs` (automatic activation) |
-| Messages | `en` (default), `de`; `getMessages()` → `t(id, params)`; backend codes (`Range`, `Auth.Forbidden` …) are message ids |
+| Messages | `en` (default), `de`; `getMessages()` → `t(id, params)`, `t.has?.(id)` (exact id, no fallback); backend codes (`Range`, `Auth.Forbidden` …) are message ids |
 
 Theme an app by overriding tokens: `.t-root { --t-color-accent: #0f766e; }`. Every text and UI token pair meets WCAG 2.2
 AA contrast in both themes (checked in CI).

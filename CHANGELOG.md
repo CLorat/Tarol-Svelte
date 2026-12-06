@@ -4,6 +4,17 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (change history, Tarol Atlas; docs/migration/change-history.md)
+
+* `@clorat/tarol-svelte`: `changeHistory(requests.tarolAudit, () => ids, options)` over Tarol.Audit's `MapAudit`: ids
+  sent as arrays of at most `maxTargets` (100), pages merged newest first, `more()` over `after`, one change per event
+  (`Change`, `ChangedField`), `Read`/`Denied` only with `access`, revalidation like `list` (focus, own changes, `live`
+  about one of the ids). Pure helpers `chunkTargets`, `compareRows`, `mergePages`, `toChanges`.
+* `@clorat/tarol-components`: `ChangeHistory` (an ordered list with labels from the messages `event.<Stream>.<Event>`,
+  `field.<Owner>.<field>`, `enum.<Type>.<Value>`, ids named by `label`, values in the locale, withheld values, Load
+  more, snippets `change`/`value`/`empty`, `showTarget`, `rows`), `batchLabels`, `changeEventId`, `changeFieldId`.
+* `@clorat/tarol-design`: `Translate.has(id)` (optional) and the `ui.history*` texts in `en` and `de`.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
