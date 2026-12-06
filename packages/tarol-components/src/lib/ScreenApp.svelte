@@ -33,6 +33,11 @@
     routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
     /** Extra navigation entries (`<li>` elements), before the screens. */
     nav?: Snippet | undefined;
+    /**
+     * An icon per screen (by its name: `SystemsScreen`), before its title in the navigation, e.g. an inline `<svg>`
+     * (AppShell sizes it to 1.25em). Decorative: hidden from assistive technology, the title names the link.
+     */
+    icons?: Readonly<Record<string, Snippet>> | undefined;
     /** Header actions (sign-out, reload). */
     actions?: Snippet | undefined;
     /** The route of `#/` and of an empty hash. Default: the first screen the caller may open. */
@@ -64,6 +69,7 @@
     navLabel,
     routes = {},
     nav: navExtra,
+    icons,
     actions,
     home,
     base = '',
@@ -151,7 +157,7 @@
     href={hashOf(s.route)}
     aria-current={current === s.route || current.startsWith(`${s.route}/`) ? 'page' : undefined}
   >
-    {titleOf(s)}
+    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}{titleOf(s)}
   </a>
 {/snippet}
 
@@ -216,6 +222,9 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .t-nav-icon {
+    display: inline-flex;
   }
   .t-nav-group {
     margin-top: var(--t-space-3);

@@ -18,6 +18,7 @@
 {#snippet stateCell(row: Readonly<Record<string, unknown>>)}<strong data-testid="state">
     {String(row['state'])}!
   </strong>{/snippet}
+{#snippet bike()}<svg data-testid="icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /></svg>{/snippet}
 {#snippet settings()}<h1>Own settings page</h1>{/snippet}
 {#snippet amount(_form: unknown, path: string, label: string)}<p data-testid="amount">{label} at {path}</p>{/snippet}
 {#snippet history(v: Readonly<Record<string, unknown>>)}<p data-testid="aside">
@@ -38,6 +39,7 @@
       screens={{ SettingsScreen: settings }}
       inputs={{ 'issueInvoice.amount': amount }}
       asides={{ rentalDetails: history }}
+      icons={{ MyRentalsScreen: bike }}
     />
   {:else}
     <ScreenApp {app} {api} roles={props.roles} texts={en} title="Rentals" navLabel="Screens" base={props.base} />

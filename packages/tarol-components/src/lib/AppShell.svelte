@@ -99,6 +99,11 @@
     color: var(--t-color-fg);
     text-decoration: none;
   }
+  .t-shell-nav :global(a svg) {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+  }
   .t-shell-nav :global(a:hover) {
     background: var(--t-color-bg-subtle);
   }

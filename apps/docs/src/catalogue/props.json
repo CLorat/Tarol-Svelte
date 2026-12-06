@@ -1796,6 +1796,14 @@
         "doc": "Extra navigation entries (`<li>` elements), before the screens."
       },
       {
+        "name": "icons",
+        "type": "Readonly<Record<string, Snippet>>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "An icon per screen (by its name: `SystemsScreen`), before its title in the navigation, e.g. an inline `<svg>` (AppShell sizes it to 1.25em). Decorative: hidden from assistive technology, the title names the link."
+      },
+      {
         "name": "actions",
         "type": "Snippet",
         "optional": true,

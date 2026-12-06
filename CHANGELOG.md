@@ -4,6 +4,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+* `@clorat/tarol-components`: ScreenApp's `icons` prop, an icon per screen (by its name: `{ SystemsScreen: icon }`)
+  before its title in the navigation, e.g. an inline `<svg>` (sized to 1.25em). It is decorative: hidden from assistive
+  technology, the title still names the link. Screens without one show their title alone, as before.
+
 ### Changed
 
 * `@clorat/tarol-components`: AppShell's side navigation has a look of its own: links without underline, each a padded
