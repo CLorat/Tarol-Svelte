@@ -114,12 +114,18 @@ export interface List<T> {
   refresh(): Promise<void>;
 }
 
-interface Source<T> {
+/** What {@link track} reads (internal). */
+export interface Source<T> {
   load(signal: AbortSignal, readAfter?: string): Promise<Result<T>>;
   readonly subject?: string | undefined;
   readonly stream?: string | undefined;
   /** `true` when the value read already has this stream revision (a pushed message it need not read again for). */
   known?(revision: number): boolean;
+  /**
+   * For a read of several streams (a change history): whether a pushed message's subject is one of them. A topic without
+   * its own `subject` setting then revalidates only for those.
+   */
+  accepts?(subject: string): boolean;
 }
 
 // the revalidations each client's own changes started, so a form can wait for them (TS-14); created on first use
@@ -143,7 +149,7 @@ export function revalidated(client: TarolClient): Promise<void> {
 }
 
 /** Runs the shared loop: re-read on argument change, focus, own change and push topic; abort the previous read. */
-function track<T>(
+export function track<T>(
   tarol: { readonly client: TarolClient; readonly push?: PushClient },
   source: () => Source<T> | null,
   options: QueryOptions,
@@ -238,6 +244,7 @@ function track<T>(
             const other = spec.stream !== undefined && current?.stream !== undefined && spec.stream !== current.stream;
             const subject = spec.subject === undefined ? (other ? null : current?.subject) : spec.subject;
             if (subject != null && m.subject !== subject) return;
+            if (spec.subject === undefined && m.subject != null && current?.accepts && !current.accepts(m.subject)) return;
             // the cache already has this revision (e.g. this client's own change): nothing to read (BC-23)
             if (subject != null && m.revision != null && current?.known?.(m.revision)) return;
             void coalesced(m.position ?? undefined);

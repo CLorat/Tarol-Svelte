@@ -1,5 +1,14 @@
 export { action } from './action.svelte.js';
 export type { Action, ActionOptions, RunOptions } from './action.svelte.js';
+export { changeHistory, chunkTargets, compareRows, mergePages, toChanges } from './history.svelte.js';
+export type {
+  Change,
+  ChangedField,
+  ChangeHistory,
+  ChangeHistoryOptions,
+  HistoryQuery,
+  HistoryRow,
+} from './history.svelte.js';
 export { getTarol, setTarol } from './context.js';
 export type { Tarol } from './context.js';
 export { allowNull, at, changeForm } from './form.svelte.js';
