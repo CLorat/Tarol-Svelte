@@ -71,5 +71,5 @@ node measure.mjs one-screen=<ui folder>,<api.ts> rentals=<ui folder>,<api.ts> ca
 ```
 
 A `<ui folder>` is Tarol-Language's generated `ui` output (`tarol-ui.json`, `screens.ts`, `access.ts`, `messages.ts`); `api.ts`
-is tarol-codegen's output for the model's OpenAPI document. Results and inputs: `screens/sizes.txt`; the decision proposal
-is SV-37 in [../decisions.md](../decisions.md), the step note [../screens.md](../screens.md).
+is tarol-codegen's output for the model's OpenAPI document. Results and inputs: `screens/sizes.txt`; the decision
+is SV-38 in [../decisions.md](../decisions.md), the step note [../screens.md](../screens.md).

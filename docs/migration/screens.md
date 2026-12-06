@@ -18,7 +18,7 @@ error fields). Labels as in the [philosophy](../architecture/philosophy.md).
 
 ## Decisions taken here (each one the owner can overrule)
 
-* **Run time from metadata, not generated `.svelte`**: proposed as SV-37 with the measurements below.
+* **Run time from metadata, not generated `.svelte`**: the owner's decision SV-38 (2026-12-06), on the measurements below.
 * **Hash routing** (`#/rentals/<id>`): any static host serves it (no rewrite of every path to `index.html`), it needs no
   dependency and no server configuration in Tarol-Net's hosting, the app's base path doesn't matter, and the router is
   ~40 lines (`routesOf`, `matchRoute`, `hashPath`, a `hashchange` listener). Path routing would need the host to answer
@@ -127,10 +127,10 @@ Like the ArtFlow e2e it isn't part of `pnpm verify` (it needs .NET and the Tarol
 
 `size-limit` (gzip, without Svelte and tarol-design): `ScreenApp` 17.82 KB (budget 18.5 KB), brotli 15.47 KB (16 KB);
 `CommandForm` with `ReferenceField` 5.92 KB (6.5 KB); "ChangeForm + FormField" 2.77 KB (3 KB, was within before too)
-**[verified]**. New budgets, so per SV-15 they need the owner's yes (asked with SV-37).
+**[verified]**. New budgets, confirmed by the owner with SV-38 (SV-15).
 
-Two tarol-design budgets are raised (SV-15: a raise needs a note entry with the measurement; the owner's yes is asked with
-SV-37), measured with `pnpm size` before and after this step's design changes **[verified]**:
+Two tarol-design budgets are raised (SV-15: a raise needs a note entry with the measurement; confirmed by the owner with
+SV-38), measured with `pnpm size` before and after this step's design changes **[verified]**:
 
 | Entry | Before | After | Budget |
 |---|---|---|---|
@@ -154,7 +154,7 @@ Before and after for an app with one screen and for the catalogue (Vite producti
 The catalogue with `ScreenApp` has no map, graph or findings yet (they become overrides), so the last two rows are not the
 same app.
 
-## Runtime from metadata or generated `.svelte` (SV-37, proposed)
+## Runtime from metadata or generated `.svelte` (SV-38, decided)
 
 Run time from metadata. The fixed cost is `ScreenApp` (~18 KB gzip); then it grows only with the model's data (+0.2 KB gzip
 from one to four screens, +5.7 KB to the catalogue). Generated code is smaller for a small app (6.4 KB gzip less for one
@@ -162,7 +162,7 @@ screen) but grows with every page and form (+2.2 KB from one to four screens, +1
 about the catalogue's size on. The prototype generator ([gen-svelte.mjs](measurements/screens/gen-svelte.mjs)) leaves out
 reference names on a detail, two input kinds and the overrides, so its numbers are a lower bound **[verified: it builds;
 its pages were not run]**. The other reasons and how it meets Tarol-Language's rule "the generator writes what a person
-would write" are in [decisions.md](decisions.md) SV-37: Tarol-Language writes the typed screen table a person writes and
+would write" are in [decisions.md](decisions.md) SV-38: Tarol-Language writes the typed screen table a person writes and
 passes to a library component; nobody hand-writes a hundred near-identical pages.
 
 ## Backend changes recorded (docs/backend/changes.md)
