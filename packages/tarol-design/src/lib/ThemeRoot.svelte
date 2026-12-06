@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { en } from './en.js';
-  import { setMessages, translator, type Catalogue } from './messages.js';
+  import { setMessages, translator, type Catalogue, type MessageParams } from './messages.js';
   import { createToasts, setToasts } from './toasts.svelte.js';
   import Toaster from './Toaster.svelte';
 
@@ -43,7 +43,7 @@
   const isList = (m: Catalogue | readonly Catalogue[]): m is readonly Catalogue[] => Array.isArray(m);
   const t = $derived(translator(...(isList(messages) ? messages : [messages])));
   // the context holds a stable function that always uses the current props
-  setMessages((id, params) => t(id, params));
+  setMessages(Object.assign((id: string, params?: MessageParams) => t(id, params), { has: (id: string) => t.has?.(id) ?? false }));
   setToasts(createToasts());
 </script>
 
