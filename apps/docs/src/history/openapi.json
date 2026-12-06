@@ -673,6 +673,7 @@
                         "in": "query",
                         "description": "One object's rows (the entity of an entity event, else the stream); repeat it for several objects in one list (at most 100)",
                         "schema": {
+                            "maxItems": 100,
                             "type": "array",
                             "items": {
                                 "type": "string",
@@ -750,6 +751,8 @@
                         "in": "query",
                         "description": "The page size (1 to 200, default 50)",
                         "schema": {
+                            "maximum": 200,
+                            "minimum": 1,
                             "type": "integer",
                             "format": "int32"
                         }

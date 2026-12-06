@@ -4,7 +4,7 @@
   import { Button, defineMessages, en, TextField, ThemeRoot } from '@clorat/tarol-design';
   import { changeHistory, setTarol } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
-  import { requests, tarol, type ItemId } from './api.js';
+  import { limits, requests, tarol, type ItemId } from './api.js';
 
   const props: { client: TarolClient } = $props();
   setTarol(untrack(() => props.client));
@@ -29,7 +29,8 @@
   let id = $state<ItemId | null>(null);
   let name = $state('Lamp');
   let failure = $state<string | null>(null);
-  const history = changeHistory(requests.tarolAudit, () => (id ? [id] : null));
+  // the server's bounds (maxItems of target, the page size's maximum) from the generated client
+  const history = changeHistory(requests.tarolAudit, () => (id ? [id] : null), { limits: limits.tarolAudit });
   const label = (x: string): Promise<string | undefined> => Promise.resolve(x === id ? `Item ${name}` : undefined);
 
   async function open(): Promise<void> {

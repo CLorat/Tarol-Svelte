@@ -56,9 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Tarol-Net main after #161 (the audit's target as an array of ids, for the change history's host); since
-      # v0.1.0-preview.14 only Tarol.Audit changed (docs/migration/change-history.md)
-      TAROL_NET_COMMIT: c9acfe07eacb21909ac9f2155ab3e9ec3e196d98
+      # Tarol-Net main after #164 (the audit's target as an array, its bounds in the OpenAPI document, for the change
+      # history's host); since v0.1.0-preview.14 no sample changed (docs/migration/change-history.md)
+      TAROL_NET_COMMIT: f218a22515fdc73ff22ae863287d4d550f9b7ce0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

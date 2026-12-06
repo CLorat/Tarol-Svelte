@@ -127,6 +127,11 @@ export const rules = {
   },
 } as const;
 
+/** The bounds of each read's query values (minItems, maxItems, minimum, maximum), e.g. `changeHistory(…, { limits: limits.tarolAudit })`. */
+export const limits = {
+  tarolAudit: { target: { maxItems: 100 }, limit: { minimum: 1, maximum: 200 } },
+} as const;
+
 /** The codes each operation answers with (x-tarol-errors), e.g. to check that a message catalogue has them all. */
 export const errors = {
   openItem: ["Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
