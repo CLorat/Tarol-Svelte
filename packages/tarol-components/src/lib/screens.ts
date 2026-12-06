@@ -413,7 +413,7 @@ export function formatValue(
   }
 }
 
-/** A field's shape with the model's reference added (list rows carry no `x-tarol-id`: Tarol-Svelte BC-27). */
+/** A field's shape with the model's reference added (list rows carry no `x-tarol-id`: Tarol-Svelte BC-29). */
 export function withReference(shape: FieldShape | undefined, aggregate: string | undefined): FieldShape | undefined {
   if (!shape || !aggregate) return shape;
   if (shape.type === 'list' && shape.of) return { ...shape, of: { ...shape.of, type: 'id', id: aggregate } };

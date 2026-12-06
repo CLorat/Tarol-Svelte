@@ -4,6 +4,9 @@
 
 ```ts
 
+import type { Change } from '@clorat/tarol-svelte';
+import type { ChangedField } from '@clorat/tarol-svelte';
+import type { ChangeHistory as ChangeHistory_2 } from '@clorat/tarol-svelte';
 import { Component } from 'svelte';
 import { ComponentConstructorOptions } from 'svelte';
 import type { Created } from '@clorat/tarol-client';
@@ -23,6 +26,9 @@ export const AppShell: Component<Props, {}, "">;
 
 // @public
 export type AppShell = ReturnType<typeof AppShell>;
+
+// @public
+export function batchLabels(load: (ids: readonly string[]) => Promise<ReadonlyMap<string, string> | Readonly<Record<string, string>>>): (id: string) => Promise<string | undefined>;
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent" needs to be exported by the entry point index.d.ts
 //
@@ -64,6 +70,12 @@ column: Column<Readonly<Record<string, unknown>>>
 // @public
 export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[];
 
+// @public
+export function changeEventId(change: Pick<Change, 'event' | 'streamType'>): string;
+
+// @public
+export function changeFieldId(change: Pick<Change, 'event' | 'streamType'>, field: string): string;
+
 // Warning: (ae-forgotten-export) The symbol "Props_2" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -73,10 +85,50 @@ export const ChangeForm: Component<Props_2, {}, "">;
 export type ChangeForm = ReturnType<typeof ChangeForm>;
 
 // @public
+export const ChangeHistory: Component<ChangeHistoryProps, {}, "">;
+
+// @public
+export type ChangeHistory = ReturnType<typeof ChangeHistory>;
+
+// @public
+export interface ChangeHistoryProps {
+    change?: Snippet<[Change, ChangeTexts]> | undefined;
+    empty?: Snippet | undefined;
+    enums?: Readonly<Record<string, string>> | undefined;
+    history: ChangeHistory_2;
+    label?: ((id: string) => string | null | undefined | Promise<string | null | undefined>) | undefined;
+    locale?: string | undefined;
+    rows?: number | undefined;
+    showTarget?: boolean | undefined;
+    title?: string | undefined;
+    value?: Snippet<[unknown, ChangeValue]> | undefined;
+}
+
+// @public
+export function changeOwner(change: Pick<Change, 'event' | 'streamType'>): string;
+
+// @public
 export interface ChangeShape {
     readonly fields: Readonly<Record<string, FieldShape>>;
     readonly kind: string;
     readonly params: Readonly<Record<string, FieldShape>>;
+}
+
+// @public
+export interface ChangeTexts {
+    readonly actor: string;
+    readonly event: string;
+    field(name: string): string;
+    readonly target: string;
+    readonly time: string;
+}
+
+// @public
+export interface ChangeValue {
+    readonly change: Change;
+    readonly field: ChangedField;
+    readonly side: 'before' | 'after';
+    readonly withheld: boolean;
 }
 
 // @public
@@ -352,6 +404,12 @@ export interface QueryStateSource {
     readonly value?: unknown;
     readonly violation: Violation | undefined;
 }
+
+// @public
+export function readableEvent(change: Pick<Change, 'event' | 'streamType'>): string;
+
+// @public
+export function readableName(name: string): string;
 
 // @public
 export interface ReadModel {

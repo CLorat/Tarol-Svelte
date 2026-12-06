@@ -3,7 +3,7 @@
   A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a
   `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row), filtering
   the rows it loaded as the user types. The chosen references of a list are shown as removable entries. Needs a ScreenApp
-  around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-28), so it searches the first page (200
+  around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-30), so it searches the first page (200
   rows).
 -->
 <script lang="ts">

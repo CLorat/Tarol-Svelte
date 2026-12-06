@@ -4,6 +4,21 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (change history, Tarol Atlas; docs/migration/change-history.md)
+
+* `@clorat/tarol-svelte`: `changeHistory(requests.tarolAudit, () => ids, options)` over Tarol.Audit's `MapAudit`: ids
+  sent as arrays of at most `maxTargets` (100), pages merged newest first, `more()` over `after`, one change per event
+  (`Change`, `ChangedField`), `Read`/`Denied` only with `access`, revalidation like `list` (focus, own changes, `live`
+  about one of the ids). Pure helpers `chunkTargets`, `compareRows`, `mergePages`, `toChanges`.
+* `@clorat/tarol-components`: `ChangeHistory` (an ordered list with labels from the messages `event.<Stream>.<Event>`,
+  `field.<Owner>.<field>`, `enum.<Type>.<Value>`, ids named by `label`, values in the locale, withheld values, Load
+  more, snippets `change`/`value`/`empty`, `showTarget`, `rows`), `batchLabels`, `changeEventId`, `changeFieldId`.
+* `@clorat/tarol-design`: `Translate.has(id)` (optional) and the `ui.history*` texts in `en` and `de`.
+* `@clorat/tarol-codegen`: `limits.<read>.<param>` with a read's query bounds (`minItems`, `maxItems`, `minimum`,
+  `maximum`, as numbers) when the document has them (Tarol-Net #164); no `limits` export otherwise.
+* `@clorat/tarol-svelte`: `changeHistory(…, { limits: limits.tarolAudit })` splits ids by the server's `target.maxItems`
+  and caps `limit` at its `maximum` (`HistoryLimits`).
+
 ### Added (screens from the model, Tarol Atlas; docs/migration/screens.md)
 
 * `@clorat/tarol-components`: `ScreenApp` (an app from Tarol-Language's `screens.ts` and tarol-codegen's `shapes`: hash

@@ -13,6 +13,8 @@ export default ts.config(
       '**/.size/**',
       '**/.svelte-kit/**',
       '**/.vitest/**',
+      'apps/docs/e2e/history-host/bin/**', // dotnet build output of the history host
+      'apps/docs/e2e/history-host/obj/**',
       'docs/migration/measurements/**',
       '**/*.d.ts',
       'packages/*/test/fixtures/**',

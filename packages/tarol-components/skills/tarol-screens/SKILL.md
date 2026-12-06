@@ -86,7 +86,7 @@ hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
 | No `setTarol` above `ScreenApp` | `tarol-svelte: call setTarol(client) in a parent component first` |
 | A command with a record field (`CountRide.at`) and no `inputs` override | the form shows "At: this app has no input for it yet." |
 | An aggregate with two lists and no `picker` in the model | Tarol-Language warns; the form asks for the id as text |
-| Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-28) |
+| Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |
 
 ## Notes

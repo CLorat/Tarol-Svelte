@@ -14,11 +14,11 @@
 
 <!-- reserve the loaded height: the skeletons are shorter than 10 rows, and the page below would move (CLS) -->
 <div style="min-height: 31rem">
-<QueryState state={auctions} rows={10}>
-  <DataTable list={auctions} {columns} caption="Auctions" rowKey={(r: DemoAuction) => r.id} bind:sort>
-    {#snippet cell(row: DemoAuction, c: Column)}
-      {c.key === 'title' ? row.title : c.key === 'bids' ? row.bids : `${String(row.highestBid)} €`}
-    {/snippet}
-  </DataTable>
-</QueryState>
+  <QueryState state={auctions} rows={10}>
+    <DataTable list={auctions} {columns} caption="Auctions" rowKey={(r: DemoAuction) => r.id} bind:sort>
+      {#snippet cell(row: DemoAuction, c: Column)}
+        {c.key === 'title' ? row.title : c.key === 'bids' ? row.bids : `${String(row.highestBid)} €`}
+      {/snippet}
+    </DataTable>
+  </QueryState>
 </div>

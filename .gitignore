@@ -12,3 +12,6 @@ docs/migration/measurements/e/m_*.js
 .svelte-kit/
 .vitest/
 .apphost.pid
+.history-host.pid
+apps/docs/e2e/history-host/bin/
+apps/docs/e2e/history-host/obj/

@@ -1,0 +1,238 @@
+// ChangeHistory over changeHistory (tarol-svelte): labels from messages, names of ids, values, paging, states, axe.
+import type { Page, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
+import type { HistoryRow } from '@clorat/tarol-svelte';
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import '@clorat/tarol-design/tokens.css';
+import { de } from '@clorat/tarol-design';
+import { batchLabels, changeEventId, changeFieldId, readableName } from '../src/lib/index.js';
+import { expectAccessible } from './axe.js';
+import History from './fixtures/History.svelte';
+
+let app: ReturnType<typeof mount> | undefined;
+afterEach(async () => {
+  if (app) await unmount(app);
+  app = undefined;
+  document.body.innerHTML = '';
+});
+
+const item = '0196f000-0000-7000-8000-000000000001';
+const owner = '0196f000-0000-7000-8000-0000000000aa';
+const at = (m: number): string => `2026-12-01T10:${String(m).padStart(2, '0')}:00.5+00:00`;
+const row = (
+  m: number,
+  event: string,
+  field?: string,
+  before: unknown = null,
+  after: unknown = null,
+  kind = 'Changed',
+): HistoryRow => ({
+  id: `${String(m)}-${field ?? ''}`,
+  at: at(m),
+  kind,
+  actor: { kind: 'User', id: 'ada' },
+  streamType: 'item',
+  target: item,
+  stream: item,
+  event: `item.${event}`,
+  ...(field === undefined ? {} : { field }),
+  before,
+  after,
+});
+
+const ok = <T>(value: T): Result<T> => ({
+  ok: true,
+  value,
+  status: 200,
+  replayed: false,
+  stale: false,
+  notModified: false,
+});
+
+function client(rows: HistoryRow[], fail = false) {
+  const reads: ReadOptions[] = [];
+  const c: TarolClient = {
+    read<T>(_path: string, o?: ReadOptions) {
+      reads.push(o ?? {});
+      if (fail)
+        return Promise.resolve({
+          ok: false,
+          status: 403,
+          violation: { kind: 'error', code: 'Auth.Forbidden' },
+          requestId: 'req-1',
+        } as Result<T>);
+      const q = o?.query ?? {};
+      const limit = Number(q['limit']);
+      const from = typeof q['after'] === 'string' ? Number(q['after']) : 0;
+      const items = rows.slice(from, from + limit);
+      const p: Page<HistoryRow> = { items, next: from + limit < rows.length ? String(from + limit) : null };
+      return Promise.resolve(ok(p) as Result<T>);
+    },
+    change: () => Promise.resolve(ok(undefined) as never),
+    url: (p) => p,
+    invalidate: () => undefined,
+    onChange: () => () => undefined,
+    position: null,
+  };
+  return { client: c, reads };
+}
+
+// newest first, as the server sends them
+const story: HistoryRow[] = [
+  { ...row(4, 'retired'), actor: { kind: 'Service', id: 'importer', onBehalfOf: 'ada' } },
+  row(3, 'moved', 'place', { hall: 'A', shelf: 2 }, { hall: 'B', shelf: 7 }),
+  row(2, 'renamed', 'name', 'Lamp', 'Desk lamp'),
+  row(1, 'opened', 'owner', null, owner, 'Created'),
+  row(1, 'opened', 'name', null, 'Lamp', 'Created'),
+  row(1, 'opened', 'kind', null, 'Light', 'Created'),
+  row(1, 'opened', 'tags', null, ['new', 'cheap'], 'Created'),
+  row(1, 'opened', 'due', null, '2026-12-24', 'Created'),
+];
+
+const messages = {
+  'event.Item.Opened': 'Opened',
+  'event.Item.Renamed': 'Renamed',
+  'event.Item.Retired': 'Retired',
+  'field.Item.name': 'Name',
+  'field.Item.kind': 'Kind',
+  'field.Item.owner': 'Owner',
+  'enum.ItemKind.Light': 'Lighting',
+};
+const enums = { 'Item.kind': 'ItemKind' };
+const items = (): string[] =>
+  [...document.querySelectorAll('ol.t-history > li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim());
+
+describe('ChangeHistory', () => {
+  it('labels events, fields and enum values from the messages, and falls back to readable names', async () => {
+    app = mount(History, {
+      target: document.body,
+      props: { client: client(story).client, targets: [item], messages, enums },
+    });
+    await expect.element(page.getByRole('list', { name: 'Change history' })).toBeInTheDocument();
+    const [retired, moved, renamed, opened] = items();
+    expect(retired).toContain('Retired');
+    expect(retired).toContain('importer on behalf of ada');
+    expect(renamed).toContain('Renamed');
+    expect(renamed).toContain('Name: Lamp → to Desk lamp');
+    expect(moved).toContain('moved'); // no message: the readable name
+    expect(moved).toContain('place:'); // a record, key by key
+    expect(moved).toMatch(/hall\s*A\s*shelf\s*2.*hall\s*B\s*shelf\s*7/);
+    expect(opened).toContain('Opened');
+    expect(opened).toContain('created');
+    expect(opened).toContain('Kind: Lighting'); // enum.ItemKind.Light
+    expect(opened).toContain('tags: new, cheap'); // a list, item by item
+    expect(opened).toContain('due: Dec 24, 2026'); // a date in the locale
+    expect(opened).not.toContain('→'); // a creation shows the values set
+    expect(document.querySelectorAll('ol.t-history ul.t-history-items > li')).toHaveLength(2);
+    expect(document.querySelector('time')?.getAttribute('datetime')).toBe(at(4));
+    await expectAccessible();
+  });
+
+  it('writes dates and numbers in the locale given', async () => {
+    const rows = [row(1, 'counted', 'count', 1200, 1500.5), row(0, 'opened', 'due', null, '2026-12-24', 'Created')];
+    app = mount(History, {
+      target: document.body,
+      props: { client: client(rows).client, targets: [item], locale: 'de', messages: de },
+    });
+    await expect.poll(items).toHaveLength(2);
+    expect(items()[0]).toContain('1.200 → zu 1.500,5');
+    expect(items()[1]).toContain('24.12.2026');
+    expect(items()[1]).toContain('angelegt');
+  });
+
+  it('names ids by an async label, each id asked once, and shows the target with showTarget', async () => {
+    const asked: string[] = [];
+    const label = (id: string): Promise<string | undefined> => {
+      asked.push(id);
+      return Promise.resolve(
+        ({ [item]: 'Webshop/shop-api', [owner]: 'Team Blue', ada: 'Ada Lovelace' } as Record<string, string>)[id],
+      );
+    };
+    app = mount(History, {
+      target: document.body,
+      props: { client: client(story).client, targets: [item], messages, label, showTarget: true },
+    });
+    await expect.poll(() => items()[3]).toContain('Owner: Team Blue');
+    expect(items()[2]).toContain('Webshop/shop-api: Renamed');
+    expect(items()[0]).toContain('importer on behalf of Ada Lovelace');
+    expect(asked.filter((a) => a === item)).toHaveLength(1);
+  });
+
+  it('batches labels asked in one tick into one call', async () => {
+    const calls: (readonly string[])[] = [];
+    const label = batchLabels((ids) => {
+      calls.push(ids);
+      return Promise.resolve(new Map(ids.map((id) => [id, id.toUpperCase()])));
+    });
+    expect(await Promise.all([label('a'), label('b'), label('a')])).toEqual(['A', 'B', 'A']);
+    expect(await label('c')).toBe('C');
+    expect(calls).toEqual([['a', 'b'], ['c']]);
+  });
+
+  it('shows a value the server withheld as withheld, not as empty', async () => {
+    const rows = [
+      { ...row(1, 'renamed', 'firstName', null, null), withheld: ['before', 'after'] },
+      row(0, 'noted', 'note', 'x', null),
+    ];
+    app = mount(History, { target: document.body, props: { client: client(rows).client, targets: [item] } });
+    await expect.poll(items).toHaveLength(2);
+    expect(items()[0]).toContain('first name: withheld → to withheld');
+    expect(items()[1]).toContain('note: x → to —'); // a plain null is no value
+    await expectAccessible();
+  });
+
+  it('appends older changes with Load more', async () => {
+    const many = Array.from({ length: 5 }, (_, i) =>
+      row(50 - i, 'renamed', 'name', `n${String(i + 1)}`, `n${String(i)}`),
+    );
+    const c = client(many);
+    app = mount(History, { target: document.body, props: { client: c.client, targets: [item], limit: 2 } });
+    await expect.poll(items).toHaveLength(1); // the second row of the page waits: the request has more (same chunk, older)
+    const more = page.getByRole('button', { name: 'Load more' });
+    await more.click();
+    await expect.poll(items).toHaveLength(3);
+    await more.click();
+    await expect.poll(items).toHaveLength(5);
+    await expect.element(more).not.toBeInTheDocument();
+    expect(c.reads.map((r) => r.query?.['after'])).toEqual([undefined, '2', '4']);
+  });
+
+  it('shows a failure as an alert with the reference, and an empty history as empty', async () => {
+    app = mount(History, { target: document.body, props: { client: client([], true).client, targets: [item] } });
+    const alert = page.getByRole('alert');
+    await expect.element(alert).toBeInTheDocument();
+    expect(alert.element().textContent).toContain('req-1');
+    await expectAccessible();
+    await unmount(app);
+    document.body.innerHTML = '';
+    app = mount(History, { target: document.body, props: { client: client([]).client, targets: [item] } });
+    await expect.element(page.getByText('No changes yet.')).toBeInTheDocument();
+  });
+
+  it('lets a snippet render a change', async () => {
+    app = mount(History, {
+      target: document.body,
+      props: { client: client(story).client, targets: [item], messages, custom: true },
+    });
+    flushSync();
+    await expect
+      .poll(() => [...document.querySelectorAll('[data-testid=custom]')].map((e) => e.textContent))
+      .toEqual(['Retired: 0', 'moved: 1', 'Renamed: 1', 'Opened: 5']);
+  });
+});
+
+describe('message ids', () => {
+  it('are the alias in PascalCase; an entity event names its entity as the fields owner', () => {
+    expect(changeEventId({ event: 'rental.marked_overdue', streamType: 'rental' })).toBe('event.Rental.MarkedOverdue');
+    expect(changeEventId({ event: 'rental.damage.reported', streamType: 'rental' })).toBe(
+      'event.Rental.Damage.Reported',
+    );
+    expect(changeFieldId({ event: 'rental.damage.reported', streamType: 'rental' }, 'kind')).toBe('field.Damage.kind');
+    expect(changeFieldId({ event: 'software_system.planned', streamType: 'software_system' }, 'owner')).toBe(
+      'field.SoftwareSystem.owner',
+    );
+    expect(readableName('amountDue')).toBe('amount due');
+    expect(readableName('marked_overdue')).toBe('marked overdue');
+  });
+});

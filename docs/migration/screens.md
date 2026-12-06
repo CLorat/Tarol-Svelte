@@ -1,4 +1,4 @@
-# Step 17: screens, navigation and command forms from the model
+# Step 18: screens, navigation and command forms from the model
 
 An app gets its screens, navigation and command forms from the model, with no screen-specific code: `ScreenApp` reads
 Tarol-Language's manifest (`screens.ts`: screens, routes, reads, actions, pickers, error fields, role filters) and
@@ -24,12 +24,12 @@ error fields). Labels as in the [philosophy](../architecture/philosophy.md).
   ~40 lines (`routesOf`, `matchRoute`, `hashPath`, a `hashchange` listener). Path routing would need the host to answer
   `index.html` for every route and a base-path setting; nothing in the brief needs it (no server rendering, no SEO for
   signed-in screens). A filter is not part of the URL (no history entry per filter).
-* **The model fills what the OpenAPI document lacks, never the client**: list rows carry no `x-tarol-id` (BC-27), so a
+* **The model fills what the OpenAPI document lacks, never the client**: list rows carry no `x-tarol-id` (BC-29), so a
   reference column's aggregate comes from Tarol-Language's `reads.<read>.references`; a 409 of a unique key names no field
-  (BC-30), so the model's `errorFields` maps the code to its input. Both are facts of the model, written by the generator,
+  (BC-32), so the model's `errorFields` maps the code to its input. Both are facts of the model, written by the generator,
   not guesses in the client.
 * **The picker loads the first 200 rows of the aggregate's picker list and filters them in the browser**: lists have no
-  text query (BC-28). Documented limit, in the skill.
+  text query (BC-30). Documented limit, in the skill.
 * **Overrides are snippets keyed by name**, flat (`cells: { 'myRentals.state': … }` or `{ state: … }` for every read):
   `screens` (a whole screen at its route), `pages` (a read's page), `cells`, `values` (a detail field), `asides`
   (beside a detail), `inputs` (a form field), `routes` (extra routes, matched first), `nav` (extra navigation entries).
@@ -79,7 +79,7 @@ error fields). Labels as in the [philosophy](../architecture/philosophy.md).
     falls back to its source's label), values by shape (enum labels `enum.<Enum>.<value>`, numbers and dates by the
     browser's locale, booleans yes/no, `—` for nothing); the first column links to the record's detail; a reference
     column links to the referenced detail, and a copied name that stands for it is shown instead of the id; sortable
-    columns from the list's `sort` members (ascending: BC-29); enum and boolean filters as selects ("All"); `count` on.
+    columns from the list's `sort` members (ascending: BC-31); enum and boolean filters as selects ("All"); `count` on.
     The screen's creating actions the roles may run are buttons; each opens its `CommandForm` in a `Dialog`; after a
     creation the app goes to the new record's detail.
   * **Detail** (`ScreenDetail`): `DetailLayout` with the heading from the picker label (else the screen's title), every
@@ -146,7 +146,7 @@ SV-38), measured with `pnpm size` before and after this step's design changes **
 | Entry | Before | After | Budget |
 |---|---|---|---|
 | TextField (with Field) | 1.89 KB | 2.06 KB (`multiline`: the text area branch and its CSS) | 2 → 2.1 KB |
-| ThemeRoot (with Toaster, messages de+en) | 3.17 KB | 3.29 KB (the 10 screen texts in `en` and `de`) | 3.25 → 3.35 KB |
+| ThemeRoot (with Toaster, messages de+en) | 3.17 KB | 3.29 KB (the 10 screen texts in `en` and `de`) | 3.25 → 3.35 KB (3.5 KB on `main` since the change history) |
 
 Before and after for an app with one screen and for the catalogue (Vite production build, main chunk JS + CSS, bytes,
 [measurements/screens/sizes.txt](measurements/screens/sizes.txt)) **[verified]**:
@@ -178,8 +178,8 @@ passes to a library component; nobody hand-writes a hundred near-identical pages
 
 ## Backend changes recorded (docs/backend/changes.md)
 
-BC-27 (`x-tarol-id` on row and view id columns), BC-28 (a text query on lists), BC-29 (sort default and direction as data),
-BC-30 (a unique key's 409 names its field). None is worked around in the client: the model supplies references and error
+BC-29 (`x-tarol-id` on row and view id columns), BC-30 (a text query on lists), BC-31 (sort default and direction as data),
+BC-32 (a unique key's 409 names its field). None is worked around in the client: the model supplies references and error
 fields, the picker's 200-row limit and ascending-only sort are documented.
 
 ## What it does not do (yet)
@@ -187,7 +187,7 @@ fields, the picker's 200-row limit and ascending-only sort are documented.
 * Text filters on a list (`bike` on the station's list is an equality filter of free text): only enum and boolean
   filters become selects.
 * A record or a list of records in a form (`CountRide.at`): the app gives an `inputs` override; the form says so.
-* Paging of a picker beyond 200 rows (BC-28).
+* Paging of a picker beyond 200 rows (BC-30).
 * The catalogue's own views (map, graph, findings): overrides in the Atlas app, the "Then" part of the brief, not done here.
 
 ## Skill

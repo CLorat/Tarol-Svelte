@@ -10,15 +10,22 @@ export type Catalogue = Readonly<Record<string, string>>;
 /** Parameters of a message (`{min}`, `{max}` …). */
 export type MessageParams = Readonly<Record<string, string | number | undefined>>;
 
-/** Turns a message id (or backend code) and its parameters into text. */
-export type Translate = (id: string, params?: MessageParams) => string;
+/**
+ * Turns a message id (or backend code) and its parameters into text. A translator from {@link translator} (and so the one of
+ * ThemeRoot) also answers `has(id)`: whether a catalogue has that exact id, for a component that falls back to a readable
+ * name instead of `error.generic` (e.g. ChangeHistory's event and field labels).
+ */
+export type Translate = ((id: string, params?: MessageParams) => string) & {
+  /** Whether a catalogue has exactly this id (no generic or `error.generic` fallback). */
+  readonly has?: (id: string) => boolean;
+};
 
 /**
  * Builds a translator over catalogues tried in order. An unknown `X.Y` falls back to the generic `Y` (`ChildDayCare.NotFound`
  * → `NotFound`, `Plot.AlreadyExists` → `AlreadyExists`), then to `error.generic`, then to the id.
  */
 export function translator(...catalogues: Catalogue[]): Translate {
-  return (id, params = {}) => {
+  const t = (id: string, params: MessageParams = {}): string => {
     let key = id;
     // a bound that is missing selects the one-sided message ('Range' without max → 'Range.min')
     const min = params['min'] !== undefined;
@@ -34,6 +41,7 @@ export function translator(...catalogues: Catalogue[]): Translate {
       return v === undefined ? m : String(v);
     });
   };
+  return Object.assign(t, { has: (id: string): boolean => find(catalogues, id) !== undefined });
 }
 
 /**

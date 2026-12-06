@@ -56,9 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Tarol-Net v0.1.0-preview.14's code (#160 before its ship commit: N-21, OpenAPI items of id lists; the ship commit
-      # changes no code)
-      TAROL_NET_COMMIT: b2fe649618d1303b929f575ee125ee24606cd87e
+      # Tarol-Net main after #164 (the audit's target as an array, its bounds in the OpenAPI document, for the change
+      # history's host); since v0.1.0-preview.14 no sample changed (docs/migration/change-history.md)
+      TAROL_NET_COMMIT: f218a22515fdc73ff22ae863287d4d550f9b7ce0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,6 +89,7 @@ jobs:
         run: |
           pnpm build
           dotnet build tarol-net/samples/Sagas/AppHost
+          TAROL_NET="$GITHUB_WORKSPACE/tarol-net/" dotnet build apps/docs/e2e/history-host
 
       # one AppHost for both suites (locally, global-setup.ts starts it when TAROL_E2E_URL is not set)
       - name: Start the sample
@@ -101,6 +102,14 @@ jobs:
           for i in $(seq 120); do curl -sf http://localhost:5080/health/ready > /dev/null && exit 0; sleep 2; done
           tail -50 "$RUNNER_TEMP/apphost.log"; exit 1
 
+      # the change history's host: MapAudit over the in-memory store (locally, history.setup.ts starts it)
+      - name: Start the history host
+        run: |
+          ASPNETCORE_URLS=http://localhost:5090 nohup dotnet apps/docs/e2e/history-host/bin/Debug/net11.0/HistoryHost.dll \
+            > "$RUNNER_TEMP/history-host.log" 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:5090/health > /dev/null && exit 0; sleep 1; done
+          tail -50 "$RUNNER_TEMP/history-host.log"; exit 1
+
       - name: Contract tests (client, codegen, oidc)
         env:
           TAROL_E2E: '1'
@@ -109,6 +118,7 @@ jobs:
       - name: End-to-end tests (Playwright)
         env:
           TAROL_E2E_URL: http://localhost:5080
+          TAROL_HISTORY_URL: http://localhost:5090
         run: pnpm --filter @clorat/tarol-docs e2e
 
   # Visual regression (SV-12): every catalogue component × theme × density, in the official Playwright container so the
