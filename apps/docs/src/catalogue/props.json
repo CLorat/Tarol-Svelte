@@ -1074,6 +1074,14 @@
         "bindable": false,
         "default": null,
         "doc": "Replaces the empty text."
+      },
+      {
+        "name": "rows",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "3",
+        "doc": "Skeleton changes while the first read runs (each the height of a change with one field). Default 3."
       }
     ]
   },
