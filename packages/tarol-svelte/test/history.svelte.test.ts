@@ -86,6 +86,17 @@ describe('changeHistory', () => {
     expect(h.hasMore).toBe(false);
   });
 
+  it('splits and pages by the bounds the server publishes (limits from tarol-codegen)', async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `t${String(i)}`);
+    const f = fakeClient(server(ids.map((t, i) => row(t, i % 60, 'renamed', 'name', 'a', 'b'))));
+    // as generated from Tarol-Net #164's document, with a smaller maximum to tell it from the default
+    const limits = { target: { maxItems: 40 }, limit: { minimum: 1, maximum: 30 } } as const;
+    const h = root(() => changeHistory(tarolAudit, () => ids, { tarol: { client: f.client }, limits, limit: 500 }));
+    await expect.poll(() => h.ready).toBe(true);
+    expect(f.reads.map((r) => (r.options?.query?.['target'] as string[]).length)).toEqual([40, 40, 40, 40, 40, 40, 10]);
+    expect(f.reads.every((r) => r.options?.query?.['limit'] === 30)).toBe(true);
+  });
+
   it('pages each request with after, and never shows a row a request with more could still precede', async () => {
     // t1 has changes at minutes 9…5, t2 at minute 8 and 1; a page holds 2 rows
     const rows = [5, 6, 7, 8, 9]

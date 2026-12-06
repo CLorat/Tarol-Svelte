@@ -91,6 +91,7 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: H
 export interface ChangeHistoryOptions extends QueryOptions {
     readonly access?: boolean;
     readonly limit?: number;
+    readonly limits?: HistoryLimits;
     readonly maxTargets?: number;
 }
 
@@ -159,6 +160,17 @@ export interface FormOptions<T, I = unknown> {
 
 // @public
 export function getTarol(): Tarol;
+
+// @public
+export interface HistoryLimits {
+    readonly limit?: {
+        readonly minimum?: number;
+        readonly maximum?: number;
+    };
+    readonly target?: {
+        readonly maxItems?: number;
+    };
+}
 
 // @public
 export type HistoryQuery = {

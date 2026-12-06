@@ -6,14 +6,24 @@ import { track, type QueryOptions, type ReadRequest } from './query.svelte.js';
 /** Settings of {@link changeHistory}: those of `query` and `list` (`live`, focus, own changes), and the paging. */
 export interface ChangeHistoryOptions extends QueryOptions {
   /**
-   * The most targets one request takes: Tarol.Audit's `AuditQuery.MaxTargets`, 100. The server does not publish it yet
-   * (Tarol-Svelte BC-27); once it does, pass the generated constant.
+   * The bounds the server publishes for the audit read (Tarol-Net #164): tarol-codegen's `limits.tarolAudit`. Its
+   * `target.maxItems` is the most targets one request takes, its `limit.maximum` caps {@link ChangeHistoryOptions.limit}.
    */
+  readonly limits?: HistoryLimits;
+  /** The most targets one request takes. Default `limits.target.maxItems`, else Tarol.Audit's `AuditQuery.MaxTargets`, 100. */
   readonly maxTargets?: number;
-  /** Rows per request and page (1 … 200). Default 50. */
+  /** Rows per request and page. Default 50, at most `limits.limit.maximum`. */
   readonly limit?: number;
   /** Keep `Read` and `Denied` rows, for an access log. Default `false`: a change history shows changes only. */
   readonly access?: boolean;
+}
+
+/** The bounds of the audit read's query values, as tarol-codegen's `limits.<read>` gives them. */
+export interface HistoryLimits {
+  /** The `target` array's bounds. */
+  readonly target?: { readonly maxItems?: number };
+  /** The page size's bounds. */
+  readonly limit?: { readonly minimum?: number; readonly maximum?: number };
 }
 
 /** The reactive state of {@link changeHistory}; `QueryState` reads it like a list. */
@@ -63,8 +73,9 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
   options: ChangeHistoryOptions = {},
 ): ChangeHistory<R> {
   const tarol = options.tarol ?? getTarol();
-  const limit = options.limit ?? 50;
-  const size = options.maxTargets ?? 100;
+  const bounds = options.limits?.limit;
+  const limit = Math.max(bounds?.minimum ?? 1, Math.min(options.limit ?? 50, bounds?.maximum ?? Infinity));
+  const size = options.maxTargets ?? options.limits?.target?.maxItems ?? 100;
   let chunks = $state.raw<readonly Chunk<R>[]>([]);
   let loading = $state(false);
   let ready = $state(false);
