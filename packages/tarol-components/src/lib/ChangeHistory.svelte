@@ -63,11 +63,13 @@
     value?: Snippet<[unknown, ChangeValue]> | undefined;
     /** Replaces the empty text. */
     empty?: Snippet | undefined;
+    /** Skeleton changes while the first read runs (each the height of a change with one field). Default 3. */
+    rows?: number | undefined;
   }
 </script>
 
 <script lang="ts">
-  import { Button, getMessages } from '@clorat/tarol-design';
+  import { Button, getMessages, Skeleton } from '@clorat/tarol-design';
   import { SvelteMap } from 'svelte/reactivity';
   import { changeEventId, changeFieldId, changeOwner, readableEvent, readableName } from './history-text.js';
   import QueryState from './QueryState.svelte';
@@ -82,6 +84,7 @@
     change: changeSnippet,
     value: valueSnippet,
     empty: emptySnippet,
+    rows = 3,
   }: ChangeHistoryProps = $props();
 
   const t = getMessages();
@@ -243,6 +246,12 @@
   {#if history.hasMore}
     <Button variant="secondary" disabled={history.loading} onclick={() => history.more()}>{t('ui.more')}</Button>
   {/if}
+  {#snippet loading()}
+    <div class="t-history-loading">
+      <span class="t-visually-hidden" role="status">{t('ui.loading')}</span>
+      {#each { length: rows }, i (i)}<Skeleton height="4.5rem" />{/each}
+    </div>
+  {/snippet}
   {#snippet empty()}
     {#if emptySnippet}{@render emptySnippet()}{:else}<p class="t-history-empty">{t('ui.historyEmpty')}</p>{/if}
   {/snippet}
@@ -253,6 +262,10 @@
     list-style: none;
     margin: 0 0 var(--t-space-3);
     padding: 0;
+    display: grid;
+    gap: var(--t-space-3);
+  }
+  .t-history-loading {
     display: grid;
     gap: var(--t-space-3);
   }
@@ -278,7 +291,8 @@
     padding-inline-start: var(--t-space-4);
   }
   .t-history-arrow {
-    margin-inline: var(--t-space-1);
+    /* the text's space stands before it */
+    margin-inline-end: var(--t-space-1);
     color: var(--t-color-fg-muted);
   }
   .t-history-withheld {
