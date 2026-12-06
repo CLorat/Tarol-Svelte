@@ -1123,3 +1123,63 @@ describe('multipleOf as the client rule Scale (TS-29, Tatalu FB-F04.5-1)', () =>
     expect(tarol).toContain('"price": [{"rule":"Scale","code":"Scale","step":0.01}]');
   });
 });
+
+describe("limits: the bounds of a read's query values (Tarol-Net #164, the audit read)", () => {
+  const row: Schema = { type: 'object', required: ['id'], properties: { id: { type: 'string' } } };
+  const audit = (target: Schema, limit: Schema): OpenApiDocument['paths'] => ({
+    '/history': {
+      get: {
+        operationId: 'Tarol.Audit',
+        'x-tarol-kind': 'list',
+        parameters: [
+          { name: 'target', in: 'query', schema: target },
+          { name: 'after', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: limit },
+        ],
+        responses: {
+          '200': {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['items', 'next'],
+                  properties: {
+                    items: { type: 'array', items: { $ref: '#/components/schemas/AuditRow' } },
+                    next: { type: ['null', 'string'] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  const ids: Schema = { type: 'array', items: { type: 'string', format: 'uuid' } };
+
+  it('exports maxItems, minimum and maximum per read and query value, as numbers', () => {
+    // Tarol-Net writes minimum and maximum as strings; a decimal string is still the number
+    const code = generate(
+      doc(
+        { AuditRow: row },
+        audit({ ...ids, maxItems: 100 }, { type: 'integer', format: 'int32', minimum: '1.0', maximum: '200' }),
+      ),
+    );
+    expect(code).toContain(
+      'export const limits = {\n  tarolAudit: { target: { maxItems: 100 }, limit: { minimum: 1, maximum: 200 } },\n} as const;',
+    );
+    // they fit changeHistory's limits option
+    const usage = `import { changeHistory } from '@clorat/tarol-svelte';
+import { limits, requests } from './api.js';
+export const make = () => changeHistory(requests.tarolAudit, () => ['a'], { limits: limits.tarolAudit });
+`;
+    expect(typecheck({ 'api.ts': code, 'usage.ts': usage })).toEqual([]);
+  });
+
+  it('writes no limits without bounds, and refuses a bound that is not a number', () => {
+    expect(generate(doc({ AuditRow: row }, audit(ids, { type: 'integer' })))).not.toContain('export const limits');
+    expect(() => generate(doc({ AuditRow: row }, audit(ids, { type: 'integer', maximum: 'many' })))).toThrow(
+      '#/paths/~1history/get/parameters/2/schema/maximum: not a number',
+    );
+  });
+});

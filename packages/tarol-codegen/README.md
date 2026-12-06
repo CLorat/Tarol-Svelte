@@ -38,6 +38,7 @@ The backend opts in with `AddOpenApi(o => o.AddTarolEndpoints())` and `MapOpenAp
 | `x-tarol-topics` (Tarol-Net BC-25) | `topics.<name>: Topic<Payload, '<Stream>'>` with the payload's schema as its type, imported from `@clorat/tarol-client/push`; nothing without the extension |
 | view / list (`{items, next}`) / search / `me` | `Result<View>` / `Result<Page<Row>>` / the search page; `<Op>Query` without `offset` (keyset only); required query values are required |
 | admin (`TarolAdmin…`) | GETs are reads, the others changes with their 200 type; query values such as `tenant` are part of the input; the subject export has no schema (BC-20) and is `unknown` |
+| `minItems` / `maxItems` / `minimum` / `maximum` on a read's query parameter (Tarol-Net #164: the audit's `target`, `limit`) | `limits.<read>.<param>` as numbers, e.g. `limits.tarolAudit.target.maxItems`; no `limits` export when no read has bounds |
 | `x-tarol-errors` | `<Op>Code` (a union of the declared codes) in `Result<T, <Op>Code>`, and `errors.<op>` (the list, e.g. to check a message catalogue); a code the backend builds at run time is not declared |
 | `TarolProblem` | no type: the client reads problems as its `Violation` |
 | `["number","string"]` + pattern (ASP.NET Web defaults) | `number` |
