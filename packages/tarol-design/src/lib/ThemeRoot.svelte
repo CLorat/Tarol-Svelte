@@ -43,7 +43,9 @@
   const isList = (m: Catalogue | readonly Catalogue[]): m is readonly Catalogue[] => Array.isArray(m);
   const t = $derived(translator(...(isList(messages) ? messages : [messages])));
   // the context holds a stable function that always uses the current props
-  setMessages(Object.assign((id: string, params?: MessageParams) => t(id, params), { has: (id: string) => t.has?.(id) ?? false }));
+  setMessages(
+    Object.assign((id: string, params?: MessageParams) => t(id, params), { has: (id: string) => t.has?.(id) ?? false }),
+  );
   setToasts(createToasts());
 </script>
 
