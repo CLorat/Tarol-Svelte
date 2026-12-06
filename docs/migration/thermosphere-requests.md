@@ -65,9 +65,9 @@ Measured with the packages' own `size` scripts (Vite + Svelte compiler, producti
 
 | Entry | Before | After | Budget |
 |---|---|---|---|
-| tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.49 kB gzip | 3.53 kB gzip | 3.5 → **3.6 kB** (SV-39, proposed) |
-| tarol-components `ScreenApp` | 17.93 kB gzip, 15.56 kB brotli | 21.17 kB gzip, 18.13 kB brotli | 18.5 / 16 → **21.5 / 18.5 kB** (SV-39, proposed) |
-| tarol-components `CommandForm` | 5.91 kB gzip | 7.05 kB gzip | 6.5 → **7.5 kB** (SV-39, proposed) |
+| tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.49 kB gzip | 3.53 kB gzip | 3.5 → **3.6 kB** (SV-39) |
+| tarol-components `ScreenApp` | 17.93 kB gzip, 15.56 kB brotli | 21.17 kB gzip, 18.13 kB brotli | 18.5 / 16 → **21.5 / 18.5 kB** (SV-39) |
+| tarol-components `CommandForm` | 5.91 kB gzip | 7.05 kB gzip | 6.5 → **7.5 kB** (SV-39) |
 
 Tried before raising: reusing `ui.remove` and `ui.empty` (−24 B on ThemeRoot); loading `Findings` and `RecordFields` by
 a dynamic import. The split saved 0.56 kB up front (ScreenApp 20.61 kB gzip in 4 files, its chunks compress worse
@@ -104,7 +104,7 @@ apart), added a request and a layout shift in a form, and size-limit measured th
 ## Verification
 
 * **[verified]** format check, build, lint (0 warnings), typecheck (every package and app: 0 errors, 0 warnings), every
-  package's tests (numbers above), `pnpm size` (with the proposed budgets), `pnpm check:packages` (check-text: 40
+  package's tests (numbers above), `pnpm size` (with the budgets of SV-39), `pnpm check:packages` (check-text: 40
   components, 0 literal texts; contrast; deps), `pnpm api:update` (reports of tarol-codegen and tarol-components),
   `eng:test` 20 of 20. `apps/screens`, `apps/docs` and `tarol-admin` regenerated their clients with the new codegen.
 * The browser tests ran with the container's pre-installed Chromium (the lockfile's Playwright wants build 1255, the
