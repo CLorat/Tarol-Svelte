@@ -1722,6 +1722,14 @@
         "bindable": false,
         "default": null,
         "doc": "The route of `#/` and of an empty hash. Default: the first screen the caller may open."
+      },
+      {
+        "name": "base",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": "''",
+        "doc": "The hash path the app lives below (`/admin`: `#/admin/rentals/1`), when it is part of a page with a router of its own. Default: none, the app owns the whole hash."
       }
     ]
   },

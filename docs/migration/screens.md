@@ -94,6 +94,15 @@ error fields). Labels as in the [philosophy](../architecture/philosophy.md).
     coded refusal the model maps (`errorFields`), show at the field; other refusals above the button with the request id;
     a warning to confirm (SV-36) offers "Confirm". Reads revalidate before the dialog closes (read-after-write).
   * Role filters only show and hide; the server decides (a rider who opens an invoice link gets the server's answer).
+  * **Below a base** (`base="/admin"`): for an app inside a page with a hash router of its own (the docs catalogue). The
+    app's routes and links are `#/admin/…`; a hash outside the base is the page's, and the app shows its home. Context
+    `link(route)` gives a route's hash link, `go(link)` takes such a link (`href` or `link`); `hashPath(hash, base?)`.
+
+### `apps/docs`
+
+Catalogue pages for `ScreenApp`, `ScreenList`, `ScreenDetail`, `CommandForm` and `ReferenceField`, on the demo auctions
+(`src/catalogue/screens-demo.ts`: an `app` as Tarol-Language writes it for one screen, and the sample's generated client).
+Each example's `ScreenApp` has `base="/components/<name>"`, so its routes stay on its page.
 
 ### `apps/screens` (new, private, never published)
 
@@ -115,6 +124,8 @@ error fields). Labels as in the [philosophy](../architecture/philosophy.md).
 | Form: 409 at its field, 422 above the button | `screen-app.test.ts` | `CommandForm` without `errorFields` | 1 failed **[verified]** |
 | Form: picker searches the model's picker list | `screen-app.test.ts` | `ReferenceField` reads `myRentals` | 1 failed **[verified]** (first version passed: both fake lists had the same rows; fixed by giving "my rentals" only ada's) |
 | Form: 400 field error at its field; enum select with labels (2 tests) | `screen-app.test.ts` | — | pass, axe 0 |
+| Below a base: nav and row links, the new record's route, a foreign hash shows home | `screen-app.test.ts`, `screens.test.ts` | links without the base | 1 failed **[verified]** |
+| Docs catalogue: a page per new component (rendered, axe 0, CLS, both themes) and the embedded app (a record opens on the page, a bid below 100 refused at its field) | `apps/docs/e2e/catalogue.spec.ts` | the `ScreenApp` example without `base` | the embedded-app test failed **[verified]** |
 | `changeForm` `errorFields` | `tarol-svelte/test/form.svelte.test.ts` | — | pass |
 | `shapes` (3 tests) | `tarol-codegen/test/generate.test.ts` | nullability detection | 1 failed **[verified]** |
 | **e2e** against the rentals host (8 tests): navigation per role, create → detail, a taken bike's 409 at the bike field, a too-long code refused before a request, a damage confirmed (409 with `confirm`), staff pick a rental by bike and get the "not returned" refusal above the button, a role without a command sees no button | `apps/screens/e2e/screens.spec.ts` | `errorFields` dropped **and** `ScreenList` ignoring roles, one run | exactly those 2 failed, 7 passed **[verified]** |
