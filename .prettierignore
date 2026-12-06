@@ -12,3 +12,4 @@ apps/docs/src/artflow/api.ts
 apps/docs/src/catalogue/props.json
 packages/tarol-admin/openapi.admin.json
 packages/tarol-admin/src/lib/api.ts
+apps/screens/src/rentals/
