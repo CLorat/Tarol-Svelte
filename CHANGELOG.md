@@ -15,7 +15,16 @@ tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` again
 `0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`,
 `0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`. `0.1.0-preview.16` is the same code as
 `0.1.0-preview.15`, built against Tarol-Net `0.1.0-preview.16` (the same code too), cut so that all three Tarol parts share the
-version of `@clorat/tarol` `0.1.0-preview.16`.
+version of `@clorat/tarol` `0.1.0-preview.16`. `0.1.0-preview.17` is built against Tarol-Net `0.1.0-preview.17` (the same
+code as preview.16) and fixes the change form of a view with a list.
+
+### Fixed in 0.1.0-preview.17
+
+* `@clorat/tarol-components`: a change opened on a ScreenDetail whose view holds a list (a list of references, enum values
+  or texts) opens its form again. `initialInput` copied the view's values with `structuredClone`, which refuses the
+  Svelte proxy that `query` keeps its value in: the menu item threw `DataCloneError` and no dialog opened (found by Tarol
+  Atlas: "Set certificate installations", "Change vendor").
+
 
 ### Added in 0.1.0-preview.15 (change history, Tarol Atlas; docs/migration/change-history.md)
 
