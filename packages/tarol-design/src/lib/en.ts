@@ -39,6 +39,8 @@ export const en: Catalogue = {
   'ui.inputMissing': '{name}: this app has no input for it yet.',
   'ui.add': 'Add',
   'ui.entry': 'Entry {n}',
+  // a list entry's Remove button; its row is a group named by ui.entry
+  'ui.removeEntry': 'Remove',
   'ui.severityError': 'Error',
   'ui.severityWarning': 'Warning',
   'ui.severityInfo': 'Note',

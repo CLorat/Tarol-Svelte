@@ -52,6 +52,8 @@ export const de: Catalogue = {
   'ui.inputMissing': '{name}: dafür hat diese App noch keine Eingabe.',
   'ui.add': 'Hinzufügen',
   'ui.entry': 'Eintrag {n}',
+  // a list entry's Remove button; its row is a group named by ui.entry
+  'ui.removeEntry': 'Entfernen',
   'ui.severityError': 'Fehler',
   'ui.severityWarning': 'Warnung',
   'ui.severityInfo': 'Hinweis',

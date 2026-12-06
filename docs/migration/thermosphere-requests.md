@@ -41,7 +41,7 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
   * `CommandForm` renders `RecordFields` for a record and a list of records: one input per member (text, number, date,
     date-time, time, box, enum select, reference picker), labelled `field.<Record>.<member>`, paths
     `<field>[<i>].<member>`, so the client rules `<field>[].<member>` and the backend's errors land at the member. A list
-    has a Remove button per entry (`ui.remove` with `ui.entry`) and Add. A member that is a record or a list says that the
+    has a Remove button per entry, below its members (`ui.removeEntry`; the row is a group named `ui.entry`), and Add. A member that is a record or a list says that the
     app has no input for it.
   * `ScreenDetail` renders `RecordTable` for a record or a list of records: a table with member labels, values by
     `formatValue`, references by name and link.
@@ -50,12 +50,15 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
     code when the texts lack the message) and a link to its item's detail (else `fallback`), read again every 15 s
     (`refresh`).
   * `ScreenApp`: option `findings` (`FindingsPage`: `route`, `title`, `filter`, `count`, `empty`, `refresh`,
-    `fallback`) adds the page and a navigation entry with the number of findings `count` selects (default: the errors).
+    `fallback`) adds the page and a navigation entry with the number of findings `count` selects (default: the errors), the backend's
+    `total` (`count=true`, one row read).
+  * `ScreenApp`'s navigation marks only the screen shown as current (before: also a screen whose route is a prefix of
+    the current one, `/assets` on `/assets/types`).
   * `ScreenApp`'s navigation: a group's heading is the text `nav.<group>` (else the group's name), no longer upper case;
     the links are in `--t-color-accent`.
   * New exports: `Findings`, `RecordFields`, `RecordTable`, `blankRecord`, `findingText`, `memberLabel`, types `Finding`,
     `FindingsPage`.
-* `@clorat/tarol-design`: texts `ui.add`, `ui.entry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`
+* `@clorat/tarol-design`: texts `ui.add`, `ui.entry`, `ui.removeEntry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`
   and `de`.
 
 ## Bundle sizes **[verified]**
@@ -65,9 +68,9 @@ Measured with the packages' own `size` scripts (Vite + Svelte compiler, producti
 
 | Entry | Before | After | Budget |
 |---|---|---|---|
-| tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.49 kB gzip | 3.53 kB gzip | 3.5 → **3.6 kB** (SV-39) |
-| tarol-components `ScreenApp` | 17.93 kB gzip, 15.56 kB brotli | 21.17 kB gzip, 18.13 kB brotli | 18.5 / 16 → **21.5 / 18.5 kB** (SV-39) |
-| tarol-components `CommandForm` | 5.91 kB gzip | 7.05 kB gzip | 6.5 → **7.5 kB** (SV-39) |
+| tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.49 kB gzip | 3.54 kB gzip | 3.5 → **3.6 kB** (SV-39) |
+| tarol-components `ScreenApp` | 17.93 kB gzip, 15.56 kB brotli | 21.2 kB gzip, 18.16 kB brotli | 18.5 / 16 → **21.5 / 18.5 kB** (SV-39) |
+| tarol-components `CommandForm` | 5.91 kB gzip | 7.09 kB gzip | 6.5 → **7.5 kB** (SV-39) |
 
 Tried before raising: reusing `ui.remove` and `ui.empty` (−24 B on ThemeRoot); loading `Findings` and `RecordFields` by
 a dynamic import. The split saved 0.56 kB up front (ScreenApp 20.61 kB gzip in 4 files, its chunks compress worse
@@ -87,7 +90,8 @@ apart), added a request and a layout shift in a form, and size-limit measured th
   `{ name, policies: [{ kind, minimum, probe }] }`; a member's client rule (`policies[].minimum`, Range 0..50) shows at
   its row; the group heading from `nav.Assets`, not upper case, links in the accent colour; the findings page with the
   count in the navigation, messages with a formatted instant, a link to the item, a finding without a screen as text by
-  its code, the severities, and the count's filter. 130 passed (was 121).
+  its code, the severities, and the count's filter with the backend's total; only the screen shown is current in the
+  navigation, also below another screen's route (both fail on the code before). 131 passed (was 121).
 * All packages: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 55 (2 skipped), tarol-components 130,
   tarol-design 39, tarol-oidc 36 (5 skipped), tarol-svelte 76.
 

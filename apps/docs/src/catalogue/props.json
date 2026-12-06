@@ -1720,7 +1720,7 @@
   "RecordFields": {
     "package": "@clorat/tarol-components",
     "name": "RecordFields",
-    "doc": "The input of a record field, or of a list of records (`multiple`): a fieldset with one input per member, labelled with the model's texts (`field.<Record>.<member>`), and for a list one row per entry with Remove and an Add button below. A member is edited as a top-level field is (text, number, date, select, box, reference picker); a nested record or list says that the app has no input for it. Each member's path is `<field>[<i>].<member>` (`<field>.<member>` for one record), so the backend's errors and the client rules of `<field>[].<member>` land on it. Needs a ScreenApp.",
+    "doc": "The input of a record field, or of a list of records (`multiple`): a fieldset with one input per member, labelled with the model's texts (`field.<Record>.<member>`), and for a list one row per entry, its Remove button below its members, and an Add button below the rows. A member is edited as a top-level field is (text, number, date, select, box, reference picker); a nested record or list says that the app has no input for it. Each member's path is `<field>[<i>].<member>` (`<field>.<member>` for one record), so the backend's errors and the client rules of `<field>[].<member>` land on it. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
