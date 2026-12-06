@@ -66,9 +66,10 @@
   );
   // the model's references, and those inside the records a column shows (a fixed child's asset type), read once by name
   const inRecords = Object.fromEntries(
-    visible
-      .map((c) => [c, shape.fields[c]] as const)
-      .filter(([, f]) => f?.type === 'record' || (f?.type === 'list' && f.of?.type === 'record')),
+    visible.flatMap((c) => {
+      const f = shape.fields[c];
+      return f && (f.type === 'record' || (f.type === 'list' && f.of?.type === 'record')) ? [[c, f] as const] : [];
+    }),
   );
   const names = referenceNames(ctx, referencedAggregates(inRecords, references));
   const columns: Column<Row>[] = visible.map((name) => {
