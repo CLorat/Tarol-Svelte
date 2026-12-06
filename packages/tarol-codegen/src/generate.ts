@@ -422,6 +422,8 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
   const rules: string[] = [];
   const errorLists: string[] = [];
   let usesQs = false;
+  // a change with an array query value (the qs that repeats the key); without one the shorter qs keeps the admin budget
+  let usesArrayQs = false;
   for (const o of ops) {
     // the operation's codes: a union for its results, and a list for checks (e.g. that a catalogue has every message)
     const code = o.errors.length ? `${o.type}Code` : '';
@@ -447,6 +449,35 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     const paramSchema = (p: Parameter): Schema => {
       const schema = p.schema ?? { type: 'string' };
       return p['x-tarol-id'] ? { ...schema, 'x-tarol-id': p['x-tarol-id'] } : schema;
+    };
+    /**
+     * The type of a query value. An array (a set filter, `?tags=a&tags=b`, Tarol-Net N-19) is `readonly T[]` of scalars,
+     * which `QueryValue` takes and the client sends as one key per element.
+     */
+    const queryTs = (p: Parameter): string => {
+      const pointer = `${o.pointer}/parameters/${String(params.indexOf(p))}/schema`;
+      const schema = p.schema ?? { type: 'string' };
+      const t = types(schema);
+      if (!t.includes('array') || t.filter((x) => x !== 'null').length !== 1 || schema.$ref) return ts(schema, pointer);
+      if (!schema.items) throw new GenerateError(pointer, 'array without items');
+      const itemType = ts(schema.items, `${pointer}/items`);
+      // a named enum (`$ref` to components.schemas) is a scalar too; a reference to a reference is not
+      const item = resolve(schema.items);
+      const scalars = ['string', 'number', 'integer', 'boolean'];
+      const scalar =
+        !item.$ref &&
+        !item.oneOf &&
+        !item.anyOf &&
+        !item.allOf &&
+        item.nullable !== true &&
+        !types(item).includes('null') &&
+        (item.enum
+          ? item.enum.every((v) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+          : types(item).length > 0 && types(item).every((x) => scalars.includes(x)));
+      if (!scalar)
+        throw new GenerateError(`${pointer}/items`, 'a query array of other values than strings, numbers or booleans');
+      const out = `readonly ${wrap(itemType)}[]`;
+      return t.includes('null') || schema.nullable === true ? `${out} | null` : out;
     };
     const pathType = pathParams.length
       ? `{ ${pathParams.map((p) => `readonly ${key(p.name)}: ${ts(paramSchema(p), `${o.pointer}/parameters/${String(params.indexOf(p))}/schema`)}`).join('; ')} }`
@@ -474,7 +505,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
           `export type ${queryType} = {\n${queryParams
             .map(
               (p) =>
-                `${doc(p.description, '  ')}  readonly ${key(p.name)}${p.required === true ? '' : '?'}: ${ts(p.schema ?? { type: 'string' }, `${o.pointer}/parameters/${String(params.indexOf(p))}/schema`)}${p.required === true ? '' : ' | undefined'};`,
+                `${doc(p.description, '  ')}  readonly ${key(p.name)}${p.required === true ? '' : '?'}: ${queryTs(p)}${p.required === true ? '' : ' | undefined'};`,
             )
             .join('\n')}\n};`,
           '',
@@ -515,7 +546,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       }
       // a change's query values (the admin entry's `tenant`) are part of its input, next to the path values
       const queryInput = queryParams.length
-        ? `{ ${queryParams.map((p) => `readonly ${key(p.name)}${p.required === true ? '' : '?'}: ${ts(p.schema ?? { type: 'string' }, `${o.pointer}/parameters/${String(params.indexOf(p))}/schema`)}${p.required === true ? '' : ' | undefined'}`).join('; ')} }`
+        ? `{ ${queryParams.map((p) => `readonly ${key(p.name)}${p.required === true ? '' : '?'}: ${queryTs(p)}${p.required === true ? '' : ' | undefined'}`).join('; ')} }`
         : '';
       if (queryParams.length && body)
         throw new GenerateError(o.pointer, 'a change with both a body and query values is not supported');
@@ -539,6 +570,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       const typeArg = result === 'undefined' ? '' : `<${result}>`;
       out.push(`/** The input of ${o.type}. */`, `export type ${o.type}Input = ${inputType};`, '');
       if (queryParams.length) usesQs = true;
+      if (queryParams.some((p) => queryTs(p).startsWith('readonly '))) usesArrayQs = true;
       requests.push(
         `${summary}  ${o.name}: (${input}: ${o.type}Input): ChangeRequest${typeArg} => ({ method: '${o.method}', path: ${queryParams.length ? `${url} + qs(${queryField.slice(', query: '.length)})` : url}${bodyField} }),`,
       );
@@ -611,7 +643,12 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         '/** The query string of a change (the admin entry takes `tenant` there). */',
         'const qs = (q: Readonly<Record<string, QueryValue>>): string => {',
         '  const p = new URLSearchParams();',
-        '  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null) p.set(k, String(v));',
+        ...(usesArrayQs
+          ? [
+              '  // an array repeats the key per element (?tags=a&tags=b)',
+              '  for (const [k, v] of Object.entries(q)) for (const e of [v].flat()) if (e != null) p.append(k, String(e));',
+            ]
+          : ['  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null) p.set(k, String(v));']),
         '  const s = p.toString();',
         "  return s ? `?${s}` : '';",
         '};',

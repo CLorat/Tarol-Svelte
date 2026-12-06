@@ -162,3 +162,12 @@ document at `96faeba` equals the codegen fixture except for the server URL (the 
 `/openapi/v1.json` compared member by member; the client generated from it is the committed one) **[verified]**, so the
 fixture and the generated clients stay as they are. The full e2e was not run here (Docker Hub refused the image pulls with
 429); the release CI's `e2e` job runs it against the pinned backend.
+
+## 0.1.0-preview.14 (2026-12-06)
+
+Built against Tarol-Net `0.1.0-preview.14`: CLorat/Tarol-Net#160 at `b2fe649` (N-21, `[Read]` on an optional reference; the
+OpenAPI items of a list of ids), which the `e2e` job now pins; that PR's ship commit changes no code. If #160 is merged
+with a merge commit, the pin may move to it (same code). Brings array query values (docs/migration/array-query.md, Tarol
+Atlas's request 03). The sample's API has no list of ids (its only `IReadOnlyList<Id<…>>` is a worker method), and every
+array in the codegen fixture already has `items` **[verified by reading]**, so the fixture and the generated clients stay
+as they are. The e2e was not run here (no Docker); the release CI's `e2e` job runs it against the pinned backend.

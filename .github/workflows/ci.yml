@@ -56,9 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Tarol-Net v0.1.0-preview.13's code (main after #158: Tarol Atlas upstream requests 01 to 04, N-19; its ship PR #159
+      # Tarol-Net v0.1.0-preview.14's code (#160 before its ship commit: N-21, OpenAPI items of id lists; the ship commit
       # changes no code)
-      TAROL_NET_COMMIT: 96faeba4a291e578e905b3674f879f17d3ab9e24
+      TAROL_NET_COMMIT: b2fe649618d1303b929f575ee125ee24606cd87e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

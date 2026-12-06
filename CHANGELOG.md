@@ -12,7 +12,16 @@ The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Package
 against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
 `0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
 tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
-`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`.
+`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`.
+
+### Added in 0.1.0-preview.14 (array query values, Tarol Atlas; docs/migration/array-query.md)
+
+* `@clorat/tarol-client`: `QueryValue` takes `readonly (string | number | boolean)[]`; `url()` and `read()` repeat the
+  key once per element, in order (`{ tags: ['a', 'b'] }` is `?tags=a&tags=b`, a Tarol-Net set filter); an empty array
+  sends nothing. The read cache key holds every element in order.
+* `@clorat/tarol-codegen`: an array query parameter is `readonly T[]` (enums, branded ids, strings, numbers, booleans),
+  so a generated list query with a set filter fits `client.read`, `query()` and `list()`; a change with an array query
+  value gets a `qs` that repeats the key. An array of objects or of nullable items is refused with a `GenerateError`.
 
 ### Added in 0.1.0-preview.13 (graph, Tarol Atlas; docs/migration/graph.md)
 
