@@ -4,7 +4,18 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added (change history, Tarol Atlas; docs/migration/change-history.md)
+## [0.1.0]
+
+The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
+`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
+`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
+against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
+`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
+tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
+`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`,
+`0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`.
+
+### Added in 0.1.0-preview.15 (change history, Tarol Atlas; docs/migration/change-history.md)
 
 * `@clorat/tarol-svelte`: `changeHistory(requests.tarolAudit, () => ids, options)` over Tarol.Audit's `MapAudit`: ids
   sent as arrays of at most `maxTargets` (100), pages merged newest first, `more()` over `after`, one change per event
@@ -19,7 +30,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-svelte`: `changeHistory(…, { limits: limits.tarolAudit })` splits ids by the server's `target.maxItems`
   and caps `limit` at its `maximum` (`HistoryLimits`).
 
-### Added (screens from the model, Tarol Atlas; docs/migration/screens.md)
+### Added in 0.1.0-preview.15 (screens from the model, Tarol Atlas; docs/migration/screens.md)
 
 * `@clorat/tarol-components`: `ScreenApp` (an app from Tarol-Language's `screens.ts` and tarol-codegen's `shapes`: hash
   router, navigation by role, a default list per list read, a detail per view, a form per command, not-found, overrides
@@ -32,16 +43,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-svelte`: `changeForm` option `errorFields` (a coded refusal shown at its field).
 * `@clorat/tarol-design`: `TextField` `multiline` and type `datetime-local`; texts `ui.notFound`, `ui.home`,
   `ui.actions`, `ui.cancel`, `ui.choose`, `ui.remove`, `ui.onePerLine`, `ui.inputMissing`, `ui.yes`, `ui.no`.
-
-## [0.1.0]
-
-The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
-`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
-`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
-against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
-`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
-tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
-`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`.
 
 ### Added in 0.1.0-preview.14 (array query values, Tarol Atlas; docs/migration/array-query.md)
 

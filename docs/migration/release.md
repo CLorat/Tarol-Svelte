@@ -171,3 +171,11 @@ with a merge commit, the pin may move to it (same code). Brings array query valu
 Atlas's request 03). The sample's API has no list of ids (its only `IReadOnlyList<Id<…>>` is a worker method), and every
 array in the codegen fixture already has `items` **[verified by reading]**, so the fixture and the generated clients stay
 as they are. The e2e was not run here (no Docker); the release CI's `e2e` job runs it against the pinned backend.
+
+## 0.1.0-preview.15 (2026-12-06)
+
+Built against Tarol-Net `0.1.0-preview.15`: its `main` at `9706590` (findings #162, rollup columns #163, the change log's
+target array #161 and bounds #164), which the `e2e` job now pins; its ship PR CLorat/Tarol-Net#165 moves public API and
+diagnostic files and the changelog only, so it changes no code. Brings the change history (docs/migration/change-history.md)
+and screens from the model (docs/migration/screens.md). Before, the `e2e` job pinned `f218a22` (#164); `9706590` adds
+#163, which the samples don't use.
