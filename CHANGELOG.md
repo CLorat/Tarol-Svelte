@@ -34,6 +34,13 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   new custom property `--t-shell-nav-link` (AppShell's link colour; default `--t-color-fg`); its hover underline and bold
   current page give way to the row's hover and current-page marks. The AppShell and ScreenApp visual baselines are new.
 
+### Fixed
+
+* `@clorat/tarol-codegen`: an aggregate named by a reserved word (`Interface`, `Package`, `Default` …) gave a client that
+  didn't compile: its id's path value was destructured as `{ interface }`, which strict mode refuses ("'interface' is a
+  reserved word"). Such a value is now bound to a local name (`{ interface: interface_ }`); the input's property keeps the
+  backend's name. Found by Tarol Atlas's `Interface` aggregate.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

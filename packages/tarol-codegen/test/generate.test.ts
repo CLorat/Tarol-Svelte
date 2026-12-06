@@ -419,6 +419,42 @@ describe('errors instead of any', () => {
     fails(doc({}, { '/x': { get: { responses: {}, 'x-tarol-kind': 'view' } } }), '#/paths/~1x/get');
   });
 
+  it('binds a path value named by a reserved word (an aggregate Interface) to a local name, and compiles', () => {
+    const id = {
+      name: 'interface',
+      in: 'path',
+      required: true,
+      'x-tarol-id': 'Interface',
+      schema: { type: 'string', format: 'uuid', 'x-tarol-id': 'Interface' },
+    };
+    const code = generate(
+      doc(
+        {
+          Change: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+          InterfaceView: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+        },
+        {
+          '/interfaces/{interface}/change': { post: { ...post('ChangeInterface', 'Change').post, parameters: [id] } },
+          '/interfaces/{interface}': {
+            get: {
+              operationId: 'InterfaceDetails',
+              'x-tarol-kind': 'view',
+              parameters: [id],
+              responses: {
+                '200': { content: { 'application/json': { schema: { $ref: '#/components/schemas/InterfaceView' } } } },
+              },
+            },
+          },
+        },
+      ),
+    );
+    expect(code).toContain('({ interface: interface_, ...body }: ChangeInterfaceInput)');
+    expect(code).toContain('`/interfaces/${enc(interface_)}/change`');
+    expect(code).toContain('({ interface: interface_ }: { readonly interface: InterfaceId })');
+    expect(code).toContain('subject: interface_, stream: "Interface"');
+    expect(typecheck({ 'api.ts': code })).toEqual([]);
+  });
+
   it('rejects a path parameter that collides with a body member, and an unknown x-tarol-kind', () => {
     const body = { A: { type: 'object', properties: { id: { type: 'string' } } } } satisfies Record<string, Schema>;
     const op = post('Rename', 'A');
