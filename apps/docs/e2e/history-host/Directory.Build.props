@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    The change-history e2e's backend (docs/migration/change-history.md): Tarol-Net built from source, as the e2e job builds
+    the sample. TAROL_NET (or TarolNet) names the checkout; the default is a sibling of this repository.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TarolNet Condition="'$(TarolNet)' == '' and '$(TAROL_NET)' != ''">$([MSBuild]::EnsureTrailingSlash('$(TAROL_NET)'))</TarolNet>
+    <TarolNet Condition="'$(TarolNet)' == ''">$(MSBuildThisFileDirectory)../../../../../Tarol-Net/</TarolNet>
+  </PropertyGroup>
+</Project>

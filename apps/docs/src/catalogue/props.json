@@ -997,6 +997,86 @@
       }
     ]
   },
+  "ChangeHistory": {
+    "package": "@clorat/tarol-components",
+    "name": "ChangeHistory",
+    "doc": "The change history of `changeHistory(...)` (`@clorat/tarol-svelte`): an ordered list, newest first, one item per event with its time, actor (and on whose behalf), event and the fields it set, before → after. Every label comes from the messages (`event.<Stream>.<Event>`, `field.<Owner>.<field>`, `enum.<Type>.<Value>`), falling back to a readable name; ids are named by `label`; dates and numbers follow `locale`; a value the server withheld is shown as withheld. Loading, empty and error states come from QueryState, older changes from \"Load more\".",
+    "extends": "",
+    "props": [
+      {
+        "name": "history",
+        "type": "HistoryState",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The history, from `changeHistory(...)`."
+      },
+      {
+        "name": "label",
+        "type": "((id: string) => string | null | undefined | Promise<string | null | undefined>)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Names an id (a target, a reference in a value, an actor): sync, async, or batched with `batchLabels`. `undefined` shows the id itself. Each id is asked once."
+      },
+      {
+        "name": "enums",
+        "type": "Readonly<Record<string, string>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{}",
+        "doc": "The enum type of a field, by `<Owner>.<field>` (`Item.kind` → `ItemKind`): its values are labelled `enum.<Type>.<Value>`. Tarol-Language's generated `messages.ts` exports it as `fieldEnums`."
+      },
+      {
+        "name": "locale",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The locale of dates and numbers (`Intl`). Default: the user's."
+      },
+      {
+        "name": "showTarget",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Starts each change with its target's name (`Webshop/shop-api: renamed`): for a history of several objects."
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The list's accessible name. Default the `ui.history` message."
+      },
+      {
+        "name": "change",
+        "type": "Snippet<[Change, ChangeTexts]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Replaces the content of one change's item."
+      },
+      {
+        "name": "value",
+        "type": "Snippet<[unknown, ChangeValue]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Replaces the rendering of one field value (e.g. a diff)."
+      },
+      {
+        "name": "empty",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Replaces the empty text."
+      }
+    ]
+  },
   "DataTable": {
     "package": "@clorat/tarol-components",
     "name": "DataTable",
