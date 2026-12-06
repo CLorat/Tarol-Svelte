@@ -31,6 +31,42 @@ const auctions: DemoAuction[] = Array.from({ length: 240 }, (_, i) => ({
   bids: (i * 7) % 11,
 }));
 
+/** The first auction's change log, newest first, as Tarol.Audit's `GET /history` answers it (`MapAudit`). */
+const history = (target: string) => {
+  const row = (
+    at: string,
+    kind: string,
+    event: string,
+    field: string | undefined,
+    before: unknown,
+    after: unknown,
+  ) => ({
+    id: `${at}-${field ?? ''}`,
+    at: `2026-11-${at}+00:00`,
+    kind,
+    actor:
+      event === 'auction.settled'
+        ? { kind: 'Service', id: 'settlement', onBehalfOf: 'claude' }
+        : { kind: 'User', id: 'alice' },
+    streamType: 'auction',
+    target,
+    stream: target,
+    event,
+    ...(field === undefined ? {} : { field }),
+    before,
+    after,
+  });
+  return [
+    row('24T18:00:00', 'Changed', 'auction.settled', undefined, null, null),
+    row('22T09:12:30', 'Changed', 'auction.reserve_lowered', 'reserve', 400, 350),
+    row('21T14:05:00', 'Changed', 'auction.renamed', 'title', 'Irises', 'Irises (1889)'),
+    row('20T08:00:00', 'Created', 'auction.opened', 'title', null, 'Irises'),
+    row('20T08:00:00', 'Created', 'auction.opened', 'reserve', null, 400),
+    row('20T08:00:00', 'Created', 'auction.opened', 'kind', null, 'Painting'),
+    row('20T08:00:00', 'Created', 'auction.opened', 'ends', null, '2026-11-24'),
+  ];
+};
+
 const ok = <T>(value: T, version?: number): Result<T> => ({
   ok: true,
   value,
@@ -43,7 +79,7 @@ const ok = <T>(value: T, version?: number): Result<T> => ({
 
 /**
  * An in-memory TarolClient for the catalogue (no backend): `GET /auctions` (keyset pages, `sort`), `GET /auctions/{id}`,
- * `GET /search?q=`, the admin entry below `/tarol/admin`, and changes that succeed after 300 ms, except a bid below the
+ * `GET /search?q=`, `GET /history` (the audit log of an auction), the admin entry below `/tarol/admin`, and changes that succeed after 300 ms, except a bid below the
  * reserve (400 `amount: Range`).
  */
 export function demoClient(): TarolClient {
@@ -71,6 +107,10 @@ export function demoClient(): TarolClient {
         };
         return delay(ok(page) as Result<T>);
       }
+      if (path === '/history') {
+        const targets = (q['target'] ?? []) as readonly string[];
+        return delay(ok({ items: targets.flatMap(history), next: null }) as Result<T>);
+      }
       if (path === '/search') {
         const text = String(q['q'] ?? '').toLowerCase();
         const items = auctions
@@ -89,7 +129,18 @@ export function demoClient(): TarolClient {
       if (path === '/tarol/admin/dead') return delay(ok(['jobs', 'reactions']) as Result<T>);
       if (path.startsWith('/tarol/admin/dead/')) {
         const items = path.endsWith('/reactions')
-          ? [{ id: 7, kind: 'reactions', name: 'Reactions.MarkPayoutDue', tenant: null, subject: 'a1', attempts: 5, error: 'timeout', deadAt: '2026-11-20T09:30:00Z' }]
+          ? [
+              {
+                id: 7,
+                kind: 'reactions',
+                name: 'Reactions.MarkPayoutDue',
+                tenant: null,
+                subject: 'a1',
+                attempts: 5,
+                error: 'timeout',
+                deadAt: '2026-11-20T09:30:00Z',
+              },
+            ]
           : [];
         return delay(ok({ items, next: null }) as Result<T>);
       }
@@ -112,9 +163,17 @@ export function demoClient(): TarolClient {
     change<T>(r: ChangeRequest): Promise<Result<T>> {
       const body = (r.body ?? {}) as Record<string, unknown>;
       if (typeof body['amount'] === 'number' && body['amount'] < 100)
-        return delay({ ok: false, status: 400, violation: { kind: 'invalid', errors: { amount: ['Range'] }, details: { amount: [{ code: 'Range' }] } } }, 300);
+        return delay(
+          {
+            ok: false,
+            status: 400,
+            violation: { kind: 'invalid', errors: { amount: ['Range'] }, details: { amount: [{ code: 'Range' }] } },
+          },
+          300,
+        );
       for (const l of listeners) l({ method: r.method, path: r.path });
-      if (r.path.includes('/erase')) return delay(ok({ tenant: '0', subject: 's', alreadyErased: false, streams: 1 } as T), 300);
+      if (r.path.includes('/erase'))
+        return delay(ok({ tenant: '0', subject: 's', alreadyErased: false, streams: 1 } as T), 300);
       if (/\/dead\/\w+\/redrive/.test(r.path)) return delay(ok({ redriven: 1 } as T), 300);
       return delay(ok(undefined as T), 300);
     },

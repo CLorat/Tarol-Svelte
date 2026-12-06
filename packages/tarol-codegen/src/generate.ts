@@ -421,6 +421,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
   const queries: string[] = [];
   const rules: string[] = [];
   const errorLists: string[] = [];
+  const limits: string[] = [];
   let usesQs = false;
   // a change with an array query value (the qs that repeats the key); without one the shorter qs keeps the admin budget
   let usesArrayQs = false;
@@ -525,6 +526,24 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
           ? `, subject: ${pathParams[0].name}, stream: ${JSON.stringify(pascal(aggregate))}`
           : '';
       requests.push(`${summary}  ${o.name}: (${args}): ReadRequest => ({ path: ${url}${q}${id} }),`);
+      // the bounds the backend publishes for its query values (Tarol-Net #164: the audit's target maxItems, limit 1 … 200)
+      const bounds = queryParams.flatMap((p) => {
+        const pointer = `${o.pointer}/parameters/${String(params.indexOf(p))}/schema`;
+        const schema = resolve(p.schema ?? {});
+        const number = (v: number | string | undefined, name: string): string => {
+          const n = Number(v);
+          if (!Number.isFinite(n)) throw new GenerateError(`${pointer}/${name}`, 'not a number');
+          return `${name}: ${String(n)}`;
+        };
+        const parts = [
+          schema.minItems === undefined ? '' : number(schema.minItems, 'minItems'),
+          schema.maxItems === undefined ? '' : number(schema.maxItems, 'maxItems'),
+          schema.minimum === undefined ? '' : number(schema.minimum, 'minimum'),
+          schema.maximum === undefined ? '' : number(schema.maximum, 'maximum'),
+        ].filter(Boolean);
+        return parts.length ? [`${key(p.name)}: { ${parts.join(', ')} }`] : [];
+      });
+      if (bounds.length) limits.push(`  ${o.name}: { ${bounds.join(', ')} },`);
       const callArgs = [
         pathParams.length ? `p: ${pathType}` : '',
         queryParams.length ? `query${queryRequired ? '' : '?'}: ${queryType}` : '',
@@ -619,6 +638,13 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     "/** Validation rules per change and field path (`lines[].quantity`), with the backend's codes: `changeForm(…, { rules })`. */",
     `export const rules = {\n${rules.join('\n')}\n} as const;`,
     '',
+    ...(limits.length
+      ? [
+          "/** The bounds of each read's query values (minItems, maxItems, minimum, maximum), e.g. `changeHistory(…, { limits: limits.tarolAudit })`. */",
+          `export const limits = {\n${limits.join('\n')}\n} as const;`,
+          '',
+        ]
+      : []),
     '/** The codes each operation answers with (x-tarol-errors), e.g. to check that a message catalogue has them all. */',
     `export const errors = {\n${errorLists.join('\n')}\n} as const;`,
     '',

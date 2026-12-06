@@ -23,6 +23,8 @@ import DateField from './examples/DateField.svelte';
 import DateFieldSource from './examples/DateField.svelte?raw';
 import DetailLayout from './examples/DetailLayout.svelte';
 import DetailLayoutSource from './examples/DetailLayout.svelte?raw';
+import ChangeHistory from './examples/ChangeHistory.svelte';
+import ChangeHistorySource from './examples/ChangeHistory.svelte?raw';
 import Graph from './examples/Graph.svelte';
 import GraphSource from './examples/Graph.svelte?raw';
 import ListScreen from './examples/ListScreen.svelte';
@@ -84,7 +86,12 @@ export const pages: readonly CataloguePage[] = [
     keys: [tab, ['Arrow Up/Down', 'changes the focused part (native)']],
   },
   { name: 'Field', example: Field, source: FieldSource, keys: [tab] },
-  { name: 'Checkbox', example: Checkbox, source: CheckboxSource, keys: [tab, ['Space', 'checks or unchecks (native)']] },
+  {
+    name: 'Checkbox',
+    example: Checkbox,
+    source: CheckboxSource,
+    keys: [tab, ['Space', 'checks or unchecks (native)']],
+  },
   {
     name: 'Select',
     example: Select,
@@ -183,8 +190,17 @@ export const pages: readonly CataloguePage[] = [
     source: GraphSource,
     keys: [
       ['Tab', 'zoom buttons, then the boxes by layer (left to right), then row (top to bottom)'],
-      ['Enter', 'follows a box\'s link (href); Enter or Space presses a box button (onselect)'],
+      ['Enter', "follows a box's link (href); Enter or Space presses a box button (onselect)"],
       ['Arrow keys', 'scroll the picture when it has no links or buttons (it is focusable then)'],
+    ],
+  },
+  {
+    name: 'ChangeHistory',
+    example: ChangeHistory,
+    source: ChangeHistorySource,
+    keys: [
+      ['Tab', '"Load more" when there are older changes'],
+      ['as a list', 'a screen reader reads the changes as an ordered list; "→" is read as "to"'],
     ],
   },
   {

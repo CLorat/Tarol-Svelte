@@ -31,6 +31,8 @@ description: >-
      list of users subscribed to that key of `<topic>`: show the last message, never add up messages.
    * `tarol(client).changes.<op>(input, { key, expectedVersion })` and `.queries.<op>(…)` for code outside components.
    * `rules.<op>` for `changeForm(…, { rules })`: the backend's rules and codes per field path (`lines[].quantity`).
+   * `limits.<read>.<param>` (`minItems`, `maxItems`, `minimum`, `maximum`): a read's published query bounds, e.g.
+     `changeHistory(requests.tarolAudit, ids, { limits: limits.tarolAudit })`; absent when no read has bounds.
 4. Names are the backend's operation ids (its C# type names) in camelCase: `CreateAuction` → `createAuction`.
 5. Lists have no `offset`: page with `after` (keyset). A set filter (an array query parameter, Tarol-Net `string[]? Tags`)
    is `readonly T[]` (`roles?: readonly VendorRole[]`): `requests.vendors({ roles: ['Supplier', 'Carrier'] })` sends

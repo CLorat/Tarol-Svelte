@@ -32,4 +32,13 @@
   let sort = $state<string | undefined>('works');
 </script>
 
-<ListScreen title="Painters" {rows} {columns} {filters} rowKey={(r: Painter) => r.id} csv="painters" bind:chosen bind:sort />
+<ListScreen
+  title="Painters"
+  {rows}
+  {columns}
+  {filters}
+  rowKey={(r: Painter) => r.id}
+  csv="painters"
+  bind:chosen
+  bind:sort
+/>

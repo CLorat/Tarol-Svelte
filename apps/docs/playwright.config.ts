@@ -16,6 +16,10 @@ export default defineConfig({
     { name: 'sample teardown', testMatch: /sample\.teardown\.ts/ },
     { name: 'artflow', testMatch: /artflow\.spec\.ts/, dependencies: ['sample'] },
     { name: 'catalogue', testMatch: /catalogue\.spec\.ts/ },
+    // the change history against e2e/history-host (Tarol-Net from source, MapAudit; docs/migration/change-history.md)
+    { name: 'history host', testMatch: /history\.setup\.ts/, teardown: 'history host teardown' },
+    { name: 'history host teardown', testMatch: /history\.teardown\.ts/ },
+    { name: 'history', testMatch: /history\.spec\.ts/, dependencies: ['history host'] },
     // SV-21: the GitHub Pages build (VITE_TAROL_PAGES=1, which the webServer's build inherits)
     { name: 'pages', testMatch: /pages\.spec\.ts/ },
     // SV-12: baselines are made in the Linux CI container only (fonts and rendering differ elsewhere)
@@ -23,7 +27,10 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm build && pnpm exec vite preview',
-    env: { VITE_TAROL_API: process.env['TAROL_E2E_URL'] ?? 'http://localhost:5080' },
+    env: {
+      VITE_TAROL_API: process.env['TAROL_E2E_URL'] ?? 'http://localhost:5080',
+      VITE_TAROL_HISTORY_API: process.env['TAROL_HISTORY_URL'] ?? 'http://localhost:5090',
+    },
     url: 'http://localhost:5173',
     reuseExistingServer: true,
     timeout: 120_000,

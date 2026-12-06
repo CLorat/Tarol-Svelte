@@ -103,3 +103,4 @@ item and parameter types are exported (`MenuItem`, `TabItem`, `ComboboxOption`, 
 ## Notes
 
 Built only from public primitives of `@clorat/tarol-design`; replace any component by composing the same primitives.
+A change history: `ChangeHistory` over `changeHistory(…)`, see the `tarol-change-history` skill.

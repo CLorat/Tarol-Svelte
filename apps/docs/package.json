@@ -9,9 +9,9 @@
     "dev": "vite",
     "build": "node scripts/props.mjs && vite build",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --output machine",
-    "generate": "node ../../packages/tarol-codegen/dist/cli.js ../../packages/tarol-codegen/test/fixtures/artflow.openapi.json -o src/artflow/api.ts",
-    "e2e": "playwright test --trace off --project artflow --project catalogue",
-    "check:package": "node scripts/props.mjs --check && node ../../packages/tarol-codegen/dist/cli.js ../../packages/tarol-codegen/test/fixtures/artflow.openapi.json -o src/artflow/api.ts --check",
+    "generate": "node ../../packages/tarol-codegen/dist/cli.js ../../packages/tarol-codegen/test/fixtures/artflow.openapi.json -o src/artflow/api.ts && node ../../packages/tarol-codegen/dist/cli.js src/history/openapi.json -o src/history/api.ts",
+    "e2e": "playwright test --trace off --project artflow --project catalogue --project history",
+    "check:package": "node scripts/props.mjs --check && node ../../packages/tarol-codegen/dist/cli.js ../../packages/tarol-codegen/test/fixtures/artflow.openapi.json -o src/artflow/api.ts --check && node ../../packages/tarol-codegen/dist/cli.js src/history/openapi.json -o src/history/api.ts --check",
     "props": "node scripts/props.mjs",
     "visual": "playwright test --trace off --project visual"
   },

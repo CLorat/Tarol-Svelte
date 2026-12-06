@@ -22,6 +22,7 @@ description: >-
    (`ChildDayCare.NotFound` → `NotFound`, `Plot.AlreadyExists` → `AlreadyExists`): add `X.Y` only for a better text.
    Build an app catalogue from its areas with `defineMessages(contractsDe, planningDe, …)`: it throws on a key that two
    parts give different texts. Never `{ ...contractsDe, … }`: a spread overwrites silently.
+   `t.has?.(id)` says whether a catalogue has the exact id (no fallback): show your own text when it is `false`.
 4. Fields: `TextField`/`NumberField` take `label`, `hint`, `error` (already translated) and `required`; label, hint and
    error are wired with `aria-describedby`/`aria-invalid`. `NumberField` binds `number | null`. `Checkbox` (a consent,
    a yes/no setting) takes the same props and binds `checked`; the box comes before its label. `Select` (native select,

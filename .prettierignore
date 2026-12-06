@@ -9,6 +9,10 @@ packages/*/api/
 .vitest/
 packages/*/test/__snapshots__/
 apps/docs/src/artflow/api.ts
+apps/docs/src/history/api.ts
+apps/docs/src/history/openapi.json
+apps/docs/e2e/history-host/bin/
+apps/docs/e2e/history-host/obj/
 apps/docs/src/catalogue/props.json
 packages/tarol-admin/openapi.admin.json
 packages/tarol-admin/src/lib/api.ts

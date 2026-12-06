@@ -27,6 +27,14 @@ describe('messages', () => {
     expect(t('Billing.Invoice.NotFound')).toBe('Diesen Eintrag gibt es nicht (mehr).');
   });
 
+  it('says whether a catalogue has an exact id, without the fallbacks (has)', () => {
+    const t = translator({ 'event.Item.Renamed': 'Renamed' }, en);
+    expect(t.has?.('event.Item.Renamed')).toBe(true);
+    expect(t.has?.('ui.historyCreated')).toBe(true);
+    expect(t.has?.('Item.NotFound')).toBe(false); // t() falls back to the generic NotFound, has() does not
+    expect(t('Item.NotFound')).not.toBe('Item.NotFound');
+  });
+
   it('tries the app catalogue first and falls back to the generic text for unknown codes', () => {
     const t = translator({ 'Auction.NotSeller': 'Only the seller can settle.' }, de);
     expect(t('Auction.NotSeller')).toBe('Only the seller can settle.');
