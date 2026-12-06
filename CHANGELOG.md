@@ -4,6 +4,13 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+* `@clorat/tarol-components`: a change opened on a ScreenDetail whose view holds a list (a list of references, enum values
+  or texts) opens its form again. `initialInput` copied the view's values with `structuredClone`, which refuses the
+  Svelte proxy that `query` keeps its value in: the menu item threw `DataCloneError` and no dialog opened (found by Tarol
+  Atlas: "Set certificate installations", "Change vendor").
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

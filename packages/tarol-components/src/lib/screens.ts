@@ -243,7 +243,9 @@ export function initialInput(
   const out: Record<string, unknown> = {};
   for (const [name, shape] of Object.entries(change.fields)) {
     const v = from?.[name];
-    if (v !== undefined) out[name] = structuredClone(v);
+    // a copy the form may change: the view is JSON from the backend, often a Svelte proxy (`query`), which
+    // structuredClone refuses
+    if (v !== undefined) out[name] = JSON.parse(JSON.stringify(v)) as unknown;
     else if (!shape.optional || shape.type === 'list') out[name] = emptyValue(shape);
   }
   return out;

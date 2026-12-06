@@ -64,6 +64,13 @@ describe('the input of a form', () => {
     expect(initialInput(change('takeAccessories'), undefined)).toEqual({ accessories: [] });
   });
 
+  it('copies a list from a reactive view (a proxy, which structuredClone refuses)', () => {
+    const accessories = ['Helmet'];
+    const input = initialInput(change('takeAccessories'), { accessories: new Proxy(accessories, {}) });
+    expect(input).toEqual({ accessories: ['Helmet'] });
+    expect(input['accessories']).not.toBe(accessories);
+  });
+
   it('sends an empty optional text as null and keeps an empty required text for the backend to refuse', () => {
     expect(cleanInput(change('startRental'), { bike: 'B-1', note: '  ' })).toEqual({ bike: 'B-1', note: null });
     expect(cleanInput(change('startRental'), { bike: '', note: null })).toEqual({ bike: '', note: null });
