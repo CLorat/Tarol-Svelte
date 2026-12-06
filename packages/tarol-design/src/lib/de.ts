@@ -42,6 +42,8 @@ export const de: Catalogue = {
   'ui.graphEdges': 'Die Pfeile als Liste',
   'ui.graphEdge': '{source} → {target}',
   // the change history's texts (tarol-components ChangeHistory), here for the same reason
+  'ui.history': 'Änderungsverlauf',
+  'ui.historyTo': 'zu',
   'ui.historyCreated': 'angelegt',
   'ui.historyRemoved': 'entfernt',
   'ui.historyOnBehalfOf': '{actor} im Auftrag von {user}',

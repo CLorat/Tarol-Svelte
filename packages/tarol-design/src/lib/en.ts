@@ -29,6 +29,8 @@ export const en: Catalogue = {
   'ui.graphEdges': 'The arrows as a list',
   'ui.graphEdge': '{source} → {target}',
   // the change history's texts (tarol-components ChangeHistory), here for the same reason
+  'ui.history': 'Change history',
+  'ui.historyTo': 'to',
   'ui.historyCreated': 'created',
   'ui.historyRemoved': 'removed',
   'ui.historyOnBehalfOf': '{actor} on behalf of {user}',
