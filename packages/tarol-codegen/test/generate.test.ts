@@ -314,6 +314,23 @@ describe('array query values: a set filter, ?roles=a&roles=b (Tarol-Net N-19, Ta
     expect(m.requests.adminPurge({ kinds: [] }).path).toBe('/admin/purge');
   });
 
+  it("passes a typed query's read options to client.read with the list's query (S-9)", async () => {
+    const js = ts.transpileModule(code, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const file = join(mkdtempSync(join(tmpdir(), 'tarol-codegen-')), 'api.mjs');
+    writeFileSync(file, js);
+    const m = (await import(file)) as {
+      tarol: (client: unknown) => { queries: { vendorList: (q: object, o?: object) => Promise<unknown> } };
+    };
+    const calls: unknown[][] = [];
+    const client = { read: (...a: unknown[]) => (calls.push(a), Promise.resolve({ ok: true, value: null })) };
+    await m.tarol(client).queries.vendorList({ tags: ['a'] }, { readAfter: '7' });
+    await m.tarol(client).queries.vendorList({});
+    expect(calls[0]).toEqual(['/vendors', { readAfter: '7', query: { tags: ['a'] } }]);
+    expect(calls[1]?.[1]).toEqual({ query: {} });
+  });
+
   it('refuses an array of objects or of nullable items in the query', () => {
     const bad = (items: Schema) =>
       generate(
@@ -513,13 +530,13 @@ describe('Tarol extensions', () => {
     );
     expect(code).toContain('export type AdminEraseInput = { readonly id: string } & { readonly tenant: string };');
     expect(code).toMatch(
-      /adminExport: \(p: \{ readonly id: string \}, query: AdminExportQuery\): Promise<Result<unknown>>/,
+      /adminExport: \(p: \{ readonly id: string \}, query: AdminExportQuery, options: Omit<ReadOptions, 'query'> = \{\}\): Promise<Result<unknown>>/,
     );
     expect(code).toContain('  readonly tenant: string;');
     expect(code).toContain(
       'adminDiscard: (input: AdminDiscardInput, options?: ChangeOptions): Promise<Result<undefined>>',
     );
-    expect(code).toContain('me: (): Promise<Result<{');
+    expect(code).toContain("me: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<{");
   });
 
   it('keeps Required next to x-tarol-rules, passes flags, and checks the e-mail semantics', () => {
@@ -610,7 +627,9 @@ describe('Tarol extensions', () => {
   });
 
   it('imports only the client types it uses (no list and no creation here: no Page, no Created)', () => {
-    expect(code).toMatch(/^import type \{ ChangeOptions, ChangeRequest, QueryValue, Result, TarolClient \} from/m);
+    expect(code).toMatch(
+      /^import type \{ ChangeOptions, ChangeRequest, QueryValue, ReadOptions, Result, TarolClient \} from/m,
+    );
   });
 
   it('leaves TarolProblem to the client (its Violation)', () => {
@@ -663,7 +682,9 @@ describe('a view of a per-tenant aggregate (TS-8, Tarol-Net TN-2)', () => {
 
   it('is a read without an id: requests.houseView() and api.houseView()', () => {
     expect(code).toContain('houseView: (): ReadRequest => ({ path: `/house` }),');
-    expect(code).toContain('houseView: (): Promise<Result<HouseView, HouseViewCode>> => {');
+    expect(code).toContain(
+      "houseView: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<HouseView, HouseViewCode>> => {",
+    );
     expect(code).not.toContain('asId');
   });
 
@@ -702,7 +723,9 @@ describe('one projection row (TS-39, Tarol-Net TN-54)', () => {
 
   it('is a read of the row, like a view', () => {
     expect(code).toContain('tenantHouseRow: (): ReadRequest => ({ path: `/house/row` }),');
-    expect(code).toContain('tenantHouseRow: (): Promise<Result<HouseRow, TenantHouseRowCode>> => {');
+    expect(code).toContain(
+      "tenantHouseRow: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<HouseRow, TenantHouseRowCode>> => {",
+    );
   });
 
   it('compiles', () => {
@@ -1266,7 +1289,7 @@ describe('shapes: the inputs and reads as data for default screens and forms (Ta
         vendor: { type: 'id', id: 'Vendor', nullable: true },
         supportBy: { type: 'list', of: { type: 'id', id: 'Vendor' } },
         liveFrom: { type: 'date', nullable: true },
-        at: { type: 'record', fields: { dock: { type: 'integer' } }, nullable: true },
+        at: { type: 'record', record: 'Location', fields: { dock: { type: 'integer' } }, nullable: true },
         note: { type: 'text', optional: true },
       },
     });

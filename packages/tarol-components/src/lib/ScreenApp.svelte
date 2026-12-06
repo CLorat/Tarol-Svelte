@@ -1,7 +1,7 @@
 <!--
   @component
   An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open
-  (`navigation(roles)`, grouped by the model's navigation groups), and a hash router (`#/rentals/<id>`): a route per screen,
+  (`navigation(roles)`, grouped by the model's navigation groups, each headed by its text `nav.<group>`), and a hash router (`#/rentals/<id>`): a route per screen,
   per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list
   read gets the default list page, each view the default detail with the screen's actions; every level can be replaced
   through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and
@@ -13,7 +13,25 @@
 <script module lang="ts">
   import type { Snippet } from 'svelte';
   import type { ScreenOverrides } from './screen-context.js';
-  import type { ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
+  import type { Finding, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
+
+  /** ScreenApp's findings page (`Findings`) and its navigation entry, which counts the findings that need someone now. */
+  export interface FindingsPage {
+    /** Its route (`/findings`). */
+    readonly route: string;
+    /** Its title, in the navigation and as the page's heading. */
+    readonly title: string;
+    /** What the page lists (the read's query). Default: the first 200 findings. */
+    readonly filter?: Readonly<Record<string, unknown>> | undefined;
+    /** What the navigation counts (`{ code: ['annotation-due'], limit: 100 }`). Default: the errors. */
+    readonly count?: Readonly<Record<string, unknown>> | undefined;
+    /** The text when nothing needs attention. */
+    readonly empty?: string | undefined;
+    /** How often the page and the count are read again, in milliseconds. Default: 15 000. */
+    readonly refresh?: number | undefined;
+    /** The link of a finding whose aggregate no screen shows. */
+    readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
+  }
 
   /** The props of ScreenApp. */
   export interface ScreenAppProps extends ScreenOverrides {
@@ -42,6 +60,8 @@
      * own. Default: none, the app owns the whole hash.
      */
     base?: string | undefined;
+    /** A findings page (`Findings`) at its route, with a navigation entry and the count of what needs someone now. */
+    findings?: FindingsPage | undefined;
   }
 
   export type { ScreenModel };
@@ -49,7 +69,10 @@
 
 <script lang="ts">
   import { getMessages } from '@clorat/tarol-design';
+  import type { Page } from '@clorat/tarol-client';
+  import { query, type ReadRequest } from '@clorat/tarol-svelte';
   import AppShell from './AppShell.svelte';
+  import Findings from './Findings.svelte';
   import { setScreenContext } from './screen-context.js';
   import ScreenDetail from './ScreenDetail.svelte';
   import ScreenList from './ScreenList.svelte';
@@ -67,6 +90,7 @@
     actions,
     home,
     base = '',
+    findings,
     screens,
     pages,
     cells,
@@ -144,6 +168,21 @@
   });
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
   const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
+  // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves)
+  const counted = query<Page<unknown>>(() => {
+    const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)['tarolFindings'];
+    return findings && read ? read(findings.count ?? { severity: ['Error'], limit: 100 }) : null;
+  });
+  $effect(() => {
+    const every = findings?.refresh ?? 15_000;
+    if (!findings || every <= 0) return;
+    const timer = setInterval(() => void counted.refresh(), every);
+    return () => {
+      clearInterval(timer);
+    };
+  });
+  const findingsCount = $derived(counted.value?.items.length ?? 0);
+  const onFindings = $derived(findings !== undefined && matchRoute(findings.route, current) !== undefined);
 </script>
 
 {#snippet link(s: ScreenModel)}
@@ -159,12 +198,20 @@
   {#snippet nav()}
     <ul class="t-screen-nav">
       {@render navExtra?.()}
+      {#if findings}
+        <li>
+          <a href={hashOf(findings.route)} aria-current={onFindings ? 'page' : undefined}>
+            {findings.title}{#if findingsCount > 0}
+              <span class="t-nav-count" role="status">{findingsCount}</span>{/if}
+          </a>
+        </li>
+      {/if}
       {#each groups as g, gi (g.group ?? '')}
         {#if g.group === undefined}
           {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
         {:else}
           <li class="t-nav-group">
-            <span id="{uid}-g{gi}">{g.group}</span>
+            <span id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
             <ul aria-labelledby="{uid}-g{gi}">
               {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
             </ul>
@@ -176,6 +223,14 @@
   {#key current}
     {#if extra?.params}
       {@render extra.render(extra.params)}
+    {:else if findings && onFindings}
+      <Findings
+        title={findings.title}
+        filter={findings.filter}
+        empty={findings.empty}
+        refresh={findings.refresh}
+        fallback={findings.fallback}
+      />
     {:else if match?.params}
       {@const m = match}
       {@const page = pages?.[m.read.request]}
@@ -217,8 +272,27 @@
     padding: 0;
     list-style: none;
   }
+  .t-screen-nav :global(a) {
+    color: var(--t-color-accent);
+    text-decoration: none;
+  }
+  .t-screen-nav :global(a:hover) {
+    text-decoration: underline;
+  }
   .t-screen-nav a[aria-current='page'] {
     font-weight: var(--t-weight-bold);
+  }
+  .t-nav-count {
+    display: inline-block;
+    min-width: 1.4em;
+    margin-inline-start: var(--t-space-1);
+    padding: 0 var(--t-space-1);
+    border-radius: 999px;
+    background: var(--t-color-danger);
+    color: var(--t-color-danger-fg);
+    font-size: var(--t-text-xs);
+    font-weight: var(--t-weight-medium);
+    text-align: center;
   }
   .t-nav-group {
     margin-top: var(--t-space-3);
@@ -226,7 +300,6 @@
   .t-nav-group > span {
     color: var(--t-color-fg-muted);
     font-size: var(--t-text-xs);
-    text-transform: uppercase;
   }
   .t-screen-lists {
     display: flex;

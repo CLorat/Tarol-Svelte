@@ -1,7 +1,8 @@
 <!--
   @component
   The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record),
-  each field by its schema with the model's label, a reference linked to its detail with the referenced record's name.
+  each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a
+  record or a list of records as a table (`RecordTable`).
   The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog,
   with the id and the view's values, and the version the edit starts from. Needs a ScreenApp.
 -->
@@ -10,6 +11,7 @@
   import { query, type ReadRequest } from '@clorat/tarol-svelte';
   import CommandForm from './CommandForm.svelte';
   import DetailLayout from './DetailLayout.svelte';
+  import RecordTable from './RecordTable.svelte';
   import { referenceNames } from './names.svelte.js';
   import { getScreenContext, overrideOf } from './screen-context.js';
   import {
@@ -89,6 +91,8 @@
               {@render custom(v[f], f, v)}
             {:else if s?.type === 'id' && s.id && typeof v[f] === 'string' && ctx.href(s.id, v[f])}
               <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names)}</a>
+            {:else if s && (s.type === 'record' || (s.type === 'list' && s.of?.type === 'record'))}
+              <RecordTable value={v[f]} shape={s} label={label(f)} {names} />
             {:else if s?.type === 'list' && s.of?.type === 'id' && s.of.id && Array.isArray(v[f]) && v[f].length > 0}
               {@const of = s.of}
               <ul class="t-refs">

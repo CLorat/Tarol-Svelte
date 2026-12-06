@@ -37,6 +37,11 @@ export const en: Catalogue = {
   'ui.remove': 'Remove {name}',
   'ui.onePerLine': 'One entry per line.',
   'ui.inputMissing': '{name}: this app has no input for it yet.',
+  'ui.add': 'Add',
+  'ui.entry': 'Entry {n}',
+  'ui.severityError': 'Error',
+  'ui.severityWarning': 'Warning',
+  'ui.severityInfo': 'Note',
   'ui.yes': 'Yes',
   'ui.no': 'No',
   // the change history's texts (tarol-components ChangeHistory), here for the same reason

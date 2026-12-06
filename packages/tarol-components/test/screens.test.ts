@@ -6,16 +6,19 @@ import { shapes } from '../../../apps/screens/src/rentals/api.js';
 import { en } from '../../../apps/screens/src/rentals/messages.js';
 import { app } from '../../../apps/screens/src/rentals/screens.js';
 import {
+  blankRecord,
   changeActions,
   cleanInput,
   createActions,
   detailRoute,
   fieldKind,
+  findingText,
   formatValue,
   hashPath,
   idParam,
   initialInput,
   matchRoute,
+  referencedAggregates,
   routesOf,
   sortOf,
   type FieldShape,
@@ -47,9 +50,11 @@ describe('fieldKind', () => {
     expect(fieldKind({ type: 'list', of: { type: 'id', id: 'Rental' } }, undefined, false)).toBe('unsupported');
   });
 
-  it('leaves a record or a list of records to the app', () => {
-    expect(fieldKind(field('countRide', 'at'))).toBe('unsupported');
-    expect(fieldKind({ type: 'list', of: { type: 'record', fields: {} } })).toBe('unsupported');
+  it("edits a record member by member, a list of records row by row (S-7); a record without members is the app's", () => {
+    expect(fieldKind(field('countRide', 'at'))).toBe('record');
+    expect(fieldKind({ type: 'list', of: { type: 'record', fields: {} } })).toBe('records');
+    expect(fieldKind({ type: 'record' })).toBe('unsupported');
+    expect(fieldKind({ type: 'list', of: { type: 'record' } })).toBe('unsupported');
   });
 });
 
@@ -153,5 +158,52 @@ describe('values', () => {
     expect(formatValue('r1', { type: 'id', id: 'Rental' }, en, t)).toBe('r1');
     expect(sortOf(shapes.reads.stationRentals, 'startedAt')).toBe('StartedAt');
     expect(sortOf(shapes.reads.stationRentals, 'bike')).toBeUndefined();
+  });
+});
+
+describe('records and findings', () => {
+  const location: FieldShape = {
+    type: 'record',
+    record: 'Location',
+    fields: { station: { type: 'text' }, dock: { type: 'integer' }, owner: { type: 'id', id: 'Rider' } },
+  };
+
+  it("names a record's members by the model's texts and its references by their names (S-6)", () => {
+    const texts = { 'field.Location.dock': 'Dock' };
+    const names = (a: string, id: string) => (a === 'Rider' && id === 'u1' ? 'Ada' : undefined);
+    expect(formatValue({ station: 'S', dock: 3, owner: 'u1' }, location, texts, t, names)).toBe(
+      `Station: S; Dock: ${(3).toLocaleString()}; Owner: Ada`,
+    );
+    expect(formatValue({ dock: 3 }, { type: 'record', fields: { dock: { type: 'integer' } } }, texts, t)).toBe(
+      'Dock: 3',
+    );
+  });
+
+  it('finds the references inside records and lists of records, for one read of each picker list', () => {
+    expect(
+      referencedAggregates({ at: location, many: { type: 'list', of: location }, bike: { type: 'id', id: 'Bike' } }),
+    ).toEqual(['Bike', 'Rider']);
+  });
+
+  it('starts a new entry with each member empty, and a required record field with its members', () => {
+    expect(blankRecord(location)).toEqual({ station: null, dock: null, owner: null });
+    expect(initialInput({ kind: 'creation', params: {}, fields: { at: location } }, undefined)).toEqual({
+      at: { station: null, dock: null, owner: null },
+    });
+  });
+
+  it("writes a finding's message with its values, an instant in the locale, the code without a message (S-10)", () => {
+    const f = {
+      code: 'flow-silent',
+      severity: 'Error',
+      aggregate: 'Flow',
+      id: 'f1',
+      values: { reference: 'L-1', last: '2026-12-06T08:20:00Z' },
+    };
+    const at = new Date('2026-12-06T08:20:00Z').toLocaleString('de', { dateStyle: 'short', timeStyle: 'short' });
+    expect(findingText(f, { 'finding.flow-silent': '{reference}: nichts seit {last}.' }, 'de')).toBe(
+      `L-1: nichts seit ${at}.`,
+    );
+    expect(findingText(f, {})).toBe('flow-silent');
   });
 });

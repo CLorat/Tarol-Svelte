@@ -79,7 +79,7 @@ const ok = <T>(value: T, version?: number): Result<T> => ({
 
 /**
  * An in-memory TarolClient for the catalogue (no backend): `GET /auctions` (keyset pages, `sort`), `GET /auctions/{id}`,
- * `GET /search?q=`, `GET /history` (the audit log of an auction), the admin entry below `/tarol/admin`, and changes that succeed after 300 ms, except a bid below the
+ * `GET /search?q=`, `GET /findings`, `GET /history` (the audit log of an auction), the admin entry below `/tarol/admin`, and changes that succeed after 300 ms, except a bid below the
  * reserve (400 `amount: Range`).
  */
 export function demoClient(): TarolClient {
@@ -110,6 +110,15 @@ export function demoClient(): TarolClient {
       if (path === '/history') {
         const targets = (q['target'] ?? []) as readonly string[];
         return delay(ok({ items: targets.flatMap(history), next: null }) as Result<T>);
+      }
+      // the model's findings (Tarol.Changes' `GET /findings`), errors first
+      if (path === '/findings') {
+        const items = [
+          { code: 'auction-unsold', severity: 'Error', aggregate: 'Auction', id: auctions[0]?.id ?? '', values: { title: auctions[0]?.title ?? '', ends: '2026-11-24T18:00:00Z' } },
+          { code: 'reserve-not-met', severity: 'Warning', aggregate: 'Auction', id: auctions[1]?.id ?? '', values: { title: auctions[1]?.title ?? '' } },
+          { code: 'seller-unverified', severity: 'Info', aggregate: 'Seller', id: 'berthe', values: { seller: 'berthe' } },
+        ];
+        return delay(ok({ items, next: null, total: items.length }) as Result<T>);
       }
       if (path === '/search') {
         const text = String(q['q'] ?? '').toLowerCase();

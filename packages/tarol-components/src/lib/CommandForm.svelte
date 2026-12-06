@@ -3,9 +3,9 @@
   The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and
   `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum
   selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a
-  list of references, boxes for a list of enum values, one line per entry for a list of texts. An optional field may be left
-  empty. A record or a list of records is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says
-  so at the field. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match
+  list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a
+  record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field
+  the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match
   (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the
   rest above the button. After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.
 -->
@@ -16,6 +16,7 @@
   import type { Snippet } from 'svelte';
   import ChangeForm from './ChangeForm.svelte';
   import FormField from './FormField.svelte';
+  import RecordFields from './RecordFields.svelte';
   import ReferenceField from './ReferenceField.svelte';
   import { overrideOf, getScreenContext } from './screen-context.js';
   import { setAt } from './paths.js';
@@ -104,6 +105,8 @@
         required={required(name)}
         rules={rules[name]}
       />
+    {:else if kind === 'record' || kind === 'records'}
+      <RecordFields form={anyForm} path={name} label={label(name)} shape={s} multiple={kind === 'records'} {rules} />
     {:else if kind === 'choices'}
       <fieldset class="t-choices">
         <legend>{label(name)}</legend>

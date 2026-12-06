@@ -1,6 +1,12 @@
 import type { Component } from 'svelte';
 import CommandForm from './examples/CommandForm.svelte';
 import CommandFormSource from './examples/CommandForm.svelte?raw';
+import Findings from './examples/Findings.svelte';
+import FindingsSource from './examples/Findings.svelte?raw';
+import RecordFields from './examples/RecordFields.svelte';
+import RecordFieldsSource from './examples/RecordFields.svelte?raw';
+import RecordTable from './examples/RecordTable.svelte';
+import RecordTableSource from './examples/RecordTable.svelte?raw';
 import ReferenceField from './examples/ReferenceField.svelte';
 import ReferenceFieldSource from './examples/ReferenceField.svelte?raw';
 import ScreenApp from './examples/ScreenApp.svelte';
@@ -275,4 +281,7 @@ export const pages: readonly CataloguePage[] = [
     source: ReferenceFieldSource,
     keys: [['as Combobox', 'the list filters the loaded rows as the user types']],
   },
+  { name: 'RecordFields', example: RecordFields, source: RecordFieldsSource, keys: [['Tab', 'each member, then Remove, then Add']] },
+  { name: 'RecordTable', example: RecordTable, source: RecordTableSource, keys: [['Tab', 'the links of the references']] },
+  { name: 'Findings', example: Findings, source: FindingsSource, keys: [['Tab', 'the link of each finding']] },
 ];

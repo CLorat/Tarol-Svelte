@@ -1,0 +1,97 @@
+<!--
+  @component
+  A detail field holding records: a list of records as a table (one row per entry, one column per member), one record as
+  the same table with one row. Columns are labelled with the model's texts (`field.<Record>.<member>`), values formatted by
+  their shape (`formatValue`), a reference by its record's name and linked to its detail, as a list's column is. An empty
+  list is `—`. Needs a ScreenApp.
+-->
+<script lang="ts">
+  import { getMessages } from '@clorat/tarol-design';
+  import { getScreenContext } from './screen-context.js';
+  import { formatValue, memberLabel, type FieldShape } from './screens.js';
+
+  interface Props {
+    /** The field's value: a record, or a list of them. */
+    value: unknown;
+    /** The field's shape: a `record`, or a `list` of them. */
+    shape: FieldShape;
+    /** The field's label, the table's caption for assistive technology. */
+    label: string;
+    /** The names of referenced records (`referenceNames`). */
+    names?: ((aggregate: string, id: string) => string | undefined) | undefined;
+  }
+
+  let { value, shape, label, names = () => undefined }: Props = $props();
+  const t = getMessages();
+  const ctx = getScreenContext();
+  const record = $derived((shape.type === 'list' ? shape.of : shape) ?? { type: 'record' });
+  const members = $derived(Object.entries(record.fields ?? {}));
+  const rows = $derived(
+    (Array.isArray(value) ? value : value === null || value === undefined ? [] : [value]).filter(
+      (r): r is Readonly<Record<string, unknown>> => r !== null && typeof r === 'object',
+    ),
+  );
+</script>
+
+{#if rows.length === 0}
+  —
+{:else}
+  <div class="t-record-table">
+    <table>
+      <caption class="t-record-caption">{label}</caption>
+      <thead>
+        <tr>
+          {#each members as [m] (m)}<th scope="col">{memberLabel(record, m, ctx.texts)}</th>{/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each rows as row, i (i)}
+          <tr>
+            {#each members as [m, s] (m)}
+              {@const v = row[m]}
+              {@const to = s.type === 'id' && s.id && typeof v === 'string' ? ctx.href(s.id, v) : undefined}
+              <td>
+                {#if to}<a href={to}>{formatValue(v, s, ctx.texts, t, names)}</a>{:else}{formatValue(
+                    v,
+                    s,
+                    ctx.texts,
+                    t,
+                    names,
+                  )}{/if}
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+{/if}
+
+<style>
+  .t-record-table {
+    overflow-x: auto;
+  }
+  table {
+    border-collapse: collapse;
+    font-size: var(--t-text-sm);
+  }
+  th,
+  td {
+    padding: var(--t-space-1) var(--t-space-3) var(--t-space-1) 0;
+    text-align: start;
+    vertical-align: top;
+  }
+  th {
+    color: var(--t-color-fg-muted);
+    font-weight: var(--t-weight-medium);
+    border-bottom: 1px solid var(--t-color-border);
+  }
+  .t-record-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

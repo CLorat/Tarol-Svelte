@@ -21,6 +21,7 @@ import { requests, rules, tarol } from './api';
 const api = tarol(createClient({ baseUrl: '/api', tokens }));
 const created = await api.changes.createAuction({ reserve: 100 });          // Result<Created>
 const page = await api.queries.auctionSearch({ sort: 'HighestBid' });       // Result<Page<AuctionRow>>
+await api.queries.auctionSearch({}, { readAfter: pushed.position, signal }); // another client's change is in
 
 // in a component
 const auctions = list(() => requests.auctionSearch({ settled }));

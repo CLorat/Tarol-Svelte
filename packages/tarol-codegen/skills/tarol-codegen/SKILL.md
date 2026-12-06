@@ -29,7 +29,8 @@ description: >-
      its key, `live(() => topics.sessionChanged, { key: () => id })` or `push.subscribe(t.topic, id, handler)`. A
      presence topic (`"presence": "<topic>"`, Tarol-Net `Presence`) is keyed too; its payload `UiPresence` is the whole
      list of users subscribed to that key of `<topic>`: show the last message, never add up messages.
-   * `tarol(client).changes.<op>(input, { key, expectedVersion })` and `.queries.<op>(…)` for code outside components.
+   * `tarol(client).changes.<op>(input, { key, expectedVersion })` and `.queries.<op>(…, { readAfter, signal })` for code outside components
+     (`readAfter`: a position from another client's change or a pushed message).
    * `rules.<op>` for `changeForm(…, { rules })`: the backend's rules and codes per field path (`lines[].quantity`).
    * `limits.<read>.<param>` (`minItems`, `maxItems`, `minimum`, `maximum`): a read's published query bounds, e.g.
      `changeHistory(requests.tarolAudit, ids, { limits: limits.tarolAudit })`; absent when no read has bounds.

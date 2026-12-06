@@ -1096,7 +1096,7 @@
   "CommandForm": {
     "package": "@clorat/tarol-components",
     "name": "CommandForm",
-    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts. An optional field may be left empty. A record or a list of records is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at the field. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
+    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -1306,6 +1306,62 @@
         "bindable": false,
         "default": null,
         "doc": "A side column (related lists, history); below the content on narrow screens."
+      }
+    ]
+  },
+  "Findings": {
+    "package": "@clorat/tarol-components",
+    "name": "Findings",
+    "doc": "What needs attention: the model's findings (Tarol-Net's `GET /findings`, tarol-codegen's `requests.tarolFindings`) as a list, errors first as the backend sorts them. Each shows its severity (`ui.severityError` …) and its message from the model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the reader's locale, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event. Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "title",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The page's heading."
+      },
+      {
+        "name": "filter",
+        "type": "Readonly<Record<string, unknown>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{ limit: 200 }",
+        "doc": "The filter (`{ code: ['annotation-due'] }`, `aggregate`, `severity`, `limit`). Default: the first 200 findings."
+      },
+      {
+        "name": "empty",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The text when nothing needs attention. Default: `ui.empty`."
+      },
+      {
+        "name": "refresh",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "15_000",
+        "doc": "How often the list is read again, in milliseconds; 0: only on focus and after the user's own changes."
+      },
+      {
+        "name": "request",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": "'tarolFindings'",
+        "doc": "The findings read's request name. Default: `tarolFindings`."
+      },
+      {
+        "name": "fallback",
+        "type": "((finding: Finding) => string | undefined)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The link of a finding whose aggregate no screen shows (`#/live`). Default: none, the finding is plain text."
       }
     ]
   },
@@ -1661,6 +1717,102 @@
       }
     ]
   },
+  "RecordFields": {
+    "package": "@clorat/tarol-components",
+    "name": "RecordFields",
+    "doc": "The input of a record field, or of a list of records (`multiple`): a fieldset with one input per member, labelled with the model's texts (`field.<Record>.<member>`), and for a list one row per entry with Remove and an Add button below. A member is edited as a top-level field is (text, number, date, select, box, reference picker); a nested record or list says that the app has no input for it. Each member's path is `<field>[<i>].<member>` (`<field>.<member>` for one record), so the backend's errors and the client rules of `<field>[].<member>` land on it. Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "form",
+        "type": "Form<object, unknown>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The form."
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's path (`fixedChildren`)."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's label."
+      },
+      {
+        "name": "shape",
+        "type": "FieldShape",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's shape: a `record`, or a `list` of them with `multiple`."
+      },
+      {
+        "name": "multiple",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "A list of records."
+      },
+      {
+        "name": "rules",
+        "type": "Readonly<Record<string, readonly Rule[]>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{}",
+        "doc": "The command's client rules by path (`fixedChildren[].count`)."
+      }
+    ]
+  },
+  "RecordTable": {
+    "package": "@clorat/tarol-components",
+    "name": "RecordTable",
+    "doc": "A detail field holding records: a list of records as a table (one row per entry, one column per member), one record as the same table with one row. Columns are labelled with the model's texts (`field.<Record>.<member>`), values formatted by their shape (`formatValue`), a reference by its record's name and linked to its detail, as a list's column is. An empty list is `—`. Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "value",
+        "type": "unknown",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's value: a record, or a list of them."
+      },
+      {
+        "name": "shape",
+        "type": "FieldShape",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's shape: a `record`, or a `list` of them."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's label, the table's caption for assistive technology."
+      },
+      {
+        "name": "names",
+        "type": "((aggregate: string, id: string) => string | undefined)",
+        "optional": true,
+        "bindable": false,
+        "default": "() => undefined",
+        "doc": "The names of referenced records (`referenceNames`)."
+      }
+    ]
+  },
   "ReferenceField": {
     "package": "@clorat/tarol-components",
     "name": "ReferenceField",
@@ -1728,7 +1880,7 @@
   "ScreenApp": {
     "package": "@clorat/tarol-components",
     "name": "ScreenApp",
-    "doc": "An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open (`navigation(roles)`, grouped by the model's navigation groups), and a hash router (`#/rentals/<id>`): a route per screen, per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list read gets the default list page, each view the default detail with the screen's actions; every level can be replaced through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and `setTarol` (the client) above it. Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry per filter, and needs no dependency.",
+    "doc": "An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open (`navigation(roles)`, grouped by the model's navigation groups, each headed by its text `nav.<group>`), and a hash router (`#/rentals/<id>`): a route per screen, per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list read gets the default list page, each view the default detail with the screen's actions; every level can be replaced through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and `setTarol` (the client) above it. Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry per filter, and needs no dependency.",
     "extends": "ScreenOverrides",
     "props": [
       {
@@ -1818,13 +1970,21 @@
         "bindable": false,
         "default": "''",
         "doc": "The hash path the app lives below (`/admin`: `#/admin/rentals/1`), when it is part of a page with a router of its own. Default: none, the app owns the whole hash."
+      },
+      {
+        "name": "findings",
+        "type": "FindingsPage",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "A findings page (`Findings`) at its route, with a navigation entry and the count of what needs someone now."
       }
     ]
   },
   "ScreenDetail": {
     "package": "@clorat/tarol-components",
     "name": "ScreenDetail",
-    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name. The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. Needs a ScreenApp.",
+    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {

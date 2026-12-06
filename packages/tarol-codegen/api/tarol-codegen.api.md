@@ -18,6 +18,7 @@ export interface FieldShape {
     readonly nullable?: true;
     readonly of?: FieldShape;
     readonly optional?: true;
+    readonly record?: string;
     readonly type: string;
     readonly values?: readonly (string | number)[];
 }
