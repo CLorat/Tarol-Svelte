@@ -666,7 +666,7 @@
   "TextField": {
     "package": "@clorat/tarol-design",
     "name": "TextField",
-    "doc": "A labelled text input (`type` text, email, password, search, tel, url, or time: `HH:mm`, the browser's picker).",
+    "doc": "A labelled text input (`type` text, email, password, search, tel, url, time: `HH:mm`, or datetime-local: `YYYY-MM-DDTHH:mm`, the browser's pickers), or with `multiline` a text area for a long text (it grows with the text up to 12 lines, then scrolls).",
     "extends": "Omit<HTMLInputAttributes, 'value' | 'type'>",
     "props": [
       {
@@ -687,11 +687,19 @@
       },
       {
         "name": "type",
-        "type": "'text' | 'email' | 'password' | 'search' | 'tel' | 'url' | 'time'",
+        "type": "'text' | 'email' | 'password' | 'search' | 'tel' | 'url' | 'time' | 'datetime-local'",
         "optional": true,
         "bindable": false,
         "default": "'text'",
         "doc": "The input type. Default `text`."
+      },
+      {
+        "name": "multiline",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "A text area for a long text (`type` is ignored)."
       },
       {
         "name": "hint",
@@ -997,6 +1005,62 @@
       }
     ]
   },
+  "CommandForm": {
+    "package": "@clorat/tarol-components",
+    "name": "CommandForm",
+    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts. An optional field may be left empty. A record or a list of records is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at the field. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "command",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The command's request name (`startRental`), as tarol-codegen's `requests`."
+      },
+      {
+        "name": "ids",
+        "type": "Readonly<Record<string, string>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{}",
+        "doc": "The path values (the aggregate's id: `{ rental: id }`)."
+      },
+      {
+        "name": "from",
+        "type": "(() => Readonly<Record<string, unknown>> | undefined)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The view the form starts from and follows while untouched (a change on a detail)."
+      },
+      {
+        "name": "version",
+        "type": "(() => number | undefined)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The version the edit starts from (the view's), sent as `If-Match`."
+      },
+      {
+        "name": "onsuccess",
+        "type": "((created: Created | undefined) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Called after a successful change, once the reads have revalidated; a creation passes its id."
+      },
+      {
+        "name": "actions",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "More buttons next to submit (cancel)."
+      }
+    ]
+  },
   "DataTable": {
     "package": "@clorat/tarol-components",
     "name": "DataTable",
@@ -1189,11 +1253,11 @@
       },
       {
         "name": "type",
-        "type": "| 'text' | 'number' | 'email' | 'password' | 'tel' | 'url' | 'checkbox' | 'select' | 'radio' | 'date' | 'time'",
+        "type": "| 'text' | 'number' | 'email' | 'password' | 'tel' | 'url' | 'checkbox' | 'select' | 'radio' | 'date' | 'time' | 'datetime' | 'textarea'",
         "optional": true,
         "bindable": false,
         "default": "'text'",
-        "doc": "`text` (default), `number`, `email`, `password`, `tel`, `url`; `checkbox` (a boolean member, e.g. a consent); `select` or `radio` (one of `options`, `null` until chosen); `date` (`YYYY-MM-DD`) or `time` (`HH:mm`), `null` when empty. A select, a radio group and a box are touched on the change."
+        "doc": "`text` (default), `number`, `email`, `password`, `tel`, `url`; `checkbox` (a boolean member, e.g. a consent); `select` or `radio` (one of `options`, `null` until chosen); `date` (`YYYY-MM-DD`) or `time` (`HH:mm`), `null` when empty; `datetime` (an ISO 8601 instant, edited in local time, `null` when empty); `textarea` (a long text). A select, a radio group and a box are touched on the change."
       },
       {
         "name": "options",
@@ -1506,6 +1570,214 @@
         "bindable": false,
         "default": "3",
         "doc": "Skeleton rows while the first read runs. Default 3."
+      }
+    ]
+  },
+  "ReferenceField": {
+    "package": "@clorat/tarol-components",
+    "name": "ReferenceField",
+    "doc": "A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row), filtering the rows it loaded as the user types. The chosen references of a list are shown as removable entries. Needs a ScreenApp around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-28), so it searches the first page (200 rows).",
+    "extends": "",
+    "props": [
+      {
+        "name": "form",
+        "type": "Form<object, unknown>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The form."
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's path."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The label."
+      },
+      {
+        "name": "aggregate",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The aggregate the id belongs to."
+      },
+      {
+        "name": "multiple",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "A list of references (a multi-select)."
+      },
+      {
+        "name": "required",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Marks the field as required."
+      },
+      {
+        "name": "rules",
+        "type": "readonly Rule[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The field's client rules (their bounds fill the message)."
+      }
+    ]
+  },
+  "ScreenApp": {
+    "package": "@clorat/tarol-components",
+    "name": "ScreenApp",
+    "doc": "An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open (`navigation(roles)`, grouped by the model's navigation groups), and a hash router (`#/rentals/<id>`): a route per screen, per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list read gets the default list page, each view the default detail with the screen's actions; every level can be replaced through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and `setTarol` (the client) above it. Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry per filter, and needs no dependency.",
+    "extends": "ScreenOverrides",
+    "props": [
+      {
+        "name": "app",
+        "type": "ScreenAppModel",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Tarol-Language's `app` (screens.ts): screens, reads, pickers, hints, errorFields, `navigation`, `actions`."
+      },
+      {
+        "name": "api",
+        "type": "ScreenApi",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "tarol-codegen's `requests`, `rules` and `shapes` (`{ requests, rules, shapes }` from the generated module)."
+      },
+      {
+        "name": "roles",
+        "type": "readonly string[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The caller's roles, to show and hide screens and actions (the server decides)."
+      },
+      {
+        "name": "texts",
+        "type": "Readonly<Record<string, string>>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The model's texts for the current language (Tarol-Language's `messages.ts`), for labels."
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The app's name in the header."
+      },
+      {
+        "name": "navLabel",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The navigation's accessible name."
+      },
+      {
+        "name": "routes",
+        "type": "Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{}",
+        "doc": "Extra routes (`/map`, `/systems/:id/history`), matched before the generated ones: the route's parameters."
+      },
+      {
+        "name": "nav",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Extra navigation entries (`<li>` elements), before the screens."
+      },
+      {
+        "name": "actions",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Header actions (sign-out, reload)."
+      },
+      {
+        "name": "home",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The route of `#/` and of an empty hash. Default: the first screen the caller may open."
+      }
+    ]
+  },
+  "ScreenDetail": {
+    "package": "@clorat/tarol-components",
+    "name": "ScreenDetail",
+    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name. The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "screen",
+        "type": "ScreenModel",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The screen."
+      },
+      {
+        "name": "read",
+        "type": "ScreenReadModel",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The view read of the screen."
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The aggregate's id; none for a per-tenant aggregate."
+      }
+    ]
+  },
+  "ScreenList": {
+    "package": "@clorat/tarol-components",
+    "name": "ScreenList",
+    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "screen",
+        "type": "ScreenModel",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The screen."
+      },
+      {
+        "name": "read",
+        "type": "ScreenReadModel",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The list read of the screen."
       }
     ]
   },

@@ -1,0 +1,194 @@
+<!--
+  @component
+  The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and
+  `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum
+  selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a
+  list of references, boxes for a list of enum values, one line per entry for a list of texts. An optional field may be left
+  empty. A record or a list of records is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says
+  so at the field. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match
+  (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the
+  rest above the button. After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.
+-->
+<script lang="ts">
+  import type { Created, Result } from '@clorat/tarol-client';
+  import { Checkbox, getMessages, TextField } from '@clorat/tarol-design';
+  import { at, changeForm, type Form } from '@clorat/tarol-svelte';
+  import type { Snippet } from 'svelte';
+  import ChangeForm from './ChangeForm.svelte';
+  import FormField from './FormField.svelte';
+  import ReferenceField from './ReferenceField.svelte';
+  import { overrideOf, getScreenContext } from './screen-context.js';
+  import { setAt } from './paths.js';
+  import { cleanInput, enumValues, fieldKind, humanize, initialInput, text, type FieldShape } from './screens.js';
+  import type { ChangeRequest } from '@clorat/tarol-client';
+
+  interface Props {
+    /** The command's request name (`startRental`), as tarol-codegen's `requests`. */
+    command: string;
+    /** The path values (the aggregate's id: `{ rental: id }`). */
+    ids?: Readonly<Record<string, string>> | undefined;
+    /** The view the form starts from and follows while untouched (a change on a detail). */
+    from?: (() => Readonly<Record<string, unknown>> | undefined) | undefined;
+    /** The version the edit starts from (the view's), sent as `If-Match`. */
+    version?: (() => number | undefined) | undefined;
+    /** Called after a successful change, once the reads have revalidated; a creation passes its id. */
+    onsuccess?: ((created: Created | undefined) => void) | undefined;
+    /** More buttons next to submit (cancel). */
+    actions?: Snippet | undefined;
+  }
+
+  let { command, ids = {}, from, version, onsuccess, actions }: Props = $props();
+  const t = getMessages();
+  const ctx = getScreenContext();
+  const Name = $derived(command.charAt(0).toUpperCase() + command.slice(1));
+  // the command never changes for one form: these are read once
+  // svelte-ignore state_referenced_locally
+  const shape = ctx.api.shapes.changes[command] ?? { kind: 'change', params: {}, fields: {} };
+  // svelte-ignore state_referenced_locally
+  const build = (ctx.api.requests as Readonly<Record<string, (input: object) => ChangeRequest<unknown>>>)[command];
+  // svelte-ignore state_referenced_locally
+  const rules = ctx.api.rules[command] ?? {};
+  // svelte-ignore state_referenced_locally
+  const hints = ctx.app.hints[command] ?? {};
+  // svelte-ignore state_referenced_locally
+  const start = initialInput(shape, from?.());
+  // svelte-ignore state_referenced_locally
+  const follow = from ? { from } : {};
+  // svelte-ignore state_referenced_locally
+  const expected = version ? { expectedVersion: version } : {};
+  const form = changeForm<Record<string, unknown>, unknown>(
+    (input) => {
+      if (!build) throw new Error(`requests.${command} is not in the generated client`);
+      return build({ ...ids, ...cleanInput(shape, input) });
+    },
+    start,
+    {
+      rules,
+      // svelte-ignore state_referenced_locally
+      errorFields: ctx.app.errorFields[command] ?? {},
+      awaitRevalidation: true,
+      ...follow,
+      ...expected,
+      onSuccess: (r: Extract<Result<unknown>, { ok: true }>) => {
+        onsuccess?.(r.value as Created | undefined);
+      },
+    },
+  );
+  const anyForm = form as unknown as Form<object, unknown>;
+
+  const label = (name: string): string => text(ctx.texts, [`field.${Name}.${name}`], humanize(name));
+  const required = (name: string): boolean =>
+    (rules[name] ?? []).some((r) => r.rule === 'Required' || r.rule === 'NotEmpty');
+  const options = (s: FieldShape): { value: string; label: string }[] =>
+    enumValues(s, ctx.api.shapes).map((v) => ({
+      value: String(v),
+      label: s.enum ? text(ctx.texts, [`enum.${s.enum}.${String(v)}`], String(v)) : String(v),
+    }));
+  const picker = (s: FieldShape): boolean => ctx.app.pickers[s.id ?? s.of?.id ?? ''] !== undefined;
+  const fields = Object.entries(shape.fields);
+</script>
+
+<ChangeForm form={anyForm} submitLabel={text(ctx.texts, [`command.${Name}`], humanize(Name))} {actions}>
+  {#each fields as [name, s] (name)}
+    {@const custom = overrideOf(ctx.overrides.inputs, command, name)}
+    {@const kind = fieldKind(s, hints[name], picker(s))}
+    {#if custom}
+      {@render custom(form, name, label(name))}
+    {:else if kind === 'reference' || kind === 'references'}
+      <ReferenceField
+        form={anyForm}
+        path={name}
+        label={label(name)}
+        aggregate={s.id ?? s.of?.id ?? ''}
+        multiple={kind === 'references'}
+        required={required(name)}
+        rules={rules[name]}
+      />
+    {:else if kind === 'choices'}
+      <fieldset class="t-choices">
+        <legend>{label(name)}</legend>
+        {#each options(s.of ?? s) as o (o.value)}
+          <Checkbox
+            label={o.label}
+            bind:checked={
+              () => ((at(form.values, name) as string[] | null) ?? []).includes(o.value),
+              (on) => {
+                const now = ((at(form.values, name) as string[] | null) ?? []).filter((x) => x !== o.value);
+                setAt(form.values, name, on ? [...now, o.value] : now);
+                form.touch(name);
+              }
+            }
+          />
+        {/each}
+        {#if form.error(name)}<p class="t-choices-error">{t(form.error(name) ?? '')}</p>{/if}
+      </fieldset>
+    {:else if kind === 'texts'}
+      <!-- a list of texts: one entry per line -->
+      <TextField
+        label={label(name)}
+        multiline
+        hint={t('ui.onePerLine')}
+        error={form.error(name) === undefined ? undefined : t(form.error(name) ?? '')}
+        bind:value={
+          () => ((at(form.values, name) as string[] | null) ?? []).join('\n'),
+          (v) => {
+            setAt(
+              form.values,
+              name,
+              v
+                .split('\n')
+                .map((x) => x.trim())
+                .filter(Boolean),
+            );
+          }
+        }
+        onblur={() => {
+          form.touch(name);
+        }}
+      />
+    {:else if kind === 'unsupported'}
+      <p class="t-unsupported" role="note">
+        {t('ui.inputMissing', { name: label(name) })}
+        {#if form.error(name)}<span class="t-choices-error">{t(form.error(name) ?? '')}</span>{/if}
+      </p>
+    {:else}
+      <FormField
+        form={anyForm}
+        path={name}
+        label={label(name)}
+        type={kind}
+        options={options(s)}
+        placeholder={kind === 'select' ? t('ui.choose') : undefined}
+        rules={rules[name]}
+        required={required(name)}
+      />
+    {/if}
+  {/each}
+</ChangeForm>
+
+<style>
+  .t-choices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--t-space-1);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: var(--t-text-sm);
+  }
+  .t-choices legend {
+    padding: 0;
+    margin-bottom: var(--t-space-1);
+    font-weight: var(--t-weight-medium);
+  }
+  .t-choices-error {
+    margin: 0;
+    color: var(--t-color-danger);
+    font-size: var(--t-text-xs);
+  }
+  .t-unsupported {
+    margin: 0;
+    color: var(--t-color-fg-muted);
+    font-size: var(--t-text-sm);
+  }
+</style>

@@ -1,0 +1,121 @@
+<!--
+  @component
+  A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a
+  `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row), filtering
+  the rows it loaded as the user types. The chosen references of a list are shown as removable entries. Needs a ScreenApp
+  around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-28), so it searches the first page (200
+  rows).
+-->
+<script lang="ts">
+  import { Button, Combobox, getMessages, VisuallyHidden } from '@clorat/tarol-design';
+  import { at, list, type Form, type ReadRequest, type Rule } from '@clorat/tarol-svelte';
+  import { setAt } from './paths.js';
+  import { getScreenContext } from './screen-context.js';
+
+  interface Props {
+    /** The form. */
+    form: Form<object, unknown>;
+    /** The field's path. */
+    path: string;
+    /** The label. */
+    label: string;
+    /** The aggregate the id belongs to. */
+    aggregate: string;
+    /** A list of references (a multi-select). */
+    multiple?: boolean | undefined;
+    /** Marks the field as required. */
+    required?: boolean | undefined;
+    /** The field's client rules (their bounds fill the message). */
+    rules?: readonly Rule[] | undefined;
+  }
+
+  let { form, path, label, aggregate, multiple = false, required = false, rules = [] }: Props = $props();
+  const t = getMessages();
+  const ctx = getScreenContext();
+  const picker = $derived(ctx.app.pickers[aggregate]);
+  const build = $derived(
+    picker
+      ? (ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)[picker.list]
+      : undefined,
+  );
+  const rows = list<Readonly<Record<string, unknown>>>(() => build?.({ limit: 200 }) ?? null);
+  const options = $derived(
+    rows.items.map((r) => ({ value: String(r['id']), label: String(r[picker?.label ?? 'id'] ?? r['id']) })),
+  );
+  const labelOf = (id: string): string => options.find((o) => o.value === id)?.label ?? id;
+  const chosen = $derived(multiple ? ((at(form.values, path) as string[] | null | undefined) ?? []) : []);
+  const code = $derived(form.error(path));
+  const rule = $derived(rules.find((r) => r.code === code));
+  const error = $derived(code === undefined ? undefined : t(code, { min: rule?.min, max: rule?.max }));
+  // the box's own value while adding to a list: it is emptied after each choice
+  let adding = $state<string | null>(null);
+  $effect(() => form.register(path));
+
+  function set(v: unknown): void {
+    setAt(form.values, path, v);
+    form.touch(path);
+  }
+</script>
+
+<div class="t-reference">
+  {#if multiple}
+    {#if chosen.length > 0}
+      <ul class="t-chosen" aria-label={label}>
+        {#each chosen as id (id)}
+          <li>
+            {labelOf(id)}
+            <Button
+              variant="ghost"
+              onclick={() => {
+                set(chosen.filter((x) => x !== id));
+              }}
+            >
+              <span aria-hidden="true">×</span><VisuallyHidden>{t('ui.remove', { name: labelOf(id) })}</VisuallyHidden>
+            </Button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    <Combobox
+      {label}
+      {error}
+      {required}
+      loading={rows.loading}
+      options={options.filter((o) => !chosen.includes(o.value))}
+      bind:value={adding}
+      onchange={(v) => {
+        if (v !== null && !chosen.includes(v)) set([...chosen, v]);
+        adding = null;
+      }}
+    />
+  {:else}
+    <Combobox
+      {label}
+      {error}
+      {required}
+      loading={rows.loading}
+      {options}
+      bind:value={() => (at(form.values, path) as string | null | undefined) ?? null, set}
+    />
+  {/if}
+</div>
+
+<style>
+  .t-chosen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--t-space-2);
+    margin: 0 0 var(--t-space-1);
+    padding: 0;
+    list-style: none;
+  }
+  .t-chosen li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--t-space-1);
+    padding-inline-start: var(--t-space-2);
+    border: 1px solid var(--t-color-border);
+    border-radius: var(--t-radius-2);
+    font-size: var(--t-text-sm);
+  }
+</style>

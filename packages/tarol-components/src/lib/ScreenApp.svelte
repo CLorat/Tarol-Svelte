@@ -1,0 +1,227 @@
+<!--
+  @component
+  An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open
+  (`navigation(roles)`, grouped by the model's navigation groups), and a hash router (`#/rentals/<id>`): a route per screen,
+  per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list
+  read gets the default list page, each view the default detail with the screen's actions; every level can be replaced
+  through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and
+  `setTarol` (the client) above it.
+
+  Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry
+  per filter, and needs no dependency.
+-->
+<script module lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { ScreenOverrides } from './screen-context.js';
+  import type { ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
+
+  /** The props of ScreenApp. */
+  export interface ScreenAppProps extends ScreenOverrides {
+    /** Tarol-Language's `app` (screens.ts): screens, reads, pickers, hints, errorFields, `navigation`, `actions`. */
+    app: ScreenAppModel;
+    /** tarol-codegen's `requests`, `rules` and `shapes` (`{ requests, rules, shapes }` from the generated module). */
+    api: ScreenApi;
+    /** The caller's roles, to show and hide screens and actions (the server decides). */
+    roles: readonly string[];
+    /** The model's texts for the current language (Tarol-Language's `messages.ts`), for labels. */
+    texts: Readonly<Record<string, string>>;
+    /** The app's name in the header. */
+    title: string;
+    /** The navigation's accessible name. */
+    navLabel: string;
+    /** Extra routes (`/map`, `/systems/:id/history`), matched before the generated ones: the route's parameters. */
+    routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
+    /** Extra navigation entries (`<li>` elements), before the screens. */
+    nav?: Snippet | undefined;
+    /** Header actions (sign-out, reload). */
+    actions?: Snippet | undefined;
+    /** The route of `#/` and of an empty hash. Default: the first screen the caller may open. */
+    home?: string | undefined;
+  }
+
+  export type { ScreenModel };
+</script>
+
+<script lang="ts">
+  import { getMessages } from '@clorat/tarol-design';
+  import AppShell from './AppShell.svelte';
+  import { setScreenContext } from './screen-context.js';
+  import ScreenDetail from './ScreenDetail.svelte';
+  import ScreenList from './ScreenList.svelte';
+  import { detailRoute, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
+
+  let {
+    app,
+    api,
+    roles,
+    texts,
+    title,
+    navLabel,
+    routes = {},
+    nav: navExtra,
+    actions,
+    home,
+    screens,
+    pages,
+    cells,
+    values,
+    asides,
+    inputs,
+  }: ScreenAppProps = $props();
+  const t = getMessages();
+  const uid = $props.id();
+  const open = $derived(app.navigation(roles));
+  let path = $state(typeof location === 'undefined' ? '/' : hashPath(location.hash));
+
+  setScreenContext({
+    get app() {
+      return app;
+    },
+    get api() {
+      return api;
+    },
+    get roles() {
+      return roles;
+    },
+    get texts() {
+      return texts;
+    },
+    get open() {
+      return open;
+    },
+    get overrides() {
+      return { screens, pages, cells, values, asides, inputs };
+    },
+    href(aggregate, id) {
+      const r = detailRoute(app, open, aggregate, id);
+      return r === undefined ? undefined : `#${r}`;
+    },
+    go(to) {
+      location.hash = to;
+    },
+  });
+
+  $effect(() => {
+    const changed = (): void => {
+      path = hashPath(location.hash);
+    };
+    addEventListener('hashchange', changed);
+    return () => {
+      removeEventListener('hashchange', changed);
+    };
+  });
+
+  const generated = $derived(routesOf(app.screens));
+  const start = $derived(home ?? open[0]?.route ?? '/');
+  const current = $derived(path === '/' ? start : path);
+  const extra = $derived(
+    Object.entries(routes)
+      .map(([pattern, render]) => ({ render, params: matchRoute(pattern, current) }))
+      .find((r) => r.params !== undefined),
+  );
+  const match = $derived(
+    generated.map((r) => ({ ...r, params: matchRoute(r.pattern, current) })).find((r) => r.params !== undefined),
+  );
+  // the screens in the navigation: those without a group, then each group under its name, in the model's order
+  const groups = $derived.by(() => {
+    const out: { group: string | undefined; screens: ScreenModel[] }[] = [];
+    for (const s of open) {
+      const g = s.navigation.group;
+      const found = out.find((x) => x.group === g);
+      if (found) found.screens.push(s);
+      else out.push({ group: g, screens: [s] });
+    }
+    return out.sort((a, b) => (a.group === undefined ? -1 : b.group === undefined ? 1 : 0));
+  });
+  const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
+  const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
+</script>
+
+{#snippet link(s: ScreenModel)}
+  <a href="#{s.route}" aria-current={current === s.route || current.startsWith(`${s.route}/`) ? 'page' : undefined}>
+    {titleOf(s)}
+  </a>
+{/snippet}
+
+<AppShell {title} {navLabel} {actions}>
+  {#snippet nav()}
+    <ul class="t-screen-nav">
+      {@render navExtra?.()}
+      {#each groups as g, gi (g.group ?? '')}
+        {#if g.group === undefined}
+          {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
+        {:else}
+          <li class="t-nav-group">
+            <span id="{uid}-g{gi}">{g.group}</span>
+            <ul aria-labelledby="{uid}-g{gi}">
+              {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
+            </ul>
+          </li>
+        {/if}
+      {/each}
+    </ul>
+  {/snippet}
+  {#key current}
+    {#if extra?.params}
+      {@render extra.render(extra.params)}
+    {:else if match?.params}
+      {@const m = match}
+      {@const page = pages?.[m.read.request]}
+      {@const whole = m.read.route === m.screen.route ? screens?.[m.screen.name] : undefined}
+      {#if whole}
+        {@render whole(m.screen)}
+      {:else if page}
+        {@render page(m.params ?? {})}
+      {:else}
+        {#if m.read.kind === 'list' && lists.length > 1}
+          <nav class="t-screen-lists" aria-label={titleOf(m.screen)}>
+            {#each lists as l (l.request)}
+              <a href="#{l.route}" aria-current={l === m.read ? 'page' : undefined}>
+                {text(texts, [`read.${l.request.charAt(0).toUpperCase()}${l.request.slice(1)}`], humanize(l.request))}
+              </a>
+            {/each}
+          </nav>
+        {/if}
+        {#if m.read.kind === 'list'}
+          <ScreenList screen={m.screen} read={m.read} />
+        {:else}
+          <ScreenDetail screen={m.screen} read={m.read} id={m.params?.['id']} />
+        {/if}
+      {/if}
+    {:else}
+      <h1>{t('ui.notFound')}</h1>
+      <p><a href="#{start}">{t('ui.home')}</a></p>
+    {/if}
+  {/key}
+</AppShell>
+
+<style>
+  .t-screen-nav,
+  .t-screen-nav ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--t-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .t-screen-nav a[aria-current='page'] {
+    font-weight: var(--t-weight-bold);
+  }
+  .t-nav-group {
+    margin-top: var(--t-space-3);
+  }
+  .t-nav-group > span {
+    color: var(--t-color-fg-muted);
+    font-size: var(--t-text-xs);
+    text-transform: uppercase;
+  }
+  .t-screen-lists {
+    display: flex;
+    gap: var(--t-space-4);
+    margin-bottom: var(--t-space-4);
+  }
+  .t-screen-lists a[aria-current='page'] {
+    font-weight: var(--t-weight-bold);
+  }
+</style>
