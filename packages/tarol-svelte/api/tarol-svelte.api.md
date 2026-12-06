@@ -43,10 +43,65 @@ export function allowNull<I, T>(change: (input: I) => ChangeRequest<T>): (input:
 export function at(root: unknown, path: string): unknown;
 
 // @public
+export interface Change<R extends HistoryRow = HistoryRow> {
+    readonly actor: R['actor'];
+    readonly at: string;
+    readonly created: boolean;
+    readonly event: string;
+    readonly fields: readonly ChangedField[];
+    readonly key: string;
+    readonly kind: string;
+    readonly name: string;
+    readonly removed: boolean;
+    readonly rows: readonly R[];
+    readonly stream: string;
+    readonly streamType: string;
+    readonly target: string;
+}
+
+// @public
+export interface ChangedField {
+    readonly after: unknown;
+    readonly afterWithheld: boolean;
+    readonly before: unknown;
+    readonly beforeWithheld: boolean;
+    readonly field: string;
+}
+
+// @public
 export function changeForm<I extends object, T = undefined>(change: (input: I) => ChangeRequest<T>, initial: NoInfer<I>, options?: FormOptions<T, I>): Form<I, T>;
 
 // @public
+export interface ChangeHistory<R extends HistoryRow = HistoryRow> {
+    readonly hasMore: boolean;
+    readonly items: readonly Change<R>[];
+    readonly loading: boolean;
+    more(): Promise<void>;
+    readonly ready: boolean;
+    refresh(): Promise<void>;
+    readonly requestId: string | undefined;
+    readonly stale: boolean;
+    readonly violation: Violation | undefined;
+}
+
+// @public
+export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: HistoryQuery) => ReadRequest, targets: () => readonly string[] | null, options?: ChangeHistoryOptions): ChangeHistory<R>;
+
+// @public
+export interface ChangeHistoryOptions extends QueryOptions {
+    readonly access?: boolean;
+    readonly limit?: number;
+    readonly maxTargets?: number;
+}
+
+// @public
 export function check(value: unknown, rules: readonly Rule[]): string | null;
+
+// @public
+export function chunkTargets(targets: readonly string[], size: number): string[][];
+
+// @public
+export function compareRows(a: HistoryRow, b: HistoryRow): number;
 
 // @public
 export interface DraftOptions {
@@ -106,6 +161,33 @@ export interface FormOptions<T, I = unknown> {
 export function getTarol(): Tarol;
 
 // @public
+export type HistoryQuery = {
+    readonly target: readonly string[];
+    readonly limit: number;
+    readonly after?: string;
+};
+
+// @public
+export interface HistoryRow {
+    readonly actor: {
+        readonly kind: string;
+        readonly id: string;
+        readonly onBehalfOf?: string | null | undefined;
+    };
+    readonly after: unknown;
+    readonly at: string;
+    readonly before: unknown;
+    readonly event?: string | null | undefined;
+    readonly field?: string | null | undefined;
+    readonly id: string;
+    readonly kind: string;
+    readonly stream: string;
+    readonly streamType: string;
+    readonly target: string;
+    readonly withheld?: readonly string[] | null | undefined;
+}
+
+// @public
 export function isEmail(v: string): boolean;
 
 // @public
@@ -148,6 +230,12 @@ export interface LiveTopic {
     readonly subject?: string | null;
     readonly topic: string;
 }
+
+// @public
+export function mergePages<R extends HistoryRow>(chunks: readonly {
+    rows: readonly R[];
+    next: string | null;
+}[]): R[];
 
 // @public
 export interface Query<T> {
@@ -214,6 +302,9 @@ export interface Tarol {
     readonly client: TarolClient;
     readonly push?: PushClient;
 }
+
+// @public
+export function toChanges<R extends HistoryRow>(rows: readonly R[], access?: boolean): Change<R>[];
 
 // (No @packageDocumentation comment for this package)
 

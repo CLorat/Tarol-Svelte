@@ -246,7 +246,9 @@ export interface Toasts {
 }
 
 // @public
-export type Translate = (id: string, params?: MessageParams) => string;
+export type Translate = ((id: string, params?: MessageParams) => string) & {
+    readonly has?: (id: string) => boolean;
+};
 
 // @public
 export function translator(...catalogues: Catalogue[]): Translate;
