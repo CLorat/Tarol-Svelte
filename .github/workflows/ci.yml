@@ -148,7 +148,9 @@ jobs:
           TAROL_VISUAL: '1'
         run: |
           pnpm --filter "./packages/**" build
-          pnpm --filter @clorat/tarol-docs visual --update-snapshots=missing
+          # Playwright's default mode: a missing baseline is written (for the artifact) and fails the test;
+          # with --update-snapshots=missing, 1.65 passes it, and a component without baselines was never compared
+          pnpm --filter @clorat/tarol-docs visual
 
       - name: Upload new baselines and differences
         if: always()
