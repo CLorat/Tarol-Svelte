@@ -217,13 +217,12 @@
     padding: 0;
     list-style: none;
   }
-  .t-screen-nav a[aria-current='page'] {
-    font-weight: var(--t-weight-bold);
-  }
   .t-nav-group {
     margin-top: var(--t-space-3);
   }
   .t-nav-group > span {
+    display: block;
+    padding: 0 var(--t-space-3) var(--t-space-1);
     color: var(--t-color-fg-muted);
     font-size: var(--t-text-xs);
     text-transform: uppercase;

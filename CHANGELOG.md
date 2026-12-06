@@ -4,6 +4,14 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+* `@clorat/tarol-components`: AppShell's side navigation has a look of its own: links without underline, each a padded
+  row with rounded corners, a hover background, the current page (`aria-current="page"`) on a muted background with an
+  accent bar, a focus ring; an icon before a link's text lines up. It applies to an app's own `nav` entries and to
+  ScreenApp's; ScreenApp's group headings line up with the links. Before, the links had the browser's default look (Tarol
+  Atlas: "looks from the starting times of the internet"). The AppShell visual baselines are new.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
