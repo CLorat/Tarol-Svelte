@@ -1,0 +1,97 @@
+---
+name: tarol-screens
+description: >-
+  Use when an app should show a Tarol model's screens, navigation and command forms without writing each screen. Covers
+  ScreenApp (hash router, navigation by role, default list, detail and forms), its overrides (screens, pages, cells, values,
+  asides, inputs, routes), CommandForm, ReferenceField, tarol-codegen's `shapes` and Tarol-Language's `screens.ts`. Do not
+  hand-write routes, columns or form fields the model already has, and do not decompile or web-search the packages.
+---
+
+# Screens from the model
+
+## Rules
+
+* Inputs are generated, never written: `app` from Tarol-Language's `screens.ts` (screens, reads, pickers, hints,
+  errorFields, `navigation(roles)`, `actions(screen, roles)`), `requests`, `rules` and `shapes` from tarol-codegen's
+  module, `en`/`de` from Tarol-Language's `messages.ts`.
+* Put the model's texts in `ThemeRoot` **before** the components' (`messages={[en, uiEn]}`): error codes
+  (`Rental.BikeOut`) and enum labels are translated through it. Also pass them as `texts` (labels).
+* `setTarol(client)` above `ScreenApp`. `ScreenList`, `ScreenDetail`, `CommandForm` and `ReferenceField` need a
+  `ScreenApp` above them.
+* Routing is by hash: `#/rentals`, `#/rentals/<id>`. Links between records come from the model (`href`), never by hand.
+* Roles only show and hide screens and buttons; the server decides every read and change.
+* Override by name, flat keys: `'<request>.<field>'` or `'<field>'` for `cells`, `values`, `inputs`; `<request>` for
+  `pages` and `asides`; the screen's name for `screens`; a route pattern for `routes` (matched first).
+
+## Example
+
+```svelte
+<script lang="ts">
+  import type { TarolClient } from '@clorat/tarol-client';
+  import { ScreenApp } from '@clorat/tarol-components';
+  import { en as uiEn, ThemeRoot } from '@clorat/tarol-design';
+  import { setTarol } from '@clorat/tarol-svelte';
+  import { untrack } from 'svelte';
+  import { requests, rules, shapes } from './lib/api.js'; // tarol-codegen
+  import { en } from './lib/tarol/messages.js'; // Tarol-Language
+  import { app } from './lib/tarol/screens.js'; // Tarol-Language
+
+  const props: { client: TarolClient; roles: readonly string[] } = $props();
+  setTarol(untrack(() => props.client));
+</script>
+
+{#snippet state(row: Readonly<Record<string, unknown>>)}<strong>{String(row['state'])}</strong>{/snippet}
+{#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>{/snippet}
+
+<ThemeRoot messages={[en, uiEn]}>
+  <ScreenApp
+    {app}
+    api={{ requests, rules, shapes }}
+    roles={props.roles}
+    texts={en}
+    title="Rentals"
+    navLabel="Screens"
+    cells={{ 'myRentals.state': state }}
+    routes={{ '/map/:station': map }}
+  />
+</ThemeRoot>
+```
+
+What the defaults do:
+
+* **List** per list read: the model's columns and labels (`field.<Aggregate>.<column>`), enum labels, enum and boolean
+  filters, sortable columns from the list's `sort`, the first column links to the detail, a reference column (or the
+  copied name standing for it) links to the referenced detail. Creating commands of the screen are buttons opening
+  `CommandForm` in a `Dialog`; after success the app opens the new record.
+* **Detail** per view (`/route/:id`; a per-tenant aggregate's view at the screen's route): every field, references as
+  links by name, the screen's changing commands in an "Actions" menu; each form starts from the view and sends its version.
+* **Form** per command, from `shapes.changes.<request>`: text with the backend's rules checked in the browser, numbers,
+  dates, date-times, times, boxes, enum selects, a reference as a `Combobox` over the aggregate's picker list (`picker` in
+  the model when it has two lists), several for a list of references, boxes for a list of enum values, one line per entry
+  for a list of texts. A 400's field error and a code the model maps (`errorFields`: a unique key's 409) appear at the
+  field; other refusals above the button; a warning offers "Confirm".
+
+Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
+`values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:
+`(form, path, label)`; set `form.values[path]` and call `form.touch(path)`), `routes` (`(params)`), `nav` (extra `<li>`
+entries), `actions` (header), `home` (the route of `#/`), `base` (the hash path the app lives below when the page has a
+hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
+
+## Common mistakes
+
+| Mistake | What you see |
+|---|---|
+| Model texts missing from `ThemeRoot` | "Something went wrong." instead of "The bike is out." at the field |
+| `cells={{ myRentals: { state } }}` (nested) | the override is ignored: keys are flat (`'myRentals.state'`) |
+| No `setTarol` above `ScreenApp` | `tarol-svelte: call setTarol(client) in a parent component first` |
+| A command with a record field (`CountRide.at`) and no `inputs` override | the form shows "At: this app has no input for it yet." |
+| An aggregate with two lists and no `picker` in the model | Tarol-Language warns; the form asks for the id as text |
+| Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
+| Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |
+
+## Notes
+
+* No reflection, no `eval`, no runtime dependency beyond Svelte; everything is data plus components.
+* Sizes (gzip, without Svelte and tarol-design): `ScreenApp` ~18 KB, `CommandForm` ~6 KB. A model's data adds a few KB.
+* Use the plain components (`ListScreen`, `DetailLayout`, `ChangeForm`, `FormField`) for a screen that is nothing like
+  the defaults, and render it through `screens` or `pages`.

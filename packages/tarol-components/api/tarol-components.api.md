@@ -9,11 +9,13 @@ import type { ChangedField } from '@clorat/tarol-svelte';
 import type { ChangeHistory as ChangeHistory_2 } from '@clorat/tarol-svelte';
 import { Component } from 'svelte';
 import { ComponentConstructorOptions } from 'svelte';
+import type { Created } from '@clorat/tarol-client';
 import { Form } from '@clorat/tarol-svelte';
 import type { List } from '@clorat/tarol-svelte';
 import type { Query } from '@clorat/tarol-svelte';
 import { Rule } from '@clorat/tarol-svelte';
-import type { Snippet } from 'svelte';
+import type { Rules } from '@clorat/tarol-svelte';
+import { Snippet } from 'svelte';
 import { SvelteComponent } from 'svelte';
 import type { Violation } from '@clorat/tarol-client';
 
@@ -60,6 +62,15 @@ export type CalendarTone = 'accent' | 'danger' | 'warning' | 'success' | 'muted'
 export type CalendarView = 'month' | 'week' | 'day';
 
 // @public
+export type CellSnippet = Snippet<[
+row: Readonly<Record<string, unknown>>,
+column: Column<Readonly<Record<string, unknown>>>
+]>;
+
+// @public
+export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[];
+
+// @public
 export function changeEventId(change: Pick<Change, 'event' | 'streamType'>): string;
 
 // @public
@@ -97,6 +108,13 @@ export interface ChangeHistoryProps {
 export function changeOwner(change: Pick<Change, 'event' | 'streamType'>): string;
 
 // @public
+export interface ChangeShape {
+    readonly fields: Readonly<Record<string, FieldShape>>;
+    readonly kind: string;
+    readonly params: Readonly<Record<string, FieldShape>>;
+}
+
+// @public
 export interface ChangeTexts {
     readonly actor: string;
     readonly event: string;
@@ -114,6 +132,9 @@ export interface ChangeValue {
 }
 
 // @public
+export function cleanInput(change: ChangeShape, input: Readonly<Record<string, unknown>>): Record<string, unknown>;
+
+// @public
 export interface Column<T = unknown> {
     readonly align?: 'start' | 'end';
     readonly header: string;
@@ -128,6 +149,17 @@ export interface Column<T = unknown> {
     readonly width?: string;
     readonly wrap?: boolean;
 }
+
+// Warning: (ae-forgotten-export) The symbol "Props_8" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const CommandForm: Component<Props_8, {}, "">;
+
+// @public
+export type CommandForm = ReturnType<typeof CommandForm>;
+
+// @public
+export function createActions(screen: ScreenModel, read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[];
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_2" needs to be exported by the entry point index.d.ts
 //
@@ -175,6 +207,32 @@ export interface DetailLayoutProps<T> {
     title: (value: T) => string;
 }
 
+// @public
+export function detailRoute(app: Pick<ScreenAppModel, 'screens'>, open: readonly ScreenModel[], aggregate: string, id: string): string | undefined;
+
+// @public
+export type FieldKind = 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'time' | 'checkbox' | 'select' | 'reference' | 'references' | 'choices' | 'texts' | 'unsupported';
+
+// @public
+export function fieldKind(shape: FieldShape, hint?: string, picker?: boolean): FieldKind;
+
+// @public
+export interface FieldShape {
+    readonly enum?: string;
+    readonly fields?: Readonly<Record<string, FieldShape>>;
+    readonly id?: string;
+    readonly nullable?: true;
+    readonly of?: FieldShape;
+    readonly optional?: true;
+    readonly type: string;
+    readonly values?: readonly (string | number)[];
+}
+
+// Warning: (ae-forgotten-export) The symbol "T" needs to be exported by the entry point index.d.ts
+//
+// @public
+export function formatValue(value: unknown, shape: FieldShape | undefined, texts: Readonly<Record<string, string>>, t: T, name?: (aggregate: string, id: string) => string | undefined): string;
+
 // Warning: (ae-forgotten-export) The symbol "Props_3" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -182,6 +240,9 @@ export const FormField: Component<Props_3, {}, "">;
 
 // @public
 export type FormField = ReturnType<typeof FormField>;
+
+// @public
+export function getScreenContext(): ScreenContext;
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
 //
@@ -264,6 +325,9 @@ export interface GraphProps<N, E extends GraphEdge> {
 }
 
 // @public
+export function hashPath(hash: string, base?: string): string;
+
+// @public
 export function highlight(text: string, highlights?: readonly Highlight_2[]): Segment[];
 
 // @public
@@ -272,6 +336,12 @@ interface Highlight_2 {
     readonly start: number;
 }
 export { Highlight_2 as Highlight }
+
+// @public
+export function initialInput(change: ChangeShape, from: Readonly<Record<string, unknown>> | undefined): Record<string, unknown>;
+
+// @public
+export type InputSnippet = Snippet<[form: Form<Record<string, unknown>, unknown>, path: string, label: string]>;
 
 // @public
 export interface ListFilter<T = unknown> {
@@ -313,6 +383,9 @@ export type ListScreenProps<T> = {
     rows?: undefined;
 });
 
+// @public
+export function matchRoute(pattern: string, path: string): Readonly<Record<string, string>> | undefined;
+
 // Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -337,6 +410,152 @@ export function readableEvent(change: Pick<Change, 'event' | 'streamType'>): str
 
 // @public
 export function readableName(name: string): string;
+
+// @public
+export interface ReadModel {
+    readonly aggregate: string;
+    readonly columns?: readonly string[];
+    readonly copies?: Readonly<Record<string, string>>;
+    readonly kind: 'view' | 'list';
+    readonly references?: Readonly<Record<string, string>>;
+}
+
+// @public
+export interface ReadShape {
+    readonly fields: Readonly<Record<string, FieldShape>>;
+    readonly filters?: Readonly<Record<string, FieldShape>>;
+    readonly kind: string;
+    readonly params: Readonly<Record<string, FieldShape>>;
+    readonly sort?: readonly string[];
+}
+
+// Warning: (ae-forgotten-export) The symbol "Props_9" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ReferenceField: Component<Props_9, {}, "">;
+
+// @public
+export type ReferenceField = ReturnType<typeof ReferenceField>;
+
+// @public
+export interface Route {
+    readonly pattern: string;
+    readonly read: ScreenReadModel;
+    readonly screen: ScreenModel;
+}
+
+// @public
+export function routesOf(screens: readonly ScreenModel[]): Route[];
+
+// @public
+export interface ScreenActionModel {
+    readonly aggregate: string;
+    readonly kind: 'create' | 'change';
+    readonly label: string;
+    readonly request: string;
+}
+
+// @public
+export interface ScreenApi {
+    readonly requests: object;
+    readonly rules: Readonly<Record<string, Rules>>;
+    readonly shapes: Shapes;
+}
+
+// @public
+export const ScreenApp: Component<ScreenAppProps, {}, "">;
+
+// @public
+export type ScreenApp = ReturnType<typeof ScreenApp>;
+
+// @public
+export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
+    actions(screen: S, roles: readonly string[]): readonly ScreenActionModel[];
+    readonly errorFields: Readonly<Record<string, Readonly<Record<string, string>>>>;
+    readonly hints: Readonly<Record<string, Readonly<Record<string, string>>>>;
+    navigation(roles: readonly string[]): readonly S[];
+    readonly pickers: Readonly<Record<string, {
+        readonly list: string;
+        readonly label: string;
+    }>>;
+    readonly reads: Readonly<Record<string, ReadModel>>;
+    readonly screens: readonly S[];
+}
+
+// @public
+export interface ScreenAppProps extends ScreenOverrides {
+    actions?: Snippet | undefined;
+    api: ScreenApi;
+    app: ScreenAppModel;
+    base?: string | undefined;
+    home?: string | undefined;
+    nav?: Snippet | undefined;
+    navLabel: string;
+    roles: readonly string[];
+    routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
+    texts: Readonly<Record<string, string>>;
+    title: string;
+}
+
+// @public
+export interface ScreenContext {
+    readonly api: ScreenApi;
+    readonly app: ScreenAppModel;
+    go(link: string): void;
+    href(aggregate: string, id: string): string | undefined;
+    link(route: string): string;
+    readonly open: readonly ScreenModel[];
+    readonly overrides: ScreenOverrides;
+    readonly roles: readonly string[];
+    readonly texts: Readonly<Record<string, string>>;
+}
+
+// Warning: (ae-forgotten-export) The symbol "Props_7" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ScreenDetail: Component<Props_7, {}, "">;
+
+// @public
+export type ScreenDetail = ReturnType<typeof ScreenDetail>;
+
+// Warning: (ae-forgotten-export) The symbol "Props_6" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ScreenList: Component<Props_6, {}, "">;
+
+// @public
+export type ScreenList = ReturnType<typeof ScreenList>;
+
+// @public
+export interface ScreenModel {
+    readonly actions: readonly ScreenActionModel[];
+    readonly name: string;
+    readonly navigation: {
+        readonly hidden: boolean;
+        readonly group?: string;
+    };
+    readonly reads: readonly ScreenReadModel[];
+    readonly route: string;
+    readonly title: string;
+}
+
+// @public
+export interface ScreenOverrides {
+    readonly asides?: Readonly<Record<string, Snippet<[view: Readonly<Record<string, unknown>>]>>> | undefined;
+    readonly cells?: Readonly<Record<string, CellSnippet>> | undefined;
+    readonly inputs?: Readonly<Record<string, InputSnippet>> | undefined;
+    readonly pages?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
+    readonly screens?: Readonly<Record<string, Snippet<[screen: ScreenModel]>>> | undefined;
+    readonly values?: Readonly<Record<string, ValueSnippet>> | undefined;
+}
+
+// @public
+export interface ScreenReadModel {
+    readonly aggregate: string;
+    readonly kind: 'view' | 'list';
+    readonly request: string;
+    readonly route: string;
+}
 
 // Warning: (ae-forgotten-export) The symbol "Props_5" needs to be exported by the entry point index.d.ts
 //
@@ -367,10 +586,23 @@ export interface Segment {
 export function setAt(root: object, path: string, value: unknown): void;
 
 // @public
+export function setScreenContext(c: ScreenContext): ScreenContext;
+
+// @public
+export interface Shapes {
+    readonly changes: Readonly<Record<string, ChangeShape>>;
+    readonly enums: Readonly<Record<string, readonly (string | number)[]>>;
+    readonly reads: Readonly<Record<string, ReadShape>>;
+}
+
+// @public
 export type SortDirection = 'ascending' | 'descending';
 
 // @public
 export function toCsv<T>(columns: readonly Column<T>[], rows: readonly T[]): string;
+
+// @public
+export type ValueSnippet = Snippet<[value: unknown, field: string, view: Readonly<Record<string, unknown>>]>;
 
 // (No @packageDocumentation comment for this package)
 

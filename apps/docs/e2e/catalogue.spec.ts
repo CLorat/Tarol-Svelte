@@ -41,3 +41,20 @@ test('the keyboard table and a live example work together: the menu button by ke
   await page.keyboard.press('Enter');
   await expect(page.getByText('Chosen: delete')).toBeVisible();
 });
+
+test('ScreenApp lives below its catalogue page: a record opens there, and a refused bid shows at its field', async ({
+  page,
+}) => {
+  await page.goto('/#/components/ScreenApp');
+  const example = page.locator('[data-testid=example]');
+  await expect(example.getByRole('heading', { level: 1, name: 'Auctions' })).toBeVisible();
+  await example.getByRole('grid').getByRole('link').first().click();
+  await expect(page).toHaveURL(/#\/components\/ScreenApp\/auctions\/[^/]+$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'ScreenApp', exact: true })).toBeVisible();
+  await example.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Place bid' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Place bid' });
+  await dialog.getByRole('spinbutton', { name: /^Amount/ }).fill('50');
+  await dialog.getByRole('button', { name: 'Place bid' }).click();
+  await expect(dialog.getByRole('spinbutton', { name: /^Amount/ })).toHaveAttribute('aria-invalid', 'true');
+});

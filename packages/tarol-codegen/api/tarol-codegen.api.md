@@ -11,6 +11,18 @@ export type ConstantValue = string | number | boolean | readonly (string | numbe
 export const emailRule = "one @ with 1 to 64 characters before it; a domain of at most 253 characters that contains a dot, does not start or end with one and has no empty label; no white space; at most 254 characters";
 
 // @public
+export interface FieldShape {
+    readonly enum?: string;
+    readonly fields?: Readonly<Record<string, FieldShape>>;
+    readonly id?: string;
+    readonly nullable?: true;
+    readonly of?: FieldShape;
+    readonly optional?: true;
+    readonly type: string;
+    readonly values?: readonly (string | number)[];
+}
+
+// @public
 export function generate(document: OpenApiDocument, options?: GenerateOptions): string;
 
 // @public

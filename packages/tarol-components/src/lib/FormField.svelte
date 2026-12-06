@@ -29,7 +29,8 @@
     /**
      * `text` (default), `number`, `email`, `password`, `tel`, `url`; `checkbox` (a boolean member, e.g. a consent);
      * `select` or `radio` (one of `options`, `null` until chosen); `date` (`YYYY-MM-DD`) or `time` (`HH:mm`), `null` when
-     * empty. A select, a radio group and a box are touched on the change.
+     * empty; `datetime` (an ISO 8601 instant, edited in local time, `null` when empty); `textarea` (a long text). A select,
+     * a radio group and a box are touched on the change.
      */
     type?:
       | 'text'
@@ -43,6 +44,8 @@
       | 'radio'
       | 'date'
       | 'time'
+      | 'datetime'
+      | 'textarea'
       | undefined;
     /** The choices of a `select` or `radio` field: the backend's value (an enum member) and its text. */
     options?:
@@ -84,6 +87,11 @@
   const conflict = $derived(form.conflict(path));
   // this field shows `path`: a client error on it is not the form's (TS-12)
   $effect(() => form.register(path));
+  // `datetime`: the instant as the browser's local `YYYY-MM-DDTHH:mm`, and back to ISO 8601 (UTC) for the backend
+  const local = (iso: unknown): string => {
+    const d = new Date(typeof iso === 'string' ? iso : NaN);
+    return isNaN(d.getTime()) ? '' : new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  };
 </script>
 
 <!-- one block: the form's gap stays between fields, and the empty live region below the field takes no room -->
@@ -162,12 +170,21 @@
       {hint}
       {error}
       {required}
-      {type}
+      type={type === 'datetime' ? 'datetime-local' : type === 'textarea' ? 'text' : type}
+      multiline={type === 'textarea'}
       bind:value={
-        () => (at(form.values, path) as string | null) ?? '',
+        () => (type === 'datetime' ? local(at(form.values, path)) : ((at(form.values, path) as string | null) ?? '')),
         (v) => {
           // an empty time is null, as an empty date (the backend's TimeOnly? / Option<TimeOnly>)
-          setAt(form.values, path, type === 'time' && v === '' ? null : v);
+          setAt(
+            form.values,
+            path,
+            (type === 'time' || type === 'datetime') && v === ''
+              ? null
+              : type === 'datetime'
+                ? new Date(v).toISOString()
+                : v,
+          );
           // once a field shows an error it is checked while typing, so the error is gone before the blur: otherwise the
           // blur of a click on submit removes the message, the button moves up and the click is lost
           if (code !== undefined) form.touch(path);

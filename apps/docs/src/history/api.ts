@@ -103,6 +103,179 @@ export type TarolAuditQuery = {
   readonly limit?: number | undefined;
 };
 
+/**
+ * The shapes of the inputs and reads as data, for default screens and forms (`ScreenApp`, `CommandForm` of
+ * `@clorat/tarol-components`): per change its path values and body fields, per view, row and list its fields, a list's
+ * filters and sort members, and the enums by name. Unused, it is left out of the bundle.
+ */
+export const shapes = {
+  enums: {
+    AuditKind: ["Created", "Changed", "Removed", "Read", "Denied"],
+    ItemKind: ["Light", "Furniture"],
+  },
+  changes: {
+    openItem: {
+      kind: "creation",
+      params: {},
+      fields: {
+        name: {
+          type: "text",
+        },
+        kind: {
+          type: "enum",
+          enum: "ItemKind",
+        },
+        tags: {
+          type: "list",
+          of: {
+            type: "text",
+          },
+        },
+      },
+    },
+    renameItem: {
+      kind: "change",
+      params: {
+        item: {
+          type: "id",
+          id: "Item",
+        },
+      },
+      fields: {
+        name: {
+          type: "text",
+        },
+      },
+    },
+    retireItem: {
+      kind: "change",
+      params: {
+        item: {
+          type: "id",
+          id: "Item",
+        },
+      },
+      fields: {},
+    },
+  },
+  reads: {
+    tarolAudit: {
+      kind: "list",
+      params: {},
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        at: {
+          type: "datetime",
+        },
+        kind: {
+          type: "enum",
+          enum: "AuditKind",
+        },
+        actor: {
+          type: "record",
+          fields: {
+            kind: {
+              type: "text",
+            },
+            id: {
+              type: "text",
+            },
+            onBehalfOf: {
+              type: "text",
+              nullable: true,
+              optional: true,
+            },
+          },
+        },
+        streamType: {
+          type: "text",
+        },
+        target: {
+          type: "uuid",
+        },
+        stream: {
+          type: "uuid",
+        },
+        before: {
+          type: "unknown",
+          nullable: true,
+        },
+        after: {
+          type: "unknown",
+          nullable: true,
+        },
+        event: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        field: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        capturedAt: {
+          type: "datetime",
+          nullable: true,
+          optional: true,
+        },
+        device: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        view: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+        code: {
+          type: "text",
+          nullable: true,
+          optional: true,
+        },
+      },
+      filters: {
+        target: {
+          type: "list",
+          of: {
+            type: "uuid",
+          },
+          optional: true,
+        },
+        actor: {
+          type: "text",
+          optional: true,
+        },
+        streamType: {
+          type: "text",
+          optional: true,
+        },
+        field: {
+          type: "text",
+          optional: true,
+        },
+        kind: {
+          type: "enum",
+          values: ["Created", "Changed", "Removed", "Read", "Denied"],
+          optional: true,
+        },
+        from: {
+          type: "datetime",
+          optional: true,
+        },
+        to: {
+          type: "datetime",
+          optional: true,
+        },
+      },
+      sort: [],
+    },
+  },
+} as const;
+
 /** Request builders: pass them to the runes (`list(() => requests.x(...))`, `changeForm(requests.y, …)`) or to the client. */
 export const requests = {
   /** Policy: items */

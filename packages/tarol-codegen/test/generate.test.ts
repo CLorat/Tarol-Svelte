@@ -1183,3 +1183,112 @@ export const make = () => changeHistory(requests.tarolAudit, () => ['a'], { limi
     );
   });
 });
+
+describe('shapes: the inputs and reads as data for default screens and forms (Tarol-Atlas upstream 04)', () => {
+  const schemas: Record<string, Schema> = {
+    Name: { type: 'string', minLength: 1, maxLength: 80 },
+    Kind: { type: 'string', enum: ['Web', 'Batch'] },
+    IdOfVendor: { type: 'string', format: 'uuid', 'x-tarol-id': 'Vendor' },
+    Location: { type: 'object', required: ['dock'], properties: { dock: { type: 'integer' } } },
+    PlanSystem: {
+      type: 'object',
+      required: ['name', 'kind', 'vendor', 'supportBy', 'liveFrom', 'at'],
+      properties: {
+        name: { $ref: '#/components/schemas/Name' },
+        kind: { $ref: '#/components/schemas/Kind' },
+        vendor: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/IdOfVendor' }] },
+        supportBy: { type: 'array', items: { $ref: '#/components/schemas/IdOfVendor' } },
+        liveFrom: { type: ['null', 'string'], format: 'date' },
+        at: { oneOf: [{ type: 'null' }, { $ref: '#/components/schemas/Location' }] },
+        note: { type: 'string' },
+      },
+    },
+    SystemsRow: {
+      type: 'object',
+      required: ['id', 'name'],
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        name: { type: 'string' },
+        kind: { $ref: '#/components/schemas/Kind' },
+      },
+    },
+  };
+  const paths: OpenApiDocument['paths'] = {
+    '/systems': {
+      post: post('PlanSystem', 'PlanSystem', true).post,
+      get: {
+        operationId: 'Systems',
+        'x-tarol-kind': 'list',
+        parameters: [
+          { name: 'kind', in: 'query', schema: { enum: ['Web', 'Batch'], type: 'string' } },
+          { name: 'supportBy', in: 'query', schema: { type: 'array', items: { type: 'string', format: 'uuid' } } },
+          { name: 'sort', in: 'query', schema: { enum: ['Name'], type: 'string' } },
+          { name: 'after', in: 'query', schema: { type: 'string' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: {
+          '200': {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    items: { type: 'array', items: { $ref: '#/components/schemas/SystemsRow' } },
+                    next: { type: ['null', 'string'] },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+
+  async function shapesOf(d: OpenApiDocument): Promise<Record<string, unknown>> {
+    const js = ts.transpileModule(generate(d), {
+      compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+    });
+    const file = join(mkdtempSync(join(tmpdir(), 'tarol-shapes-')), 'api.mjs');
+    writeFileSync(file, js.outputText);
+    return ((await import(file)) as { shapes: Record<string, unknown> }).shapes;
+  }
+
+  it('gives each body field its kind: text, enum by name, nullable reference, list of references, date, record', async () => {
+    const shapes = await shapesOf(doc(schemas, paths));
+    expect(shapes['enums']).toEqual({ Kind: ['Web', 'Batch'] });
+    expect((shapes['changes'] as Record<string, unknown>)['planSystem']).toEqual({
+      kind: 'creation',
+      params: {},
+      fields: {
+        name: { type: 'text' },
+        kind: { type: 'enum', enum: 'Kind' },
+        vendor: { type: 'id', id: 'Vendor', nullable: true },
+        supportBy: { type: 'list', of: { type: 'id', id: 'Vendor' } },
+        liveFrom: { type: 'date', nullable: true },
+        at: { type: 'record', fields: { dock: { type: 'integer' } }, nullable: true },
+        note: { type: 'text', optional: true },
+      },
+    });
+  });
+
+  it('describes a list: its row fields, its filters (a set filter as a list) and its sort members, not the paging', async () => {
+    const shapes = await shapesOf(doc(schemas, paths));
+    expect((shapes['reads'] as Record<string, unknown>)['systems']).toEqual({
+      kind: 'list',
+      params: {},
+      fields: { id: { type: 'uuid' }, name: { type: 'text' }, kind: { type: 'enum', enum: 'Kind', optional: true } },
+      filters: {
+        kind: { type: 'enum', values: ['Web', 'Batch'], optional: true },
+        supportBy: { type: 'list', of: { type: 'uuid' }, optional: true },
+      },
+      sort: ['Name'],
+    });
+  });
+
+  it('keeps the limits in rules, where the forms already check them', () => {
+    expect(generate(doc(schemas, paths))).toContain(
+      '"name": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":80}],',
+    );
+  });
+});

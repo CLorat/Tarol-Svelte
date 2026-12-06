@@ -1,0 +1,337 @@
+// ScreenApp and its defaults (list, detail, command form) over the rentals example's generated files, against a client
+// double that keeps the rentals in memory. Each default renders from the model alone and passes axe.
+import type { ChangeRequest, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '@clorat/tarol-design/tokens.css';
+import { expectAccessible } from './axe.js';
+import Screens from './fixtures/Screens.svelte';
+
+let app: ReturnType<typeof mount> | undefined;
+afterEach(async () => {
+  if (app) await unmount(app);
+  app = undefined;
+  document.body.innerHTML = '';
+  location.hash = '';
+});
+
+const ok = <T>(value: T, status = 200, version?: number): Result<T> => ({
+  ok: true,
+  value,
+  status,
+  replayed: false,
+  stale: false,
+  notModified: false,
+  ...(version === undefined ? {} : { version }),
+});
+
+type Row = Record<string, unknown>;
+
+/** The rentals backend in memory: two rentals, one invoice and the settings; changes answer by `answer`. */
+function rentalsClient() {
+  const rentals: Row[] = [
+    { id: 'r1', rider: 'ada', bike: 'B-1', startedAt: '2026-12-01T10:00:00Z', returnedAt: null, amountDue: null },
+    { id: 'r2', rider: 'ben', bike: 'B-2', startedAt: '2026-12-02T10:00:00Z', returnedAt: null, amountDue: null },
+  ].map((r) => ({ ...r, overdueFee: 0, state: 'Active', accessories: [], history: [], noteTexts: [] }));
+  const invoices: Row[] = [{ id: 'i1', rental: 'r1', rentalBike: 'B-1', amount: 12.5, paid: false, state: 'Open' }];
+  const reads: { path: string; query: Record<string, unknown> }[] = [];
+  const changes: ChangeRequest[] = [];
+  const listeners = new Set<() => void>();
+  let answer: (r: ChangeRequest) => Result<unknown> = () => ok(undefined);
+  const client: TarolClient = {
+    read<T>(path: string, o?: ReadOptions) {
+      const query = o?.query ?? {};
+      reads.push({ path, query });
+      const page = (items: Row[]) => {
+        const state = query['state'];
+        const filtered = typeof state === 'string' ? items.filter((i) => i['state'] === state) : items;
+        return ok({ items: filtered, next: null, total: filtered.length }) as Result<T>;
+      };
+      // my rentals are ada's (the caller's), the station's are everyone's
+      if (path === '/my/rentals') return Promise.resolve(page(rentals.filter((r) => r['rider'] === 'ada')));
+      if (path === '/station-rentals') return Promise.resolve(page(rentals));
+      if (path === '/invoices') return Promise.resolve(page(invoices));
+      if (path === '/settings/rentals')
+        return Promise.resolve(
+          ok({ id: 's', overdueAfter: '1.00:00:00', damageWindow: '00:30:00' }, 200, 3) as Result<T>,
+        );
+      const [, kind, id] = path.split('/');
+      const found = (kind === 'rentals' ? rentals : invoices).find((x) => x['id'] === id);
+      return Promise.resolve(
+        (found
+          ? ok({ ...found, note: null, damages: [] }, 200, 2)
+          : { ok: false, status: 404, violation: { kind: 'error', code: 'Rental.NotFound' } }) as Result<T>,
+      );
+    },
+    change<T>(r: ChangeRequest) {
+      changes.push(r);
+      const result = answer(r);
+      if (result.ok) for (const l of listeners) l();
+      return Promise.resolve(result as Result<T>);
+    },
+    url: (p) => p,
+    invalidate: () => undefined,
+    onChange: (l) => {
+      const f = () => {
+        l({ method: 'POST', path: '/rentals' });
+      };
+      listeners.add(f);
+      return () => listeners.delete(f);
+    },
+    position: null,
+  };
+  return {
+    client,
+    reads,
+    changes,
+    rentals,
+    answerWith(f: (r: ChangeRequest) => Result<unknown>) {
+      answer = f;
+    },
+  };
+}
+
+function render(client: TarolClient, roles: readonly string[], hash = '', overrides = false, base?: string): void {
+  location.hash = hash;
+  app = mount(Screens, { target: document.body, props: { client, roles, overrides, ...(base ? { base } : {}) } });
+  flushSync();
+}
+
+describe('ScreenApp', () => {
+  it('shows the screens the roles may open, grouped, and opens the first one', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff']);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('link', { name: 'My rentals' })).toHaveAttribute('aria-current', 'page');
+    await expect.element(nav.getByRole('list', { name: 'Admin' })).toHaveTextContent('InvoicesSettings');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'My rentals' })).toBeInTheDocument();
+    await expectAccessible();
+  });
+
+  it('hides what a role may not use: screens, the creating button and the changes', async () => {
+    const c = rentalsClient();
+    render(c.client, ['rider'], '#/invoices/i1');
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('link', { name: 'My rentals' })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: 'Invoices' }).elements()).toHaveLength(0);
+    // the rider may read the invoice's screen by its link (the server decides), but has no action there
+    await expect.element(page.getByRole('heading', { level: 1, name: 'B-1' })).toBeInTheDocument();
+    expect(page.getByRole('button', { name: 'Actions' }).elements()).toHaveLength(0);
+  });
+
+  it('shows a creating action only to the roles that may run it', async () => {
+    const c = rentalsClient();
+    render(c.client, ['rider'], '#/rentals');
+    await expect.element(page.getByRole('button', { name: 'Start rental' })).toBeInTheDocument();
+    if (app) await unmount(app);
+    // staff may not start a rental (only riders may): the same screen without the button
+    render(c.client, ['staff'], '#/rentals');
+    await expect.element(page.getByRole('grid').getByRole('link', { name: 'B-1' })).toBeInTheDocument();
+    expect(page.getByRole('button', { name: 'Start rental' }).elements()).toHaveLength(0);
+  });
+
+  it('routes by the hash, and says when a page does not exist', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/nowhere');
+    await expect
+      .element(page.getByRole('heading', { level: 1, name: 'This page does not exist.' }))
+      .toBeInTheDocument();
+    await page.getByRole('link', { name: 'Go to the start page' }).click();
+    await expect.element(page.getByRole('heading', { level: 1, name: 'My rentals' })).toBeInTheDocument();
+    await expectAccessible();
+  });
+
+  it('takes the app’s overrides: an extra route, a whole screen, a cell, an aside and a form input', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/map/north', true);
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Map of north' })).toBeInTheDocument();
+    location.hash = '#/settings';
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Own settings page' })).toBeInTheDocument();
+    location.hash = '#/rentals';
+    await expect.element(page.getByTestId('state').first()).toHaveTextContent('Active!');
+    location.hash = '#/rentals/r1';
+    await expect.element(page.getByTestId('aside')).toHaveTextContent('Aside of B-1');
+    location.hash = '#/invoices';
+    await page.getByRole('button', { name: 'Issue invoice' }).click();
+    await expect.element(page.getByTestId('amount')).toHaveTextContent('Amount at amount');
+  });
+});
+
+describe('the default list', () => {
+  it('has the model’s columns and labels, enum labels, a filter, and links to the detail', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/rentals');
+    const table = page.getByRole('grid');
+    await expect.element(table.getByRole('columnheader', { name: 'Bike' })).toBeInTheDocument();
+    await expect.element(table.getByRole('columnheader', { name: /^Started at/ })).toBeInTheDocument();
+    expect(table.getByRole('columnheader', { name: 'Rider' }).elements()).toHaveLength(0); // not a model column
+    await expect.element(table.getByRole('link', { name: 'B-1' })).toHaveAttribute('href', '#/rentals/r1');
+    await page.getByRole('combobox', { name: 'State' }).selectOptions('Returned');
+    await expect.poll(() => c.reads.at(-1)?.query['state']).toBe('Returned');
+    await expectAccessible();
+  });
+
+  it('links a reference column by the copied name to the referenced detail', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/invoices');
+    const link = page.getByRole('grid').getByRole('link', { name: 'B-1' });
+    await expect.element(link).toHaveAttribute('href', '#/rentals/r1');
+    // the id column the name stands for is not shown
+    expect(page.getByRole('columnheader', { name: 'Rental' }).elements()).toHaveLength(0);
+  });
+
+  it('creates from the list in a dialog and opens the new record', async () => {
+    const c = rentalsClient();
+    c.answerWith((r) => {
+      c.rentals.push({ ...c.rentals[0], id: 'r9', bike: (r.body as Row)['bike'] });
+      return ok({ id: 'r9', version: 1 }, 201);
+    });
+    render(c.client, ['rider'], '#/rentals');
+    await page.getByRole('button', { name: 'Start rental' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start rental' });
+    await dialog.getByRole('textbox', { name: /^Bike/ }).fill('B-9');
+    await expectAccessible();
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect
+      .poll(() => c.changes.map((x) => [x.method, x.path, x.body]))
+      .toEqual([['POST', '/rentals', { bike: 'B-9', note: null }]]);
+    await expect.poll(() => location.hash).toBe('#/rentals/r9');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'B-9' })).toBeInTheDocument();
+  });
+
+  it('lives below a base in a page with a router of its own: routes, links and the new record', async () => {
+    const c = rentalsClient();
+    c.answerWith((r) => {
+      c.rentals.push({ ...c.rentals[0], id: 'r9', bike: (r.body as Row)['bike'] });
+      return ok({ id: 'r9', version: 1 }, 201);
+    });
+    // a hash outside the base is the page's own: the app shows its home
+    render(c.client, ['rider'], '#/components/Other', false, '/docs/app');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'My rentals' })).toBeInTheDocument();
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('link', { name: 'Station' })).toHaveAttribute('href', '#/docs/app/station');
+    await expect
+      .element(page.getByRole('grid').getByRole('link', { name: 'B-1' }))
+      .toHaveAttribute('href', '#/docs/app/rentals/r1');
+    await page.getByRole('button', { name: 'Start rental' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start rental' });
+    await dialog.getByRole('textbox', { name: /^Bike/ }).fill('B-9');
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect.poll(() => location.hash).toBe('#/docs/app/rentals/r9');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'B-9' })).toBeInTheDocument();
+  });
+});
+
+describe('the default detail', () => {
+  it('shows the view’s fields with labels and links a reference by its name', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/invoices/i1');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'B-1' })).toBeInTheDocument();
+    const terms = page
+      .getByRole('term')
+      .elements()
+      .map((e) => e.textContent);
+    expect(terms).toEqual(['Rental', 'Amount', 'Paid', 'State']);
+    // the rental is named by its picker list's text column (Rental → stationRentals.bike)
+    await expect
+      .element(page.getByRole('definition').getByRole('link', { name: 'B-1' }))
+      .toHaveAttribute('href', '#/rentals/r1');
+    await expect.element(page.getByRole('definition').filter({ hasText: 'No' })).toBeInTheDocument();
+    await expectAccessible();
+  });
+
+  it('opens a change from the menu, pre-filled from the view, sends the version, and closes after success', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/settings');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Change rental settings' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change rental settings' });
+    const overdue = dialog.getByRole('textbox', { name: /^Overdue after/ });
+    await expect.element(overdue).toHaveValue('1.00:00:00');
+    await overdue.fill('2.00:00:00');
+    await dialog.getByRole('button', { name: 'Change rental settings' }).click();
+    await expect
+      .poll(() => c.changes.map((x) => [x.method, x.path, x.body]))
+      .toEqual([['PUT', '/settings/rentals', { overdueAfter: '2.00:00:00', damageWindow: '00:30:00' }]]);
+    await expect.element(dialog).not.toBeInTheDocument();
+  });
+});
+
+describe('the command form', () => {
+  it('checks the backend’s rules in the browser before sending', async () => {
+    const c = rentalsClient();
+    render(c.client, ['rider'], '#/rentals');
+    await page.getByRole('button', { name: 'Start rental' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start rental' });
+    await dialog.getByRole('textbox', { name: /^Bike/ }).fill('B'.repeat(21));
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect.element(dialog.getByRole('textbox', { name: /^Bike/ })).toHaveAttribute('aria-invalid', 'true');
+    expect(c.changes).toEqual([]);
+  });
+
+  it('shows a 409 of a unique key at its field (errorFields) and a 422 above the button', async () => {
+    const c = rentalsClient();
+    c.answerWith(() => ({ ok: false, status: 409, violation: { kind: 'error', code: 'Rental.BikeOut' } }));
+    render(c.client, ['rider'], '#/rentals');
+    await page.getByRole('button', { name: 'Start rental' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start rental' });
+    const bike = dialog.getByRole('textbox', { name: /^Bike/ });
+    await bike.fill('B-1');
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect.element(bike).toHaveAccessibleDescription(/The bike is out\./);
+    await expectAccessible();
+    c.answerWith(() => ({ ok: false, status: 422, violation: { kind: 'error', code: 'Rental.UnspecificDamage' } }));
+    await userEvent.type(bike.element(), 'x');
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent('None of the listed kinds fits?');
+  });
+
+  it('shows a 400’s field error at its field', async () => {
+    const c = rentalsClient();
+    c.answerWith(() => ({
+      ok: false,
+      status: 400,
+      violation: { kind: 'invalid', errors: { bike: ['Length'] }, details: {} },
+    }));
+    render(c.client, ['rider'], '#/rentals');
+    await page.getByRole('button', { name: 'Start rental' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start rental' });
+    const bike = dialog.getByRole('textbox', { name: /^Bike/ });
+    await bike.fill('B-1');
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect.element(bike).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('picks a reference from the aggregate’s picker list and sends its id', async () => {
+    const c = rentalsClient();
+    c.answerWith(() => ok({ id: 'i2', version: 1 }, 201));
+    render(c.client, ['staff'], '#/invoices');
+    await page.getByRole('button', { name: 'Issue invoice' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Issue invoice' });
+    await dialog.getByRole('combobox', { name: /^Rental/ }).fill('B-2');
+    await dialog.getByRole('option', { name: 'B-2' }).click();
+    await dialog.getByRole('spinbutton', { name: /^Amount/ }).fill('9.5');
+    await dialog.getByRole('button', { name: 'Issue invoice' }).click();
+    // B-2 is ben's: only the list the model names for rentals (stationRentals) has it, not my rentals
+    await expect
+      .poll(() => c.changes.map((x) => [x.path, x.body]))
+      .toEqual([['/invoices', { rental: 'r2', amount: 9.5 }]]);
+  });
+
+  it('offers an enum as a select with the model’s labels', async () => {
+    const c = rentalsClient();
+    render(c.client, ['rider'], '#/rentals/r1');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Report damage' }).click();
+    const kind = page.getByRole('dialog').getByRole('combobox', { name: /^Kind/ });
+    await expect.element(kind.getByRole('option', { name: 'Flat tyre' })).toBeInTheDocument();
+    await kind.selectOptions('Brakes');
+    await page.getByRole('dialog').getByRole('button', { name: 'Report damage' }).click();
+    await expect
+      .poll(() => c.changes.map((x) => [x.path, x.body]))
+      .toEqual([['/rentals/r1/report-damage', { kind: 'Brakes', description: null }]]);
+    await expectAccessible();
+  });
+});

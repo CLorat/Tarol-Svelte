@@ -41,6 +41,17 @@ export const de: Catalogue = {
   'ui.zoomFit': 'Einpassen',
   'ui.graphEdges': 'Die Pfeile als Liste',
   'ui.graphEdge': '{source} → {target}',
+  // die Texte der Screen-App (tarol-components ScreenApp, CommandForm)
+  'ui.notFound': 'Diese Seite gibt es nicht.',
+  'ui.home': 'Zur Startseite',
+  'ui.actions': 'Aktionen',
+  'ui.cancel': 'Abbrechen',
+  'ui.choose': 'Bitte wählen …',
+  'ui.remove': '{name} entfernen',
+  'ui.onePerLine': 'Ein Eintrag pro Zeile.',
+  'ui.inputMissing': '{name}: dafür hat diese App noch keine Eingabe.',
+  'ui.yes': 'Ja',
+  'ui.no': 'Nein',
   // the change history's texts (tarol-components ChangeHistory), here for the same reason
   'ui.history': 'Änderungsverlauf',
   'ui.historyTo': 'zu',

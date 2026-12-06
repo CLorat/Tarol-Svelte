@@ -28,6 +28,17 @@ export const en: Catalogue = {
   'ui.zoomFit': 'Fit',
   'ui.graphEdges': 'The arrows as a list',
   'ui.graphEdge': '{source} → {target}',
+  // the screen app's texts (tarol-components ScreenApp, CommandForm), here for the same reason
+  'ui.notFound': 'This page does not exist.',
+  'ui.home': 'Go to the start page',
+  'ui.actions': 'Actions',
+  'ui.cancel': 'Cancel',
+  'ui.choose': 'Choose …',
+  'ui.remove': 'Remove {name}',
+  'ui.onePerLine': 'One entry per line.',
+  'ui.inputMissing': '{name}: this app has no input for it yet.',
+  'ui.yes': 'Yes',
+  'ui.no': 'No',
   // the change history's texts (tarol-components ChangeHistory), here for the same reason
   'ui.history': 'Change history',
   'ui.historyTo': 'to',

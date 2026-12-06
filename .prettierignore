@@ -16,3 +16,4 @@ apps/docs/e2e/history-host/obj/
 apps/docs/src/catalogue/props.json
 packages/tarol-admin/openapi.admin.json
 packages/tarol-admin/src/lib/api.ts
+apps/screens/src/rentals/

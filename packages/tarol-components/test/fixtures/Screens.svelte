@@ -1,0 +1,45 @@
+<!-- ScreenApp over the rentals example's generated files (apps/screens), with the overrides a test asks for. -->
+<script lang="ts">
+  import type { TarolClient } from '@clorat/tarol-client';
+  import { en as ui, ThemeRoot } from '@clorat/tarol-design';
+  import { setTarol } from '@clorat/tarol-svelte';
+  import { untrack } from 'svelte';
+  import { requests, rules, shapes } from '../../../../apps/screens/src/rentals/api.js';
+  import { en } from '../../../../apps/screens/src/rentals/messages.js';
+  import { app } from '../../../../apps/screens/src/rentals/screens.js';
+  import { ScreenApp } from '../../src/lib/index.js';
+
+  const props: { client: TarolClient; roles: readonly string[]; overrides?: boolean; base?: string } = $props();
+  setTarol(untrack(() => props.client));
+  const api = { requests, rules, shapes };
+</script>
+
+{#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>{/snippet}
+{#snippet stateCell(row: Readonly<Record<string, unknown>>)}<strong data-testid="state">
+    {String(row['state'])}!
+  </strong>{/snippet}
+{#snippet settings()}<h1>Own settings page</h1>{/snippet}
+{#snippet amount(_form: unknown, path: string, label: string)}<p data-testid="amount">{label} at {path}</p>{/snippet}
+{#snippet history(v: Readonly<Record<string, unknown>>)}<p data-testid="aside">
+    Aside of {String(v['bike'])}
+  </p>{/snippet}
+
+<ThemeRoot messages={[en, ui]}>
+  {#if props.overrides}
+    <ScreenApp
+      {app}
+      {api}
+      roles={props.roles}
+      texts={en}
+      title="Rentals"
+      navLabel="Screens"
+      routes={{ '/map/:station': map }}
+      cells={{ 'myRentals.state': stateCell }}
+      screens={{ SettingsScreen: settings }}
+      inputs={{ 'issueInvoice.amount': amount }}
+      asides={{ rentalDetails: history }}
+    />
+  {:else}
+    <ScreenApp {app} {api} roles={props.roles} texts={en} title="Rentals" navLabel="Screens" base={props.base} />
+  {/if}
+</ThemeRoot>

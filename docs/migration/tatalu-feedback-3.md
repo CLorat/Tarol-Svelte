@@ -306,7 +306,7 @@ document ("unknown kind row"). Now a `row` operation is a read like a view: `req
 * `@clorat/tarol-design` "ThemeRoot (with Toaster, messages de+en)": **[verified]** `pnpm size` 2.88 kB gzip on `main`,
   2,998 B with the calendar texts, 3,017 B gzip / 2,550 B brotli with `Scale` (17 B over 3 kB). Raising a budget is the
   owner's decision; the commit "design: raise the ThemeRoot budget to 3.25 kB (proposed)" (`c2f323d`) is separate so it
-  can be dropped or changed. Proposed as SV-37, not recorded in [decisions.md](decisions.md) until the owner answers.
+  can be dropped or changed. Proposed as SV-37, not recorded in [decisions.md](decisions.md) until the owner answers (recorded and confirmed 2026-12-06).
   Alternative: move the calendar texts into a catalogue part that only apps with a calendar pass (`messages={[calendarEn,
   en]}`), which breaks "the components work with the default catalogue".
 * New budgets (measured above): `Calendar` 4.5 kB; `outbox` 1.5 kB, `offline reads` 1 kB, `idb` 0.5 kB (gzip and

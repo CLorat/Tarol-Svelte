@@ -1,4 +1,14 @@
 import type { Component } from 'svelte';
+import CommandForm from './examples/CommandForm.svelte';
+import CommandFormSource from './examples/CommandForm.svelte?raw';
+import ReferenceField from './examples/ReferenceField.svelte';
+import ReferenceFieldSource from './examples/ReferenceField.svelte?raw';
+import ScreenApp from './examples/ScreenApp.svelte';
+import ScreenAppSource from './examples/ScreenApp.svelte?raw';
+import ScreenDetail from './examples/ScreenDetail.svelte';
+import ScreenDetailSource from './examples/ScreenDetail.svelte?raw';
+import ScreenList from './examples/ScreenList.svelte';
+import ScreenListSource from './examples/ScreenList.svelte?raw';
 import AdminApp from './examples/AdminApp.svelte';
 import AdminAppSource from './examples/AdminApp.svelte?raw';
 import AppShell from './examples/AppShell.svelte';
@@ -246,5 +256,23 @@ export const pages: readonly CataloguePage[] = [
     example: AppShell,
     source: AppShellSource,
     keys: [['Tab (first)', 'the skip link to the main content']],
+  },
+  {
+    name: 'ScreenApp',
+    example: ScreenApp,
+    source: ScreenAppSource,
+    keys: [
+      ['Tab (first)', 'the skip link, then the screens of the navigation'],
+      ['as ListScreen / DetailLayout', 'on a list or a detail'],
+    ],
+  },
+  { name: 'ScreenList', example: ScreenList, source: ScreenListSource, keys: [['as ListScreen', 'the list, its filters and the creating buttons']] },
+  { name: 'ScreenDetail', example: ScreenDetail, source: ScreenDetailSource, keys: [['as MenuButton', 'the "Actions" menu of the changes']] },
+  { name: 'CommandForm', example: CommandForm, source: CommandFormSource, keys: [['Enter', 'submits from any field']] },
+  {
+    name: 'ReferenceField',
+    example: ReferenceField,
+    source: ReferenceFieldSource,
+    keys: [['as Combobox', 'the list filters the loaded rows as the user types']],
   },
 ];

@@ -19,6 +19,20 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-svelte`: `changeHistory(…, { limits: limits.tarolAudit })` splits ids by the server's `target.maxItems`
   and caps `limit` at its `maximum` (`HistoryLimits`).
 
+### Added (screens from the model, Tarol Atlas; docs/migration/screens.md)
+
+* `@clorat/tarol-components`: `ScreenApp` (an app from Tarol-Language's `screens.ts` and tarol-codegen's `shapes`: hash
+  router, navigation by role, a default list per list read, a detail per view, a form per command, not-found, overrides
+  for a screen, page, cell, detail field, aside, form input and extra routes; `base` to live below a page's own hash
+  router), `ScreenList`, `ScreenDetail`,
+  `CommandForm`, `ReferenceField`, the screen context and the model functions (`fieldKind`, `initialInput`, `cleanInput`,
+  `routesOf`, `matchRoute`, `hashPath`, `detailRoute`, `createActions`, `changeActions`, `formatValue`) and types;
+  `FormField` types `datetime` and `textarea`.
+* `@clorat/tarol-codegen`: the `shapes` export (enums, and the fields of every change's body and every read, as data).
+* `@clorat/tarol-svelte`: `changeForm` option `errorFields` (a coded refusal shown at its field).
+* `@clorat/tarol-design`: `TextField` `multiline` and type `datetime-local`; texts `ui.notFound`, `ui.home`,
+  `ui.actions`, `ui.cancel`, `ui.choose`, `ui.remove`, `ui.onePerLine`, `ui.inputMissing`, `ui.yes`, `ui.no`.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

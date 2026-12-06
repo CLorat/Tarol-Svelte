@@ -1,0 +1,434 @@
+// The model of a screen app: what tarol-codegen's `shapes` (from the OpenAPI document) and Tarol-Language's `app` (from
+// the model, screens.ts) say, and the pure functions the default screens render from. No Svelte here: unit-tested in Node.
+import type { ChangeRequest, Created } from '@clorat/tarol-client';
+import type { ReadRequest, Rules } from '@clorat/tarol-svelte';
+
+/**
+ * One field as tarol-codegen's `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
+ * `uuid`, `id` (an id of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of
+ * `of`), `record` (its `fields`) or `unknown`. `nullable`: null is a value; `optional`: the member may be absent.
+ */
+export interface FieldShape {
+  /** The kind of value, one of those listed above. */
+  readonly type: string;
+  /** Null is a value of the field. */
+  readonly nullable?: true;
+  /** The member may be absent. */
+  readonly optional?: true;
+  /** The name of the enum in `shapes.enums`. */
+  readonly enum?: string;
+  /** The values of an enum without a name. */
+  readonly values?: readonly (string | number)[];
+  /** The aggregate an `id` refers to (`x-tarol-id`). */
+  readonly id?: string;
+  /** The item of a `list`. */
+  readonly of?: FieldShape;
+  /** The members of a `record`. */
+  readonly fields?: Readonly<Record<string, FieldShape>>;
+}
+
+/** A change in `shapes.changes`: its kind, its path values (the aggregate's id) and its body fields. */
+export interface ChangeShape {
+  /** `creation` or `change` (`x-tarol-kind`). */
+  readonly kind: string;
+  /** The path values (the aggregate's id). */
+  readonly params: Readonly<Record<string, FieldShape>>;
+  /** The body's fields. */
+  readonly fields: Readonly<Record<string, FieldShape>>;
+}
+
+/** A read in `shapes.reads`: a view, row or list; its path values, its fields, a list's filters and sort members. */
+export interface ReadShape {
+  /** `view`, `row` or `list` (`x-tarol-kind`). */
+  readonly kind: string;
+  /** The path values. */
+  readonly params: Readonly<Record<string, FieldShape>>;
+  /** A view's fields, or a list row's. */
+  readonly fields: Readonly<Record<string, FieldShape>>;
+  /** A list's filter parameters. */
+  readonly filters?: Readonly<Record<string, FieldShape>>;
+  /** A list's sort members (`StartedAt`). */
+  readonly sort?: readonly string[];
+}
+
+/** tarol-codegen's `shapes` export. */
+export interface Shapes {
+  /** The values of each named enum. */
+  readonly enums: Readonly<Record<string, readonly (string | number)[]>>;
+  /** Each change's shape, by request name. */
+  readonly changes: Readonly<Record<string, ChangeShape>>;
+  /** Each read's shape, by request name. */
+  readonly reads: Readonly<Record<string, ReadShape>>;
+}
+
+/** A read of a screen in Tarol-Language's manifest: the request's name, its aggregate and its route in the app. */
+export interface ScreenReadModel {
+  /** A view of one record or a list. */
+  readonly kind: 'view' | 'list';
+  /** The read's request name (`myRentals`). */
+  readonly request: string;
+  /** The aggregate it reads. */
+  readonly aggregate: string;
+  /** `/rentals`, `/rentals/:id`, `/systems/vendors`; the only parameter is `:id`. */
+  readonly route: string;
+}
+
+/** An action of a screen: the command's request, its label (a message id), its aggregate, and create or change. */
+export interface ScreenActionModel {
+  /** The command's request name (`startRental`). */
+  readonly request: string;
+  /** Its label, a message id (`command.StartRental`). */
+  readonly label: string;
+  /** The aggregate it changes or creates. */
+  readonly aggregate: string;
+  /** `create` for a creating command, else `change`. */
+  readonly kind: 'create' | 'change';
+}
+
+/** A screen of the manifest. */
+export interface ScreenModel {
+  /** The screen's name in the model (`MyRentalsScreen`). */
+  readonly name: string;
+  /** Its route (`/rentals`). */
+  readonly route: string;
+  /** A message id (`screen.<Name>`). */
+  readonly title: string;
+  /** What it shows, in the model's order. */
+  readonly reads: readonly ScreenReadModel[];
+  /** The commands it offers. */
+  readonly actions: readonly ScreenActionModel[];
+  /** Whether the navigation hides it, and its group. */
+  readonly navigation: { readonly hidden: boolean; readonly group?: string };
+}
+
+/** What the model says about a read beyond its schema: a list's visible columns, its reference and copied columns. */
+export interface ReadModel {
+  /** A view or a list. */
+  readonly kind: 'view' | 'list';
+  /** The aggregate it reads. */
+  readonly aggregate: string;
+  /** A list's visible columns, in order. */
+  readonly columns?: readonly string[];
+  /** Column → the aggregate it refers to. */
+  readonly references?: Readonly<Record<string, string>>;
+  /** Copied column → the reference column it was copied through. */
+  readonly copies?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Tarol-Language's `app` (screens.ts): the screens, what the model says about each read, the list each aggregate is picked
+ * from, input hints, the input a coded refusal belongs to, and the role filters `navigation(roles)` and `actions(screen, roles)`.
+ */
+export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
+  /** The screens, in the model's order. */
+  readonly screens: readonly S[];
+  /** What the model says about each read, by request name. */
+  readonly reads: Readonly<Record<string, ReadModel>>;
+  /** Per aggregate: the list a reference is picked from, and the column naming its rows. */
+  readonly pickers: Readonly<Record<string, { readonly list: string; readonly label: string }>>;
+  /** Input hints per command and field (`multiline`). */
+  readonly hints: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** Per command: the field a coded refusal belongs to. */
+  readonly errorFields: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** The screens the roles may open. */
+  navigation(roles: readonly string[]): readonly S[];
+  /** The screen's commands the roles may run. */
+  actions(screen: S, roles: readonly string[]): readonly ScreenActionModel[];
+}
+
+/** tarol-codegen's request builders, by name: reads give a `ReadRequest`, changes a `ChangeRequest`. */
+export type Requests = Readonly<Record<string, (input: never) => ReadRequest | ChangeRequest<Created | undefined>>>;
+
+/** The generated client as a screen app takes it: `requests`, `rules` and `shapes` of tarol-codegen's module. */
+export interface ScreenApi {
+  /** tarol-codegen's `requests`. */
+  readonly requests: object;
+  /** tarol-codegen's `rules`. */
+  readonly rules: Readonly<Record<string, Rules>>;
+  /** tarol-codegen's `shapes`. */
+  readonly shapes: Shapes;
+}
+
+/** How a form edits one field. */
+export type FieldKind =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'date'
+  | 'datetime'
+  | 'time'
+  | 'checkbox'
+  | 'select'
+  | 'reference'
+  | 'references'
+  | 'choices'
+  | 'texts'
+  | 'unsupported';
+
+/**
+ * The input for a field shape: text (with its client rules from `rules`), a number, a date, a date-time or a time; a box
+ * for a boolean; a select for an enum; a reference picker (`Combobox`) for an id with a picker list, several for a list
+ * of them; boxes for a list of enum values; a list of texts. A record, a list of records, or an id without a picker list
+ * is `unsupported`: the app provides that field.
+ */
+export function fieldKind(shape: FieldShape, hint?: string, picker = true): FieldKind {
+  switch (shape.type) {
+    case 'text':
+    case 'uuid':
+      return hint === 'multiline' ? 'textarea' : 'text';
+    case 'number':
+    case 'integer':
+      return 'number';
+    case 'date':
+    case 'datetime':
+    case 'time':
+      return shape.type;
+    case 'boolean':
+      return 'checkbox';
+    case 'enum':
+      return 'select';
+    case 'id':
+      return picker ? 'reference' : 'text';
+    case 'list': {
+      const of = shape.of;
+      if (of?.type === 'id') return picker ? 'references' : 'unsupported';
+      if (of?.type === 'enum') return 'choices';
+      if (of?.type === 'text') return 'texts';
+      return 'unsupported';
+    }
+    default:
+      return 'unsupported';
+  }
+}
+
+/** The values of an enum field: its inline `values`, or the named enum's. */
+export function enumValues(shape: FieldShape | undefined, shapes: Shapes): readonly (string | number)[] {
+  if (!shape) return [];
+  return shape.values ?? (shape.enum ? (shapes.enums[shape.enum] ?? []) : []);
+}
+
+/** `startedAt` → `Started at`: the last resort for a label the model's messages don't have. */
+export function humanize(name: string): string {
+  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * The text of a message id from the model's catalogue (Tarol-Language's `messages.ts`), trying each key in order, or the
+ * fallback. The design system's translator falls back to a generic error text, which is no label, so labels look up here.
+ */
+export function text(texts: Readonly<Record<string, string>>, keys: readonly string[], fallback: string): string {
+  for (const k of keys) {
+    const v = texts[k];
+    if (v !== undefined) return v;
+  }
+  return fallback;
+}
+
+/** The empty value a form starts a field with: `null` when the field is required, nothing when it may be absent. */
+function emptyValue(shape: FieldShape): unknown {
+  if (shape.type === 'list') return [];
+  if (shape.type === 'boolean' && !shape.nullable) return false;
+  return null;
+}
+
+/**
+ * The initial input of a form: each body field from the view where the names match (a change opened on its detail),
+ * else empty. A record or an unsupported field keeps the view's value or starts `null`.
+ */
+export function initialInput(
+  change: ChangeShape,
+  from: Readonly<Record<string, unknown>> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [name, shape] of Object.entries(change.fields)) {
+    const v = from?.[name];
+    if (v !== undefined) out[name] = structuredClone(v);
+    else if (!shape.optional || shape.type === 'list') out[name] = emptyValue(shape);
+  }
+  return out;
+}
+
+/**
+ * The body as the backend reads it: an empty text is `null` where null is a value and left out where the member may be
+ * absent; an absent member stays absent; a required text stays `''` so the backend answers `Required` too.
+ */
+export function cleanInput(change: ChangeShape, input: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [name, v] of Object.entries(input)) {
+    const shape = change.fields[name];
+    const empty = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+    if (shape && empty) {
+      if (shape.nullable) out[name] = null;
+      else if (!shape.optional) out[name] = v ?? null;
+      continue;
+    }
+    out[name] = v;
+  }
+  return out;
+}
+
+/** The path value of a change that names the aggregate (`rental` for `/rentals/{rental}/return`), or none. */
+export function idParam(change: ChangeShape | ReadShape, aggregate: string): string | undefined {
+  const params = Object.entries(change.params);
+  return (params.find(([, p]) => p.id === aggregate) ?? (params.length === 1 ? params[0] : undefined))?.[0];
+}
+
+/** A route of the app: its pattern and what it shows. */
+export interface Route {
+  /** The pattern (`/rentals/:id`). */
+  readonly pattern: string;
+  /** The screen it belongs to. */
+  readonly screen: ScreenModel;
+  /** The read it shows. */
+  readonly read: ScreenReadModel;
+}
+
+/** Every read's route of the screens, static routes before those with `:id`, in the screens' order otherwise. */
+export function routesOf(screens: readonly ScreenModel[]): Route[] {
+  const all = screens.flatMap((screen) => screen.reads.map((read) => ({ pattern: read.route, screen, read })));
+  const seen = new Set<string>();
+  return [...all.filter((r) => !r.pattern.includes(':')), ...all.filter((r) => r.pattern.includes(':'))].filter((r) => {
+    if (seen.has(r.pattern)) return false;
+    seen.add(r.pattern);
+    return true;
+  });
+}
+
+/** Matches a path (`/rentals/0193…`) against a pattern (`/rentals/:id`): the parameters, or `undefined`. */
+export function matchRoute(pattern: string, path: string): Readonly<Record<string, string>> | undefined {
+  const want = pattern.split('/').filter(Boolean);
+  const got = path.split('/').filter(Boolean);
+  if (want.length !== got.length) return undefined;
+  const params: Record<string, string> = {};
+  for (const [i, w] of want.entries()) {
+    const g = got[i] ?? '';
+    if (w.startsWith(':')) params[w.slice(1)] = decodeURIComponent(g);
+    else if (w !== g) return undefined;
+  }
+  return params;
+}
+
+/**
+ * The path of the route in the URL's hash (`#/rentals/1` → `/rentals/1`); `/` when there is none. With a `base`
+ * (`/admin`), the path below it (`#/admin/rentals/1` → `/rentals/1`), and `/` for a hash outside it.
+ */
+export function hashPath(hash: string, base = ''): string {
+  let p = hash.replace(/^#/, '');
+  if (base) p = p === base || p.startsWith(`${base}/`) ? p.slice(base.length) : '';
+  return p.startsWith('/') ? p : '/';
+}
+
+/**
+ * The detail route of an aggregate's record for a caller: the first screen they may open that shows a view of it by id,
+ * else any screen that does (the server decides on the read). `undefined` when no screen shows one.
+ */
+export function detailRoute(
+  app: Pick<ScreenAppModel, 'screens'>,
+  open: readonly ScreenModel[],
+  aggregate: string,
+  id: string,
+): string | undefined {
+  const find = (list: readonly ScreenModel[]): string | undefined =>
+    list
+      .flatMap((s) => s.reads)
+      .find((r) => r.kind === 'view' && r.aggregate === aggregate && r.route.includes(':id'))
+      ?.route.replace(':id', encodeURIComponent(id));
+  return find(open) ?? find(app.screens);
+}
+
+/**
+ * The actions a list page offers: the screen's creating actions for the list's aggregate; on the screen's first list
+ * also those for aggregates no list of the screen shows (a keyed command such as `CountRide`).
+ */
+export function createActions(
+  screen: ScreenModel,
+  read: ScreenReadModel,
+  allowed: readonly ScreenActionModel[],
+): ScreenActionModel[] {
+  const listed = new Set(screen.reads.filter((r) => r.kind === 'list').map((r) => r.aggregate));
+  const first = screen.reads.find((r) => r.kind === 'list') === read;
+  return allowed.filter(
+    (a) => a.kind === 'create' && (a.aggregate === read.aggregate || (first && !listed.has(a.aggregate))),
+  );
+}
+
+/** The actions a detail offers: the screen's changing actions on the view's aggregate. */
+export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[] {
+  return allowed.filter((a) => a.kind === 'change' && a.aggregate === read.aggregate);
+}
+
+/** A sort member of a list for a column: the column's name in PascalCase (`startedAt` → `StartedAt`), or none. */
+export function sortOf(read: ReadShape, column: string): string | undefined {
+  const pascal = column.charAt(0).toUpperCase() + column.slice(1);
+  return read.sort?.includes(pascal) ? pascal : undefined;
+}
+
+/** A value as plain text: an object as JSON, anything else as `String` does. */
+function plain(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return value.toString();
+  return typeof value === 'object' && value !== null ? JSON.stringify(value) : '';
+}
+
+/** Translates a message id with parameters (tarol-design's `Translate`). */
+type T = (id: string, params?: Readonly<Record<string, string | number | undefined>>) => string;
+
+/**
+ * A value as text, by its shape: an enum by its label (`enum.<Enum>.<value>`), a boolean as yes or no, numbers, dates and
+ * instants by the browser's locale, a reference by the name `name` finds (else the id), a list joined with commas, a record
+ * as `field: value` pairs; nothing is `—`. The text of a list cell, its search text and its CSV value.
+ */
+export function formatValue(
+  value: unknown,
+  shape: FieldShape | undefined,
+  texts: Readonly<Record<string, string>>,
+  t: T,
+  name: (aggregate: string, id: string) => string | undefined = () => undefined,
+): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (Array.isArray(value)) return value.map((v) => formatValue(v, shape?.of, texts, t, name)).join(', ');
+  switch (shape?.type) {
+    case 'enum':
+      return shape.enum ? text(texts, [`enum.${shape.enum}.${plain(value)}`], plain(value)) : plain(value);
+    case 'boolean':
+      return t(value === true ? 'ui.yes' : 'ui.no');
+    case 'number':
+    case 'integer':
+      return typeof value === 'number' ? value.toLocaleString() : plain(value);
+    case 'date':
+      return typeof value === 'string' ? new Date(`${value}T00:00:00`).toLocaleDateString() : plain(value);
+    case 'datetime':
+      return typeof value === 'string' ? new Date(value).toLocaleString() : plain(value);
+    case 'id':
+      return (shape.id ? name(shape.id, plain(value)) : undefined) ?? plain(value);
+    case 'record':
+      return typeof value === 'object'
+        ? Object.entries(value)
+            .map(([k, v]) => `${humanize(k)}: ${formatValue(v, shape.fields?.[k], texts, t, name)}`)
+            .join('; ')
+        : plain(value);
+    default:
+      return plain(value);
+  }
+}
+
+/** A field's shape with the model's reference added (list rows carry no `x-tarol-id`: Tarol-Svelte BC-29). */
+export function withReference(shape: FieldShape | undefined, aggregate: string | undefined): FieldShape | undefined {
+  if (!shape || !aggregate) return shape;
+  if (shape.type === 'list' && shape.of) return { ...shape, of: { ...shape.of, type: 'id', id: aggregate } };
+  return { ...shape, type: 'id', id: aggregate };
+}
+
+/** The aggregates a set of fields refers to (`id` and lists of them), with the model's references added. */
+export function referencedAggregates(
+  fields: Readonly<Record<string, FieldShape>>,
+  references: Readonly<Record<string, string>> = {},
+): string[] {
+  const out = new Set<string>(Object.values(references));
+  for (const f of Object.values(fields)) {
+    const id = f.id ?? f.of?.id;
+    if (id) out.add(id);
+  }
+  return [...out].sort();
+}

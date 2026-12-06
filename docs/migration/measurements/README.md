@@ -57,3 +57,19 @@ curl -si :5080/auctions -H 'Origin: http://localhost:5173'   # 401, no Access-Co
 curl -si ':5080/auctions?limit=500' -H "Authorization: Bearer $B"   # 400 limit:["Range"]
 curl -s  :5080/openapi/v1.json                          # OpenAPI 3.2.0, 6 operations
 ```
+
+## Screens from the model (2026-12-06)
+
+`screens/`: ScreenApp (the screens interpreted from Tarol-Language's manifest at run time) against the same screens written
+as generated `.svelte` files by a prototype generator (`gen-svelte.mjs`: one page per read, one form per command, literal
+columns, fields, options, routes and role checks on the same public components). Run from the repository after
+`pnpm build` (the variants import the packages' `dist`; Vite and the Svelte plugin of the workspace):
+
+```bash
+cd docs/migration/measurements/screens
+node measure.mjs one-screen=<ui folder>,<api.ts> rentals=<ui folder>,<api.ts> catalogue=<ui folder>,<api.ts>
+```
+
+A `<ui folder>` is Tarol-Language's generated `ui` output (`tarol-ui.json`, `screens.ts`, `access.ts`, `messages.ts`); `api.ts`
+is tarol-codegen's output for the model's OpenAPI document. Results and inputs: `screens/sizes.txt`; the decision
+is SV-38 in [../decisions.md](../decisions.md), the step note [../screens.md](../screens.md).

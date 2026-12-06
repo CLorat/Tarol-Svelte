@@ -601,6 +601,113 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     }
   }
 
+  // the shapes as data (Tarol-Atlas upstream 04): what default screens and forms render, from the same schemas as the types
+  const shapeEnums: Record<string, readonly (string | number)[]> = {};
+  const fieldShape = (raw: Schema, required: boolean, seen: ReadonlySet<string>): FieldShape => {
+    const inner = nonNull(raw);
+    const r = resolve(inner);
+    const nullable = inner !== raw || isNullable(raw) || isNullable(r);
+    const flags = {
+      ...(nullable ? { nullable: true as const } : {}),
+      ...(required ? {} : { optional: true as const }),
+    };
+    const refName = inner.$ref ? /^#\/components\/schemas\/(.+)$/.exec(inner.$ref)?.[1] : undefined;
+    if (r.enum) {
+      const values = r.enum.filter((v): v is string | number => typeof v === 'string' || typeof v === 'number');
+      if (refName) {
+        shapeEnums[refName] = values;
+        return { type: 'enum', enum: refName, ...flags };
+      }
+      return { type: 'enum', values, ...flags };
+    }
+    const t = types(r).filter((x) => x !== 'null');
+    if (t.length === 2 && t.includes('string') && (t.includes('number') || t.includes('integer')))
+      return { type: t.includes('integer') ? 'integer' : 'number', ...flags };
+    switch (t[0]) {
+      case 'string': {
+        const id = r['x-tarol-id'] ?? raw['x-tarol-id'];
+        if (r.format === 'uuid' && id) return { type: 'id', id: pascal(id), ...flags };
+        const format =
+          r.format === 'date'
+            ? 'date'
+            : r.format === 'date-time'
+              ? 'datetime'
+              : r.format === 'time'
+                ? 'time'
+                : r.format === 'uuid'
+                  ? 'uuid'
+                  : 'text';
+        return { type: format, ...flags };
+      }
+      case 'integer':
+      case 'number':
+        return { type: t[0], ...flags };
+      case 'boolean':
+        return { type: 'boolean', ...flags };
+      case 'array':
+        return r.items
+          ? { type: 'list', of: fieldShape(r.items, true, seen), ...flags }
+          : { type: 'unknown', ...flags };
+      default: {
+        // a record: its members, one level per schema (a recursive record stops at its second visit)
+        if (!r.properties || (refName && seen.has(refName))) return { type: 'unknown', ...flags };
+        const next = refName ? new Set(seen).add(refName) : seen;
+        return { type: 'record', fields: fieldsOf(r, next), ...flags };
+      }
+    }
+  };
+  const fieldsOf = (s: Schema, seen: ReadonlySet<string> = new Set()): Record<string, FieldShape> => {
+    const required = new Set(s.required ?? []);
+    return Object.fromEntries(
+      Object.entries(s.properties ?? {}).map(([n, p]) => [n, fieldShape(p, required.has(n), seen)]),
+    );
+  };
+  const paramsOf = (o: Op): Record<string, FieldShape> =>
+    Object.fromEntries(
+      (o.op.parameters ?? [])
+        .filter((p) => p.in === 'path')
+        .map((p) => [
+          p.name,
+          fieldShape(
+            { ...(p.schema ?? { type: 'string' }), ...(p['x-tarol-id'] ? { 'x-tarol-id': p['x-tarol-id'] } : {}) },
+            true,
+            new Set(),
+          ),
+        ]),
+    );
+  const shapeChanges: Record<string, unknown> = {};
+  const shapeReads: Record<string, unknown> = {};
+  for (const o of ops) {
+    if (o.kind === 'creation' || o.kind === 'change') {
+      const body = bodySchema(o);
+      shapeChanges[o.name] = {
+        kind: o.kind,
+        params: paramsOf(o),
+        fields: body ? fieldsOf(resolve(body)) : {},
+      };
+    } else if (o.kind === 'view' || o.kind === 'row' || o.kind === 'list') {
+      const s = resolve(success(o) ?? {});
+      const row = o.kind === 'list' ? resolve(s.properties?.['items']?.items ?? {}) : s;
+      const query = (o.op.parameters ?? []).filter(
+        (p) => p.in === 'query' && !['sort', 'after', 'limit', 'offset', 'count'].includes(p.name),
+      );
+      const sort = (o.op.parameters ?? []).find((p) => p.in === 'query' && p.name === 'sort')?.schema?.enum;
+      shapeReads[o.name] = {
+        kind: o.kind,
+        params: paramsOf(o),
+        fields: fieldsOf(row),
+        ...(o.kind === 'list'
+          ? {
+              filters: Object.fromEntries(
+                query.map((p) => [p.name, fieldShape(p.schema ?? { type: 'string' }, false, new Set())]),
+              ),
+              sort: (sort ?? []).filter((v): v is string => typeof v === 'string'),
+            }
+          : {}),
+      };
+    }
+  }
+
   // the UI push topics (BC-25): a typed name per topic, its stream for the subject filter, its payload as a type
   const topicDoc = Object.entries(document['x-tarol-topics'] ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   if (topicDoc.length) {
@@ -632,6 +739,13 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
   }
 
   out.push(
+    '/**',
+    ' * The shapes of the inputs and reads as data, for default screens and forms (`ScreenApp`, `CommandForm` of',
+    " * `@clorat/tarol-components`): per change its path values and body fields, per view, row and list its fields, a list's",
+    ' * filters and sort members, and the enums by name. Unused, it is left out of the bundle.',
+    ' */',
+    `export const shapes = ${literal({ enums: sortedRecord(shapeEnums), changes: shapeChanges, reads: shapeReads })} as const;`,
+    '',
     '/** Request builders: pass them to the runes (`list(() => requests.x(...))`, `changeForm(requests.y, …)`) or to the client. */',
     `export const requests = {\n${requests.join('\n')}\n};`,
     '',
@@ -761,6 +875,46 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     }
     return out;
   }
+}
+
+/**
+ * The shape of one field as `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
+ * `uuid`, `id` (of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of `of`),
+ * `record` (its `fields`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
+ */
+export interface FieldShape {
+  /** The kind of value, one of those listed above. */
+  readonly type: string;
+  /** Null is a value of the field. */
+  readonly nullable?: true;
+  /** The member may be absent. */
+  readonly optional?: true;
+  /** The name of the enum in `shapes.enums`. */
+  readonly enum?: string;
+  /** The values of an enum without a name. */
+  readonly values?: readonly (string | number)[];
+  /** The aggregate an `id` refers to (`x-tarol-id`). */
+  readonly id?: string;
+  /** The item of a `list`. */
+  readonly of?: FieldShape;
+  /** The members of a `record`. */
+  readonly fields?: Readonly<Record<string, FieldShape>>;
+}
+
+function sortedRecord<T>(o: Record<string, T>): Record<string, T> {
+  return Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+/** A JSON value as a TypeScript literal: identifier keys unquoted, two-space indents. */
+function literal(v: unknown, indent = ''): string {
+  if (Array.isArray(v)) return `[${v.map((x) => literal(x, indent)).join(', ')}]`;
+  if (v !== null && typeof v === 'object') {
+    const entries = Object.entries(v);
+    if (entries.length === 0) return '{}';
+    const inner = `${indent}  `;
+    return `{\n${entries.map(([k, x]) => `${inner}${key(k)}: ${literal(x, inner)},`).join('\n')}\n${indent}}`;
+  }
+  return JSON.stringify(v);
 }
 
 function kindOf(op: Operation, pointer: string): Kind {
