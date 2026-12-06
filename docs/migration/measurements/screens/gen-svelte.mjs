@@ -5,28 +5,23 @@
 //
 //   node gen-svelte.mjs <tarol-ui.json> <api.ts> <messages.ts> <out dir>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const [uiFile, apiFile, messagesFile, out] = process.argv.slice(2);
 const ui = JSON.parse(readFileSync(uiFile, 'utf8'));
-/** A `export const name = {…}` literal of a generated TS module, as data. */
-function literal(file, name) {
-  const src = readFileSync(file, 'utf8');
-  const start = src.indexOf(`export const ${name}`);
-  const body = src.slice(src.indexOf('=', start) + 1);
-  const end = body.search(/\n\}( as const)?;\n/);
-  return Function(`return (${body.slice(0, end + 2)});`)();
-}
-const shapes = literal(apiFile, 'shapes');
-const en = literal(messagesFile, 'en');
-const apiRules = literal(apiFile, 'rules');
+// the generated modules import only types: Node strips them and imports the data, nothing is evaluated from text
+const { shapes, rules: apiRules } = await import(pathToFileURL(resolve(apiFile)).href);
+const { en } = await import(pathToFileURL(resolve(messagesFile)).href);
 
 const pascal = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const humanize = (n) => {
   const w = n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
-const q = (s) => JSON.stringify(s);
+/** A JS string literal that is also safe inside markup and template literals. */
+const q = (s) =>
+  JSON.stringify(s).replace(/[<>/`$\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 /** A label: the catalogue's key through `t`, else the humanized name as a literal. */
 const label = (keys, name) => {
   const k = keys.find((x) => en[x] !== undefined);

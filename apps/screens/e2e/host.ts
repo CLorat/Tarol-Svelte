@@ -1,6 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /**
@@ -15,7 +14,9 @@ export const host = {
     'examples/rentals/net/Rentals.Host',
   ),
 };
-const pidFile = join(tmpdir(), 'tarol-screens-host.pid');
+// in the app's own (ignored) test-results folder, not the shared temp folder another user could write to
+const pidDir = join(import.meta.dirname, '..', 'test-results');
+const pidFile = join(pidDir, 'host.pid');
 
 async function up(): Promise<boolean> {
   try {
@@ -39,6 +40,7 @@ export async function startHost(): Promise<void> {
     detached: true,
   });
   child.unref();
+  mkdirSync(pidDir, { recursive: true });
   writeFileSync(pidFile, String(child.pid));
   for (let i = 0; i < 240; i++) {
     if (await up()) return;
