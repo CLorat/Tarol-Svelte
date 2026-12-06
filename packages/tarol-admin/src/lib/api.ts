@@ -142,6 +142,17 @@ export type TarolAdminRedriveManyCode = "Admin.Query" | "Admin.Kind" | "Auth.For
 /** The input of TarolAdminRedriveMany. */
 export type TarolAdminRedriveManyInput = { readonly kind: string } & { readonly tenant?: string | undefined; readonly name?: string | undefined; readonly max?: number | undefined };
 
+/**
+ * The shapes of the inputs and reads as data, for default screens and forms (`ScreenApp`, `CommandForm` of
+ * `@clorat/tarol-components`): per change its path values and body fields, per view, row and list its fields, a list's
+ * filters and sort members, and the enums by name. Unused, it is left out of the bundle.
+ */
+export const shapes = {
+  enums: {},
+  changes: {},
+  reads: {},
+} as const;
+
 /** Request builders: pass them to the runes (`list(() => requests.x(...))`, `changeForm(requests.y, …)`) or to the client. */
 export const requests = {
   /** GET /dead/{kind} */

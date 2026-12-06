@@ -276,6 +276,173 @@ export const topics = {
   bidPlaced: { topic: "artflow.bid-placed", stream: "Auction" } as Topic<BidPlacedV1, "Auction">,
 };
 
+/**
+ * The shapes of the inputs and reads as data, for default screens and forms (`ScreenApp`, `CommandForm` of
+ * `@clorat/tarol-components`): per change its path values and body fields, per view, row and list its fields, a list's
+ * filters and sort members, and the enums by name. Unused, it is left out of the bundle.
+ */
+export const shapes = {
+  enums: {},
+  changes: {
+    createAuction: {
+      kind: "creation",
+      params: {},
+      fields: {
+        reserve: {
+          type: "number",
+        },
+      },
+    },
+    noteAuction: {
+      kind: "change",
+      params: {
+        auction: {
+          type: "id",
+          id: "Auction",
+        },
+      },
+      fields: {
+        text: {
+          type: "text",
+        },
+      },
+    },
+    placeBid: {
+      kind: "change",
+      params: {
+        auction: {
+          type: "id",
+          id: "Auction",
+        },
+      },
+      fields: {
+        amount: {
+          type: "number",
+        },
+      },
+    },
+    settleAuction: {
+      kind: "change",
+      params: {
+        auction: {
+          type: "id",
+          id: "Auction",
+        },
+      },
+      fields: {},
+    },
+  },
+  reads: {
+    auctionSearch: {
+      kind: "list",
+      params: {},
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        seller: {
+          type: "text",
+        },
+        reserve: {
+          type: "number",
+        },
+        highestBid: {
+          type: "number",
+        },
+        bids: {
+          type: "integer",
+        },
+        settled: {
+          type: "boolean",
+        },
+        paid: {
+          type: "number",
+        },
+        openedAt: {
+          type: "datetime",
+        },
+      },
+      filters: {
+        settled: {
+          type: "boolean",
+          optional: true,
+        },
+        seller: {
+          type: "text",
+          optional: true,
+        },
+      },
+      sort: ["HighestBid", "OpenedAt"],
+    },
+    auctionView: {
+      kind: "view",
+      params: {
+        auction: {
+          type: "id",
+          id: "Auction",
+        },
+      },
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        seller: {
+          type: "text",
+        },
+        reserve: {
+          type: "number",
+        },
+        bids: {
+          type: "integer",
+        },
+        settled: {
+          type: "boolean",
+        },
+        paid: {
+          type: "number",
+        },
+      },
+    },
+    myAuctions: {
+      kind: "list",
+      params: {},
+      fields: {
+        id: {
+          type: "uuid",
+        },
+        seller: {
+          type: "text",
+        },
+        reserve: {
+          type: "number",
+        },
+        highestBid: {
+          type: "number",
+        },
+        bids: {
+          type: "integer",
+        },
+        settled: {
+          type: "boolean",
+        },
+        paid: {
+          type: "number",
+        },
+        openedAt: {
+          type: "datetime",
+        },
+      },
+      filters: {
+        settled: {
+          type: "boolean",
+          optional: true,
+        },
+      },
+      sort: [],
+    },
+  },
+} as const;
+
 /** Request builders: pass them to the runes (`list(() => requests.x(...))`, `changeForm(requests.y, …)`) or to the client. */
 export const requests = {
   /** GET /auctions */
