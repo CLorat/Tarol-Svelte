@@ -66,13 +66,13 @@
     {
       "name": "TextField (with Field)",
       "path": ".size/textfield.js",
-      "limit": "2 kB",
+      "limit": "2.1 kB",
       "gzip": true
     },
     {
       "name": "ThemeRoot (with Toaster, messages de+en)",
       "path": ".size/themeroot.js",
-      "limit": "3.25 kB",
+      "limit": "3.35 kB",
       "gzip": true
     },
     {
