@@ -4,6 +4,26 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
+
+* `@clorat/tarol-codegen`: a record's shape carries its schema name (`record`), so its members are named by the model's
+  texts (`field.<Record>.<member>`); typed queries take `ReadOptions` after their query
+  (`api.queries.x(query, { readAfter, signal })`).
+* `@clorat/tarol-components`: `CommandForm` edits a record (one input per member) and a list of records (a row per entry,
+  Add and Remove) through `RecordFields`; a detail shows a record or a list of records as a table (`RecordTable`) with
+  member labels and references by name and link; `formatValue` labels a record's members from the texts and
+  `referencedAggregates` finds the references inside records; `Findings` (a page of `GET /findings`) and `ScreenApp`'s
+  `findings` option (a route, a navigation entry with a count); navigation group headings from the texts `nav.<group>`,
+  in the model's case, and navigation links in the accent colour. New exports: `Findings`, `RecordFields`, `RecordTable`,
+  `blankRecord`, `findingText`, `memberLabel`, `Finding`, `FindingsPage`.
+* `@clorat/tarol-design`: `ui.add`, `ui.entry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`, `de`.
+
+### Changed
+
+* `@clorat/tarol-components`: `fieldKind` answers `record` and `records` where it answered `unsupported`; an `inputs`
+  override still wins. A required record field starts with its members (`initialInput`). Navigation group headings are no
+  longer upper case.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

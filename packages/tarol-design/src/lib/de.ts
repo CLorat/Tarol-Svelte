@@ -50,6 +50,11 @@ export const de: Catalogue = {
   'ui.remove': '{name} entfernen',
   'ui.onePerLine': 'Ein Eintrag pro Zeile.',
   'ui.inputMissing': '{name}: dafür hat diese App noch keine Eingabe.',
+  'ui.add': 'Hinzufügen',
+  'ui.entry': 'Eintrag {n}',
+  'ui.severityError': 'Fehler',
+  'ui.severityWarning': 'Warnung',
+  'ui.severityInfo': 'Hinweis',
   'ui.yes': 'Ja',
   'ui.no': 'Nein',
   // the change history's texts (tarol-components ChangeHistory), here for the same reason

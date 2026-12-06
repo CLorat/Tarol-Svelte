@@ -25,6 +25,8 @@ export interface FieldShape {
   readonly of?: FieldShape;
   /** The members of a `record`. */
   readonly fields?: Readonly<Record<string, FieldShape>>;
+  /** A `record`'s name in the model (its schema's): its members' labels are `field.<record>.<member>`. */
+  readonly record?: string;
 }
 
 /** A change in `shapes.changes`: its kind, its path values (the aggregate's id) and its body fields. */
@@ -163,13 +165,16 @@ export type FieldKind =
   | 'references'
   | 'choices'
   | 'texts'
+  | 'record'
+  | 'records'
   | 'unsupported';
 
 /**
  * The input for a field shape: text (with its client rules from `rules`), a number, a date, a date-time or a time; a box
  * for a boolean; a select for an enum; a reference picker (`Combobox`) for an id with a picker list, several for a list
- * of them; boxes for a list of enum values; a list of texts. A record, a list of records, or an id without a picker list
- * is `unsupported`: the app provides that field.
+ * of them; boxes for a list of enum values; a list of texts; one input per member for a record, one row of them per entry
+ * for a list of records (S-7). A list of ids without a picker list, or of anything else, is `unsupported`: the app
+ * provides that field.
  */
 export function fieldKind(shape: FieldShape, hint?: string, picker = true): FieldKind {
   switch (shape.type) {
@@ -194,8 +199,11 @@ export function fieldKind(shape: FieldShape, hint?: string, picker = true): Fiel
       if (of?.type === 'id') return picker ? 'references' : 'unsupported';
       if (of?.type === 'enum') return 'choices';
       if (of?.type === 'text') return 'texts';
+      if (of?.type === 'record' && of.fields) return 'records';
       return 'unsupported';
     }
+    case 'record':
+      return shape.fields ? 'record' : 'unsupported';
     default:
       return 'unsupported';
   }
@@ -228,8 +236,14 @@ export function text(texts: Readonly<Record<string, string>>, keys: readonly str
 /** The empty value a form starts a field with: `null` when the field is required, nothing when it may be absent. */
 function emptyValue(shape: FieldShape): unknown {
   if (shape.type === 'list') return [];
+  if (shape.type === 'record' && shape.fields && !shape.nullable) return blankRecord(shape);
   if (shape.type === 'boolean' && !shape.nullable) return false;
   return null;
+}
+
+/** A new entry of a record: each member empty (`null`, a list `[]`, a required box `false`, a record its own members). */
+export function blankRecord(record: FieldShape): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(record.fields ?? {}).map(([m, s]) => [m, emptyValue(s)]));
 }
 
 /**
@@ -377,7 +391,8 @@ type T = (id: string, params?: Readonly<Record<string, string | number | undefin
 /**
  * A value as text, by its shape: an enum by its label (`enum.<Enum>.<value>`), a boolean as yes or no, numbers, dates and
  * instants by the browser's locale, a reference by the name `name` finds (else the id), a list joined with commas, a record
- * as `field: value` pairs; nothing is `—`. The text of a list cell, its search text and its CSV value.
+ * as `member: value` pairs with the model's labels (`field.<Record>.<member>`); nothing is `—`. The text of a list cell, its
+ * search text and its CSV value.
  */
 export function formatValue(
   value: unknown,
@@ -405,12 +420,17 @@ export function formatValue(
     case 'record':
       return typeof value === 'object'
         ? Object.entries(value)
-            .map(([k, v]) => `${humanize(k)}: ${formatValue(v, shape.fields?.[k], texts, t, name)}`)
+            .map(([k, v]) => `${memberLabel(shape, k, texts)}: ${formatValue(v, shape.fields?.[k], texts, t, name)}`)
             .join('; ')
         : plain(value);
     default:
       return plain(value);
   }
+}
+
+/** The label of a record's member: the model's text `field.<Record>.<member>`, else the member's name in words. */
+export function memberLabel(record: FieldShape, member: string, texts: Readonly<Record<string, string>>): string {
+  return text(texts, record.record ? [`field.${record.record}.${member}`] : [], humanize(member));
 }
 
 /** A field's shape with the model's reference added (list rows carry no `x-tarol-id`: Tarol-Svelte BC-29). */
@@ -420,15 +440,47 @@ export function withReference(shape: FieldShape | undefined, aggregate: string |
   return { ...shape, type: 'id', id: aggregate };
 }
 
-/** The aggregates a set of fields refers to (`id` and lists of them), with the model's references added. */
+/**
+ * The aggregates a set of fields refers to (`id`, lists of them, and those inside records and lists of records), with the
+ * model's references added.
+ */
 export function referencedAggregates(
   fields: Readonly<Record<string, FieldShape>>,
   references: Readonly<Record<string, string>> = {},
 ): string[] {
   const out = new Set<string>(Object.values(references));
-  for (const f of Object.values(fields)) {
-    const id = f.id ?? f.of?.id;
-    if (id) out.add(id);
-  }
+  const visit = (f: FieldShape | undefined): void => {
+    if (!f) return;
+    if (f.type === 'id' && f.id) out.add(f.id);
+    visit(f.of);
+    for (const m of Object.values(f.fields ?? {})) visit(m);
+  };
+  for (const f of Object.values(fields)) visit(f);
   return [...out].sort();
+}
+
+/** One finding of Tarol-Net's `GET /findings`: its code, severity, the aggregate and id it is about, and its values. */
+export interface Finding {
+  /** The model's code (`asset-non-compliant`). */
+  readonly code: string;
+  /** `Error`, `Warning` or `Info`. */
+  readonly severity: string;
+  /** The aggregate it is about (`Asset`). */
+  readonly aggregate: string;
+  /** The aggregate's id. */
+  readonly id: string;
+  /** The values its message reads, as text (an instant as `yyyy-MM-ddTHH:mm:ssZ`). */
+  readonly values: Readonly<Record<string, string>>;
+}
+
+const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/;
+
+/**
+ * A finding's message: the model's text `finding.<code>` with its `{values}` filled in, an instant in the reader's locale
+ * (short date and time), any other value as written; the code when the texts don't have the message.
+ */
+export function findingText(f: Finding, texts: Readonly<Record<string, string>>, locale?: string): string {
+  const shown = (v: string): string =>
+    instant.test(v) ? new Date(v).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : v;
+  return text(texts, [`finding.${f.code}`], f.code).replace(/\{(\w+)\}/g, (_, k: string) => shown(f.values[k] ?? ''));
 }
