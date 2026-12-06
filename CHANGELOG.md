@@ -13,7 +13,9 @@ against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-
 `0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
 tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
 `0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`,
-`0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`.
+`0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`. `0.1.0-preview.16` is the same code as
+`0.1.0-preview.15`, built against Tarol-Net `0.1.0-preview.16` (the same code too), cut so that all three Tarol parts share the
+version of `@clorat/tarol` `0.1.0-preview.16`.
 
 ### Added in 0.1.0-preview.15 (change history, Tarol Atlas; docs/migration/change-history.md)
 
