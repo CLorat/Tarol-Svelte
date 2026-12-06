@@ -7,7 +7,8 @@
   and error states come from QueryState, older changes from "Load more".
 -->
 <script module lang="ts">
-  import type { Change, ChangedField, ChangeHistory } from '@clorat/tarol-svelte';
+  // aliased: the component's declaration file declares the name ChangeHistory itself
+  import type { Change, ChangedField, ChangeHistory as HistoryState } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
 
   /** The texts of a change as ChangeHistory shows them, for a `change` snippet. */
@@ -39,7 +40,7 @@
   /** The props of ChangeHistory. */
   export interface ChangeHistoryProps {
     /** The history, from `changeHistory(...)`. */
-    history: ChangeHistory;
+    history: HistoryState;
     /**
      * Names an id (a target, a reference in a value, an actor): sync, async, or batched with `batchLabels`. `undefined`
      * shows the id itself. Each id is asked once.
