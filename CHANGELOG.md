@@ -4,6 +4,15 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (array query values, Tarol Atlas; docs/migration/array-query.md)
+
+* `@clorat/tarol-client`: `QueryValue` takes `readonly (string | number | boolean)[]`; `url()` and `read()` repeat the
+  key once per element, in order (`{ tags: ['a', 'b'] }` is `?tags=a&tags=b`, a Tarol-Net set filter); an empty array
+  sends nothing. The read cache key holds every element in order.
+* `@clorat/tarol-codegen`: an array query parameter is `readonly T[]` (enums, branded ids, strings, numbers, booleans),
+  so a generated list query with a set filter fits `client.read`, `query()` and `list()`; a change with an array query
+  value gets a `qs` that repeats the key. An array of objects or of nullable items is refused with a `GenerateError`.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
