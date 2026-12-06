@@ -109,6 +109,8 @@ apart), added a request and a layout shift in a form, and size-limit measured th
   `eng:test` 20 of 20. `apps/screens`, `apps/docs` and `tarol-admin` regenerated their clients with the new codegen.
 * The browser tests ran with the container's pre-installed Chromium (the lockfile's Playwright wants build 1255, the
   container has 1243; a local config under `node_modules`, nothing committed), as in steps 13 to 17.
-* **[unverified]** The e2e suites (Docker is not used for them here) and the docs app's catalogue pages: the new
-  components have no catalogue page yet.
+* **[verified]** The docs app's catalogue has a page for `Findings`, `RecordFields` and `RecordTable` (examples on the
+  demo auctions; the demo client answers `GET /findings`): the project `catalogue` passes, 91 of 91, axe 0, in the
+  container's Chromium. Their 12 visual baselines come from the CI container (docs-app.md, "New components").
+* **[unverified]** The e2e suites against the samples (Docker is not used for them here).
 * ThermoSphere's portal against these packages: see its `docs/14-implementation/gaps.md` (gaps 39, 40) and PROGRESS.
