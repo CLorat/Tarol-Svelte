@@ -27,6 +27,8 @@ description: >-
 4. Optimistic concurrency: pass `expectedVersion` (sends `If-Match`); the new version is `r.version`. A stale version is
    409 `Stream.VersionConflict`: reload, then let the user decide.
 5. Lists are keyset-paged: pass `next` from the previous `Page` as `after`. There is no offset paging in this client.
+   A set filter takes an array: `query: { tags: ['a', 'b'] }` sends `?tags=a&tags=b` (one key per element, in order;
+   `[]` sends nothing). Never join values yourself (`'a,b'` is one value) and never pass objects.
 6. Reads revalidate by ETag automatically (`notModified: true` on a 304). After your own change the next read sends
    `Tarol-Read-After`; do not sleep or poll to see your write.
 7. Push: `connectPush({ url, tokens })` from `@clorat/tarol-client/push`. Subscriptions survive reconnects. The hub has no

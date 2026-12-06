@@ -60,8 +60,11 @@ export interface ChangeOptions {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
-/** A query-string value; `undefined` and `null` are left out. */
-export type QueryValue = string | number | boolean | null | undefined;
+/**
+ * A query-string value; `undefined` and `null` are left out. An array repeats the key once per element, in order
+ * (`{ tags: ['a', 'b'] }` is `?tags=a&tags=b`, as Tarol-Net reads a set filter); an empty array sends nothing.
+ */
+export type QueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
 
 /** Per-call settings of a read. */
 export interface ReadOptions {
@@ -155,7 +158,9 @@ export function createClient(options: ClientOptions): TarolClient {
 
   const url = (path: string, query?: Readonly<Record<string, QueryValue>>): string => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null) params.set(k, String(v));
+    // an array repeats the key once per element, in order (?tags=a&tags=b): Tarol-Net reads a set filter so
+    for (const [k, v] of Object.entries(query ?? {}))
+      for (const e of [v].flat()) if (e !== undefined && e !== null) params.append(k, String(e));
     const qs = params.toString();
     return base + path + (qs ? `?${qs}` : '');
   };

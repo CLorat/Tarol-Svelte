@@ -123,7 +123,7 @@ export interface Problem<C extends string = string> {
 }
 
 // @public
-export type QueryValue = string | number | boolean | null | undefined;
+export type QueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
 
 // @public
 export interface ReadOptions {

@@ -411,6 +411,27 @@ describe('reads', () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 
+  it('repeats the key of an array value once per element, in order; an empty array sends nothing', () => {
+    const c = client(backend());
+    expect(c.url('/x', { tags: ['a', 'b'] })).toBe('http://api/x?tags=a&tags=b');
+    expect(c.url('/x', { tags: ['b', 'a'], limit: 2 })).toBe('http://api/x?tags=b&tags=a&limit=2');
+    expect(c.url('/x', { n: [1, 2], f: [true], t: [] })).toBe('http://api/x?n=1&n=2&f=true');
+    expect(c.url('/x', { tags: ['a,b', 'c d'] })).toBe('http://api/x?tags=a%2Cb&tags=c+d');
+  });
+
+  it('keys the cache by every array element in order', async () => {
+    const b = backend(ok(200, 1, { etag: '"1"' }), ok(200, 2, { etag: '"2"' }), new Response(null, { status: 304 }));
+    const c = client(b);
+    await c.read('/rows', { query: { tags: ['a', 'b'] } });
+    await c.read('/rows', { query: { tags: ['b', 'a'] } });
+    expect(await c.read('/rows', { query: { tags: ['a', 'b'] } })).toMatchObject({ value: 1, notModified: true });
+    expect(b.calls.map((x) => [x.url, x.headers['if-none-match']])).toEqual([
+      ['http://api/rows?tags=a&tags=b', undefined],
+      ['http://api/rows?tags=b&tags=a', undefined],
+      ['http://api/rows?tags=a&tags=b', '"1"'],
+    ]);
+  });
+
   it('drops the least recently used entry beyond cacheSize', async () => {
     const b = backend(
       ok(200, 1, { etag: '"1"' }),
