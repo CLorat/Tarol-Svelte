@@ -1,0 +1,19 @@
+# node measure.mjs one-screen=… rentals=… catalogue=… (2026-12-06; bytes; gzip 9, brotli 11; one JS chunk each)
+# one-screen: the rentals model with MyRentalsScreen only (1 screen, 2 reads, 3 commands)
+# rentals:    Tarol-Language examples/rentals at 41b8361 + this step's model changes (4 screens, 7 reads, 6 commands)
+# catalogue:  Tarol-Atlas catalogue/model at a1131e9, generated with this step's generator-ui; its ui/openapi.json
+#             through this step's tarol-codegen (6 screens, 14 reads, 49 commands)
+case          variant     chunks   js raw  js gzip   js br  css gzip  total gzip  total br
+one-screen    baseline         1    60888    23565   21181      1699       25264     22667
+one-screen    runtime          1   145394    49455   44185      3959       53414     47735
+one-screen    generated        1   124187    43486   38783      3516       47002     41916
+rentals       baseline         1    60888    23565   21181      1699       25264     22667
+rentals       runtime          1   147087    49668   44377      3959       53627     47927
+rentals       generated        1   136947    45609   40687      3618       49227     43920
+catalogue     baseline         1    60888    23565   21181      1699       25264     22667
+catalogue     runtime          1   189393    55187   49076      3959       59146     52626
+catalogue     generated        1   254247    58040   49855      3618       61658     53088
+
+# Tarol-Atlas catalogue/ui today (a1131e9, hand-written screens plus map, graph, findings, history; packages 0.1.0-preview.14),
+# `pnpm build`, measured the same way:
+atlas-today   hand-written     1   174449    55912   49405      3651       59563     52658
