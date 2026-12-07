@@ -64,7 +64,7 @@
                   )}{/if}
               </td>
             {/each}
-            {#if action}<td class="t-record-action">{@render action(row, i)}</td>{/if}
+            {#if action}<td><div class="t-record-action">{@render action(row, i)}</div></td>{/if}
           </tr>
         {/each}
       </tbody>
@@ -85,6 +85,14 @@
     padding: var(--t-space-1) var(--t-space-3) var(--t-space-1) 0;
     text-align: start;
     vertical-align: top;
+    /* whole words: the table scrolls before a word breaks (a detail's value may break anywhere) */
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .t-record-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--t-space-1);
   }
   th {
     color: var(--t-color-fg-muted);
