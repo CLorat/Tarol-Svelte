@@ -69,6 +69,10 @@ What the defaults do:
   A command the model puts on a list of records' rows (`rowActions`, from `on placements when startConflict: …` in the
   view) is a button on each row whose `when` member is true, not in the menu; its form sends the row's `fill` values
   without showing them and offers `choose`'s values as radio buttons (an empty one left out).
+  A view's `related` lists (`related Sensors by linkedAssets` in the model) follow the fields: the list filtered by this
+  record, headed `related.<View>.<List>`, for the roles `app.may` allows.
+* **Tabs** of a list (`tab "unlinked" Sensors where openLink = false` → the read's `tabs`): "All" and each tab; a tab sends
+  its fixed `query` and hides those filters.
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
 * **Findings** (`findings={{ route: '/findings', title, count: { code: [...] } }}`): a page of `GET /findings` with each
   finding's severity, its message `finding.<code>` with its values (an instant in the locale) and a link to its item, read

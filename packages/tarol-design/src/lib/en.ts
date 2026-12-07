@@ -41,6 +41,8 @@ export const en: Catalogue = {
   'ui.entry': 'Entry {n}',
   // a list entry's Remove button; its row is a group named by ui.entry
   'ui.removeEntry': 'Remove',
+  // the first tab of a list's page, without the fixed filters of the others
+  'ui.allRows': 'All',
   'ui.severityError': 'Error',
   'ui.severityWarning': 'Warning',
   'ui.severityInfo': 'Note',

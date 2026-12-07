@@ -1593,7 +1593,15 @@
         "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "The page's heading (`h1`)."
+        "doc": "The page's heading (`h1`, or `h2` with `level` 2)."
+      },
+      {
+        "name": "level",
+        "type": "1 | 2",
+        "optional": true,
+        "bindable": false,
+        "default": "1",
+        "doc": "The heading's level: 2 for a list inside another page (a detail's related list). Default 1."
       },
       {
         "name": "columns",
@@ -2016,7 +2024,7 @@
   "ScreenDetail": {
     "package": "@clorat/tarol-components",
     "name": "ScreenDetail",
-    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). Needs a ScreenApp.",
+    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). Below the fields, each related list (`related`) the roles may read: the rows of another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -2048,7 +2056,7 @@
   "ScreenList": {
     "package": "@clorat/tarol-components",
     "name": "ScreenList",
-    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. Needs a ScreenApp.",
+    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. A list with tabs (`tabs` of the read) shows \"All\" and each tab, whose fixed query values replace their filters. With `fixed` it is a list inside another page (a detail's related list): those values fixed, an `h2`, no actions, no tabs. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -2066,6 +2074,22 @@
         "bindable": false,
         "default": null,
         "doc": "The list read of the screen."
+      },
+      {
+        "name": "fixed",
+        "type": "Readonly<Record<string, unknown>>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Query values fixed by the page it is part of (a detail's related list): a list inside a page."
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The heading, instead of the list's own."
       }
     ]
   },

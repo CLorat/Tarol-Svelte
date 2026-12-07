@@ -11,7 +11,7 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
 | S-8 | Navigation group headings from the messages, in sentence case; links in the accent colour | built; the labels come from Tarol-Language (`navigation group "Assets" en "Assets" de "Anlagen"` → `nav.Assets`) |
 | S-9 | Typed queries take `ReadOptions` | built (`api.queries.x(query, { readAfter, signal })`) |
 | S-10 | A findings component | built (`Findings`, `ScreenApp`'s `findings`) |
-| S-11 | A screen with tabs of fixed list filters, a detail listing another list's rows that refer to it | **open**: needs the language first (fixed filters and related lists in a screen) |
+| S-11 | A screen with tabs of fixed list filters, a detail listing another list's rows that refer to it | built: a list read's `tabs` and a view's `related` from the manifest (Tarol-Language D-44, D-45) |
 | S-12 | A detail shows a list of records as a table; a command on a row opens with that row's values | built: the table (`RecordTable`), and the commands on a row from the manifest's `rowActions` (Tarol-Language D-43) |
 
 ## The backend, read from its code **[verified by reading]**
@@ -38,6 +38,14 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
   * `ReadModel.rowActions` (`RowActionModel`: `field`, `request`, `when`, `fill`, `choose`), from Tarol-Language's
     `tarol-ui.json`. `ScreenDetail` shows such a command as a button on each row of the field's table whose `when` member is
     true and leaves it out of the "Actions" menu; its form opens without the view's values (`from`), with the version.
+  * `ScreenReadModel.tabs` (`ListTabModel`: `key`, `label`, `query`). `ScreenList` over a read with tabs shows design's
+    `Tabs` labelled by the list's title: "All" (`ui.allRows`, new in `en`, `de`) and each tab, whose `query` it sends (a set
+    filter's value as a set) and whose filters it hides.
+  * `ReadModel.related` (`request`, `column`, `label`) and `ScreenAppModel.may(request, roles)` (optional; Tarol-Language's
+    `app` has it). `ScreenDetail` shows each related list the roles may read below its fields: `ScreenList` with
+    `fixed: { [column]: id }` and `title`, its heading an `h2`, without actions or tabs.
+  * `ScreenList` takes `fixed` and `title`; `ListScreen` takes `level` (1 or 2; the heading's class is `t-list-title`, the
+    style was on `h1`).
   * `RecordTable` takes `action` (a snippet per row) and then adds a last column headed `ui.actions`.
   * `CommandForm` takes `fixed` (inputs sent as given, not shown) and `choices` (an input's only values, as a
     `RadioGroup`; the only one is chosen already, else none).
@@ -102,8 +110,11 @@ apart), added a request and a layout shift in a form, and size-limit measured th
   navigation, also below another screen's route (both fail on the code before). A command on a row (S-12): the
   compartments' table has an "Actions" column, only the outdated row offers "Adjust", the detail has no menu for it, the
   form doesn't ask for the probe the row fills and offers the row's two values as radio buttons, none chosen, and sends
-  `{ probe, minimum }` with the chosen one (fails on the code before: no button). 133 passed (was 121).
-* All packages: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 55 (2 skipped), tarol-components 133,
+  `{ probe, minimum }` with the chosen one (fails on the code before: no button). Tabs and related lists (S-11): the
+  probes' page has "All" and "Spare probes", the tab reads `spare=true` and hides the Spare filter; the trailer's detail
+  lists its probes under an `h2` with `trailer=["t1"]`, and leaves out a related list the roles may not read. 135 passed
+  (was 121).
+* All packages: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 55 (2 skipped), tarol-components 135,
   tarol-design 39, tarol-oidc 36 (5 skipped), tarol-svelte 76.
 
 ## Skill evaluation checklist

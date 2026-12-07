@@ -56,6 +56,7 @@ export type {
   FieldKind,
   FieldShape,
   Finding,
+  ListTabModel,
   ReadModel,
   ReadShape,
   RowActionModel,

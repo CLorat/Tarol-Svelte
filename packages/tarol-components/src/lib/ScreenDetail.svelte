@@ -6,7 +6,8 @@
   The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog,
   with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list
   of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values
-  (filled, or offered as the only choice). Needs a ScreenApp.
+  (filled, or offered as the only choice). Below the fields, each related list (`related`) the roles may read: the rows of
+  another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.
 -->
 <script lang="ts">
   import { Button, Dialog, getMessages, MenuButton } from '@clorat/tarol-design';
@@ -14,6 +15,7 @@
   import CommandForm from './CommandForm.svelte';
   import DetailLayout from './DetailLayout.svelte';
   import RecordTable from './RecordTable.svelte';
+  import ScreenList from './ScreenList.svelte';
   import { referenceNames } from './names.svelte.js';
   import { getScreenContext, overrideOf } from './screen-context.js';
   import {
@@ -117,6 +119,9 @@
   };
   // svelte-ignore state_referenced_locally
   const aside = ctx.overrides.asides?.[read.request];
+  const related = (model?.related ?? []).filter((r) => ctx.app.may?.(r.request, ctx.roles) ?? true);
+  const relatedTitle = (r: { request: string; label: string }): string =>
+    text(ctx.texts, [r.label, `read.${r.request.charAt(0).toUpperCase()}${r.request.slice(1)}`], humanize(r.request));
 </script>
 
 <DetailLayout query={view} title={heading} aside={aside ? asideOf : undefined}>
@@ -176,6 +181,17 @@
         </div>
       {/each}
     </dl>
+    {#each related as r (r.request)}
+      {@const own = String(v['id'] ?? id ?? '')}
+      <div class="t-related">
+        <ScreenList
+          {screen}
+          read={{ kind: 'list', request: r.request, aggregate: ctx.app.reads[r.request]?.aggregate ?? '', route: '' }}
+          fixed={{ [r.column]: own }}
+          title={relatedTitle(r)}
+        />
+      </div>
+    {/each}
   {/snippet}
   {#snippet actions(v: View | undefined)}
     {#if changes.length > 0 && v}
@@ -226,6 +242,9 @@
 {/if}
 
 <style>
+  .t-related {
+    margin-top: var(--t-space-6);
+  }
   .t-fields {
     display: grid;
     grid-template-columns: minmax(8rem, max-content) 1fr;

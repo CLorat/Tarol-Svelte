@@ -4,11 +4,13 @@
   schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail;
   a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean
   is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog.
+  A list with tabs (`tabs` of the read) shows "All" and each tab, whose fixed query values replace their filters. With
+  `fixed` it is a list inside another page (a detail's related list): those values fixed, an `h2`, no actions, no tabs.
   Needs a ScreenApp.
 -->
 <script lang="ts">
   import type { Created } from '@clorat/tarol-client';
-  import { Button, Dialog, getMessages } from '@clorat/tarol-design';
+  import { Button, Dialog, getMessages, Tabs } from '@clorat/tarol-design';
   import { list, type ReadRequest } from '@clorat/tarol-svelte';
   import type { Column } from './column.js';
   import CommandForm from './CommandForm.svelte';
@@ -35,11 +37,15 @@
     screen: ScreenModel;
     /** The list read of the screen. */
     read: ScreenReadModel;
+    /** Query values fixed by the page it is part of (a detail's related list): a list inside a page. */
+    fixed?: Readonly<Record<string, unknown>> | undefined;
+    /** The heading, instead of the list's own. */
+    title?: string | undefined;
   }
 
   type Row = Readonly<Record<string, unknown>>;
 
-  let { screen, read }: Props = $props();
+  let { screen, read, fixed, title: heading }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
   // one page per read: the props never change while it lives (ScreenApp keys it by route)
@@ -90,7 +96,16 @@
   const detail = (id: string): string | undefined =>
     own ? ctx.link(own.route.replace(':id', encodeURIComponent(id))) : ctx.href(Agg, id);
 
-  const filters: ListFilter<Row>[] = Object.entries(shape.filters ?? {}).flatMap(([name, f]) => {
+  // svelte-ignore state_referenced_locally
+  const tabs = fixed ? [] : (read.tabs ?? []);
+  let tab = $state('*');
+  const tabQuery = $derived(tabs.find((x) => x.key === tab)?.query ?? {});
+  // a fixed value is sent as the endpoint reads it: a set filter's as a set
+  const asQuery = (values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(values).map(([k, v]) => [k, shape.filters?.[k]?.type === 'list' && !Array.isArray(v) ? [v] : v]),
+    );
+  const allFilters: ListFilter<Row>[] = Object.entries(shape.filters ?? {}).flatMap(([name, f]) => {
     const item = f.type === 'list' ? f.of : f;
     // a filter's values are labelled by the row field's enum (an inline enum in the query has no name)
     const named = shape.fields[name]?.of ?? shape.fields[name];
@@ -112,12 +127,14 @@
       },
     ];
   });
+  // a value a tab or the page fixes is no filter to choose
+  const filters = $derived(allFilters.filter((f) => !(f.key in tabQuery) && !(fixed && f.key in fixed)));
   let chosen = $state<Readonly<Record<string, string | null>>>({});
   let sort = $state<string | undefined>();
   const query = $derived.by(() => {
-    const q: Record<string, unknown> = { count: true };
+    const q: Record<string, unknown> = { count: true, ...asQuery(tabQuery), ...asQuery(fixed ?? {}) };
     for (const [k, v] of Object.entries(chosen)) {
-      if (v === null) continue;
+      if (v === null || k in q) continue;
       const f = shape.filters?.[k];
       q[k] = f?.type === 'list' ? [v] : f?.type === 'boolean' ? v === 'true' : v;
     }
@@ -126,15 +143,16 @@
   });
   const rows = list<Row>(() => build?.(query) ?? null);
 
-  const actions = $derived(createActions(screen, read, ctx.app.actions(screen, ctx.roles)));
+  const actions = $derived(fixed ? [] : createActions(screen, read, ctx.app.actions(screen, ctx.roles)));
   let running = $state<ScreenActionModel | undefined>();
   let open = $state(false);
   const title = $derived(
-    text(
-      ctx.texts,
-      [`read.${read.request.charAt(0).toUpperCase()}${read.request.slice(1)}`, screen.title],
-      humanize(read.request),
-    ),
+    heading ??
+      text(
+        ctx.texts,
+        [`read.${read.request.charAt(0).toUpperCase()}${read.request.slice(1)}`, screen.title],
+        humanize(read.request),
+      ),
   );
   const commandLabel = (a: ScreenActionModel): string => text(ctx.texts, [a.label], humanize(a.request));
 
@@ -159,24 +177,49 @@
     {/each}
   </div>
 {/if}
-<ListScreen {title} {columns} {filters} list={rows} rowKey={(r: Row) => String(r['id'])} bind:chosen bind:sort>
-  {#snippet cell(row: Row, column: Column<Row>)}
-    {@const custom = overrideOf(ctx.overrides.cells, read.request, column.key)}
-    {@const ref = references[column.key]}
-    {@const via = copies[column.key]}
-    {#if custom}
-      {@render custom(row, column)}
-    {:else if ref && typeof row[column.key] === 'string' && ctx.href(ref, String(row[column.key]))}
-      <a href={ctx.href(ref, String(row[column.key]))}>{column.text?.(row)}</a>
-    {:else if via && references[via] && typeof row[via] === 'string' && ctx.href(references[via], row[via])}
-      <a href={ctx.href(references[via], row[via])}>{column.text?.(row)}</a>
-    {:else if column.key === visible[0] && detail(String(row['id']))}
-      <a href={detail(String(row['id']))}>{column.text?.(row)}</a>
-    {:else}
-      {column.text?.(row)}
-    {/if}
-  {/snippet}
-</ListScreen>
+{#if tabs.length > 0}
+  <Tabs
+    tabs={[
+      { id: '*', label: t('ui.allRows') },
+      ...tabs.map((x) => ({ id: x.key, label: text(ctx.texts, [x.label], humanize(x.key)) })),
+    ]}
+    bind:selected={tab}
+    label={title}
+  >
+    {#snippet children()}{@render page()}{/snippet}
+  </Tabs>
+{:else}
+  {@render page()}
+{/if}
+{#snippet page()}
+  <ListScreen
+    {title}
+    level={fixed ? 2 : 1}
+    {columns}
+    {filters}
+    list={rows}
+    rowKey={(r: Row) => String(r['id'])}
+    bind:chosen
+    bind:sort
+  >
+    {#snippet cell(row: Row, column: Column<Row>)}
+      {@const custom = overrideOf(ctx.overrides.cells, read.request, column.key)}
+      {@const ref = references[column.key]}
+      {@const via = copies[column.key]}
+      {#if custom}
+        {@render custom(row, column)}
+      {:else if ref && typeof row[column.key] === 'string' && ctx.href(ref, String(row[column.key]))}
+        <a href={ctx.href(ref, String(row[column.key]))}>{column.text?.(row)}</a>
+      {:else if via && references[via] && typeof row[via] === 'string' && ctx.href(references[via], row[via])}
+        <a href={ctx.href(references[via], row[via])}>{column.text?.(row)}</a>
+      {:else if column.key === visible[0] && detail(String(row['id']))}
+        <a href={detail(String(row['id']))}>{column.text?.(row)}</a>
+      {:else}
+        {column.text?.(row)}
+      {/if}
+    {/snippet}
+  </ListScreen>
+{/snippet}
 {#if running}
   {@const a = running}
   <Dialog bind:open title={commandLabel(a)}>

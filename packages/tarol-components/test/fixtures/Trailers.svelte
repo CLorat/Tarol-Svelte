@@ -63,6 +63,17 @@
         },
       },
       probeTypes: { kind: 'list', params: {}, fields: { id: { type: 'uuid' }, name: { type: 'text' } } },
+      probes: {
+        kind: 'list',
+        params: {},
+        fields: {
+          id: { type: 'uuid' },
+          serial: { type: 'text' },
+          trailer: { type: 'id', id: 'Trailer' },
+          spare: { type: 'boolean' },
+        },
+        filters: { trailer: { type: 'list', of: { type: 'uuid' } }, spare: { type: 'boolean' } },
+      },
       probeTypeDetails: {
         kind: 'view',
         params: { probeType: { type: 'id', id: 'ProbeType' } },
@@ -80,6 +91,7 @@
     trailers: (query: object = {}) => ({ path: '/trailers', query }),
     trailerDetails: ({ trailer }: { trailer: string }) => ({ path: `/trailers/${trailer}` }),
     probeTypes: (query: object = {}) => ({ path: '/probe-types', query }),
+    probes: (query: object = {}) => ({ path: '/probes', query }),
     probeTypeDetails: ({ probeType }: { probeType: string }) => ({ path: `/probe-types/${probeType}` }),
     tarolFindings: (query: object = {}) => ({ path: '/findings', query }),
   };
@@ -119,6 +131,19 @@
       [],
       'Assets',
     ),
+    // a list with a tab of fixed filters (S-11)
+    {
+      ...screen('ProbesScreen', '/probes', [], []),
+      reads: [
+        {
+          kind: 'list',
+          request: 'probes',
+          aggregate: 'Probe',
+          route: '/probes',
+          tabs: [{ key: 'spare', label: 'tab.ProbesScreen.spare', query: { spare: true } }],
+        },
+      ],
+    },
     screen(
       'ProbeTypesScreen',
       '/probe-types',
@@ -146,7 +171,13 @@
             choose: { minimum: ['minimum', 'suggested'] },
           },
         ],
+        // the trailer's probes (S-11); the audits are a list the clerk may not read
+        related: [
+          { request: 'probes', column: 'trailer', label: 'related.TrailerDetails.Probes' },
+          { request: 'audits', column: 'trailer', label: 'related.TrailerDetails.Audits' },
+        ],
       },
+      probes: { kind: 'list', aggregate: 'Probe', columns: ['serial', 'trailer', 'spare'] },
       probeTypes: { kind: 'list', aggregate: 'ProbeType', columns: ['name'] },
       probeTypeDetails: { kind: 'view', aggregate: 'ProbeType' },
     },
@@ -155,11 +186,18 @@
     errorFields: {},
     navigation: () => screens,
     actions: (s) => s.actions,
+    may: (request) => request !== 'audits',
   };
   const texts: Readonly<Record<string, string>> = {
     'screen.TrailersScreen': 'Trailers',
     'screen.ProbeTypesScreen': 'Probe types',
     'screen.TrailerKindsScreen': 'Trailer kinds',
+    'screen.ProbesScreen': 'Probes',
+    'tab.ProbesScreen.spare': 'Spare probes',
+    'related.TrailerDetails.Probes': 'Probes on this trailer',
+    'related.TrailerDetails.Audits': 'Audits',
+    'field.Probe.serial': 'Serial',
+    'field.Probe.spare': 'Spare',
     'nav.Assets': 'Fleet assets',
     'command.DefineTrailer': 'Define trailer',
     'command.AdjustCompartment': 'Adjust',

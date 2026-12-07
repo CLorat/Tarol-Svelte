@@ -27,8 +27,10 @@
 
   /** The props of ListScreen: the common ones and either `list` or `rows`. */
   export type ListScreenProps<T> = {
-    /** The page's heading (`h1`). */
+    /** The page's heading (`h1`, or `h2` with `level` 2). */
     title: string;
+    /** The heading's level: 2 for a list inside another page (a detail's related list). Default 1. */
+    level?: 1 | 2 | undefined;
     /** The columns: `text` is the cell, the search text and the CSV value; `sortBy` (rows) or `sort` (list) sorts. */
     columns: readonly Column<NoInfer<T>>[];
     /** The filters, in order. */
@@ -69,6 +71,7 @@
 
   let {
     title,
+    level = 1,
     columns,
     filters = [],
     rowKey,
@@ -127,7 +130,7 @@
 
 <section class="t-list" aria-labelledby="{id}-title" aria-busy={list?.loading === true || undefined}>
   <header class="t-list-header">
-    <h1 id="{id}-title">{title}</h1>
+    <svelte:element this={level === 2 ? 'h2' : 'h1'} id="{id}-title" class="t-list-title">{title}</svelte:element>
     <p class="t-list-count" aria-live="polite">
       {total === undefined
         ? t('ui.countLoaded', { shown: shown.length })
@@ -166,9 +169,12 @@
     align-items: baseline;
     gap: var(--t-space-4);
   }
-  h1 {
+  .t-list-title {
     margin: 0;
     font-size: var(--t-text-xl);
+  }
+  h2.t-list-title {
+    font-size: var(--t-text-lg);
   }
   .t-list-count {
     margin: 0;

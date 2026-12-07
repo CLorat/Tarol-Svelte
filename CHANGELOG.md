@@ -20,6 +20,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   <member>: Command { input <- row.member  other choose row.a, row.b }`): `ReadModel.rowActions`, a button on each row that
   offers it, its form with the row's values (`CommandForm`'s `fixed` and `choices`), `RecordTable`'s `action` column. New
   export: `RowActionModel`.
+* `@clorat/tarol-components`: tabs of fixed filters on a list's page and lists of the rows that refer to a detail (S-11,
+  Tarol-Language's `tab "…" List where f = v` and `related List by column`): `ScreenReadModel.tabs` (`ListTabModel`),
+  `ReadModel.related`, `ScreenAppModel.may`; `ScreenList` takes `fixed` and `title`, `ListScreen` takes `level`. New
+  export: `ListTabModel`. `@clorat/tarol-design`: `ui.allRows`.
 * `@clorat/tarol-design`: `ui.add`, `ui.entry`, `ui.removeEntry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo`
   in `en`, `de`.
 * `@clorat/tarol-components` (Tarol Atlas's request, not ThermoSphere's): ScreenApp's `icons` prop, an icon per screen (by its name: `{ SystemsScreen: icon }`)

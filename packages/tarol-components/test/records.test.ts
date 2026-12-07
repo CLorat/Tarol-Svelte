@@ -59,6 +59,23 @@ function client() {
           pageOf([{ id: 't1', name: 'T-17', policies: [{ kind: 'Air', minimum: 2, probe: 'p1' }] }]),
         );
       if (path === '/probe-types') return Promise.resolve(pageOf(probes));
+      if (path === '/probes') {
+        const all = [
+          { id: 'q1', serial: 'S-1', trailer: 't1', spare: false },
+          { id: 'q2', serial: 'S-2', trailer: 't1', spare: true },
+          { id: 'q3', serial: 'S-3', trailer: 't9', spare: true },
+        ];
+        const trailers = query['trailer'];
+        return Promise.resolve(
+          pageOf(
+            all.filter(
+              (p) =>
+                (!Array.isArray(trailers) || trailers.includes(p.trailer)) &&
+                (query['spare'] === undefined || p.spare === query['spare']),
+            ),
+          ),
+        );
+      }
       if (path === '/findings') {
         const codes = query['code'];
         const severities = query['severity'];
@@ -179,6 +196,37 @@ describe('records', () => {
     await policies.getByRole('spinbutton', { name: /^Lowest/ }).fill('99');
     await userEvent.tab();
     await expect.element(policies.getByText('Enter a value between 0 and 50.')).toBeInTheDocument();
+  });
+});
+
+describe('tabs and related lists', () => {
+  it("shows a list's tabs, each with its fixed values instead of their filter", async () => {
+    const c = client();
+    render(c.client, '#/probes');
+    const tabs = page.getByRole('tablist', { name: 'Probes' });
+    await expect.element(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByRole('gridcell', { name: 'S-3' })).toBeInTheDocument();
+    await expect.element(page.getByRole('combobox', { name: 'Spare' })).toBeInTheDocument();
+    await tabs.getByRole('tab', { name: 'Spare probes' }).click();
+    await expect.element(page.getByRole('gridcell', { name: 'S-1' })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('gridcell', { name: 'S-2' })).toBeInTheDocument();
+    expect(page.getByRole('combobox', { name: 'Spare' }).elements()).toHaveLength(0);
+    expect(c.reads.some((r) => r.path === '/probes' && r.query['spare'] === true)).toBe(true);
+    await expectAccessible();
+  });
+
+  it('lists the rows that refer to a detail below its fields, only those the roles may read', async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const section = page.getByRole('region', { name: 'Probes on this trailer' });
+    await expect
+      .element(section.getByRole('heading', { level: 2, name: 'Probes on this trailer' }))
+      .toBeInTheDocument();
+    await expect.element(section.getByText('S-2')).toBeInTheDocument();
+    expect(section.getByText('S-3').elements()).toHaveLength(0);
+    expect(c.reads.some((r) => r.path === '/probes' && JSON.stringify(r.query['trailer']) === '["t1"]')).toBe(true);
+    expect(page.getByRole('region', { name: 'Audits' }).elements()).toHaveLength(0);
+    await expectAccessible();
   });
 });
 
