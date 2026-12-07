@@ -1,7 +1,7 @@
 <!--
   @component
   The input of a record field, or of a list of records (`multiple`): a fieldset with one input per member, labelled with
-  the model's texts (`field.<Record>.<member>`), and for a list one row per entry with Remove and an Add button below. A
+  the model's texts (`field.<Record>.<member>`), and for a list one row per entry, its Remove button below its members, and an Add button below the rows. A
   member is edited as a top-level field is (text, number, date, select, box, reference picker); a nested record or list
   says that the app has no input for it. Each member's path is `<field>[<i>].<member>` (`<field>.<member>` for one
   record), so the backend's errors and the client rules of `<field>[].<member>` land on it. Needs a ScreenApp.
@@ -60,43 +60,46 @@
   <legend>{label}</legend>
   {#each rows, i}
     <div class="t-record-row" role="group" aria-label={multiple ? t('ui.entry', { n: i + 1 }) : undefined}>
-      {#each members as [m, s] (m)}
-        {@const kind = fieldKind(s, undefined, picker(s))}
-        {@const p = `${prefix(i)}.${m}`}
-        {#if kind === 'reference'}
-          <ReferenceField
-            {form}
-            path={p}
-            label={memberLabel(record, m, ctx.texts)}
-            aggregate={s.id ?? ''}
-            required={!s.nullable && !s.optional}
-            rules={rulesOf(m)}
-          />
-        {:else if kind === 'text' || kind === 'number' || kind === 'date' || kind === 'datetime' || kind === 'time' || kind === 'checkbox' || kind === 'select'}
-          <FormField
-            {form}
-            path={p}
-            label={memberLabel(record, m, ctx.texts)}
-            type={kind}
-            options={options(s)}
-            placeholder={kind === 'select' ? t('ui.choose') : undefined}
-            rules={rulesOf(m)}
-            required={!s.nullable && !s.optional && kind !== 'checkbox'}
-          />
-        {:else}
-          <p class="t-record-missing" role="note">
-            {t('ui.inputMissing', { name: memberLabel(record, m, ctx.texts) })}
-          </p>
-        {/if}
-      {/each}
+      <div class="t-record-members">
+        {#each members as [m, s] (m)}
+          {@const kind = fieldKind(s, undefined, picker(s))}
+          {@const p = `${prefix(i)}.${m}`}
+          {#if kind === 'reference'}
+            <ReferenceField
+              {form}
+              path={p}
+              label={memberLabel(record, m, ctx.texts)}
+              aggregate={s.id ?? ''}
+              required={!s.nullable && !s.optional}
+              rules={rulesOf(m)}
+            />
+          {:else if kind === 'text' || kind === 'number' || kind === 'date' || kind === 'datetime' || kind === 'time' || kind === 'checkbox' || kind === 'select'}
+            <FormField
+              {form}
+              path={p}
+              label={memberLabel(record, m, ctx.texts)}
+              type={kind}
+              options={options(s)}
+              placeholder={kind === 'select' ? t('ui.choose') : undefined}
+              rules={rulesOf(m)}
+              required={!s.nullable && !s.optional && kind !== 'checkbox'}
+            />
+          {:else}
+            <p class="t-record-missing" role="note">
+              {t('ui.inputMissing', { name: memberLabel(record, m, ctx.texts) })}
+            </p>
+          {/if}
+        {/each}
+      </div>
       {#if multiple}
+        <!-- below the members, so it never wraps in among them; the row's group names the entry -->
         <Button
           variant="secondary"
           onclick={() => {
             set(rows.filter((__, j) => j !== i));
           }}
         >
-          {t('ui.remove', { name: t('ui.entry', { n: i + 1 }) })}
+          {t('ui.removeEntry')}
         </Button>
       {/if}
     </div>
@@ -129,6 +132,15 @@
     font-weight: var(--t-weight-medium);
   }
   .t-record-row {
+    display: grid;
+    gap: var(--t-space-2);
+    justify-items: start;
+  }
+  .t-record-row + .t-record-row {
+    padding-top: var(--t-space-3);
+    border-top: 1px solid var(--t-color-border);
+  }
+  .t-record-members {
     display: flex;
     flex-wrap: wrap;
     gap: var(--t-space-3);

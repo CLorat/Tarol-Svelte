@@ -66,10 +66,17 @@ What the defaults do:
 * **Detail** per view (`/route/:id`; a per-tenant aggregate's view at the screen's route): every field, references as
   links by name, a record or a list of records as a table (`field.<Record>.<member>` headers, references inside linked by
   name), the screen's changing commands in an "Actions" menu; each form starts from the view and sends its version.
+  A command the model puts on a list of records' rows (`rowActions`, from `on placements when startConflict: …` in the
+  view) is a button on each row whose `when` member is true, not in the menu; its form sends the row's `fill` values
+  without showing them and offers `choose`'s values as radio buttons (an empty one left out).
+  A view's `related` lists (`related Sensors by linkedAssets` in the model) follow the fields: the list filtered by this
+  record, headed `related.<View>.<List>`, for the roles `app.may` allows.
+* **Tabs** of a list (`tab "unlinked" Sensors where openLink = false` → the read's `tabs`): "All" and each tab; a tab sends
+  its fixed `query` and hides those filters.
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
 * **Findings** (`findings={{ route: '/findings', title, count: { code: [...] } }}`): a page of `GET /findings` with each
   finding's severity, its message `finding.<code>` with its values (an instant in the locale) and a link to its item, read
-  again every 15 s; the navigation entry counts `count` (default: the errors). `Findings` alone needs a `ScreenApp`.
+  again every 15 s; the navigation entry shows the backend's total for `count` (default: the errors). `Findings` alone needs a `ScreenApp`.
 * **Form** per command, from `shapes.changes.<request>`: text with the backend's rules checked in the browser, numbers,
   dates, date-times, times, boxes, enum selects, a reference as a `Combobox` over the aggregate's picker list (`picker` in
   the model when it has two lists), several for a list of references, boxes for a list of enum values, one line per entry

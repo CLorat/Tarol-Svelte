@@ -401,6 +401,7 @@ export type ListScreen<T> = InstanceType<typeof ListScreen<T>>;
 // @public
 export type ListScreenProps<T> = {
     title: string;
+    level?: 1 | 2 | undefined;
     columns: readonly Column<NoInfer<T>>[];
     filters?: readonly ListFilter<NoInfer<T>>[] | undefined;
     rowKey: (row: T) => string;
@@ -417,6 +418,13 @@ export type ListScreenProps<T> = {
     list: List<T>;
     rows?: undefined;
 });
+
+// @public
+export interface ListTabModel {
+    readonly key: string;
+    readonly label: string;
+    readonly query: Readonly<Record<string, unknown>>;
+}
 
 // @public
 export function matchRoute(pattern: string, path: string): Readonly<Record<string, string>> | undefined;
@@ -456,6 +464,12 @@ export interface ReadModel {
     readonly copies?: Readonly<Record<string, string>>;
     readonly kind: 'view' | 'list';
     readonly references?: Readonly<Record<string, string>>;
+    readonly related?: readonly {
+        readonly request: string;
+        readonly column: string;
+        readonly label: string;
+    }[];
+    readonly rowActions?: readonly RowActionModel[];
 }
 
 // @public
@@ -502,6 +516,15 @@ export interface Route {
 export function routesOf(screens: readonly ScreenModel[]): Route[];
 
 // @public
+export interface RowActionModel {
+    readonly choose?: Readonly<Record<string, readonly string[]>>;
+    readonly field: string;
+    readonly fill?: Readonly<Record<string, string>>;
+    readonly request: string;
+    readonly when?: string;
+}
+
+// @public
 export interface ScreenActionModel {
     readonly aggregate: string;
     readonly kind: 'create' | 'change';
@@ -527,6 +550,7 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
     actions(screen: S, roles: readonly string[]): readonly ScreenActionModel[];
     readonly errorFields: Readonly<Record<string, Readonly<Record<string, string>>>>;
     readonly hints: Readonly<Record<string, Readonly<Record<string, string>>>>;
+    may?(request: string, roles: readonly string[]): boolean;
     navigation(roles: readonly string[]): readonly S[];
     readonly pickers: Readonly<Record<string, {
         readonly list: string;
@@ -611,6 +635,7 @@ export interface ScreenReadModel {
     readonly kind: 'view' | 'list';
     readonly request: string;
     readonly route: string;
+    readonly tabs?: readonly ListTabModel[];
 }
 
 // Warning: (ae-forgotten-export) The symbol "Props_5" needs to be exported by the entry point index.d.ts

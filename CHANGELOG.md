@@ -32,7 +32,16 @@ fix for an aggregate named by a reserved word.
   `findings` option (a route, a navigation entry with a count); navigation group headings from the texts `nav.<group>`,
   in the model's case, and navigation links in the accent colour. New exports: `Findings`, `RecordFields`, `RecordTable`,
   `blankRecord`, `findingText`, `memberLabel`, `Finding`, `FindingsPage`.
-* `@clorat/tarol-design`: `ui.add`, `ui.entry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`, `de`.
+* `@clorat/tarol-components`: a command on the rows of a detail's list of records (S-12, Tarol-Language's `on <field> when
+  <member>: Command { input <- row.member  other choose row.a, row.b }`): `ReadModel.rowActions`, a button on each row that
+  offers it, its form with the row's values (`CommandForm`'s `fixed` and `choices`), `RecordTable`'s `action` column. New
+  export: `RowActionModel`.
+* `@clorat/tarol-components`: tabs of fixed filters on a list's page and lists of the rows that refer to a detail (S-11,
+  Tarol-Language's `tab "…" List where f = v` and `related List by column`): `ScreenReadModel.tabs` (`ListTabModel`),
+  `ReadModel.related`, `ScreenAppModel.may`; `ScreenList` takes `fixed` and `title`, `ListScreen` takes `level`. New
+  export: `ListTabModel`. `@clorat/tarol-design`: `ui.allRows`.
+* `@clorat/tarol-design`: `ui.add`, `ui.entry`, `ui.removeEntry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo`
+  in `en`, `de`.
 * `@clorat/tarol-components` (Tarol Atlas's request, not ThermoSphere's): ScreenApp's `icons` prop, an icon per screen (by its name: `{ SystemsScreen: icon }`)
   before its title in the navigation, e.g. an inline `<svg>` (sized to 1.25em). It is decorative: hidden from assistive
   technology, the title still names the link. Screens without one show their title alone, as before.
@@ -49,6 +58,8 @@ fix for an aggregate named by a reserved word.
   Atlas: "looks from the starting times of the internet"). ScreenApp's links keep the accent colour (S-8) through the
   new custom property `--t-shell-nav-link` (AppShell's link colour; default `--t-color-fg`); its hover underline and bold
   current page give way to the row's hover and current-page marks. The AppShell and ScreenApp visual baselines are new.
+* `@clorat/tarol-components`: `ScreenApp`'s findings count asks the backend for the total of `count`'s filter
+  (`count=true`, one row) instead of counting the rows it read, so it no longer stops at the page's limit.
 
 ### Fixed in 0.1.0-preview.18
 
@@ -56,6 +67,10 @@ fix for an aggregate named by a reserved word.
   didn't compile: its id's path value was destructured as `{ interface }`, which strict mode refuses ("'interface' is a
   reserved word"). Such a value is now bound to a local name (`{ interface: interface_ }`); the input's property keeps the
   backend's name. Found by Tarol Atlas's `Interface` aggregate.
+* `@clorat/tarol-components`: the navigation marks only the screen shown as current. A screen whose route starts with
+  another's (`/assets/types` below `/assets`) marked both.
+* `@clorat/tarol-components`: a list column of records names the references inside them (a fixed child's asset type), as
+  a detail does; it showed their ids.
 
 ### Fixed in 0.1.0-preview.17
 

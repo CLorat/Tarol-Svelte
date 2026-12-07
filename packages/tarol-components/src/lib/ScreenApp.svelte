@@ -23,7 +23,7 @@
     readonly title: string;
     /** What the page lists (the read's query). Default: the first 200 findings. */
     readonly filter?: Readonly<Record<string, unknown>> | undefined;
-    /** What the navigation counts (`{ code: ['annotation-due'], limit: 100 }`). Default: the errors. */
+    /** What the navigation counts: a findings filter (`{ code: ['annotation-due'] }`); the backend answers the total. Default: the errors. */
     readonly count?: Readonly<Record<string, unknown>> | undefined;
     /** The text when nothing needs attention. */
     readonly empty?: string | undefined;
@@ -177,7 +177,8 @@
   // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves)
   const counted = query<Page<unknown>>(() => {
     const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)['tarolFindings'];
-    return findings && read ? read(findings.count ?? { severity: ['Error'], limit: 100 }) : null;
+    // the backend counts them (`count=true` answers `total`); one row is enough to read
+    return findings && read ? read({ ...(findings.count ?? { severity: ['Error'] }), count: true, limit: 1 }) : null;
   });
   $effect(() => {
     const every = findings?.refresh ?? 15_000;
@@ -187,15 +188,12 @@
       clearInterval(timer);
     };
   });
-  const findingsCount = $derived(counted.value?.items.length ?? 0);
+  const findingsCount = $derived(counted.value?.total ?? counted.value?.items.length ?? 0);
   const onFindings = $derived(findings !== undefined && matchRoute(findings.route, current) !== undefined);
 </script>
 
 {#snippet link(s: ScreenModel)}
-  <a
-    href={hashOf(s.route)}
-    aria-current={current === s.route || current.startsWith(`${s.route}/`) ? 'page' : undefined}
-  >
+  <a href={hashOf(s.route)} aria-current={match?.screen.name === s.name ? 'page' : undefined}>
     {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}{titleOf(s)}
   </a>
 {/snippet}

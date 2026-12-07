@@ -11,8 +11,8 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
 | S-8 | Navigation group headings from the messages, in sentence case; links in the accent colour | built; the labels come from Tarol-Language (`navigation group "Assets" en "Assets" de "Anlagen"` → `nav.Assets`) |
 | S-9 | Typed queries take `ReadOptions` | built (`api.queries.x(query, { readAfter, signal })`) |
 | S-10 | A findings component | built (`Findings`, `ScreenApp`'s `findings`) |
-| S-11 | A screen with tabs of fixed list filters, a detail listing another list's rows that refer to it | **open**: needs the language first (fixed filters and related lists in a screen) |
-| S-12 | A detail shows a list of records as a table; a command on a row opens with that row's values | the table is built (`RecordTable`); **open**: commands on a row need the language to say which command takes which row |
+| S-11 | A screen with tabs of fixed list filters, a detail listing another list's rows that refer to it | built: a list read's `tabs` and a view's `related` from the manifest (Tarol-Language D-44, D-45) |
+| S-12 | A detail shows a list of records as a table; a command on a row opens with that row's values | built: the table (`RecordTable`), and the commands on a row from the manifest's `rowActions` (Tarol-Language D-43) |
 
 ## The backend, read from its code **[verified by reading]**
 
@@ -35,13 +35,27 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
     record with members and `records` for a list of them (before: `unsupported`). A record without members stays
     `unsupported`. An `inputs` override still wins.
   * `initialInput` starts a required record field with its members (`blankRecord`); before it was `null`.
+  * `ReadModel.rowActions` (`RowActionModel`: `field`, `request`, `when`, `fill`, `choose`), from Tarol-Language's
+    `tarol-ui.json`. `ScreenDetail` shows such a command as a button on each row of the field's table whose `when` member is
+    true and leaves it out of the "Actions" menu; its form opens without the view's values (`from`), with the version.
+  * `ScreenReadModel.tabs` (`ListTabModel`: `key`, `label`, `query`). `ScreenList` over a read with tabs shows design's
+    `Tabs` labelled by the list's title: "All" (`ui.allRows`, new in `en`, `de`) and each tab, whose `query` it sends (a set
+    filter's value as a set) and whose filters it hides.
+  * `ReadModel.related` (`request`, `column`, `label`) and `ScreenAppModel.may(request, roles)` (optional; Tarol-Language's
+    `app` has it). `ScreenDetail` shows each related list the roles may read below its fields: `ScreenList` with
+    `fixed: { [column]: id }` and `title`, its heading an `h2`, without actions or tabs.
+  * `ScreenList` takes `fixed` and `title`; `ListScreen` takes `level` (1 or 2; the heading's class is `t-list-title`, the
+    style was on `h1`).
+  * `RecordTable` takes `action` (a snippet per row) and then adds a last column headed `ui.actions`.
+  * `CommandForm` takes `fixed` (inputs sent as given, not shown) and `choices` (an input's only values, as a
+    `RadioGroup`; the only one is chosen already, else none).
   * `formatValue` labels a record's members with `field.<Record>.<member>` (before: the member's name in words, which
     stays the fallback). `referencedAggregates` also finds references inside records and lists of records, so a detail
     reads their picker lists once and shows names.
   * `CommandForm` renders `RecordFields` for a record and a list of records: one input per member (text, number, date,
     date-time, time, box, enum select, reference picker), labelled `field.<Record>.<member>`, paths
     `<field>[<i>].<member>`, so the client rules `<field>[].<member>` and the backend's errors land at the member. A list
-    has a Remove button per entry (`ui.remove` with `ui.entry`) and Add. A member that is a record or a list says that the
+    has a Remove button per entry, below its members (`ui.removeEntry`; the row is a group named `ui.entry`), and Add. A member that is a record or a list says that the
     app has no input for it.
   * `ScreenDetail` renders `RecordTable` for a record or a list of records: a table with member labels, values by
     `formatValue`, references by name and link.
@@ -50,12 +64,17 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
     code when the texts lack the message) and a link to its item's detail (else `fallback`), read again every 15 s
     (`refresh`).
   * `ScreenApp`: option `findings` (`FindingsPage`: `route`, `title`, `filter`, `count`, `empty`, `refresh`,
-    `fallback`) adds the page and a navigation entry with the number of findings `count` selects (default: the errors).
+    `fallback`) adds the page and a navigation entry with the number of findings `count` selects (default: the errors), the backend's
+    `total` (`count=true`, one row read).
+  * `ScreenList` reads the names of the references inside the records its columns show (before: only the model's
+    references), so a list cell names them as a detail does.
+  * `ScreenApp`'s navigation marks only the screen shown as current (before: also a screen whose route is a prefix of
+    the current one, `/assets` on `/assets/types`).
   * `ScreenApp`'s navigation: a group's heading is the text `nav.<group>` (else the group's name), no longer upper case;
     the links are in `--t-color-accent`.
   * New exports: `Findings`, `RecordFields`, `RecordTable`, `blankRecord`, `findingText`, `memberLabel`, types `Finding`,
     `FindingsPage`.
-* `@clorat/tarol-design`: texts `ui.add`, `ui.entry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`
+* `@clorat/tarol-design`: texts `ui.add`, `ui.entry`, `ui.removeEntry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`
   and `de`.
 
 ## Bundle sizes **[verified]**
@@ -65,9 +84,15 @@ Measured with the packages' own `size` scripts (Vite + Svelte compiler, producti
 
 | Entry | Before | After | Budget |
 |---|---|---|---|
-| tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.49 kB gzip | 3.53 kB gzip | 3.5 → **3.6 kB** (SV-39, proposed) |
-| tarol-components `ScreenApp` | 17.93 kB gzip, 15.56 kB brotli | 21.17 kB gzip, 18.13 kB brotli | 18.5 / 16 → **21.5 / 18.5 kB** (SV-39, proposed) |
-| tarol-components `CommandForm` | 5.91 kB gzip | 7.05 kB gzip | 6.5 → **7.5 kB** (SV-39, proposed) |
+| tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.49 kB gzip | 3.54 kB gzip | 3.5 → **3.6 kB** (SV-39) |
+| tarol-components `ScreenApp` | 17.93 kB gzip, 15.56 kB brotli | 21.2 kB gzip, 18.16 kB brotli | 18.5 / 16 → **21.5 / 18.5 kB** (SV-39) |
+| tarol-components `CommandForm` | 5.91 kB gzip | 7.09 kB gzip | 6.5 → **7.5 kB** (SV-39) |
+
+S-11 and S-12, measured 2026-12-07 on the records and findings without the navigation look: `ScreenApp` 21.23 kB gzip,
+18.18 kB brotli before; 22.02 kB gzip with commands on a row; 22.68 kB gzip, 19.46 kB brotli with tabs and related lists.
+On main with the navigation look (SV-40's 21.65 / 18.51 kB): 23.16 kB gzip, 19.84 kB brotli; budget **23.5 / 20 kB**
+(SV-41). `CommandForm` 7.29 kB gzip
+(budget 7.5 kB). `ThemeRoot` 3.55 kB gzip with `ui.allRows` (budget 3.6 kB).
 
 Tried before raising: reusing `ui.remove` and `ui.empty` (−24 B on ThemeRoot); loading `Findings` and `RecordFields` by
 a dynamic import. The split saved 0.56 kB up front (ScreenApp 20.61 kB gzip in 4 files, its chunks compress worse
@@ -87,8 +112,15 @@ apart), added a request and a layout shift in a form, and size-limit measured th
   `{ name, policies: [{ kind, minimum, probe }] }`; a member's client rule (`policies[].minimum`, Range 0..50) shows at
   its row; the group heading from `nav.Assets`, not upper case, links in the accent colour; the findings page with the
   count in the navigation, messages with a formatted instant, a link to the item, a finding without a screen as text by
-  its code, the severities, and the count's filter. 130 passed (was 121).
-* All packages: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 55 (2 skipped), tarol-components 130,
+  its code, the severities, and the count's filter with the backend's total; only the screen shown is current in the
+  navigation, also below another screen's route (both fail on the code before). A command on a row (S-12): the
+  compartments' table has an "Actions" column, only the outdated row offers "Adjust", the detail has no menu for it, the
+  form doesn't ask for the probe the row fills and offers the row's two values as radio buttons, none chosen, and sends
+  `{ probe, minimum }` with the chosen one (fails on the code before: no button). Tabs and related lists (S-11): the
+  probes' page has "All" and "Spare probes", the tab reads `spare=true` and hides the Spare filter; the trailer's detail
+  lists its probes under an `h2` with `trailer=["t1"]`, and leaves out a related list the roles may not read. 135 passed
+  (was 121).
+* All packages: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 55 (2 skipped), tarol-components 135,
   tarol-design 39, tarol-oidc 36 (5 skipped), tarol-svelte 76.
 
 ## Skill evaluation checklist
@@ -104,7 +136,7 @@ apart), added a request and a layout shift in a form, and size-limit measured th
 ## Verification
 
 * **[verified]** format check, build, lint (0 warnings), typecheck (every package and app: 0 errors, 0 warnings), every
-  package's tests (numbers above), `pnpm size` (with the proposed budgets), `pnpm check:packages` (check-text: 40
+  package's tests (numbers above), `pnpm size` (with the budgets of SV-39), `pnpm check:packages` (check-text: 40
   components, 0 literal texts; contrast; deps), `pnpm api:update` (reports of tarol-codegen and tarol-components),
   `eng:test` 20 of 20. `apps/screens`, `apps/docs` and `tarol-admin` regenerated their clients with the new codegen.
 * The browser tests ran with the container's pre-installed Chromium (the lockfile's Playwright wants build 1255, the

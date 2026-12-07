@@ -47,12 +47,46 @@ function client() {
       const query = o?.query ?? {};
       reads.push({ path, query });
       const pageOf = (items: unknown[]) => ok({ items, next: null }) as Result<T>;
-      if (path === '/trailers') return Promise.resolve(pageOf([{ id: 't1', name: 'T-17' }]));
+      // as Tarol-Net answers: `limit` rows, and with `count` the total of the filter
+      const pageOfLimited = (items: unknown[]) =>
+        ok({
+          items: items.slice(0, typeof query['limit'] === 'number' ? query['limit'] : 200),
+          next: null,
+          ...(query['count'] === true ? { total: items.length } : {}),
+        }) as Result<T>;
+      if (path === '/trailers')
+        return Promise.resolve(
+          pageOf([{ id: 't1', name: 'T-17', policies: [{ kind: 'Air', minimum: 2, probe: 'p1' }] }]),
+        );
       if (path === '/probe-types') return Promise.resolve(pageOf(probes));
+      if (path === '/probes') {
+        const all = [
+          { id: 'q1', serial: 'S-1', trailer: 't1', spare: false },
+          { id: 'q2', serial: 'S-2', trailer: 't1', spare: true },
+          { id: 'q3', serial: 'S-3', trailer: 't9', spare: true },
+        ];
+        const trailers = query['trailer'];
+        return Promise.resolve(
+          pageOf(
+            all.filter(
+              (p) =>
+                (!Array.isArray(trailers) || trailers.includes(p.trailer)) &&
+                (query['spare'] === undefined || p.spare === query['spare']),
+            ),
+          ),
+        );
+      }
       if (path === '/findings') {
         const codes = query['code'];
+        const severities = query['severity'];
         return Promise.resolve(
-          pageOf(Array.isArray(codes) ? findings.filter((f) => codes.includes(f.code)) : findings),
+          pageOfLimited(
+            findings.filter(
+              (f) =>
+                (!Array.isArray(codes) || codes.includes(f.code)) &&
+                (!Array.isArray(severities) || severities.includes(f.severity)),
+            ),
+          ),
         );
       }
       if (path === '/trailers/t1')
@@ -63,6 +97,10 @@ function client() {
             policies: [
               { kind: 'Air', minimum: 2, probe: 'p1' },
               { kind: 'Door', minimum: 0, probe: 'p2' },
+            ],
+            compartments: [
+              { probe: 'p1', minimum: 2, suggested: 4, outdated: true },
+              { probe: 'p2', minimum: 0, suggested: null, outdated: false },
             ],
           }) as Result<T>,
         );
@@ -98,6 +136,13 @@ describe('records', () => {
     await expectAccessible();
   });
 
+  it('names a reference inside the records of a list column, as a detail does', async () => {
+    render(client().client, '#/trailers');
+    await expect
+      .element(page.getByRole('gridcell', { name: 'Sensor type: Air temperature; Lowest: 2; Probe: PT-100' }))
+      .toBeInTheDocument();
+  });
+
   it('edits a list of records in the default form: a row per entry, add and remove, and sends them', async () => {
     const c = client();
     render(c.client, '#/trailers');
@@ -112,12 +157,34 @@ describe('records', () => {
     await first.getByRole('spinbutton', { name: /^Lowest/ }).fill('3');
     await first.getByRole('combobox', { name: /^Probe/ }).fill('PT');
     await page.getByRole('option', { name: 'PT-100' }).click();
-    await policies.getByRole('button', { name: 'Remove Entry 2' }).click();
+    await policies.getByRole('group', { name: 'Entry 2' }).getByRole('button', { name: 'Remove' }).click();
     expect(policies.getByRole('group', { name: 'Entry 2' }).elements()).toHaveLength(0);
     await expectAccessible();
     await page.getByRole('dialog').getByRole('button', { name: 'Define trailer' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
     expect(c.changes[0]?.body).toEqual({ name: 'T-18', policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }] });
+  });
+
+  it("offers a command on the rows that ask for it, with the row's values filled in and its values as the choice", async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const table = page.getByRole('table', { name: 'Compartments' });
+    await expect.element(table.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+    // only the outdated row offers it, and the command leaves the detail's menu
+    expect(table.getByRole('button', { name: 'Adjust' }).elements()).toHaveLength(1);
+    expect(page.getByRole('button', { name: 'Actions' }).elements()).toHaveLength(0);
+    await expectAccessible();
+    await table.getByRole('button', { name: 'Adjust' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Adjust' });
+    // the probe comes from the row and isn't asked for; the lowest is one of the row's two values
+    expect(dialog.getByRole('combobox', { name: /^Probe/ }).elements()).toHaveLength(0);
+    const choice = dialog.getByRole('radiogroup', { name: /New lowest/ });
+    await expect.element(choice.getByRole('radio', { name: 'Lowest: 2' })).not.toBeChecked();
+    await choice.getByRole('radio', { name: 'Suggested: 4' }).click();
+    await expectAccessible();
+    await dialog.getByRole('button', { name: 'Adjust' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/compartments', body: { probe: 'p1', minimum: 4 } });
   });
 
   it("checks a record member's client rule at its row", async () => {
@@ -129,6 +196,37 @@ describe('records', () => {
     await policies.getByRole('spinbutton', { name: /^Lowest/ }).fill('99');
     await userEvent.tab();
     await expect.element(policies.getByText('Enter a value between 0 and 50.')).toBeInTheDocument();
+  });
+});
+
+describe('tabs and related lists', () => {
+  it("shows a list's tabs, each with its fixed values instead of their filter", async () => {
+    const c = client();
+    render(c.client, '#/probes');
+    const tabs = page.getByRole('tablist', { name: 'Probes' });
+    await expect.element(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByRole('gridcell', { name: 'S-3' })).toBeInTheDocument();
+    await expect.element(page.getByRole('combobox', { name: 'Spare' })).toBeInTheDocument();
+    await tabs.getByRole('tab', { name: 'Spare probes' }).click();
+    await expect.element(page.getByRole('gridcell', { name: 'S-1' })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('gridcell', { name: 'S-2' })).toBeInTheDocument();
+    expect(page.getByRole('combobox', { name: 'Spare' }).elements()).toHaveLength(0);
+    expect(c.reads.some((r) => r.path === '/probes' && r.query['spare'] === true)).toBe(true);
+    await expectAccessible();
+  });
+
+  it('lists the rows that refer to a detail below its fields, only those the roles may read', async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const section = page.getByRole('region', { name: 'Probes on this trailer' });
+    await expect
+      .element(section.getByRole('heading', { level: 2, name: 'Probes on this trailer' }))
+      .toBeInTheDocument();
+    await expect.element(section.getByText('S-2')).toBeInTheDocument();
+    expect(section.getByText('S-3').elements()).toHaveLength(0);
+    expect(c.reads.some((r) => r.path === '/probes' && JSON.stringify(r.query['trailer']) === '["t1"]')).toBe(true);
+    expect(page.getByRole('region', { name: 'Audits' }).elements()).toHaveLength(0);
+    await expectAccessible();
   });
 });
 
@@ -147,12 +245,23 @@ describe('navigation and findings', () => {
     expect(getComputedStyle(link).color).toBe(getComputedStyle(probe).color);
   });
 
+  it("marks only the screen shown as current, also below another screen's route", async () => {
+    render(client().client, '#/trailers/kinds');
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('link', { name: 'Trailer kinds' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Trailers' }).element().getAttribute('aria-current')).toBeNull();
+    location.hash = '#/trailers/t1';
+    await expect.element(nav.getByRole('link', { name: 'Trailers' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Trailer kinds' }).element().getAttribute('aria-current')).toBeNull();
+  });
+
   it('lists the findings with their messages, values and links, and counts what needs someone now', async () => {
     const c = client();
     render(c.client, '#/attention', true);
     const nav = page.getByRole('navigation', { name: 'Screens' });
     await expect.element(nav.getByRole('link', { name: /Needs attention/ })).toHaveAttribute('aria-current', 'page');
-    await expect.element(nav.getByRole('status')).toHaveTextContent('1');
+    // the backend's total of the count's filter, though one row is read
+    await expect.element(nav.getByRole('status')).toHaveTextContent('2');
     const since = new Date('2026-12-06T08:20:00Z').toLocaleString(undefined, {
       dateStyle: 'short',
       timeStyle: 'short',
@@ -165,9 +274,13 @@ describe('navigation and findings', () => {
     expect(page.getByRole('link', { name: 'probe-old' }).elements()).toHaveLength(0);
     await expect.element(page.getByText('Error', { exact: true })).toBeInTheDocument();
     await expect.element(page.getByText('Warning', { exact: true })).toBeInTheDocument();
-    expect(c.reads.some((r) => r.path === '/findings' && JSON.stringify(r.query) === '{"code":["trailer-open"]}')).toBe(
-      true,
-    );
+    expect(
+      c.reads.some(
+        (r) =>
+          r.path === '/findings' &&
+          JSON.stringify(r.query) === '{"severity":["Error","Warning"],"count":true,"limit":1}',
+      ),
+    ).toBe(true);
     await expectAccessible();
   });
 });

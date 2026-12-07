@@ -4,7 +4,10 @@
   each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a
   record or a list of records as a table (`RecordTable`).
   The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog,
-  with the id and the view's values, and the version the edit starts from. Needs a ScreenApp.
+  with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list
+  of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values
+  (filled, or offered as the only choice). Below the fields, each related list (`related`) the roles may read: the rows of
+  another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.
 -->
 <script lang="ts">
   import { Button, Dialog, getMessages, MenuButton } from '@clorat/tarol-design';
@@ -12,6 +15,7 @@
   import CommandForm from './CommandForm.svelte';
   import DetailLayout from './DetailLayout.svelte';
   import RecordTable from './RecordTable.svelte';
+  import ScreenList from './ScreenList.svelte';
   import { referenceNames } from './names.svelte.js';
   import { getScreenContext, overrideOf } from './screen-context.js';
   import {
@@ -19,9 +23,12 @@
     formatValue,
     humanize,
     idParam,
+    memberLabel,
     referencedAggregates,
     text,
     withReference,
+    type FieldShape,
+    type RowActionModel,
     type ScreenActionModel,
     type ScreenModel,
     type ScreenReadModel,
@@ -65,8 +72,44 @@
     const value = named ? v[named] : undefined;
     return typeof value === 'string' && value !== '' ? value : text(ctx.texts, [screen.title], humanize(screen.name));
   };
-  const changes = $derived(changeActions(read, ctx.app.actions(screen, ctx.roles)));
+  const allowed = $derived(changeActions(read, ctx.app.actions(screen, ctx.roles)));
+  // a command on rows is offered on its rows only, where the caller may run it
+  const onRows = $derived(
+    (model?.rowActions ?? []).flatMap((r) => {
+      const a = allowed.find((x) => x.request === r.request);
+      return a ? [{ ...r, action: a }] : [];
+    }),
+  );
+  const changes = $derived(allowed.filter((a) => !onRows.some((r) => r.request === a.request)));
   let running = $state<ScreenActionModel | undefined>();
+  let preset = $state<{ fixed: Record<string, unknown>; choices: Record<string, { value: unknown; label: string }[]> }>(
+    {
+      fixed: {},
+      choices: {},
+    },
+  );
+  type Row = Readonly<Record<string, unknown>>;
+  const recordOf = (s: FieldShape): FieldShape => (s.type === 'list' ? s.of : s) ?? { type: 'record' };
+  const offers = (r: RowActionModel, row: Row): boolean => r.when === undefined || row[r.when] === true;
+  const runOnRow = (r: RowActionModel & { action: ScreenActionModel }, row: Row, s: FieldShape): void => {
+    const record = recordOf(s);
+    preset = {
+      fixed: Object.fromEntries(Object.entries(r.fill ?? {}).map(([input, m]) => [input, row[m]])),
+      choices: Object.fromEntries(
+        Object.entries(r.choose ?? {}).map(([input, members]) => [
+          input,
+          members
+            .filter((m) => row[m] !== null && row[m] !== undefined)
+            .map((m) => ({
+              value: row[m],
+              label: `${memberLabel(record, m, ctx.texts)}: ${formatValue(row[m], record.fields?.[m], ctx.texts, t, names)}`,
+            })),
+        ]),
+      ),
+    };
+    running = r.action;
+    open = true;
+  };
   let open = $state(false);
   const commandLabel = (a: ScreenActionModel): string => text(ctx.texts, [a.label], humanize(a.request));
   const idsOf = (a: ScreenActionModel): Record<string, string> => {
@@ -76,6 +119,9 @@
   };
   // svelte-ignore state_referenced_locally
   const aside = ctx.overrides.asides?.[read.request];
+  const related = (model?.related ?? []).filter((r) => ctx.app.may?.(r.request, ctx.roles) ?? true);
+  const relatedTitle = (r: { request: string; label: string }): string =>
+    text(ctx.texts, [r.label, `read.${r.request.charAt(0).toUpperCase()}${r.request.slice(1)}`], humanize(r.request));
 </script>
 
 <DetailLayout query={view} title={heading} aside={aside ? asideOf : undefined}>
@@ -92,7 +138,26 @@
             {:else if s?.type === 'id' && s.id && typeof v[f] === 'string' && ctx.href(s.id, v[f])}
               <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names)}</a>
             {:else if s && (s.type === 'record' || (s.type === 'list' && s.of?.type === 'record'))}
-              <RecordTable value={v[f]} shape={s} label={label(f)} {names} />
+              {@const here = onRows.filter((r) => r.field === f)}
+              {#snippet buttons(row: Row)}
+                {#each here.filter((r) => offers(r, row)) as r (r.request)}
+                  <Button
+                    variant="secondary"
+                    onclick={() => {
+                      runOnRow(r, row, s);
+                    }}
+                  >
+                    {commandLabel(r.action)}
+                  </Button>
+                {/each}
+              {/snippet}
+              <RecordTable
+                value={v[f]}
+                shape={s}
+                label={label(f)}
+                {names}
+                action={here.length > 0 ? buttons : undefined}
+              />
             {:else if s?.type === 'list' && s.of?.type === 'id' && s.of.id && Array.isArray(v[f]) && v[f].length > 0}
               {@const of = s.of}
               <ul class="t-refs">
@@ -116,12 +181,24 @@
         </div>
       {/each}
     </dl>
+    {#each related as r (r.request)}
+      {@const own = String(v['id'] ?? id ?? '')}
+      <div class="t-related">
+        <ScreenList
+          {screen}
+          read={{ kind: 'list', request: r.request, aggregate: ctx.app.reads[r.request]?.aggregate ?? '', route: '' }}
+          fixed={{ [r.column]: own }}
+          title={relatedTitle(r)}
+        />
+      </div>
+    {/each}
   {/snippet}
   {#snippet actions(v: View | undefined)}
     {#if changes.length > 0 && v}
       <MenuButton
         items={changes.map((a) => ({ id: a.request, label: commandLabel(a) }))}
         onselect={(request) => {
+          preset = { fixed: {}, choices: {} };
           running = changes.find((a) => a.request === request);
           open = running !== undefined;
         }}
@@ -139,8 +216,12 @@
       <CommandForm
         command={a.request}
         ids={idsOf(a)}
-        from={() => view.value}
+        from={Object.keys(preset.fixed).length > 0 || Object.keys(preset.choices).length > 0
+          ? undefined
+          : () => view.value}
         version={() => view.version}
+        fixed={preset.fixed}
+        choices={preset.choices}
         onsuccess={() => {
           open = false;
         }}
@@ -161,6 +242,9 @@
 {/if}
 
 <style>
+  .t-related {
+    margin-top: var(--t-space-6);
+  }
   .t-fields {
     display: grid;
     grid-template-columns: minmax(8rem, max-content) 1fr;

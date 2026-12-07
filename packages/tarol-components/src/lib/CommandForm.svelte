@@ -7,11 +7,13 @@
   record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field
   the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match
   (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the
-  rest above the button. After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.
+  rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and
+  offers the row's values as an input's only choice (`choices`, radio buttons; one is chosen already when it is the only one).
+  After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.
 -->
 <script lang="ts">
   import type { Created, Result } from '@clorat/tarol-client';
-  import { Checkbox, getMessages, TextField } from '@clorat/tarol-design';
+  import { Checkbox, getMessages, RadioGroup, TextField } from '@clorat/tarol-design';
   import { at, changeForm, type Form } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
   import ChangeForm from './ChangeForm.svelte';
@@ -36,9 +38,13 @@
     onsuccess?: ((created: Created | undefined) => void) | undefined;
     /** More buttons next to submit (cancel). */
     actions?: Snippet | undefined;
+    /** Inputs given by the place the form opens from (a row's values): sent as they are, not shown. */
+    fixed?: Readonly<Record<string, unknown>> | undefined;
+    /** Inputs whose only values are these (a row's values): a radio button each. */
+    choices?: Readonly<Record<string, readonly { readonly value: unknown; readonly label: string }[]>> | undefined;
   }
 
-  let { command, ids = {}, from, version, onsuccess, actions }: Props = $props();
+  let { command, ids = {}, from, version, onsuccess, actions, fixed = {}, choices = {} }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
   const Name = $derived(command.charAt(0).toUpperCase() + command.slice(1));
@@ -52,7 +58,11 @@
   // svelte-ignore state_referenced_locally
   const hints = ctx.app.hints[command] ?? {};
   // svelte-ignore state_referenced_locally
-  const start = initialInput(shape, from?.());
+  const start = {
+    ...initialInput(shape, from?.()),
+    ...Object.fromEntries(Object.entries(choices).map(([name, o]) => [name, o.length === 1 ? o[0]?.value : null])),
+    ...fixed,
+  };
   // svelte-ignore state_referenced_locally
   const follow = from ? { from } : {};
   // svelte-ignore state_referenced_locally
@@ -86,7 +96,13 @@
       label: s.enum ? text(ctx.texts, [`enum.${s.enum}.${String(v)}`], String(v)) : String(v),
     }));
   const picker = (s: FieldShape): boolean => ctx.app.pickers[s.id ?? s.of?.id ?? ''] !== undefined;
-  const fields = Object.entries(shape.fields);
+  // svelte-ignore state_referenced_locally
+  const fields = Object.entries(shape.fields).filter(([name]) => !(name in fixed));
+  // a radio button's value is the choice's position: the values themselves may be dates or ids
+  const chosen = (name: string): string | null => {
+    const i = (choices[name] ?? []).findIndex((o) => o.value === at(form.values, name));
+    return i < 0 ? null : String(i);
+  };
 </script>
 
 <ChangeForm form={anyForm} submitLabel={text(ctx.texts, [`command.${Name}`], humanize(Name))} {actions}>
@@ -95,6 +111,21 @@
     {@const kind = fieldKind(s, hints[name], picker(s))}
     {#if custom}
       {@render custom(form, name, label(name))}
+    {:else if choices[name]}
+      {@const own = choices[name]}
+      <RadioGroup
+        label={label(name)}
+        options={own.map((o, i) => ({ value: String(i), label: o.label }))}
+        required
+        error={form.error(name) === undefined ? undefined : t(form.error(name) ?? '')}
+        bind:value={
+          () => chosen(name),
+          (v) => {
+            setAt(form.values, name, v === null ? null : own[Number(v)]?.value);
+            form.touch(name);
+          }
+        }
+      />
     {:else if kind === 'reference' || kind === 'references'}
       <ReferenceField
         form={anyForm}

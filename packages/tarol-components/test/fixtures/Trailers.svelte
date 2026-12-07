@@ -1,6 +1,7 @@
 <!--
   ScreenApp over a small hand-written model with records (S-6, S-7, S-12) and findings (S-10): a trailer with a list of
-  sensor policies, each with an enum, two numbers and a reference to a probe type; findings about trailers.
+  sensor policies, each with an enum, two numbers and a reference to a probe type; compartments, whose outdated rows offer a
+  command (S-12's command on a row); findings about trailers.
 -->
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
@@ -21,6 +22,16 @@
       probe: { type: 'id', id: 'ProbeType' },
     },
   };
+  const compartment: FieldShape = {
+    type: 'record',
+    record: 'Compartment',
+    fields: {
+      probe: { type: 'id', id: 'ProbeType' },
+      minimum: { type: 'integer' },
+      suggested: { type: 'integer', nullable: true },
+      outdated: { type: 'boolean' },
+    },
+  };
   const shapes = {
     enums: { SensorKind: ['Air', 'Door'] },
     changes: {
@@ -29,15 +40,40 @@
         params: {},
         fields: { name: { type: 'text' }, policies: { type: 'list', of: policy } },
       },
+      adjustCompartment: {
+        kind: 'change',
+        params: { trailer: { type: 'id', id: 'Trailer' } },
+        fields: { probe: { type: 'id', id: 'ProbeType' }, minimum: { type: 'integer' } },
+      },
     },
     reads: {
-      trailers: { kind: 'list', params: {}, fields: { id: { type: 'uuid' }, name: { type: 'text' } } },
+      trailers: {
+        kind: 'list',
+        params: {},
+        fields: { id: { type: 'uuid' }, name: { type: 'text' }, policies: { type: 'list', of: policy } },
+      },
       trailerDetails: {
         kind: 'view',
         params: { trailer: { type: 'id', id: 'Trailer' } },
-        fields: { id: { type: 'uuid' }, name: { type: 'text' }, policies: { type: 'list', of: policy } },
+        fields: {
+          id: { type: 'uuid' },
+          name: { type: 'text' },
+          policies: { type: 'list', of: policy },
+          compartments: { type: 'list', of: compartment },
+        },
       },
       probeTypes: { kind: 'list', params: {}, fields: { id: { type: 'uuid' }, name: { type: 'text' } } },
+      probes: {
+        kind: 'list',
+        params: {},
+        fields: {
+          id: { type: 'uuid' },
+          serial: { type: 'text' },
+          trailer: { type: 'id', id: 'Trailer' },
+          spare: { type: 'boolean' },
+        },
+        filters: { trailer: { type: 'list', of: { type: 'uuid' } }, spare: { type: 'boolean' } },
+      },
       probeTypeDetails: {
         kind: 'view',
         params: { probeType: { type: 'id', id: 'ProbeType' } },
@@ -47,9 +83,15 @@
   };
   const requests = {
     defineTrailer: (body: object) => ({ method: 'POST', path: '/trailers', body }),
+    adjustCompartment: ({ trailer, ...body }: { trailer: string }) => ({
+      method: 'POST',
+      path: `/trailers/${trailer}/compartments`,
+      body,
+    }),
     trailers: (query: object = {}) => ({ path: '/trailers', query }),
     trailerDetails: ({ trailer }: { trailer: string }) => ({ path: `/trailers/${trailer}` }),
     probeTypes: (query: object = {}) => ({ path: '/probe-types', query }),
+    probes: (query: object = {}) => ({ path: '/probes', query }),
     probeTypeDetails: ({ probeType }: { probeType: string }) => ({ path: `/probe-types/${probeType}` }),
     tarolFindings: (query: object = {}) => ({ path: '/findings', query }),
   };
@@ -75,9 +117,33 @@
         { kind: 'list', request: 'trailers', aggregate: 'Trailer', route: '/trailers' },
         { kind: 'view', request: 'trailerDetails', aggregate: 'Trailer', route: '/trailers/:id' },
       ],
-      [{ request: 'defineTrailer', label: 'command.DefineTrailer', aggregate: 'Trailer', kind: 'create' }],
+      [
+        { request: 'defineTrailer', label: 'command.DefineTrailer', aggregate: 'Trailer', kind: 'create' },
+        { request: 'adjustCompartment', label: 'command.AdjustCompartment', aggregate: 'Trailer', kind: 'change' },
+      ],
       'Assets',
     ),
+    // a list below another screen's route: only the screen shown is the current one in the navigation
+    screen(
+      'TrailerKindsScreen',
+      '/trailers/kinds',
+      [{ kind: 'list', request: 'probeTypes', aggregate: 'ProbeType', route: '/trailers/kinds' }],
+      [],
+      'Assets',
+    ),
+    // a list with a tab of fixed filters (S-11)
+    {
+      ...screen('ProbesScreen', '/probes', [], []),
+      reads: [
+        {
+          kind: 'list',
+          request: 'probes',
+          aggregate: 'Probe',
+          route: '/probes',
+          tabs: [{ key: 'spare', label: 'tab.ProbesScreen.spare', query: { spare: true } }],
+        },
+      ],
+    },
     screen(
       'ProbeTypesScreen',
       '/probe-types',
@@ -92,8 +158,26 @@
   const app: ScreenAppModel = {
     screens,
     reads: {
-      trailers: { kind: 'list', aggregate: 'Trailer', columns: ['name'] },
-      trailerDetails: { kind: 'view', aggregate: 'Trailer' },
+      trailers: { kind: 'list', aggregate: 'Trailer', columns: ['name', 'policies'] },
+      trailerDetails: {
+        kind: 'view',
+        aggregate: 'Trailer',
+        rowActions: [
+          {
+            field: 'compartments',
+            request: 'adjustCompartment',
+            when: 'outdated',
+            fill: { probe: 'probe' },
+            choose: { minimum: ['minimum', 'suggested'] },
+          },
+        ],
+        // the trailer's probes (S-11); the audits are a list the clerk may not read
+        related: [
+          { request: 'probes', column: 'trailer', label: 'related.TrailerDetails.Probes' },
+          { request: 'audits', column: 'trailer', label: 'related.TrailerDetails.Audits' },
+        ],
+      },
+      probes: { kind: 'list', aggregate: 'Probe', columns: ['serial', 'trailer', 'spare'] },
       probeTypes: { kind: 'list', aggregate: 'ProbeType', columns: ['name'] },
       probeTypeDetails: { kind: 'view', aggregate: 'ProbeType' },
     },
@@ -102,12 +186,24 @@
     errorFields: {},
     navigation: () => screens,
     actions: (s) => s.actions,
+    may: (request) => request !== 'audits',
   };
   const texts: Readonly<Record<string, string>> = {
     'screen.TrailersScreen': 'Trailers',
     'screen.ProbeTypesScreen': 'Probe types',
+    'screen.TrailerKindsScreen': 'Trailer kinds',
+    'screen.ProbesScreen': 'Probes',
+    'tab.ProbesScreen.spare': 'Spare probes',
+    'related.TrailerDetails.Probes': 'Probes on this trailer',
+    'related.TrailerDetails.Audits': 'Audits',
+    'field.Probe.serial': 'Serial',
+    'field.Probe.spare': 'Spare',
     'nav.Assets': 'Fleet assets',
     'command.DefineTrailer': 'Define trailer',
+    'command.AdjustCompartment': 'Adjust',
+    'field.Compartment.minimum': 'Lowest',
+    'field.Compartment.suggested': 'Suggested',
+    'field.AdjustCompartment.minimum': 'New lowest',
     'field.Policy.kind': 'Sensor type',
     'field.Policy.minimum': 'Lowest',
     'field.Policy.probe': 'Probe',
@@ -131,7 +227,12 @@
       {texts}
       title="Fleet"
       navLabel="Screens"
-      findings={{ route: '/attention', title: 'Needs attention', count: { code: ['trailer-open'] }, refresh: 0 }}
+      findings={{
+        route: '/attention',
+        title: 'Needs attention',
+        count: { severity: ['Error', 'Warning'] },
+        refresh: 0,
+      }}
     />
   {:else}
     <ScreenApp {app} {api} roles={['clerk']} {texts} title="Fleet" navLabel="Screens" />

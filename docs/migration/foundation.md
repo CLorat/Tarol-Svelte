@@ -83,8 +83,9 @@ that no local run could, all fixed in that PR:
 * **`visual`: 88 failures, all "A snapshot doesn't exist … writing actual"**: the expected first run (docs-app.md). The
   88 baselines it wrote in `mcr.microsoft.com/playwright:v1.63.0-noble` (artifact `visual` of run 44893866441) are
   committed to `apps/docs/e2e/__screenshots__/` (22 components × 2 themes × 2 densities); from now on the job compares.
-  Playwright 1.63 marks a test whose baseline it had to write as failed even with `--update-snapshots=missing`, so a
-  new component's first run fails the same way until its 4 images are committed.
+  Playwright 1.63 marked a test whose baseline it had to write as failed even with `--update-snapshots=missing`; 1.65
+  passes it, so the job runs in the default mode since 2026-12-06 (docs-app.md). A new component's first run fails until
+  its 4 images are committed.
 
 `e2e` passed on the first run: the AppHost in Docker, the contract tests and the Playwright suite against Tarol-Net
 `9b68afc` [verified, run 44893866441]. CodeQL passed.

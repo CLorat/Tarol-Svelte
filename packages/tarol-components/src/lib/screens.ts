@@ -73,6 +73,18 @@ export interface ScreenReadModel {
   readonly aggregate: string;
   /** `/rentals`, `/rentals/:id`, `/systems/vendors`; the only parameter is `:id`. */
   readonly route: string;
+  /** A list's tabs: the list with fixed query values (`tab "unlinked" Sensors where openLink = false`). */
+  readonly tabs?: readonly ListTabModel[];
+}
+
+/** A tab of a list's page: its key, its label (a message id, `tab.<Screen>.<key>`) and the query values it fixes. */
+export interface ListTabModel {
+  /** The tab's key, kebab-case. */
+  readonly key: string;
+  /** A message id. */
+  readonly label: string;
+  /** The query values, as the endpoint reads them (a set filter as a set). */
+  readonly query: Readonly<Record<string, unknown>>;
 }
 
 /** An action of a screen: the command's request, its label (a message id), its aggregate, and create or change. */
@@ -115,6 +127,28 @@ export interface ReadModel {
   readonly references?: Readonly<Record<string, string>>;
   /** Copied column → the reference column it was copied through. */
   readonly copies?: Readonly<Record<string, string>>;
+  /** A view's commands on the rows of a list of records it shows. */
+  readonly rowActions?: readonly RowActionModel[];
+  /** A view's lists of the rows that refer to it: the list's request, its reference column, the heading (a message id). */
+  readonly related?: readonly { readonly request: string; readonly column: string; readonly label: string }[];
+}
+
+/**
+ * A command on each row of a view's records (`on placements when startConflict: ResolveStartConflict { … }`): the view's
+ * field, the command's request, the Bool member that offers it on a row, the inputs a row fills and those it offers a
+ * choice for.
+ */
+export interface RowActionModel {
+  /** The view's field holding the records. */
+  readonly field: string;
+  /** The command's request name (`resolveStartConflict`). */
+  readonly request: string;
+  /** The Bool member: the command is offered on the rows where it is true; on every row without it. */
+  readonly when?: string;
+  /** Input → the row's member that fills it. */
+  readonly fill?: Readonly<Record<string, string>>;
+  /** Input → the row's members offered as its only choice. */
+  readonly choose?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -136,6 +170,8 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
   navigation(roles: readonly string[]): readonly S[];
   /** The screen's commands the roles may run. */
   actions(screen: S, roles: readonly string[]): readonly ScreenActionModel[];
+  /** Whether the roles may run or read an operation (by request name); a detail shows a related list only then. */
+  may?(request: string, roles: readonly string[]): boolean;
 }
 
 /** tarol-codegen's request builders, by name: reads give a `ReadRequest`, changes a `ChangeRequest`. */
