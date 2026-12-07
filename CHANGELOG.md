@@ -16,11 +16,13 @@ tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` again
 `0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`. `0.1.0-preview.16` is the same code as
 `0.1.0-preview.15`, built against Tarol-Net `0.1.0-preview.16` (the same code too), cut so that all three Tarol parts share the
 version of `@clorat/tarol` `0.1.0-preview.16`. `0.1.0-preview.17` is built against Tarol-Net `0.1.0-preview.17` (the same
-code as preview.16) and fixes the change form of a view with a list. `0.1.0-preview.18` is built against Tarol-Net
-`0.1.0-preview.18`: records in forms and details, a findings page, ScreenApp's icons, the navigation's look and a codegen
-fix for an aggregate named by a reserved word.
+code as preview.16) and fixes the change form of a view with a list. There is no tarol-svelte
+`0.1.0-preview.18` (its tag landed on main after a merge that broke CI and was not published). `0.1.0-preview.19` is built
+against Tarol-Net `0.1.0-preview.19`: records in forms and details, a findings page, commands on a record's rows, tabs of
+fixed filters and related lists, ScreenApp's icons, the navigation's look and a codegen fix for an aggregate named by a
+reserved word.
 
-### Added in 0.1.0-preview.18 (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
+### Added in 0.1.0-preview.19 (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
 
 * `@clorat/tarol-codegen`: a record's shape carries its schema name (`record`), so its members are named by the model's
   texts (`field.<Record>.<member>`); typed queries take `ReadOptions` after their query
@@ -46,7 +48,7 @@ fix for an aggregate named by a reserved word.
   before its title in the navigation, e.g. an inline `<svg>` (sized to 1.25em). It is decorative: hidden from assistive
   technology, the title still names the link. Screens without one show their title alone, as before.
 
-### Changed in 0.1.0-preview.18
+### Changed in 0.1.0-preview.19
 
 * `@clorat/tarol-components`: `fieldKind` answers `record` and `records` where it answered `unsupported`; an `inputs`
   override still wins. A required record field starts with its members (`initialInput`). Navigation group headings are no
@@ -61,7 +63,7 @@ fix for an aggregate named by a reserved word.
 * `@clorat/tarol-components`: `ScreenApp`'s findings count asks the backend for the total of `count`'s filter
   (`count=true`, one row) instead of counting the rows it read, so it no longer stops at the page's limit.
 
-### Fixed in 0.1.0-preview.18
+### Fixed in 0.1.0-preview.19
 
 * `@clorat/tarol-codegen`: an aggregate named by a reserved word (`Interface`, `Package`, `Default` …) gave a client that
   didn't compile: its id's path value was destructured as `{ interface }`, which strict mode refuses ("'interface' is a
