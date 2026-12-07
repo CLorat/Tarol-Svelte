@@ -4,7 +4,23 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
+## [0.1.0]
+
+The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
+`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
+`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
+against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
+`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
+tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
+`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`,
+`0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`. `0.1.0-preview.16` is the same code as
+`0.1.0-preview.15`, built against Tarol-Net `0.1.0-preview.16` (the same code too), cut so that all three Tarol parts share the
+version of `@clorat/tarol` `0.1.0-preview.16`. `0.1.0-preview.17` is built against Tarol-Net `0.1.0-preview.17` (the same
+code as preview.16) and fixes the change form of a view with a list. `0.1.0-preview.18` is built against Tarol-Net
+`0.1.0-preview.18`: records in forms and details, a findings page, ScreenApp's icons, the navigation's look and a codegen
+fix for an aggregate named by a reserved word.
+
+### Added in 0.1.0-preview.18 (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
 
 * `@clorat/tarol-codegen`: a record's shape carries its schema name (`record`), so its members are named by the model's
   texts (`field.<Record>.<member>`); typed queries take `ReadOptions` after their query
@@ -21,7 +37,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   before its title in the navigation, e.g. an inline `<svg>` (sized to 1.25em). It is decorative: hidden from assistive
   technology, the title still names the link. Screens without one show their title alone, as before.
 
-### Changed
+### Changed in 0.1.0-preview.18
 
 * `@clorat/tarol-components`: `fieldKind` answers `record` and `records` where it answered `unsupported`; an `inputs`
   override still wins. A required record field starts with its members (`initialInput`). Navigation group headings are no
@@ -34,26 +50,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   new custom property `--t-shell-nav-link` (AppShell's link colour; default `--t-color-fg`); its hover underline and bold
   current page give way to the row's hover and current-page marks. The AppShell and ScreenApp visual baselines are new.
 
-### Fixed
+### Fixed in 0.1.0-preview.18
 
 * `@clorat/tarol-codegen`: an aggregate named by a reserved word (`Interface`, `Package`, `Default` …) gave a client that
   didn't compile: its id's path value was destructured as `{ interface }`, which strict mode refuses ("'interface' is a
   reserved word"). Such a value is now bound to a local name (`{ interface: interface_ }`); the input's property keeps the
   backend's name. Found by Tarol Atlas's `Interface` aggregate.
-
-## [0.1.0]
-
-The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
-`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
-`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
-against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
-`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
-tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
-`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`,
-`0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`. `0.1.0-preview.16` is the same code as
-`0.1.0-preview.15`, built against Tarol-Net `0.1.0-preview.16` (the same code too), cut so that all three Tarol parts share the
-version of `@clorat/tarol` `0.1.0-preview.16`. `0.1.0-preview.17` is built against Tarol-Net `0.1.0-preview.17` (the same
-code as preview.16) and fixes the change form of a view with a list.
 
 ### Fixed in 0.1.0-preview.17
 
