@@ -17,12 +17,29 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   in the model's case, and navigation links in the accent colour. New exports: `Findings`, `RecordFields`, `RecordTable`,
   `blankRecord`, `findingText`, `memberLabel`, `Finding`, `FindingsPage`.
 * `@clorat/tarol-design`: `ui.add`, `ui.entry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo` in `en`, `de`.
+* `@clorat/tarol-components` (Tarol Atlas's request, not ThermoSphere's): ScreenApp's `icons` prop, an icon per screen (by its name: `{ SystemsScreen: icon }`)
+  before its title in the navigation, e.g. an inline `<svg>` (sized to 1.25em). It is decorative: hidden from assistive
+  technology, the title still names the link. Screens without one show their title alone, as before.
 
 ### Changed
 
 * `@clorat/tarol-components`: `fieldKind` answers `record` and `records` where it answered `unsupported`; an `inputs`
   override still wins. A required record field starts with its members (`initialInput`). Navigation group headings are no
   longer upper case.
+* `@clorat/tarol-components`: AppShell's side navigation has a look of its own: links without underline, each a padded
+  row with rounded corners, a hover background, the current page (`aria-current="page"`) on a muted background with an
+  accent bar, a focus ring; an icon before a link's text lines up. It applies to an app's own `nav` entries and to
+  ScreenApp's; ScreenApp's group headings line up with the links. Before, the links had the browser's default look (Tarol
+  Atlas: "looks from the starting times of the internet"). ScreenApp's links keep the accent colour (S-8) through the
+  new custom property `--t-shell-nav-link` (AppShell's link colour; default `--t-color-fg`); its hover underline and bold
+  current page give way to the row's hover and current-page marks. The AppShell and ScreenApp visual baselines are new.
+
+### Fixed
+
+* `@clorat/tarol-codegen`: an aggregate named by a reserved word (`Interface`, `Package`, `Default` …) gave a client that
+  didn't compile: its id's path value was destructured as `{ interface }`, which strict mode refuses ("'interface' is a
+  reserved word"). Such a value is now bound to a local name (`{ interface: interface_ }`); the input's property keeps the
+  backend's name. Found by Tarol Atlas's `Interface` aggregate.
 
 ## [0.1.0]
 

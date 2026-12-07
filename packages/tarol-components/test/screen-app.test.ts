@@ -156,6 +156,19 @@ describe('ScreenApp', () => {
     await page.getByRole('button', { name: 'Issue invoice' }).click();
     await expect.element(page.getByTestId('amount')).toHaveTextContent('Amount at amount');
   });
+
+  it('shows a screen’s icon before its title, hidden from assistive technology, and none for the others', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/rentals', true);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    const mine = nav.getByRole('link', { name: 'My rentals', exact: true });
+    await expect.element(mine.getByTestId('icon')).toBeInTheDocument();
+    expect(mine.getByTestId('icon').element().closest('[aria-hidden="true"]')).not.toBeNull();
+    // AppShell sizes it with the text (1.25em)
+    expect(mine.getByTestId('icon').element().getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(nav.getByRole('link', { name: 'Invoices' }).element().querySelector('svg')).toBeNull();
+    await expectAccessible();
+  });
 });
 
 describe('the default list', () => {

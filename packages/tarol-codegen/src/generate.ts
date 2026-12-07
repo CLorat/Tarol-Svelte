@@ -209,6 +209,19 @@ const camel = (s: string): string => {
   return p.charAt(0).toLowerCase() + p.slice(1);
 };
 const key = (name: string): string => (ident.test(name) ? name : JSON.stringify(name));
+// words a binding may not be in a module (strict mode): a path value named `interface`, `package` or `default` is bound
+// to `interface_` and so on; its property keeps the backend's name
+const reserved = new Set(
+  (
+    'await break case catch class const continue debugger default delete do else enum export extends false finally for ' +
+    'function if implements import in instanceof interface let new null package private protected public return static ' +
+    'super switch this throw true try typeof var void while with yield arguments eval'
+  ).split(' '),
+);
+/** The local name a path or query value is bound to. */
+const local = (name: string): string => (reserved.has(name) ? `${name}_` : name);
+/** `name` in a destructuring pattern or an object literal, bound to its local name. */
+const bind = (name: string): string => (local(name) === name ? name : `${name}: ${local(name)}`);
 const pointerPart = (s: string): string => s.replace(/~/g, '~0').replace(/\//g, '~1');
 
 function doc(text: string | undefined, indent = ''): string {
@@ -489,10 +502,12 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     };
     const url =
       '`' +
-      o.path.replace(/\{([^}]+)\}/g, (_, n: string) => (isString(n) ? `\${enc(${n})}` : `\${enc(String(${n}))}`)) +
+      o.path.replace(/\{([^}]+)\}/g, (_, n: string) =>
+        isString(n) ? `\${enc(${local(n)})}` : `\${enc(String(${local(n)}))}`,
+      ) +
       '`';
     const destructure = pathParams.length
-      ? `{ ${pathParams.map((p) => p.name).join(', ')}${o.kind === 'change' || o.kind === 'creation' ? ', ...body' : ''} }`
+      ? `{ ${pathParams.map((p) => bind(p.name)).join(', ')}${o.kind === 'change' || o.kind === 'creation' ? ', ...body' : ''} }`
       : '';
     const summary = doc(o.op.summary ?? o.op.description ?? `${o.method} ${o.path}`, '  ');
 
@@ -523,7 +538,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       const aggregate = o.kind === 'view' && pathParams.length === 1 ? pathParams[0]?.['x-tarol-id'] : undefined;
       const id =
         aggregate && pathParams[0]
-          ? `, subject: ${pathParams[0].name}, stream: ${JSON.stringify(pascal(aggregate))}`
+          ? `, subject: ${local(pathParams[0].name)}, stream: ${JSON.stringify(pascal(aggregate))}`
           : '';
       requests.push(`${summary}  ${o.name}: (${args}): ReadRequest => ({ path: ${url}${q}${id} }),`);
       // the bounds the backend publishes for its query values (Tarol-Net #164: the audit's target maxItems, limit 1 … 200)
@@ -573,9 +588,9 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         throw new GenerateError(o.pointer, 'a change with both a body and query values is not supported');
       const inputType = [pathType, queryInput, bodyType].filter(Boolean).join(' & ') || 'object';
       const names = [...pathParams, ...queryParams].map((p) => p.name);
-      const input = names.length ? `{ ${names.join(', ')}${body ? ', ...body' : ''} }` : body ? 'body' : '_';
+      const input = names.length ? `{ ${names.map(bind).join(', ')}${body ? ', ...body' : ''} }` : body ? 'body' : '_';
       const bodyField = body ? ', body' : '';
-      const queryField = queryParams.length ? `, query: { ${queryParams.map((p) => p.name).join(', ')} }` : '';
+      const queryField = queryParams.length ? `, query: { ${queryParams.map((p) => bind(p.name)).join(', ')} }` : '';
       const id = createdId(o);
       const created = id === 'string' ? 'Created' : `Created<${id}>`;
       // a change that may start its aggregate (Tarol-Net TN-42, IOrStart/ILoads) answers 201 {id, version} or 204 (TS-40)

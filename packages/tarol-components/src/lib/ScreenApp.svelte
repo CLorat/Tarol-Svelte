@@ -51,6 +51,11 @@
     routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
     /** Extra navigation entries (`<li>` elements), before the screens. */
     nav?: Snippet | undefined;
+    /**
+     * An icon per screen (by its name: `SystemsScreen`), before its title in the navigation, e.g. an inline `<svg>`
+     * (AppShell sizes it to 1.25em). Decorative: hidden from assistive technology, the title names the link.
+     */
+    icons?: Readonly<Record<string, Snippet>> | undefined;
     /** Header actions (sign-out, reload). */
     actions?: Snippet | undefined;
     /** The route of `#/` and of an empty hash. Default: the first screen the caller may open. */
@@ -87,6 +92,7 @@
     navLabel,
     routes = {},
     nav: navExtra,
+    icons,
     actions,
     home,
     base = '',
@@ -190,7 +196,7 @@
     href={hashOf(s.route)}
     aria-current={current === s.route || current.startsWith(`${s.route}/`) ? 'page' : undefined}
   >
-    {titleOf(s)}
+    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}{titleOf(s)}
   </a>
 {/snippet}
 
@@ -263,24 +269,12 @@
 </AppShell>
 
 <style>
-  .t-screen-nav,
-  .t-screen-nav ul {
-    display: flex;
-    flex-direction: column;
-    gap: var(--t-space-1);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  .t-nav-icon {
+    display: inline-flex;
   }
-  .t-screen-nav :global(a) {
-    color: var(--t-color-accent);
-    text-decoration: none;
-  }
-  .t-screen-nav :global(a:hover) {
-    text-decoration: underline;
-  }
-  .t-screen-nav a[aria-current='page'] {
-    font-weight: var(--t-weight-bold);
+  /* links in the accent colour (ThermoSphere S-8); AppShell draws the rows, the hover and the current page */
+  .t-screen-nav {
+    --t-shell-nav-link: var(--t-color-accent);
   }
   .t-nav-count {
     display: inline-block;
@@ -298,6 +292,8 @@
     margin-top: var(--t-space-3);
   }
   .t-nav-group > span {
+    display: block;
+    padding: 0 var(--t-space-3) var(--t-space-1);
     color: var(--t-color-fg-muted);
     font-size: var(--t-text-xs);
   }

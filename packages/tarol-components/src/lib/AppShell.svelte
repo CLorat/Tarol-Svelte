@@ -78,6 +78,45 @@
     padding: var(--t-space-4);
     border-inline-end: 1px solid var(--t-color-border);
   }
+  /*
+    the navigation's links, the app's own and ScreenApp's: a list without bullets, each link a padded row (an icon before its text lines up), the current
+    page (aria-current) on a muted background with an accent bar, a hover background and a focus ring; no underline
+  */
+  .t-shell-nav :global(ul) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--t-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .t-shell-nav :global(a) {
+    display: flex;
+    align-items: center;
+    gap: var(--t-space-2);
+    padding: var(--t-space-2) var(--t-space-3);
+    border-radius: var(--t-radius-2);
+    /* a content (ScreenApp) sets the links' colour through --t-shell-nav-link, whatever order the styles load in */
+    color: var(--t-shell-nav-link, var(--t-color-fg));
+    text-decoration: none;
+  }
+  .t-shell-nav :global(a svg) {
+    flex: none;
+    width: 1.25em;
+    height: 1.25em;
+  }
+  .t-shell-nav :global(a:hover) {
+    background: var(--t-color-bg-subtle);
+  }
+  .t-shell-nav :global(a[aria-current='page']) {
+    background: var(--t-color-bg-muted);
+    box-shadow: inset 3px 0 0 var(--t-color-accent);
+    font-weight: var(--t-weight-medium);
+  }
+  .t-shell-nav :global(a:focus-visible) {
+    outline: 2px solid var(--t-color-focus);
+    outline-offset: 2px;
+  }
   .t-shell-main {
     padding: var(--t-space-6);
     min-width: 0;
@@ -119,10 +158,8 @@
       background: var(--t-color-bg);
     }
     .t-shell[data-nav='bottom'] .t-shell-nav :global(ul) {
-      display: flex;
-      margin: 0;
-      padding: 0;
-      list-style: none;
+      flex-direction: row;
+      gap: 0;
     }
     .t-shell[data-nav='bottom'] .t-shell-nav :global(li) {
       flex: 1 1 0;
@@ -133,9 +170,14 @@
       align-items: center;
       justify-content: center;
       min-height: 2.75rem;
+      padding-block: 0;
       padding-inline: var(--t-space-1);
       text-align: center;
       overflow-wrap: anywhere;
+      border-radius: 0;
+    }
+    .t-shell[data-nav='bottom'] .t-shell-nav :global(a[aria-current='page']) {
+      box-shadow: inset 0 3px 0 var(--t-color-accent);
     }
   }
 </style>
