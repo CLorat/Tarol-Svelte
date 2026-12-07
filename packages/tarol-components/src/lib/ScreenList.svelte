@@ -128,7 +128,9 @@
     ];
   });
   // a value a tab or the page fixes is no filter to choose
-  const filters = $derived(allFilters.filter((f) => !(f.key in tabQuery) && !(fixed && f.key in fixed)));
+  const filters = $derived(
+    allFilters.filter(({ key }: { readonly key: string }) => !(key in tabQuery) && !(fixed && key in fixed)),
+  );
   let chosen = $state<Readonly<Record<string, string | null>>>({});
   let sort = $state<string | undefined>();
   const query = $derived.by(() => {
@@ -186,7 +188,7 @@
     bind:selected={tab}
     label={title}
   >
-    {#snippet children()}{@render page()}{/snippet}
+    {@render page()}
   </Tabs>
 {:else}
   {@render page()}
