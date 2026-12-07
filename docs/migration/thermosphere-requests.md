@@ -12,7 +12,7 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
 | S-9 | Typed queries take `ReadOptions` | built (`api.queries.x(query, { readAfter, signal })`) |
 | S-10 | A findings component | built (`Findings`, `ScreenApp`'s `findings`) |
 | S-11 | A screen with tabs of fixed list filters, a detail listing another list's rows that refer to it | **open**: needs the language first (fixed filters and related lists in a screen) |
-| S-12 | A detail shows a list of records as a table; a command on a row opens with that row's values | the table is built (`RecordTable`); **open**: commands on a row need the language to say which command takes which row |
+| S-12 | A detail shows a list of records as a table; a command on a row opens with that row's values | built: the table (`RecordTable`), and the commands on a row from the manifest's `rowActions` (Tarol-Language D-43) |
 
 ## The backend, read from its code **[verified by reading]**
 
@@ -35,6 +35,12 @@ the navigation group labels in Tarol-Language. ThermoSphere then drops its overr
     record with members and `records` for a list of them (before: `unsupported`). A record without members stays
     `unsupported`. An `inputs` override still wins.
   * `initialInput` starts a required record field with its members (`blankRecord`); before it was `null`.
+  * `ReadModel.rowActions` (`RowActionModel`: `field`, `request`, `when`, `fill`, `choose`), from Tarol-Language's
+    `tarol-ui.json`. `ScreenDetail` shows such a command as a button on each row of the field's table whose `when` member is
+    true and leaves it out of the "Actions" menu; its form opens without the view's values (`from`), with the version.
+  * `RecordTable` takes `action` (a snippet per row) and then adds a last column headed `ui.actions`.
+  * `CommandForm` takes `fixed` (inputs sent as given, not shown) and `choices` (an input's only values, as a
+    `RadioGroup`; the only one is chosen already, else none).
   * `formatValue` labels a record's members with `field.<Record>.<member>` (before: the member's name in words, which
     stays the fallback). `referencedAggregates` also finds references inside records and lists of records, so a detail
     reads their picker lists once and shows names.
@@ -93,8 +99,11 @@ apart), added a request and a layout shift in a form, and size-limit measured th
   its row; the group heading from `nav.Assets`, not upper case, links in the accent colour; the findings page with the
   count in the navigation, messages with a formatted instant, a link to the item, a finding without a screen as text by
   its code, the severities, and the count's filter with the backend's total; only the screen shown is current in the
-  navigation, also below another screen's route (both fail on the code before). 131 passed (was 121).
-* All packages: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 55 (2 skipped), tarol-components 130,
+  navigation, also below another screen's route (both fail on the code before). A command on a row (S-12): the
+  compartments' table has an "Actions" column, only the outdated row offers "Adjust", the detail has no menu for it, the
+  form doesn't ask for the probe the row fills and offers the row's two values as radio buttons, none chosen, and sends
+  `{ probe, minimum }` with the chosen one (fails on the code before: no button). 133 passed (was 121).
+* All packages: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 55 (2 skipped), tarol-components 133,
   tarol-design 39, tarol-oidc 36 (5 skipped), tarol-svelte 76.
 
 ## Skill evaluation checklist

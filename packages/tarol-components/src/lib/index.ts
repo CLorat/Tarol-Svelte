@@ -58,6 +58,7 @@ export type {
   Finding,
   ReadModel,
   ReadShape,
+  RowActionModel,
   Route,
   ScreenActionModel,
   ScreenApi,

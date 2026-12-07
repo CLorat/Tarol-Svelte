@@ -1096,7 +1096,7 @@
   "CommandForm": {
     "package": "@clorat/tarol-components",
     "name": "CommandForm",
-    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
+    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and offers the row's values as an input's only choice (`choices`, radio buttons; one is chosen already when it is the only one). After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -1146,6 +1146,22 @@
         "bindable": false,
         "default": null,
         "doc": "More buttons next to submit (cancel)."
+      },
+      {
+        "name": "fixed",
+        "type": "Readonly<Record<string, unknown>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{}",
+        "doc": "Inputs given by the place the form opens from (a row's values): sent as they are, not shown."
+      },
+      {
+        "name": "choices",
+        "type": "Readonly<Record<string, readonly { readonly value: unknown; readonly label: string }[]>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{}",
+        "doc": "Inputs whose only values are these (a row's values): a radio button each."
       }
     ]
   },
@@ -1776,7 +1792,7 @@
   "RecordTable": {
     "package": "@clorat/tarol-components",
     "name": "RecordTable",
-    "doc": "A detail field holding records: a list of records as a table (one row per entry, one column per member), one record as the same table with one row. Columns are labelled with the model's texts (`field.<Record>.<member>`), values formatted by their shape (`formatValue`), a reference by its record's name and linked to its detail, as a list's column is. An empty list is `—`. Needs a ScreenApp.",
+    "doc": "A detail field holding records: a list of records as a table (one row per entry, one column per member), one record as the same table with one row. Columns are labelled with the model's texts (`field.<Record>.<member>`), values formatted by their shape (`formatValue`), a reference by its record's name and linked to its detail, as a list's column is. An empty list is `—`. `action` adds a last column with what a row offers (a detail's commands on the row). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -1810,6 +1826,14 @@
         "bindable": false,
         "default": "() => undefined",
         "doc": "The names of referenced records (`referenceNames`)."
+      },
+      {
+        "name": "action",
+        "type": "Snippet<[Readonly<Record<string, unknown>>, number]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "What a row offers, in a last column headed \"Actions\" (the row and its position)."
       }
     ]
   },
@@ -1992,7 +2016,7 @@
   "ScreenDetail": {
     "package": "@clorat/tarol-components",
     "name": "ScreenDetail",
-    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. Needs a ScreenApp.",
+    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {

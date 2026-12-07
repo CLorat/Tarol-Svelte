@@ -115,6 +115,26 @@ export interface ReadModel {
   readonly references?: Readonly<Record<string, string>>;
   /** Copied column → the reference column it was copied through. */
   readonly copies?: Readonly<Record<string, string>>;
+  /** A view's commands on the rows of a list of records it shows. */
+  readonly rowActions?: readonly RowActionModel[];
+}
+
+/**
+ * A command on each row of a view's records (`on placements when startConflict: ResolveStartConflict { … }`): the view's
+ * field, the command's request, the Bool member that offers it on a row, the inputs a row fills and those it offers a
+ * choice for.
+ */
+export interface RowActionModel {
+  /** The view's field holding the records. */
+  readonly field: string;
+  /** The command's request name (`resolveStartConflict`). */
+  readonly request: string;
+  /** The Bool member: the command is offered on the rows where it is true; on every row without it. */
+  readonly when?: string;
+  /** Input → the row's member that fills it. */
+  readonly fill?: Readonly<Record<string, string>>;
+  /** Input → the row's members offered as its only choice. */
+  readonly choose?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**

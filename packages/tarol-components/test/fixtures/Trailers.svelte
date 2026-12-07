@@ -1,6 +1,7 @@
 <!--
   ScreenApp over a small hand-written model with records (S-6, S-7, S-12) and findings (S-10): a trailer with a list of
-  sensor policies, each with an enum, two numbers and a reference to a probe type; findings about trailers.
+  sensor policies, each with an enum, two numbers and a reference to a probe type; compartments, whose outdated rows offer a
+  command (S-12's command on a row); findings about trailers.
 -->
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
@@ -21,6 +22,16 @@
       probe: { type: 'id', id: 'ProbeType' },
     },
   };
+  const compartment: FieldShape = {
+    type: 'record',
+    record: 'Compartment',
+    fields: {
+      probe: { type: 'id', id: 'ProbeType' },
+      minimum: { type: 'integer' },
+      suggested: { type: 'integer', nullable: true },
+      outdated: { type: 'boolean' },
+    },
+  };
   const shapes = {
     enums: { SensorKind: ['Air', 'Door'] },
     changes: {
@@ -28,6 +39,11 @@
         kind: 'creation',
         params: {},
         fields: { name: { type: 'text' }, policies: { type: 'list', of: policy } },
+      },
+      adjustCompartment: {
+        kind: 'change',
+        params: { trailer: { type: 'id', id: 'Trailer' } },
+        fields: { probe: { type: 'id', id: 'ProbeType' }, minimum: { type: 'integer' } },
       },
     },
     reads: {
@@ -39,7 +55,12 @@
       trailerDetails: {
         kind: 'view',
         params: { trailer: { type: 'id', id: 'Trailer' } },
-        fields: { id: { type: 'uuid' }, name: { type: 'text' }, policies: { type: 'list', of: policy } },
+        fields: {
+          id: { type: 'uuid' },
+          name: { type: 'text' },
+          policies: { type: 'list', of: policy },
+          compartments: { type: 'list', of: compartment },
+        },
       },
       probeTypes: { kind: 'list', params: {}, fields: { id: { type: 'uuid' }, name: { type: 'text' } } },
       probeTypeDetails: {
@@ -51,6 +72,11 @@
   };
   const requests = {
     defineTrailer: (body: object) => ({ method: 'POST', path: '/trailers', body }),
+    adjustCompartment: ({ trailer, ...body }: { trailer: string }) => ({
+      method: 'POST',
+      path: `/trailers/${trailer}/compartments`,
+      body,
+    }),
     trailers: (query: object = {}) => ({ path: '/trailers', query }),
     trailerDetails: ({ trailer }: { trailer: string }) => ({ path: `/trailers/${trailer}` }),
     probeTypes: (query: object = {}) => ({ path: '/probe-types', query }),
@@ -79,7 +105,10 @@
         { kind: 'list', request: 'trailers', aggregate: 'Trailer', route: '/trailers' },
         { kind: 'view', request: 'trailerDetails', aggregate: 'Trailer', route: '/trailers/:id' },
       ],
-      [{ request: 'defineTrailer', label: 'command.DefineTrailer', aggregate: 'Trailer', kind: 'create' }],
+      [
+        { request: 'defineTrailer', label: 'command.DefineTrailer', aggregate: 'Trailer', kind: 'create' },
+        { request: 'adjustCompartment', label: 'command.AdjustCompartment', aggregate: 'Trailer', kind: 'change' },
+      ],
       'Assets',
     ),
     // a list below another screen's route: only the screen shown is the current one in the navigation
@@ -105,7 +134,19 @@
     screens,
     reads: {
       trailers: { kind: 'list', aggregate: 'Trailer', columns: ['name', 'policies'] },
-      trailerDetails: { kind: 'view', aggregate: 'Trailer' },
+      trailerDetails: {
+        kind: 'view',
+        aggregate: 'Trailer',
+        rowActions: [
+          {
+            field: 'compartments',
+            request: 'adjustCompartment',
+            when: 'outdated',
+            fill: { probe: 'probe' },
+            choose: { minimum: ['minimum', 'suggested'] },
+          },
+        ],
+      },
       probeTypes: { kind: 'list', aggregate: 'ProbeType', columns: ['name'] },
       probeTypeDetails: { kind: 'view', aggregate: 'ProbeType' },
     },
@@ -121,6 +162,10 @@
     'screen.TrailerKindsScreen': 'Trailer kinds',
     'nav.Assets': 'Fleet assets',
     'command.DefineTrailer': 'Define trailer',
+    'command.AdjustCompartment': 'Adjust',
+    'field.Compartment.minimum': 'Lowest',
+    'field.Compartment.suggested': 'Suggested',
+    'field.AdjustCompartment.minimum': 'New lowest',
     'field.Policy.kind': 'Sensor type',
     'field.Policy.minimum': 'Lowest',
     'field.Policy.probe': 'Probe',

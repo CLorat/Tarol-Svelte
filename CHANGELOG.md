@@ -16,6 +16,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   `findings` option (a route, a navigation entry with a count); navigation group headings from the texts `nav.<group>`,
   in the model's case, and navigation links in the accent colour. New exports: `Findings`, `RecordFields`, `RecordTable`,
   `blankRecord`, `findingText`, `memberLabel`, `Finding`, `FindingsPage`.
+* `@clorat/tarol-components`: a command on the rows of a detail's list of records (S-12, Tarol-Language's `on <field> when
+  <member>: Command { input <- row.member  other choose row.a, row.b }`): `ReadModel.rowActions`, a button on each row that
+  offers it, its form with the row's values (`CommandForm`'s `fixed` and `choices`), `RecordTable`'s `action` column. New
+  export: `RowActionModel`.
 * `@clorat/tarol-design`: `ui.add`, `ui.entry`, `ui.removeEntry`, `ui.severityError`, `ui.severityWarning`, `ui.severityInfo`
   in `en`, `de`.
 * `@clorat/tarol-components` (Tarol Atlas's request, not ThermoSphere's): ScreenApp's `icons` prop, an icon per screen (by its name: `{ SystemsScreen: icon }`)

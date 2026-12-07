@@ -81,6 +81,10 @@ function client() {
               { kind: 'Air', minimum: 2, probe: 'p1' },
               { kind: 'Door', minimum: 0, probe: 'p2' },
             ],
+            compartments: [
+              { probe: 'p1', minimum: 2, suggested: 4, outdated: true },
+              { probe: 'p2', minimum: 0, suggested: null, outdated: false },
+            ],
           }) as Result<T>,
         );
       return Promise.resolve(ok({ id: 'p1', name: 'PT-100' }) as Result<T>);
@@ -142,6 +146,28 @@ describe('records', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Define trailer' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
     expect(c.changes[0]?.body).toEqual({ name: 'T-18', policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }] });
+  });
+
+  it("offers a command on the rows that ask for it, with the row's values filled in and its values as the choice", async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const table = page.getByRole('table', { name: 'Compartments' });
+    await expect.element(table.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+    // only the outdated row offers it, and the command leaves the detail's menu
+    expect(table.getByRole('button', { name: 'Adjust' }).elements()).toHaveLength(1);
+    expect(page.getByRole('button', { name: 'Actions' }).elements()).toHaveLength(0);
+    await expectAccessible();
+    await table.getByRole('button', { name: 'Adjust' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Adjust' });
+    // the probe comes from the row and isn't asked for; the lowest is one of the row's two values
+    expect(dialog.getByRole('combobox', { name: /^Probe/ }).elements()).toHaveLength(0);
+    const choice = dialog.getByRole('radiogroup', { name: /New lowest/ });
+    await expect.element(choice.getByRole('radio', { name: 'Lowest: 2' })).not.toBeChecked();
+    await choice.getByRole('radio', { name: 'Suggested: 4' }).click();
+    await expectAccessible();
+    await dialog.getByRole('button', { name: 'Adjust' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/compartments', body: { probe: 'p1', minimum: 4 } });
   });
 
   it("checks a record member's client rule at its row", async () => {

@@ -456,6 +456,7 @@ export interface ReadModel {
     readonly copies?: Readonly<Record<string, string>>;
     readonly kind: 'view' | 'list';
     readonly references?: Readonly<Record<string, string>>;
+    readonly rowActions?: readonly RowActionModel[];
 }
 
 // @public
@@ -500,6 +501,15 @@ export interface Route {
 
 // @public
 export function routesOf(screens: readonly ScreenModel[]): Route[];
+
+// @public
+export interface RowActionModel {
+    readonly choose?: Readonly<Record<string, readonly string[]>>;
+    readonly field: string;
+    readonly fill?: Readonly<Record<string, string>>;
+    readonly request: string;
+    readonly when?: string;
+}
 
 // @public
 export interface ScreenActionModel {
