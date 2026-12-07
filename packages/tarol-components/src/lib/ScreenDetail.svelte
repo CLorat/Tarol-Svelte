@@ -182,7 +182,7 @@
       {/each}
     </dl>
     {#each related as r (r.request)}
-      {@const own = String(v['id'] ?? id ?? '')}
+      {@const own = typeof v['id'] === 'string' ? v['id'] : (id ?? '')}
       <div class="t-related">
         <ScreenList
           {screen}
