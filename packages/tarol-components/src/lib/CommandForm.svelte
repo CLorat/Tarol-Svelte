@@ -96,7 +96,6 @@
       label: s.enum ? text(ctx.texts, [`enum.${s.enum}.${String(v)}`], String(v)) : String(v),
     }));
   const picker = (s: FieldShape): boolean => ctx.app.pickers[s.id ?? s.of?.id ?? ''] !== undefined;
-  // svelte-ignore state_referenced_locally
   const fields = Object.entries(shape.fields).filter(([name]) => !(name in fixed));
   // a radio button's value is the choice's position: the values themselves may be dates or ids
   const chosen = (name: string): string | null => {

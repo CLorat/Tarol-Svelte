@@ -105,6 +105,8 @@
     Object.fromEntries(
       Object.entries(values).map(([k, v]) => [k, shape.filters?.[k]?.type === 'list' && !Array.isArray(v) ? [v] : v]),
     );
+  // the filters' keys, in the filters' order (a filter's own members are typed in ListScreen's module)
+  const filterKeys: string[] = [];
   const allFilters: ListFilter<Row>[] = Object.entries(shape.filters ?? {}).flatMap(([name, f]) => {
     const item = f.type === 'list' ? f.of : f;
     // a filter's values are labelled by the row field's enum (an inline enum in the query has no name)
@@ -116,6 +118,7 @@
           ? enumValues(item, ctx.api.shapes)
           : [];
     if (values.length === 0) return [];
+    filterKeys.push(name);
     return [
       {
         key: name,
@@ -128,7 +131,12 @@
     ];
   });
   // a value a tab or the page fixes is no filter to choose
-  const filters = $derived(allFilters.filter((f) => !(f.key in tabQuery) && !(fixed && f.key in fixed)));
+  const filters = $derived(
+    allFilters.filter((_, i) => {
+      const key = filterKeys[i] ?? '';
+      return !(key in tabQuery) && !(fixed && key in fixed);
+    }),
+  );
   let chosen = $state<Readonly<Record<string, string | null>>>({});
   let sort = $state<string | undefined>();
   const query = $derived.by(() => {
@@ -186,7 +194,7 @@
     bind:selected={tab}
     label={title}
   >
-    {#snippet children()}{@render page()}{/snippet}
+    {@render page()}
   </Tabs>
 {:else}
   {@render page()}
