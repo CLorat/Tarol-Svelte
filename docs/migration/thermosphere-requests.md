@@ -88,6 +88,12 @@ Measured with the packages' own `size` scripts (Vite + Svelte compiler, producti
 | tarol-components `ScreenApp` | 17.93 kB gzip, 15.56 kB brotli | 21.2 kB gzip, 18.16 kB brotli | 18.5 / 16 → **21.5 / 18.5 kB** (SV-39) |
 | tarol-components `CommandForm` | 5.91 kB gzip | 7.09 kB gzip | 6.5 → **7.5 kB** (SV-39) |
 
+S-11 and S-12, measured 2026-12-07 on the records and findings without the navigation look: `ScreenApp` 21.23 kB gzip,
+18.18 kB brotli before; 22.02 kB gzip with commands on a row; 22.68 kB gzip, 19.46 kB brotli with tabs and related lists.
+On main with the navigation look (SV-40's 21.65 / 18.51 kB): 23.16 kB gzip, 19.84 kB brotli; budget **23.5 / 20 kB**
+(SV-41). `CommandForm` 7.29 kB gzip
+(budget 7.5 kB). `ThemeRoot` 3.55 kB gzip with `ui.allRows` (budget 3.6 kB).
+
 Tried before raising: reusing `ui.remove` and `ui.empty` (−24 B on ThemeRoot); loading `Findings` and `RecordFields` by
 a dynamic import. The split saved 0.56 kB up front (ScreenApp 20.61 kB gzip in 4 files, its chunks compress worse
 apart), added a request and a layout shift in a form, and size-limit measured the entry file without its shared chunks
