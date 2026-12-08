@@ -184,3 +184,25 @@ or they have no list).
 an inline findings item as `TarolFindingsRow` and its page, no second `AuctionRow`, the clash refused, and a consumer
 typed with `TarolFindingsRow` compiles under the strict settings. Failed on the code before (no such export, no error).
 The reviewed snapshot (`test/__snapshots__/artflow.ts`) gains `AuctionSearchRow` and `MyAuctionsRow`.
+
+## Bundle sizes **[verified]**
+
+Measured with the packages' `size` scripts (Vite + Svelte compiler, production, tarol-design and Svelte external),
+2026-12-08, on `main` (0.1.0-preview.19) and after this step:
+
+| Entry | Before | After | Budget |
+| --- | --- | --- | --- |
+| tarol-components `ScreenApp` | 23.17 kB gzip, 19.86 kB brotli | 24.05 kB gzip, 20.5 kB brotli | 23.5 / 20 → **24.5 / 21 kB** (proposed SV-42) |
+| tarol-components `ListScreen` | 5.5 kB gzip, 4.81 kB brotli | 5.94 kB gzip, 5.2 kB brotli | 6 / 6 kB |
+| tarol-components `CommandForm` | 7.3 kB gzip | 7.34 kB gzip | 7.5 kB |
+| tarol-design `Combobox` | 3.24 kB gzip | 3.27 kB gzip | 4.8 kB |
+| tarol-design `ThemeRoot` | 3.55 kB gzip | 3.55 kB gzip | 3.6 kB |
+
+ScreenApp per commit (gzip -9 of the same bundle, bytes): 23,038 on main; +11 (15), +23 (19), +227 (16: the tabs in
+ListScreen, which ScreenList renders), +74 (17), +321 (18: the merge, the filter check and the count), +187 (8: the
+shared ScreenActions; the two Dialogs it replaces were removed), +37 (11: the list's required rule), 23,918 in all.
+
+**Proposed SV-42** (the owner's decision; not recorded in [decisions.md](decisions.md) until answered): raise ScreenApp
+to 24.5 kB gzip / 21 kB brotli. The commit "size: raise ScreenApp's budget (proposed SV-42)" is separate so it can be
+dropped or changed. Not chosen: loading `Findings` on demand (SV-39 measured that a split saves little, adds a request
+and lets size-limit measure the entry without its chunks).
