@@ -8,6 +8,7 @@ on the code before).
 
 | Request | What | Here |
 | --- | --- | --- |
+| 7 | A type for a list's row, findings included (`tarol-codegen`) | built (`<Operation>Row`) |
 | 8 | The model's commands on a page of one's own; `humanize`, `text` | built (`ScreenActions`) |
 | 11, 13 | A reference picker shows no name for a value it didn't choose; a list's chips before its label; a list marked required | built |
 | 15 | Two related lists of one list break a detail page | built |
@@ -164,3 +165,22 @@ before (empty text). `tarol-components/test/records.test.ts`, "reference pickers
 from the view's `probe`, shows "Door switch" in the box (failed before: empty); the Define trailer form's list of probes
 (`spares`, rule `Required`) is not marked required, a chosen probe is listed after the label and the box is empty again;
 axe 0 (failed before: "Spares (required)", and with only the required fix the entries came before the label).
+
+## 7: a type for a list's row
+
+**Finding confirmed.** tarol-codegen wrote a list's result as `Page<…>` of the row schema's name, or of the item inline
+when the document has no schema for it: `GET /findings` (Tarol-Net writes its item inline), so Atlas declared a
+structural `ReportedFinding` of its own.
+
+**Change.** For every list operation the module exports `export type <Operation>Row = <the item's type>;` (after its
+query type) and reads `Page<<Operation>Row>` (`api.queries.x`, `client.read<…>`): `TarolFindingsRow` with `severity:
+"Error" | "Warning" | "Info"`, `AuctionSearchRow = AuctionRow`. When the row schema already has that name (Tarol-Net
+names a list's row `<List>Row`: the rentals' `InvoicesRow`) nothing is added; a schema of that name with another type is
+a `GenerateError` (two declarations would not compile). The docs app's generated clients (`apps/docs/src/artflow`,
+`src/history`) were regenerated; those of `apps/screens` and `tarol-admin` are unchanged (their rows are named so already,
+or they have no list).
+
+**[verified]** `tarol-codegen/test/generate.test.ts`, "a named row type per list operation": `VendorListRow = Vendor`,
+an inline findings item as `TarolFindingsRow` and its page, no second `AuctionRow`, the clash refused, and a consumer
+typed with `TarolFindingsRow` compiles under the strict settings. Failed on the code before (no such export, no error).
+The reviewed snapshot (`test/__snapshots__/artflow.ts`) gains `AuctionSearchRow` and `MyAuctionsRow`.

@@ -29,6 +29,9 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   one's own; `start` opens a form with a row's values), `ScreenActionPreset`; `humanize` and `text` are exported. ScreenList
   and ScreenDetail use it (Atlas 8).
 
+* `@clorat/tarol-codegen`: a named row type per list operation, `<Operation>Row` (`TarolFindingsRow` for `GET /findings`,
+  whose item is inline); typed queries read `Page<<Operation>Row>` (Atlas 7).
+
 ### Changed (Tarol Atlas's requests)
 
 * `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the
