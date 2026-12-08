@@ -5,11 +5,10 @@
   of the viewport, in thumb reach (`navPosition="bottom"`: its list items share the row, each target at least 44 px high;
   the shell is then exactly the viewport's height and the page scrolls in the main landmark, never under the bar).
   The menu has a head (`navHead`, the app's badge) and a foot (`navFoot`, the user), and with `navClosed` set a closed state
-  that a toggle in its head switches: closed to its icons beside the page (`--t-shell-nav-closed-width`), each link's
-  `.t-nav-label` hidden but still its name; below 40rem the closed side menu is only its head, a drawer that opens over the
-  page's top. Its open width is `--t-shell-nav-width`.
-  Closed, a link with an icon (`.t-nav-icon`) shows only it, centred, its `.t-nav-label` visually hidden; a link without one
-  keeps its label; `.t-nav-heading` (a group's heading) is visually hidden too.
+  that a toggle in its head switches: closed to its icons beside the page (`--t-shell-nav-closed-width`), a link with an
+  icon (`.t-nav-icon`) shows only it, its `.t-nav-label` visually hidden but still its name, a link without one keeps its
+  label, a group's heading (`.t-nav-heading`) is visually hidden too; below 40rem the closed side menu is only its head, a
+  drawer that opens over the page's top. Its open width is `--t-shell-nav-width`.
 -->
 <script lang="ts">
   import { Button, getMessages } from '@clorat/tarol-design';
