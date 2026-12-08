@@ -1420,6 +1420,34 @@ describe('shapes: the inputs and reads as data for default screens and forms (Ta
     });
   });
 
+  it('gives a TimeSpan (ASP.NET: a string with its pattern, no format) the kind duration (S-13)', async () => {
+    const span = { type: 'string', pattern: '^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$' };
+    const shapes = await shapesOf(
+      doc(
+        {
+          ...schemas,
+          SystemsRow: {
+            type: 'object',
+            required: ['id', 'used'],
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              used: span,
+              left: { type: ['null', 'string'], pattern: span.pattern },
+              code: { type: 'string', pattern: '^[A-Z]{3}$' },
+            },
+          },
+        },
+        paths,
+      ),
+    );
+    expect(((shapes['reads'] as Record<string, { fields: unknown }>)['systems'] ?? { fields: {} }).fields).toEqual({
+      id: { type: 'uuid' },
+      used: { type: 'duration' },
+      left: { type: 'duration', nullable: true, optional: true },
+      code: { type: 'text', optional: true },
+    });
+  });
+
   it('keeps the limits in rules, where the forms already check them', () => {
     expect(generate(doc(schemas, paths))).toContain(
       '"name": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":80}],',

@@ -201,6 +201,8 @@ interface Op {
 }
 
 const methods = ['get', 'post', 'put', 'patch', 'delete'] as const;
+/** The pattern ASP.NET's OpenAPI writes for a `TimeSpan` (`[-][d.]hh:mm:ss[.fffffff]`), which has no `format`. */
+const timeSpanPattern = '^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$';
 const ident = /^[A-Za-z_$][\w$]*$/;
 const pascal = (s: string): string =>
   s.replace(/(^|[^A-Za-z0-9]+)([A-Za-z0-9])/g, (_, __, c: string) => c.toUpperCase());
@@ -649,6 +651,8 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       case 'string': {
         const id = r['x-tarol-id'] ?? raw['x-tarol-id'];
         if (r.format === 'uuid' && id) return { type: 'id', id: pascal(id), ...flags };
+        // a .NET TimeSpan: ASP.NET writes no format, only its constant pattern (`1.02:03:04`, S-13)
+        if (r.pattern === timeSpanPattern) return { type: 'duration', ...flags };
         const format =
           r.format === 'date'
             ? 'date'
@@ -914,7 +918,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
 
 /**
  * The shape of one field as `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
- * `uuid`, `id` (of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of `of`),
+ * `duration` (a `TimeSpan`), `uuid`, `id` (of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of `of`),
  * `record` (its `fields`, and its schema name `record`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
  */
 export interface FieldShape {
