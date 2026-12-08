@@ -161,6 +161,11 @@ that closes the menu would load both).
 * **[verified]** format check, build, lint (0 warnings), typecheck (every package and app: 0 errors, 0 warnings), every
   package's tests (numbers above), `pnpm size` (budgets of SV-43 as proposed), `pnpm check:packages`, `pnpm api:check`
   (reports of tarol-codegen, tarol-design, tarol-components regenerated with `pnpm api:update`), `eng:test`.
+* `apps/screens` regenerated its rentals client: the settings' `overdueAfter` and `damageWindow` are `TimeSpan`s, now
+  `duration` (their form still edits them as text); the docs app's `props.json` lists AppShell's new props.
+* `pnpm verify` ran step by step; its `pnpm test` can't launch here (the lockfile's Playwright wants Chromium build 1255,
+  which the container lacks and can't download), so each package's tests ran with its own config over the container's
+  build instead (numbers above).
 * The browser tests ran with the container's pre-installed Chromium (build 1243; the lockfile's Playwright wants 1255): a
   local config under `node_modules`, nothing committed, as in the steps before.
 * **[unverified]** The visual baselines: no catalogue page shows the new props, so no baseline changes; AppShell's and
