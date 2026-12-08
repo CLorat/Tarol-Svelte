@@ -46,6 +46,31 @@ function captureDownload(): { text: () => Promise<string>; file: () => string | 
 }
 
 describe('ListScreen over rows in memory', () => {
+  it('shows the tabs: a tab keeps the rows its filter has the value for and hides that filter (Tarol Atlas 16)', async () => {
+    render(ListRows, {
+      rows: systems,
+      tabs: [
+        { key: 'svelte', label: 'tab.SystemsScreen.svelte', query: { framework: 'svelte' } },
+        { key: 'jvm-or-dotnet', label: 'tab.SystemsScreen.jvm', query: { framework: ['java', 'dotnet'] } },
+      ],
+    });
+    const tabs = page.getByRole('tablist', { name: 'Systems' });
+    await expect.element(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByText('4 of 4')).toBeInTheDocument();
+    await expect.element(page.getByRole('combobox', { name: 'Framework' })).toBeInTheDocument();
+    await tabs.getByRole('tab', { name: 'On Svelte' }).click();
+    await expect.element(page.getByText('2 of 2')).toBeInTheDocument();
+    expect(names()).toEqual(['billing', 'Atlas']);
+    expect(page.getByRole('combobox', { name: 'Framework' }).elements()).toHaveLength(0);
+    await expect.element(page.getByTestId('tab')).toHaveTextContent('svelte');
+    // a tab without a text in the messages: its key in words; a set of values keeps a row with any of them
+    await tabs.getByRole('tab', { name: 'Jvm-or-dotnet' }).click();
+    expect(names()).toEqual(['billing', '=cmd|calc', 'search, "full"']);
+    await tabs.getByRole('tab', { name: 'All' }).click();
+    await expect.element(page.getByText('4 of 4')).toBeInTheDocument();
+    await expectAccessible();
+  });
+
   it('shows "n of m", filters by a value a row has, and "All" clears the filter', async () => {
     render(ListRows, { rows: systems });
     await expect.element(page.getByRole('heading', { level: 1, name: 'Systems' })).toBeInTheDocument();

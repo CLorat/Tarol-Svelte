@@ -5,7 +5,8 @@
   model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the reader's
   locale, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is
   read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event.
-  Needs a ScreenApp.
+  Findings the app computes itself (`extra`, those the model can't say yet) join the list in the backend's order when they
+  pass `filter`. Needs a ScreenApp.
 -->
 <script lang="ts">
   import type { Page } from '@clorat/tarol-client';
@@ -13,7 +14,7 @@
   import { query, type ReadRequest } from '@clorat/tarol-svelte';
   import QueryState from './QueryState.svelte';
   import { getScreenContext } from './screen-context.js';
-  import { findingText, type Finding } from './screens.js';
+  import { findingText, mergeFindings, type Finding } from './screens.js';
 
   interface Props {
     /** The page's heading. */
@@ -28,6 +29,8 @@
     request?: string | undefined;
     /** The link of a finding whose aggregate no screen shows (`#/live`). Default: none, the finding is plain text. */
     fallback?: ((finding: Finding) => string | undefined) | undefined;
+    /** Findings the app computes, of the backend's shape: merged into the list in its order when they pass `filter`. */
+    extra?: readonly Finding[] | undefined;
   }
 
   let {
@@ -37,6 +40,7 @@
     refresh = 15_000,
     request = 'tarolFindings',
     fallback,
+    extra = [],
   }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
@@ -50,6 +54,7 @@
       clearInterval(timer);
     };
   });
+  const items = $derived(read.value ? mergeFindings(read.value.items, extra, filter) : []);
   const severity = (f: Finding): string => t(`ui.severity${f.severity}`);
   const link = (f: Finding): string | undefined => ctx.href(f.aggregate, f.id) ?? fallback?.(f);
 </script>
@@ -57,11 +62,11 @@
 <section class="t-findings">
   <h1>{title}</h1>
   <QueryState state={read}>
-    {#if read.value?.items.length === 0}
+    {#if read.value && items.length === 0}
       <p class="t-findings-empty">{empty ?? t('ui.empty')}</p>
     {:else if read.value}
       <ul>
-        {#each read.value.items as f (`${f.code}/${f.id}`)}
+        {#each items as f (`${f.code}/${f.aggregate}/${f.id}`)}
           {@const to = link(f)}
           <li data-severity={f.severity}>
             <span class="t-severity">{severity(f)}</span>

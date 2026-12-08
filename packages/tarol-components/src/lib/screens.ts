@@ -522,3 +522,39 @@ export function findingText(f: Finding, texts: Readonly<Record<string, string>>,
     instant.test(v) ? new Date(v).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : v;
   return text(texts, [`finding.${f.code}`], f.code).replace(/\{(\w+)\}/g, (_, k: string) => shown(f.values[k] ?? ''));
 }
+
+const severities = ['Error', 'Warning', 'Info'];
+const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Whether a finding passes a findings filter as the backend applies it: `code`, `severity`, `aggregate` (a value or a set), `id`. */
+export function findingPasses(f: Finding, filter: Readonly<Record<string, unknown>>): boolean {
+  const passes = (key: string, value: string): boolean => {
+    const want = filter[key];
+    return want == null || (Array.isArray(want) ? want.includes(value) : want === value);
+  };
+  return (
+    passes('code', f.code) && passes('severity', f.severity) && passes('aggregate', f.aggregate) && passes('id', f.id)
+  );
+}
+
+/**
+ * The backend's findings with those the app computes (`extra`) that pass the filter, in the backend's order: severity
+ * (errors first), aggregate, code, id (Tarol-Net's `Findings.Order`; a Guid's order is its text's). An extra finding the
+ * backend has too (code, aggregate and id) is left out.
+ */
+export function mergeFindings(
+  server: readonly Finding[],
+  extra: readonly Finding[],
+  filter: Readonly<Record<string, unknown>> = {},
+): Finding[] {
+  const key = (f: Finding): string => `${f.code}/${f.aggregate}/${f.id}`;
+  const seen = new Set(server.map(key));
+  const rank = (f: Finding): number => (severities.indexOf(f.severity) + 4) % 4;
+  return [...server, ...extra.filter((f) => findingPasses(f, filter) && !seen.has(key(f)))].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      ordinal(a.aggregate, b.aggregate) ||
+      ordinal(a.code, b.code) ||
+      ordinal(a.id.toLowerCase(), b.id.toLowerCase()),
+  );
+}

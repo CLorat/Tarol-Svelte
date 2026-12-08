@@ -526,7 +526,12 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
             .join('\n')}\n};`,
           '',
         );
-      const result = o.kind === 'list' ? pageType(o) : viewType(o);
+      if (o.kind === 'list') {
+        // a name for the row, also where the document writes it inline (GET /findings): `<Operation>Row` (Tarol Atlas 7)
+        const row = rowType(o);
+        if (row.name !== row.type) out.push(`/** A row of ${o.type}. */`, `export type ${row.name} = ${row.type};`, '');
+      }
+      const result = o.kind === 'list' ? `Page<${o.type}Row>` : viewType(o);
       const args = [
         pathParams.length ? `${destructure}: ${pathType}` : '',
         queryParams.length ? `query: ${queryType}${queryRequired ? '' : ' = {}'}` : '',
@@ -866,11 +871,16 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     return ts(s, `${o.pointer}/responses/200/content/application~1json/schema`);
   }
 
-  function pageType(o: Op): string {
+  /** A list's row: its name (`<Operation>Row`) and its type; the name is the row schema's own when they are one. */
+  function rowType(o: Op): { name: string; type: string } {
     const s = resolve(success(o) ?? {});
     const items = s.properties?.['items']?.items;
     if (!items) throw new GenerateError(`${o.pointer}/responses/200`, 'a list needs {items, next}');
-    return `Page<${ts(items, `${o.pointer}/responses/200/content/application~1json/schema/properties/items/items`)}>`;
+    const type = ts(items, `${o.pointer}/responses/200/content/application~1json/schema/properties/items/items`);
+    const name = `${o.type}Row`;
+    if (name !== type && Object.keys(schemas).some((k) => pascal(k) === name))
+      throw new GenerateError(o.pointer, `the row type ${name} has the name of a schema`);
+    return { name, type };
   }
 
   function createdId(o: Op): string {

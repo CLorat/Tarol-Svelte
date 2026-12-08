@@ -38,6 +38,7 @@ description: >-
 5. Lists have no `offset`: page with `after` (keyset). A set filter (an array query parameter, Tarol-Net `string[]? Tags`)
    is `readonly T[]` (`roles?: readonly VendorRole[]`): `requests.vendors({ roles: ['Supplier', 'Carrier'] })` sends
    `?roles=Supplier&roles=Carrier`. An array of objects or of nullable items is refused with a `GenerateError`.
+   A list's row is `<Operation>Row` (`MyAuctionsRow`, `TarolFindingsRow` for `GET /findings`): name it, never repeat it.
 6. Path members and body members go into one input object: `placeBid({ auction, amount })`.
 7. Ids are branded (`AuctionId = Id<'Auction'>`): brand a route value or a plain id once with `asId<'Auction'>(s)` from
    `@clorat/tarol-client` (it throws on a non-UUID). The 201 of a creation is a plain `string` id for now (backend BC-19).

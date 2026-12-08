@@ -5,7 +5,8 @@
     locale = 'en',
     serverSide = false,
     theme = undefined,
-  }: { locale?: 'en' | 'de'; serverSide?: boolean; theme?: 'light' | 'dark' | undefined } = $props();
+    late = false,
+  }: { locale?: 'en' | 'de'; serverSide?: boolean; theme?: 'light' | 'dark' | undefined; late?: boolean } = $props();
   const artists = [
     { value: 'monet', label: 'Claude Monet' },
     { value: 'morisot', label: 'Berthe Morisot' },
@@ -18,6 +19,9 @@
   let tab = $state('details');
   let date = $state<string | null>(null);
   let chosen = $state<string[]>([]);
+  // a value set before its options arrive (a pre-filled form whose picker list loads)
+  let painters = $state<typeof artists>([]);
+  let painter = $state<string | null>('morisot');
 </script>
 
 <ThemeRoot {locale} messages={locale === 'de' ? de : en} {theme}>
@@ -34,6 +38,12 @@
       }}
       bind:value={artist}
     />
+    <!-- a value set by something else than the combobox (Tarol Atlas 11, 13) -->
+    {#if late}
+      <button type="button" onclick={() => (artist = 'manet')}>Pick Manet</button>
+      <Combobox label="Painter" options={painters} bind:value={painter} />
+      <button type="button" onclick={() => (painters = artists)}>Load painters</button>
+    {/if}
     <DateField label="Ends on" min="2026-01-01" bind:value={date} />
     <MenuButton
       items={[

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
+import type { Finding } from '../src/lib/index.js';
 import Trailers from './fixtures/Trailers.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -61,16 +62,18 @@ function client() {
       if (path === '/probe-types') return Promise.resolve(pageOf(probes));
       if (path === '/probes') {
         const all = [
-          { id: 'q1', serial: 'S-1', trailer: 't1', spare: false },
-          { id: 'q2', serial: 'S-2', trailer: 't1', spare: true },
-          { id: 'q3', serial: 'S-3', trailer: 't9', spare: true },
+          { id: 'q1', serial: 'S-1', trailer: 't1', home: 't1', spare: false },
+          { id: 'q2', serial: 'S-2', trailer: 't1', home: 't9', spare: true },
+          { id: 'q3', serial: 'S-3', trailer: 't9', home: 't1', spare: true },
         ];
         const trailers = query['trailer'];
+        const homes = query['home'];
         return Promise.resolve(
           pageOf(
             all.filter(
               (p) =>
                 (!Array.isArray(trailers) || trailers.includes(p.trailer)) &&
+                (!Array.isArray(homes) || homes.includes(p.home)) &&
                 (query['spare'] === undefined || p.spare === query['spare']),
             ),
           ),
@@ -94,6 +97,7 @@ function client() {
           ok({
             id: 't1',
             name: 'T-17',
+            probe: 'p2',
             policies: [
               { kind: 'Air', minimum: 2, probe: 'p1' },
               { kind: 'Door', minimum: 0, probe: 'p2' },
@@ -118,9 +122,9 @@ function client() {
   return { client: c, changes, reads };
 }
 
-function render(c: TarolClient, hash: string, findings = false): void {
+function render(c: TarolClient, hash: string, findings = false, navGroups = false, extra?: Finding[]): void {
   location.hash = hash;
-  app = mount(Trailers, { target: document.body, props: { client: c, findings } });
+  app = mount(Trailers, { target: document.body, props: { client: c, findings, navGroups, extra } });
   flushSync();
 }
 
@@ -162,7 +166,11 @@ describe('records', () => {
     await expectAccessible();
     await page.getByRole('dialog').getByRole('button', { name: 'Define trailer' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
-    expect(c.changes[0]?.body).toEqual({ name: 'T-18', policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }] });
+    expect(c.changes[0]?.body).toEqual({
+      name: 'T-18',
+      policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }],
+      spares: [],
+    });
   });
 
   it("offers a command on the rows that ask for it, with the row's values filled in and its values as the choice", async () => {
@@ -172,7 +180,10 @@ describe('records', () => {
     await expect.element(table.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
     // only the outdated row offers it, and the command leaves the detail's menu
     expect(table.getByRole('button', { name: 'Adjust' }).elements()).toHaveLength(1);
-    expect(page.getByRole('button', { name: 'Actions' }).elements()).toHaveLength(0);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await expect.element(page.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
+    expect(page.getByRole('menuitem', { name: 'Adjust' }).elements()).toHaveLength(0);
+    await userEvent.keyboard('{Escape}');
     await expectAccessible();
     await table.getByRole('button', { name: 'Adjust' }).click();
     const dialog = page.getByRole('dialog', { name: 'Adjust' });
@@ -228,6 +239,33 @@ describe('tabs and related lists', () => {
     expect(page.getByRole('region', { name: 'Audits' }).elements()).toHaveLength(0);
     await expectAccessible();
   });
+
+  it('shows two related lists of one list, each by its own column (Tarol Atlas 15)', async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const on = page.getByRole('region', { name: 'Probes on this trailer' });
+    const based = page.getByRole('region', { name: 'Probes based here' });
+    await expect.element(based.getByText('S-3')).toBeInTheDocument();
+    await expect.element(on.getByText('S-2')).toBeInTheDocument();
+    expect(based.getByText('S-2').elements()).toHaveLength(0);
+    expect(on.getByText('S-3').elements()).toHaveLength(0);
+    await expect.element(page.getByRole('table', { name: 'Policies' })).toBeInTheDocument();
+    expect(c.reads.some((r) => r.path === '/probes' && JSON.stringify(r.query['home']) === '["t1"]')).toBe(true);
+  });
+
+  it('leaves out the column a related list is fixed by (Tarol Atlas 19)', async () => {
+    render(client().client, '#/trailers/t1');
+    const on = page.getByRole('region', { name: 'Probes on this trailer' });
+    const based = page.getByRole('region', { name: 'Probes based here' });
+    await expect.element(on.getByRole('columnheader', { name: 'Home' })).toBeInTheDocument();
+    await expect.element(based.getByRole('columnheader', { name: 'On trailer' })).toBeInTheDocument();
+    expect(on.getByRole('columnheader', { name: 'On trailer' }).elements()).toHaveLength(0);
+    expect(based.getByRole('columnheader', { name: 'Home' }).elements()).toHaveLength(0);
+    // the list's own page shows every column
+    location.hash = '#/probes';
+    await expect.element(page.getByRole('columnheader', { name: 'On trailer' })).toBeInTheDocument();
+    await expect.element(page.getByRole('columnheader', { name: 'Home' })).toBeInTheDocument();
+  });
 });
 
 describe('navigation and findings', () => {
@@ -243,6 +281,27 @@ describe('navigation and findings', () => {
     probe.style.color = accent;
     link.after(probe);
     expect(getComputedStyle(link).color).toBe(getComputedStyle(probe).color);
+  });
+
+  it("puts the app's own entries into a navigation group, after its screens (Tarol Atlas 17)", async () => {
+    render(client().client, '#/trailers', false, true);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    const assets = nav.getByRole('list', { name: 'Fleet assets' });
+    await expect.element(assets.getByRole('link', { name: 'Depots' })).toBeInTheDocument();
+    expect(
+      assets
+        .getByRole('link')
+        .elements()
+        .map((a) => a.textContent.trim()),
+    ).toEqual(['Trailers', 'Trailer kinds', 'Probe types', 'Depots']);
+    // a group no screen of the roles is in: the app's entries alone, after the model's groups
+    const reports = nav.getByRole('list', { name: 'Reports' });
+    await expect.element(reports.getByRole('link', { name: 'Monthly report' })).toBeInTheDocument();
+    const lists = [...nav.element().querySelectorAll('ul[aria-labelledby]')].map((u) =>
+      u.getAttribute('aria-labelledby'),
+    );
+    expect(lists).toHaveLength(2);
+    await expectAccessible();
   });
 
   it("marks only the screen shown as current, also below another screen's route", async () => {
@@ -281,6 +340,86 @@ describe('navigation and findings', () => {
           JSON.stringify(r.query) === '{"severity":["Error","Warning"],"count":true,"limit":1}',
       ),
     ).toBe(true);
+    await expectAccessible();
+  });
+
+  it("merges the app's own findings into the page in the backend's order and counts them (Tarol Atlas 18)", async () => {
+    const extra: Finding[] = [
+      { code: 'note', severity: 'Info', aggregate: 'Trailer', id: 't1', values: {} },
+      { code: 'certificate-expired', severity: 'Error', aggregate: 'Depot', id: 'd2', values: { name: 'api.example' } },
+    ];
+    render(client().client, '#/attention', true, false, extra);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    // the backend's two (errors and warnings) and the app's error; the info is not counted
+    await expect.element(nav.getByRole('status')).toHaveTextContent('3');
+    await expect.element(page.getByText('The certificate api.example expired.')).toBeInTheDocument();
+    await expect.element(page.getByText('probe-old')).toBeInTheDocument();
+    const items = [...document.querySelectorAll('.t-findings li')].map((li) => li.getAttribute('data-severity'));
+    expect(items).toEqual(['Error', 'Error', 'Warning', 'Info']);
+    expect(document.querySelector('.t-findings li')?.textContent).toContain('The certificate api.example expired.');
+    await expectAccessible();
+  });
+});
+
+describe("the model's commands on a page of one's own (Tarol Atlas 8)", () => {
+  it("offers a list's creating commands as buttons and opens the new record", async () => {
+    const c = client();
+    render(c.client, '#/own/t1');
+    await expect.element(page.getByRole('heading', { name: 'Yard' })).toBeInTheDocument();
+    await page.getByRole('button', { name: 'Define trailer' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Define trailer' });
+    await dialog.getByRole('textbox', { name: /^Name/ }).fill('T-18');
+    await dialog.getByRole('button', { name: 'Define trailer' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]).toMatchObject({ path: '/trailers', body: { name: 'T-18', policies: [], spares: [] } });
+    await expect.poll(() => location.hash).toBe('#/trailers/t2');
+  });
+
+  it("offers a view's changing commands as a menu, without those on a record's rows, from the view's values", async () => {
+    const c = client();
+    render(c.client, '#/own/t1');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    expect(page.getByRole('menuitem', { name: 'Adjust' }).elements()).toHaveLength(0);
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const name = page.getByRole('dialog', { name: 'Rename' }).getByRole('textbox', { name: /^Name/ });
+    await expect.element(name).toHaveValue('T-17');
+    await expectAccessible();
+    await name.fill('T-17b');
+    await page.getByRole('dialog', { name: 'Rename' }).getByRole('button', { name: 'Rename' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/name', body: { name: 'T-17b', probe: 'p2' } });
+  });
+});
+
+describe('reference pickers (Tarol Atlas 11, 13)', () => {
+  it("shows a pre-filled reference's name in its text box", async () => {
+    render(client().client, '#/trailers/t1');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const probe = page.getByRole('dialog', { name: 'Rename' }).getByRole('combobox', { name: /^Probe/ });
+    await expect.element(probe).toHaveValue('Door switch');
+  });
+
+  it('lists the chosen references after the label, and an empty list is not required', async () => {
+    render(client().client, '#/trailers');
+    await page.getByRole('button', { name: 'Define trailer' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Define trailer' });
+    const spares = dialog.getByRole('combobox', { name: 'Spares' });
+    await expect.element(spares).toBeInTheDocument();
+    expect(spares.element().getAttribute('aria-required')).toBeNull();
+    await spares.click();
+    await dialog.getByRole('option', { name: 'Door switch' }).click();
+    const chosen = dialog.getByRole('list', { name: 'Spares' });
+    await expect.element(chosen).toBeInTheDocument();
+    expect(
+      chosen
+        .getByRole('listitem')
+        .elements()
+        .map((li) => li.textContent.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['Door switch ×Remove Door switch']);
+    await expect.element(spares).toHaveValue('');
+    const label = dialog.getByText('Spares', { exact: true }).element();
+    expect(label.compareDocumentPosition(chosen.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expectAccessible();
   });
 });

@@ -2,7 +2,8 @@
   @component
   A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a
   `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row), filtering
-  the rows it loaded as the user types. The chosen references of a list are shown as removable entries. Needs a ScreenApp
+  the rows it loaded as the user types; the text box shows the name of the value however it was set. The chosen
+  references of a list are shown as removable entries below the box. Needs a ScreenApp
   around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-30), so it searches the first page (200
   rows).
 -->
@@ -59,6 +60,19 @@
 
 <div class="t-reference">
   {#if multiple}
+    <Combobox
+      {label}
+      {error}
+      {required}
+      loading={rows.loading}
+      options={options.filter((o) => !chosen.includes(o.value))}
+      bind:value={adding}
+      onchange={(v) => {
+        if (v !== null && !chosen.includes(v)) set([...chosen, v]);
+        adding = null;
+      }}
+    />
+    <!-- after the field: its label comes first -->
     {#if chosen.length > 0}
       <ul class="t-chosen" aria-label={label}>
         {#each chosen as id (id)}
@@ -76,18 +90,6 @@
         {/each}
       </ul>
     {/if}
-    <Combobox
-      {label}
-      {error}
-      {required}
-      loading={rows.loading}
-      options={options.filter((o) => !chosen.includes(o.value))}
-      bind:value={adding}
-      onchange={(v) => {
-        if (v !== null && !chosen.includes(v)) set([...chosen, v]);
-        adding = null;
-      }}
-    />
   {:else}
     <Combobox
       {label}
@@ -105,7 +107,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--t-space-2);
-    margin: 0 0 var(--t-space-1);
+    margin: var(--t-space-1) 0 0;
     padding: 0;
     list-style: none;
   }

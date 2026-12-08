@@ -6,11 +6,23 @@
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
   import { en as ui, ThemeRoot } from '@clorat/tarol-design';
-  import { setTarol } from '@clorat/tarol-svelte';
+  import { query, setTarol } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
-  import { ScreenApp, type FieldShape, type ScreenAppModel, type ScreenModel } from '../../src/lib/index.js';
+  import {
+    ScreenActions,
+    ScreenApp,
+    type FieldShape,
+    type Finding,
+    type ScreenAppModel,
+    type ScreenModel,
+  } from '../../src/lib/index.js';
 
-  const props: { client: TarolClient; findings?: boolean } = $props();
+  const props: {
+    client: TarolClient;
+    findings?: boolean;
+    navGroups?: boolean;
+    extra?: Finding[] | undefined;
+  } = $props();
   setTarol(untrack(() => props.client));
 
   const policy: FieldShape = {
@@ -38,7 +50,16 @@
       defineTrailer: {
         kind: 'creation',
         params: {},
-        fields: { name: { type: 'text' }, policies: { type: 'list', of: policy } },
+        fields: {
+          name: { type: 'text' },
+          policies: { type: 'list', of: policy },
+          spares: { type: 'list', of: { type: 'id', id: 'ProbeType' } },
+        },
+      },
+      renameTrailer: {
+        kind: 'change',
+        params: { trailer: { type: 'id', id: 'Trailer' } },
+        fields: { name: { type: 'text' }, probe: { type: 'id', id: 'ProbeType' } },
       },
       adjustCompartment: {
         kind: 'change',
@@ -58,6 +79,7 @@
         fields: {
           id: { type: 'uuid' },
           name: { type: 'text' },
+          probe: { type: 'id', id: 'ProbeType' },
           policies: { type: 'list', of: policy },
           compartments: { type: 'list', of: compartment },
         },
@@ -70,9 +92,14 @@
           id: { type: 'uuid' },
           serial: { type: 'text' },
           trailer: { type: 'id', id: 'Trailer' },
+          home: { type: 'id', id: 'Trailer' },
           spare: { type: 'boolean' },
         },
-        filters: { trailer: { type: 'list', of: { type: 'uuid' } }, spare: { type: 'boolean' } },
+        filters: {
+          trailer: { type: 'list', of: { type: 'uuid' } },
+          home: { type: 'list', of: { type: 'uuid' } },
+          spare: { type: 'boolean' },
+        },
       },
       probeTypeDetails: {
         kind: 'view',
@@ -83,6 +110,11 @@
   };
   const requests = {
     defineTrailer: (body: object) => ({ method: 'POST', path: '/trailers', body }),
+    renameTrailer: ({ trailer, ...body }: { trailer: string }) => ({
+      method: 'POST',
+      path: `/trailers/${trailer}/name`,
+      body,
+    }),
     adjustCompartment: ({ trailer, ...body }: { trailer: string }) => ({
       method: 'POST',
       path: `/trailers/${trailer}/compartments`,
@@ -119,6 +151,7 @@
       ],
       [
         { request: 'defineTrailer', label: 'command.DefineTrailer', aggregate: 'Trailer', kind: 'create' },
+        { request: 'renameTrailer', label: 'command.RenameTrailer', aggregate: 'Trailer', kind: 'change' },
         { request: 'adjustCompartment', label: 'command.AdjustCompartment', aggregate: 'Trailer', kind: 'change' },
       ],
       'Assets',
@@ -171,13 +204,15 @@
             choose: { minimum: ['minimum', 'suggested'] },
           },
         ],
-        // the trailer's probes (S-11); the audits are a list the clerk may not read
+        // the trailer's probes (S-11), twice: by the trailer they are on and by their home trailer (Tarol Atlas 15);
+        // the audits are a list the clerk may not read
         related: [
           { request: 'probes', column: 'trailer', label: 'related.TrailerDetails.Probes' },
+          { request: 'probes', column: 'home', label: 'related.TrailerDetails.Probes.home' },
           { request: 'audits', column: 'trailer', label: 'related.TrailerDetails.Audits' },
         ],
       },
-      probes: { kind: 'list', aggregate: 'Probe', columns: ['serial', 'trailer', 'spare'] },
+      probes: { kind: 'list', aggregate: 'Probe', columns: ['serial', 'trailer', 'home', 'spare'] },
       probeTypes: { kind: 'list', aggregate: 'ProbeType', columns: ['name'] },
       probeTypeDetails: { kind: 'view', aggregate: 'ProbeType' },
     },
@@ -196,11 +231,15 @@
     'tab.ProbesScreen.spare': 'Spare probes',
     'related.TrailerDetails.Probes': 'Probes on this trailer',
     'related.TrailerDetails.Audits': 'Audits',
+    'related.TrailerDetails.Probes.home': 'Probes based here',
     'field.Probe.serial': 'Serial',
     'field.Probe.spare': 'Spare',
+    'field.Probe.trailer': 'On trailer',
+    'field.Probe.home': 'Home',
     'nav.Assets': 'Fleet assets',
     'command.DefineTrailer': 'Define trailer',
     'command.AdjustCompartment': 'Adjust',
+    'command.RenameTrailer': 'Rename',
     'field.Compartment.minimum': 'Lowest',
     'field.Compartment.suggested': 'Suggested',
     'field.AdjustCompartment.minimum': 'New lowest',
@@ -210,31 +249,53 @@
     'enum.SensorKind.Air': 'Air temperature',
     'enum.SensorKind.Door': 'Door',
     'finding.trailer-open': '{name}: the door is open since {since}.',
+    'finding.certificate-expired': 'The certificate {name} expired.',
   };
+  // the view a page of one's own shows (`#/own/t1`)
+  const trailer = query(() =>
+    location.hash.startsWith('#/own/') ? requests.trailerDetails({ trailer: location.hash.slice(6) }) : null,
+  );
   const api = {
     requests,
-    rules: { defineTrailer: { 'policies[].minimum': [{ rule: 'Range' as const, code: 'Range', min: 0, max: 50 }] } },
+    rules: {
+      defineTrailer: {
+        'policies[].minimum': [{ rule: 'Range' as const, code: 'Range', min: 0, max: 50 }],
+        // a required list may be empty: Required only asks for the member (as tarol-codegen writes it)
+        spares: [{ rule: 'Required' as const, code: 'Required' }],
+      },
+    },
     shapes,
   };
 </script>
 
+<!-- a page of one's own with the model's commands (Tarol Atlas 8) -->
+{#snippet own(params: Readonly<Record<string, string>>)}
+  <h1>Yard</h1>
+  <ScreenActions read="trailers" />
+  {@const id = params['id'] ?? ''}
+  <ScreenActions read="trailerDetails" {id} view={trailer} />
+{/snippet}
+{#snippet depots()}<li><a href="#/depots">Depots</a></li>{/snippet}
+{#snippet reports()}<li><a href="#/reports">Monthly report</a></li>{/snippet}
+
 <ThemeRoot messages={[texts, ui]}>
-  {#if props.findings}
-    <ScreenApp
-      {app}
-      {api}
-      roles={['clerk']}
-      {texts}
-      title="Fleet"
-      navLabel="Screens"
-      findings={{
-        route: '/attention',
-        title: 'Needs attention',
-        count: { severity: ['Error', 'Warning'] },
-        refresh: 0,
-      }}
-    />
-  {:else}
-    <ScreenApp {app} {api} roles={['clerk']} {texts} title="Fleet" navLabel="Screens" />
-  {/if}
+  <ScreenApp
+    {app}
+    {api}
+    roles={['clerk']}
+    {texts}
+    title="Fleet"
+    navLabel="Screens"
+    findings={props.findings
+      ? {
+          route: '/attention',
+          title: 'Needs attention',
+          count: { severity: ['Error', 'Warning'] },
+          refresh: 0,
+          extra: props.extra,
+        }
+      : undefined}
+    navGroups={props.navGroups ? { Assets: depots, Reports: reports } : undefined}
+    routes={{ '/own/:id': own }}
+  />
 </ThemeRoot>

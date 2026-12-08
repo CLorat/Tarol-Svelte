@@ -103,6 +103,9 @@ export type TarolAuditQuery = {
   readonly limit?: number | undefined;
 };
 
+/** A row of TarolAudit. */
+export type TarolAuditRow = AuditRow;
+
 /**
  * The shapes of the inputs and reads as data, for default screens and forms (`ScreenApp`, `CommandForm` of
  * `@clorat/tarol-components`): per change its path values and body fields, per view, row and list its fields, a list's
@@ -330,9 +333,9 @@ export function tarol(client: TarolClient) {
     },
     queries: {
       /** Policy: audit:read */
-      tarolAudit: (query?: TarolAuditQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<AuditRow>, TarolAuditCode>> => {
+      tarolAudit: (query?: TarolAuditQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<TarolAuditRow>, TarolAuditCode>> => {
         const r = requests.tarolAudit(query);
-        return client.read<Page<AuditRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<AuditRow>, TarolAuditCode>>;
+        return client.read<Page<TarolAuditRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<TarolAuditRow>, TarolAuditCode>>;
       },
     },
   };

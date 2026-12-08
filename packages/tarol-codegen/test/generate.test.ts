@@ -395,6 +395,81 @@ export function screen(): void {
   });
 });
 
+describe('a named row type per list operation (Tarol Atlas 7)', () => {
+  const items = (item: Schema) => ({
+    '200': {
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            required: ['items', 'next'],
+            properties: { items: { type: 'array', items: item }, next: { type: ['null', 'string'] } },
+          },
+        },
+      },
+    },
+  });
+  const schemas: Record<string, Schema> = {
+    Vendor: {
+      type: 'object',
+      required: ['id', 'name'],
+      properties: { id: { type: 'string', format: 'uuid', 'x-tarol-id': 'Vendor' }, name: { type: 'string' } },
+    },
+    AuctionRow: { type: 'object', required: ['title'], properties: { title: { type: 'string' } } },
+  };
+  // Tarol-Net's findings endpoint writes its item inline
+  const finding: Schema = {
+    type: 'object',
+    required: ['code', 'severity', 'aggregate', 'id', 'values'],
+    properties: {
+      code: { type: 'string' },
+      severity: { enum: ['Error', 'Warning', 'Info'], type: 'string' },
+      aggregate: { type: 'string' },
+      id: { type: 'string', format: 'uuid' },
+      values: { type: 'object', additionalProperties: { type: 'string' } },
+    },
+  };
+  const list = (operationId: string, item: Schema) => ({
+    get: { operationId, 'x-tarol-kind': 'list', responses: items(item) },
+  });
+  const paths: OpenApiDocument['paths'] = {
+    '/vendors': list('VendorList', { $ref: '#/components/schemas/Vendor' }),
+    '/findings': list('TarolFindings', finding),
+    // the row's own schema has the name already: no second declaration
+    '/auctions': list('Auction', { $ref: '#/components/schemas/AuctionRow' }),
+  };
+  const code = generate(doc(schemas, paths));
+
+  it('exports <Operation>Row for each list and reads pages of it', () => {
+    expect(code).toContain('export type VendorListRow = Vendor;');
+    expect(code).toMatch(/export type TarolFindingsRow = \{\n {2}code: string;/);
+    expect(code).toContain('Promise<Result<Page<TarolFindingsRow>>>');
+    expect(code).toContain('Promise<Result<Page<VendorListRow>>>');
+    expect(code).not.toContain('export type AuctionRow = AuctionRow');
+    expect(code).toContain('Promise<Result<Page<AuctionRow>>>');
+  });
+
+  it("refuses a list whose row name is another schema's", () => {
+    const clash = doc({ ...schemas, VendorListRow: { type: 'object', properties: {} } }, paths);
+    expect(() => generate(clash)).toThrow(GenerateError);
+  });
+
+  it('compiles, and an app names a finding by its type', () => {
+    const usage = `
+import { createClient } from '@clorat/tarol-client';
+import { tarol, type TarolFindingsRow, type VendorListRow } from './api.js';
+
+export async function run(): Promise<readonly TarolFindingsRow[]> {
+  const page = await tarol(createClient({ baseUrl: '/api' })).queries.tarolFindings();
+  const vendors: VendorListRow[] = [];
+  void vendors;
+  return page.ok ? page.value.items.filter((f) => f.severity === 'Error') : [];
+}
+`;
+    expect(typecheck({ 'api.ts': code, 'usage.ts': usage })).toEqual([]);
+  });
+});
+
 describe('errors instead of any', () => {
   const fails = (d: OpenApiDocument, pointer: string) => {
     expect(() => generate(d)).toThrow(GenerateError);

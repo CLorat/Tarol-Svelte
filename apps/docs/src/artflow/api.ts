@@ -145,6 +145,9 @@ export type AuctionSearchQuery = {
   readonly count?: boolean | undefined;
 };
 
+/** A row of AuctionSearch. */
+export type AuctionSearchRow = AuctionRow;
+
 /** The codes AuctionView answers with, as the backend declares them (x-tarol-errors). */
 export type AuctionViewCode = "Auction.NotFound" | "Auth.Forbidden";
 
@@ -168,6 +171,9 @@ export type MyAuctionsQuery = {
   /** Also count every row of the filters (total) */
   readonly count?: boolean | undefined;
 };
+
+/** A row of MyAuctions. */
+export type MyAuctionsRow = AuctionRow;
 
 /** The codes NoteAuction answers with, as the backend declares them (x-tarol-errors). */
 export type NoteAuctionCode = "Auction.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
@@ -549,9 +555,9 @@ export function tarol(client: TarolClient) {
     },
     queries: {
       /** GET /auctions */
-      auctionSearch: (query?: AuctionSearchQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<AuctionRow>, AuctionSearchCode>> => {
+      auctionSearch: (query?: AuctionSearchQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<AuctionSearchRow>, AuctionSearchCode>> => {
         const r = requests.auctionSearch(query);
-        return client.read<Page<AuctionRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<AuctionRow>, AuctionSearchCode>>;
+        return client.read<Page<AuctionSearchRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<AuctionSearchRow>, AuctionSearchCode>>;
       },
       /** GET /auctions/{auction} */
       auctionView: (p: { readonly auction: AuctionId }, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<AuctionView, AuctionViewCode>> => {
@@ -559,9 +565,9 @@ export function tarol(client: TarolClient) {
         return client.read<AuctionView>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<AuctionView, AuctionViewCode>>;
       },
       /** GET /my/auctions */
-      myAuctions: (query?: MyAuctionsQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<AuctionRow>, MyAuctionsCode>> => {
+      myAuctions: (query?: MyAuctionsQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<MyAuctionsRow>, MyAuctionsCode>> => {
         const r = requests.myAuctions(query);
-        return client.read<Page<AuctionRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<AuctionRow>, MyAuctionsCode>>;
+        return client.read<Page<MyAuctionsRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<MyAuctionsRow>, MyAuctionsCode>>;
       },
       /** GET /tarol/admin/dead/{kind} */
       tarolAdminDeadLetters: (p: { readonly kind: string }, query?: TarolAdminDeadLettersQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<DeadLetterPageView, TarolAdminDeadLettersCode>> => {

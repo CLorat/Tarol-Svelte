@@ -31,6 +31,8 @@
     readonly refresh?: number | undefined;
     /** The link of a finding whose aggregate no screen shows. */
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
+    /** Findings the app computes, of the backend's shape: on the page in the backend's order, and counted by `count`. */
+    readonly extra?: readonly Finding[] | undefined;
   }
 
   /** The props of ScreenApp. */
@@ -51,6 +53,11 @@
     routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
     /** Extra navigation entries (`<li>` elements), before the screens. */
     nav?: Snippet | undefined;
+    /**
+     * Extra navigation entries in a group (`<li>` elements), by the model's group name (`{ Landscape: snippet }`): after
+     * the group's screens; a group the roles see no screen of shows them alone, after the model's groups.
+     */
+    navGroups?: Readonly<Record<string, Snippet>> | undefined;
     /**
      * An icon per screen (by its name: `SystemsScreen`), before its title in the navigation, e.g. an inline `<svg>`
      * (AppShell sizes it to 1.25em). Decorative: hidden from assistive technology, the title names the link.
@@ -81,7 +88,7 @@
   import { setScreenContext } from './screen-context.js';
   import ScreenDetail from './ScreenDetail.svelte';
   import ScreenList from './ScreenList.svelte';
-  import { detailRoute, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
+  import { detailRoute, findingPasses, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
 
   let {
     app,
@@ -92,6 +99,7 @@
     navLabel,
     routes = {},
     nav: navExtra,
+    navGroups = {},
     icons,
     actions,
     home,
@@ -170,15 +178,18 @@
       if (found) found.screens.push(s);
       else out.push({ group: g, screens: [s] });
     }
+    // a group of the app's own entries only: after the model's groups
+    for (const g of Object.keys(navGroups)) if (!out.some((x) => x.group === g)) out.push({ group: g, screens: [] });
     return out.sort((a, b) => (a.group === undefined ? -1 : b.group === undefined ? 1 : 0));
   });
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
   const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
+  const countFilter = $derived(findings?.count ?? { severity: ['Error'] });
   // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves)
   const counted = query<Page<unknown>>(() => {
     const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)['tarolFindings'];
     // the backend counts them (`count=true` answers `total`); one row is enough to read
-    return findings && read ? read({ ...(findings.count ?? { severity: ['Error'] }), count: true, limit: 1 }) : null;
+    return findings && read ? read({ ...countFilter, count: true, limit: 1 }) : null;
   });
   $effect(() => {
     const every = findings?.refresh ?? 15_000;
@@ -188,7 +199,11 @@
       clearInterval(timer);
     };
   });
-  const findingsCount = $derived(counted.value?.total ?? counted.value?.items.length ?? 0);
+  // the backend's total and the app's own findings that pass the count's filter
+  const findingsCount = $derived(
+    (counted.value?.total ?? counted.value?.items.length ?? 0) +
+      (findings?.extra ?? []).filter((f) => findingPasses(f, countFilter)).length,
+  );
   const onFindings = $derived(findings !== undefined && matchRoute(findings.route, current) !== undefined);
 </script>
 
@@ -218,6 +233,7 @@
             <span id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
             <ul aria-labelledby="{uid}-g{gi}">
               {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
+              {@render navGroups[g.group]?.()}
             </ul>
           </li>
         {/if}
@@ -234,6 +250,7 @@
         empty={findings.empty}
         refresh={findings.refresh}
         fallback={findings.fallback}
+        extra={findings.extra}
       />
     {:else if match?.params}
       {@const m = match}

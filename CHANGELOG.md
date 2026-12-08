@@ -20,7 +20,42 @@ code as preview.16) and fixes the change form of a view with a list. There is no
 `0.1.0-preview.18` (its tag landed on main after a merge that broke CI and was not published). `0.1.0-preview.19` is built
 against Tarol-Net `0.1.0-preview.19`: records in forms and details, a findings page, commands on a record's rows, tabs of
 fixed filters and related lists, ScreenApp's icons, the navigation's look and a codegen fix for an aggregate named by a
-reserved word.
+reserved word. `0.1.0-preview.20` is built against Tarol-Net `0.1.0-preview.20`: Tarol Atlas's requests of round 2
+(tabs on `ListScreen`, an app's own navigation entries and findings, `ScreenActions`, a named row type per list) and fixes of
+related lists and reference pickers.
+
+### Fixed in 0.1.0-preview.20 (Tarol Atlas's requests; docs/migration/atlas-requests.md)
+
+* `@clorat/tarol-components`: a detail whose view has two related lists of one list (by two columns) no longer fails with
+  `each_key_duplicate`; the related lists are keyed by list and column (Atlas 15).
+* `@clorat/tarol-design`: `Combobox` shows the label of its value however it was set (another input, options that arrive
+  later); a pre-filled reference picker shows the record's name (Atlas 11, 13).
+* `@clorat/tarol-components`: a list of references lists its chosen entries after its label; a list field is marked
+  required only when it needs entries (`NotEmpty`, `Count` with a minimum), not for `Required` (Atlas 11).
+
+### Added in 0.1.0-preview.20 (Tarol Atlas's requests)
+
+* `@clorat/tarol-components`: `ListScreen` takes `tabs` (the manifest's `ListTabModel`s), `tab` (bindable) and `tabText`:
+  "All" and a tab each; over `rows` a tab keeps the rows its filters have the value for, over a `list` the caller's query
+  reads the tab's `query`; a tab hides the filters it fixes. ScreenList draws its tabs through it (Atlas 16).
+
+* `@clorat/tarol-components`: ScreenApp's `navGroups`: an app's own navigation entries in a model's navigation group,
+  after its screens (Atlas 17).
+
+* `@clorat/tarol-components`: `Findings`' `extra` and `FindingsPage.extra`: findings the app computes, merged into the
+  page in the backend's order (errors first) when they pass its filter, and counted in the navigation (Atlas 18).
+
+* `@clorat/tarol-components`: `ScreenActions` (a read's creating buttons or changing menu with their forms, for a page of
+  one's own; `start` opens a form with a row's values), `ScreenActionPreset`; `humanize` and `text` are exported. ScreenList
+  and ScreenDetail use it (Atlas 8).
+
+* `@clorat/tarol-codegen`: a named row type per list operation, `<Operation>Row` (`TarolFindingsRow` for `GET /findings`,
+  whose item is inline); typed queries read `Page<<Operation>Row>` (Atlas 7).
+
+### Changed in 0.1.0-preview.20 (Tarol Atlas's requests)
+
+* `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the
+  names copied through them (Atlas 19).
 
 ### Added in 0.1.0-preview.19 (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
 
