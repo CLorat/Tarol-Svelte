@@ -9,6 +9,7 @@ on the code before).
 | Request | What | Here |
 | --- | --- | --- |
 | 8 | The model's commands on a page of one's own; `humanize`, `text` | built (`ScreenActions`) |
+| 11, 13 | A reference picker shows no name for a value it didn't choose; a list's chips before its label; a list marked required | built |
 | 15 | Two related lists of one list break a detail page | built |
 | 16 | ListScreen takes no tabs | built |
 | 17 | An app's own navigation entries can't join a group | built (`navGroups`) |
@@ -136,3 +137,30 @@ exported, but no part that offers them, nor `humanize` or `text`; Atlas wrote `S
 view's name and sends `{ name }` to the record's path; axe 0. They failed on the code before (no `ScreenActions` export).
 Every test of ScreenList and ScreenDetail passes unchanged (creation, row commands, change forms), except that the row
 command test now opens the detail's menu to see that "Adjust" is not in it (the fixture's detail got a "Rename" command).
+
+## 11 and 13: reference pickers
+
+**Findings confirmed.** tarol-design's `Combobox` set its text once, from the value at mount: a value set later (by another
+input, 13) or chosen before its options arrived (a pre-filled form whose picker list loads, 11) was `aria-selected` with
+an empty text box. ReferenceField drew a list's chosen entries above its Combobox, so above its label. CommandForm marked
+a field required when its rules had `Required`, which tarol-codegen writes for every required member, also for a list,
+where it only asks for the member: an empty list passes it (tarol-svelte `check`), so "(required)" was wrong.
+
+**Changes.**
+
+* `@clorat/tarol-design` `Combobox`: the text shows the label of the value whenever the value or its label changes from
+  outside (a bound value set elsewhere, options that arrive later); typing changes neither, so a half-typed text stays
+  until the field is left, as before. After a choice the text is the label of the value as the caller left it: a caller
+  that takes the choice and empties the box (a list adding entries) gets an empty box at once (before: the chosen
+  option's label until the field was left).
+* `@clorat/tarol-components` `ReferenceField`: a list's chosen entries follow the field (label, box, then the entries).
+* `CommandForm`: a list field is required (the label's "(required)", `aria-required`) only when its rules say it needs
+  entries: `NotEmpty`, or `Count` with a minimum above 0. Other fields as before (`Required` or `NotEmpty`).
+
+**[verified]** `tarol-design/test/widgets.test.ts`, "shows the label of a value set from outside or chosen before its
+options arrived": a Combobox whose value is set before its options load shows "Berthe Morisot" once they arrive; a value
+set by a button shows "Édouard Manet"; a half-typed text stays until Tab, then the label is back. Failed on the code
+before (empty text). `tarol-components/test/records.test.ts`, "reference pickers": the detail's Rename form, pre-filled
+from the view's `probe`, shows "Door switch" in the box (failed before: empty); the Define trailer form's list of probes
+(`spares`, rule `Required`) is not marked required, a chosen probe is listed after the label and the box is empty again;
+axe 0 (failed before: "Spares (required)", and with only the required fix the entries came before the label).

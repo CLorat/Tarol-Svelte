@@ -97,6 +97,7 @@ function client() {
           ok({
             id: 't1',
             name: 'T-17',
+            probe: 'p2',
             policies: [
               { kind: 'Air', minimum: 2, probe: 'p1' },
               { kind: 'Door', minimum: 0, probe: 'p2' },
@@ -165,7 +166,11 @@ describe('records', () => {
     await expectAccessible();
     await page.getByRole('dialog').getByRole('button', { name: 'Define trailer' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
-    expect(c.changes[0]?.body).toEqual({ name: 'T-18', policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }] });
+    expect(c.changes[0]?.body).toEqual({
+      name: 'T-18',
+      policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }],
+      spares: [],
+    });
   });
 
   it("offers a command on the rows that ask for it, with the row's values filled in and its values as the choice", async () => {
@@ -366,7 +371,7 @@ describe("the model's commands on a page of one's own (Tarol Atlas 8)", () => {
     await dialog.getByRole('textbox', { name: /^Name/ }).fill('T-18');
     await dialog.getByRole('button', { name: 'Define trailer' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
-    expect(c.changes[0]).toMatchObject({ path: '/trailers', body: { name: 'T-18', policies: [] } });
+    expect(c.changes[0]).toMatchObject({ path: '/trailers', body: { name: 'T-18', policies: [], spares: [] } });
     await expect.poll(() => location.hash).toBe('#/trailers/t2');
   });
 
@@ -382,6 +387,39 @@ describe("the model's commands on a page of one's own (Tarol Atlas 8)", () => {
     await name.fill('T-17b');
     await page.getByRole('dialog', { name: 'Rename' }).getByRole('button', { name: 'Rename' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
-    expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/name', body: { name: 'T-17b' } });
+    expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/name', body: { name: 'T-17b', probe: 'p2' } });
+  });
+});
+
+describe('reference pickers (Tarol Atlas 11, 13)', () => {
+  it("shows a pre-filled reference's name in its text box", async () => {
+    render(client().client, '#/trailers/t1');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const probe = page.getByRole('dialog', { name: 'Rename' }).getByRole('combobox', { name: /^Probe/ });
+    await expect.element(probe).toHaveValue('Door switch');
+  });
+
+  it('lists the chosen references after the label, and an empty list is not required', async () => {
+    render(client().client, '#/trailers');
+    await page.getByRole('button', { name: 'Define trailer' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Define trailer' });
+    const spares = dialog.getByRole('combobox', { name: 'Spares' });
+    await expect.element(spares).toBeInTheDocument();
+    expect(spares.element().getAttribute('aria-required')).toBeNull();
+    await spares.click();
+    await dialog.getByRole('option', { name: 'Door switch' }).click();
+    const chosen = dialog.getByRole('list', { name: 'Spares' });
+    await expect.element(chosen).toBeInTheDocument();
+    expect(
+      chosen
+        .getByRole('listitem')
+        .elements()
+        .map((li) => li.textContent.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['Door switch ×Remove Door switch']);
+    await expect.element(spares).toHaveValue('');
+    const label = dialog.getByText('Spares', { exact: true }).element();
+    expect(label.compareDocumentPosition(chosen.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expectAccessible();
   });
 });

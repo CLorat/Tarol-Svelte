@@ -88,8 +88,13 @@
   const anyForm = form as unknown as Form<object, unknown>;
 
   const label = (name: string): string => text(ctx.texts, [`field.${Name}.${name}`], humanize(name));
+  // a list's Required asks only for the member, which an empty list is: it needs entries when it has a minimum count
   const required = (name: string): boolean =>
-    (rules[name] ?? []).some((r) => r.rule === 'Required' || r.rule === 'NotEmpty');
+    (rules[name] ?? []).some((r) =>
+      shape.fields[name]?.type === 'list'
+        ? r.rule === 'NotEmpty' || (r.rule === 'Count' && (r.min ?? 0) > 0)
+        : r.rule === 'Required' || r.rule === 'NotEmpty',
+    );
   const options = (s: FieldShape): { value: string; label: string }[] =>
     enumValues(s, ctx.api.shapes).map((v) => ({
       value: String(v),

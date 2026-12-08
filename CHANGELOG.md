@@ -8,6 +8,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 * `@clorat/tarol-components`: a detail whose view has two related lists of one list (by two columns) no longer fails with
   `each_key_duplicate`; the related lists are keyed by list and column (Atlas 15).
+* `@clorat/tarol-design`: `Combobox` shows the label of its value however it was set (another input, options that arrive
+  later); a pre-filled reference picker shows the record's name (Atlas 11, 13).
+* `@clorat/tarol-components`: a list of references lists its chosen entries after its label; a list field is marked
+  required only when it needs entries (`NotEmpty`, `Count` with a minimum), not for `Required` (Atlas 11).
 
 ### Added (Tarol Atlas's requests)
 

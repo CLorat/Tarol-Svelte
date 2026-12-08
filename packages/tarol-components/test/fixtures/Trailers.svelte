@@ -50,12 +50,16 @@
       defineTrailer: {
         kind: 'creation',
         params: {},
-        fields: { name: { type: 'text' }, policies: { type: 'list', of: policy } },
+        fields: {
+          name: { type: 'text' },
+          policies: { type: 'list', of: policy },
+          spares: { type: 'list', of: { type: 'id', id: 'ProbeType' } },
+        },
       },
       renameTrailer: {
         kind: 'change',
         params: { trailer: { type: 'id', id: 'Trailer' } },
-        fields: { name: { type: 'text' } },
+        fields: { name: { type: 'text' }, probe: { type: 'id', id: 'ProbeType' } },
       },
       adjustCompartment: {
         kind: 'change',
@@ -75,6 +79,7 @@
         fields: {
           id: { type: 'uuid' },
           name: { type: 'text' },
+          probe: { type: 'id', id: 'ProbeType' },
           policies: { type: 'list', of: policy },
           compartments: { type: 'list', of: compartment },
         },
@@ -252,7 +257,13 @@
   );
   const api = {
     requests,
-    rules: { defineTrailer: { 'policies[].minimum': [{ rule: 'Range' as const, code: 'Range', min: 0, max: 50 }] } },
+    rules: {
+      defineTrailer: {
+        'policies[].minimum': [{ rule: 'Range' as const, code: 'Range', min: 0, max: 50 }],
+        // a required list may be empty: Required only asks for the member (as tarol-codegen writes it)
+        spares: [{ rule: 'Required' as const, code: 'Required' }],
+      },
+    },
     shapes,
   };
 </script>
