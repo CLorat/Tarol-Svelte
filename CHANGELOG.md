@@ -4,7 +4,27 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Fixed (Tarol Atlas's requests; docs/migration/atlas-requests.md)
+## [0.1.0]
+
+The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
+`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
+`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
+against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
+`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
+tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
+`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`,
+`0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`. `0.1.0-preview.16` is the same code as
+`0.1.0-preview.15`, built against Tarol-Net `0.1.0-preview.16` (the same code too), cut so that all three Tarol parts share the
+version of `@clorat/tarol` `0.1.0-preview.16`. `0.1.0-preview.17` is built against Tarol-Net `0.1.0-preview.17` (the same
+code as preview.16) and fixes the change form of a view with a list. There is no tarol-svelte
+`0.1.0-preview.18` (its tag landed on main after a merge that broke CI and was not published). `0.1.0-preview.19` is built
+against Tarol-Net `0.1.0-preview.19`: records in forms and details, a findings page, commands on a record's rows, tabs of
+fixed filters and related lists, ScreenApp's icons, the navigation's look and a codegen fix for an aggregate named by a
+reserved word. `0.1.0-preview.20` is built against Tarol-Net `0.1.0-preview.20`: Tarol Atlas's requests of round 2
+(tabs on `ListScreen`, an app's own navigation entries and findings, `ScreenActions`, a named row type per list) and fixes of
+related lists and reference pickers.
+
+### Fixed in 0.1.0-preview.20 (Tarol Atlas's requests; docs/migration/atlas-requests.md)
 
 * `@clorat/tarol-components`: a detail whose view has two related lists of one list (by two columns) no longer fails with
   `each_key_duplicate`; the related lists are keyed by list and column (Atlas 15).
@@ -13,7 +33,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-components`: a list of references lists its chosen entries after its label; a list field is marked
   required only when it needs entries (`NotEmpty`, `Count` with a minimum), not for `Required` (Atlas 11).
 
-### Added (Tarol Atlas's requests)
+### Added in 0.1.0-preview.20 (Tarol Atlas's requests)
 
 * `@clorat/tarol-components`: `ListScreen` takes `tabs` (the manifest's `ListTabModel`s), `tab` (bindable) and `tabText`:
   "All" and a tab each; over `rows` a tab keeps the rows its filters have the value for, over a `list` the caller's query
@@ -32,28 +52,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-codegen`: a named row type per list operation, `<Operation>Row` (`TarolFindingsRow` for `GET /findings`,
   whose item is inline); typed queries read `Page<<Operation>Row>` (Atlas 7).
 
-### Changed (Tarol Atlas's requests)
+### Changed in 0.1.0-preview.20 (Tarol Atlas's requests)
 
 * `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the
   names copied through them (Atlas 19).
-
-## [0.1.0]
-
-The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
-`0.1.0-preview.2` (2026-11-21), the version of Tarol-Net it is built and tested against (SV-20); there is no
-`0.1.0-preview.1` here. The "in 0.1.0-preview.N" parts list what each pre-release added; `0.1.0-preview.3` is built
-against Tarol-Net `0.1.0-preview.3`, `0.1.0-preview.5` against Tarol-Net `0.1.0-preview.5` (there is no tarol-svelte
-`0.1.0-preview.4`), `0.1.0-preview.6` against Tarol-Net `0.1.0-preview.6`, `0.1.0-preview.11` against Tarol-Net `0.1.0-preview.11` (there are no
-tarol-svelte `0.1.0-preview.7` … `0.1.0-preview.10`), `0.1.0-preview.12` against Tarol-Net `0.1.0-preview.12`,
-`0.1.0-preview.13` against Tarol-Net `0.1.0-preview.13`, `0.1.0-preview.14` against Tarol-Net `0.1.0-preview.14`,
-`0.1.0-preview.15` against Tarol-Net `0.1.0-preview.15`. `0.1.0-preview.16` is the same code as
-`0.1.0-preview.15`, built against Tarol-Net `0.1.0-preview.16` (the same code too), cut so that all three Tarol parts share the
-version of `@clorat/tarol` `0.1.0-preview.16`. `0.1.0-preview.17` is built against Tarol-Net `0.1.0-preview.17` (the same
-code as preview.16) and fixes the change form of a view with a list. There is no tarol-svelte
-`0.1.0-preview.18` (its tag landed on main after a merge that broke CI and was not published). `0.1.0-preview.19` is built
-against Tarol-Net `0.1.0-preview.19`: records in forms and details, a findings page, commands on a record's rows, tabs of
-fixed filters and related lists, ScreenApp's icons, the navigation's look and a codegen fix for an aggregate named by a
-reserved word.
 
 ### Added in 0.1.0-preview.19 (ThermoSphere's requests S-6 to S-10, S-12; docs/migration/thermosphere-requests.md)
 
