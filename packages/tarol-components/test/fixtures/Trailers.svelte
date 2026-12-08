@@ -70,9 +70,14 @@
           id: { type: 'uuid' },
           serial: { type: 'text' },
           trailer: { type: 'id', id: 'Trailer' },
+          home: { type: 'id', id: 'Trailer' },
           spare: { type: 'boolean' },
         },
-        filters: { trailer: { type: 'list', of: { type: 'uuid' } }, spare: { type: 'boolean' } },
+        filters: {
+          trailer: { type: 'list', of: { type: 'uuid' } },
+          home: { type: 'list', of: { type: 'uuid' } },
+          spare: { type: 'boolean' },
+        },
       },
       probeTypeDetails: {
         kind: 'view',
@@ -171,9 +176,11 @@
             choose: { minimum: ['minimum', 'suggested'] },
           },
         ],
-        // the trailer's probes (S-11); the audits are a list the clerk may not read
+        // the trailer's probes (S-11), twice: by the trailer they are on and by their home trailer (Tarol Atlas 15);
+        // the audits are a list the clerk may not read
         related: [
           { request: 'probes', column: 'trailer', label: 'related.TrailerDetails.Probes' },
+          { request: 'probes', column: 'home', label: 'related.TrailerDetails.Probes.home' },
           { request: 'audits', column: 'trailer', label: 'related.TrailerDetails.Audits' },
         ],
       },
@@ -196,6 +203,7 @@
     'tab.ProbesScreen.spare': 'Spare probes',
     'related.TrailerDetails.Probes': 'Probes on this trailer',
     'related.TrailerDetails.Audits': 'Audits',
+    'related.TrailerDetails.Probes.home': 'Probes based here',
     'field.Probe.serial': 'Serial',
     'field.Probe.spare': 'Spare',
     'nav.Assets': 'Fleet assets',

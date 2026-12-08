@@ -61,16 +61,18 @@ function client() {
       if (path === '/probe-types') return Promise.resolve(pageOf(probes));
       if (path === '/probes') {
         const all = [
-          { id: 'q1', serial: 'S-1', trailer: 't1', spare: false },
-          { id: 'q2', serial: 'S-2', trailer: 't1', spare: true },
-          { id: 'q3', serial: 'S-3', trailer: 't9', spare: true },
+          { id: 'q1', serial: 'S-1', trailer: 't1', home: 't1', spare: false },
+          { id: 'q2', serial: 'S-2', trailer: 't1', home: 't9', spare: true },
+          { id: 'q3', serial: 'S-3', trailer: 't9', home: 't1', spare: true },
         ];
         const trailers = query['trailer'];
+        const homes = query['home'];
         return Promise.resolve(
           pageOf(
             all.filter(
               (p) =>
                 (!Array.isArray(trailers) || trailers.includes(p.trailer)) &&
+                (!Array.isArray(homes) || homes.includes(p.home)) &&
                 (query['spare'] === undefined || p.spare === query['spare']),
             ),
           ),
@@ -227,6 +229,19 @@ describe('tabs and related lists', () => {
     expect(c.reads.some((r) => r.path === '/probes' && JSON.stringify(r.query['trailer']) === '["t1"]')).toBe(true);
     expect(page.getByRole('region', { name: 'Audits' }).elements()).toHaveLength(0);
     await expectAccessible();
+  });
+
+  it('shows two related lists of one list, each by its own column (Tarol Atlas 15)', async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const on = page.getByRole('region', { name: 'Probes on this trailer' });
+    const based = page.getByRole('region', { name: 'Probes based here' });
+    await expect.element(based.getByText('S-3')).toBeInTheDocument();
+    await expect.element(on.getByText('S-2')).toBeInTheDocument();
+    expect(based.getByText('S-2').elements()).toHaveLength(0);
+    expect(on.getByText('S-3').elements()).toHaveLength(0);
+    await expect.element(page.getByRole('table', { name: 'Policies' })).toBeInTheDocument();
+    expect(c.reads.some((r) => r.path === '/probes' && JSON.stringify(r.query['home']) === '["t1"]')).toBe(true);
   });
 });
 

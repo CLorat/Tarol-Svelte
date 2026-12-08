@@ -181,7 +181,8 @@
         </div>
       {/each}
     </dl>
-    {#each related as r (r.request)}
+    <!-- one list may be related twice, by two columns (Tarol Atlas 15) -->
+    {#each related as r (`${r.request}/${r.column}`)}
       {@const own = typeof v['id'] === 'string' ? v['id'] : (id ?? '')}
       <div class="t-related">
         <ScreenList
