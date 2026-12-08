@@ -28,6 +28,23 @@ const focused = () => document.activeElement;
 const open = (el: Element | null) => el?.closest('[popover]')?.matches(':popover-open') ?? false;
 
 describe('combobox', () => {
+  it('shows the label of a value set from outside or chosen before its options arrived (Tarol Atlas 11, 13)', async () => {
+    render(Widgets, { late: true });
+    const artist = page.getByRole('combobox', { name: 'Artist' });
+    const painter = page.getByRole('combobox', { name: 'Painter' });
+    await expect.element(painter).toHaveValue('');
+    await page.getByRole('button', { name: 'Load painters' }).click();
+    await expect.element(painter).toHaveValue('Berthe Morisot');
+    await page.getByRole('button', { name: 'Pick Manet' }).click();
+    await expect.element(artist).toHaveValue('Édouard Manet');
+    expect(values().artist).toBe('manet');
+    // typing keeps the text; leaving the field shows the chosen option again
+    await artist.fill('Mor');
+    await expect.element(artist).toHaveValue('Mor');
+    await userEvent.tab();
+    await expect.element(artist).toHaveValue('Édouard Manet');
+  });
+
   it('filters as you type, moves with the arrows and chooses with Enter', async () => {
     render(Widgets);
     const input = page.getByRole('combobox', { name: 'Artist' });

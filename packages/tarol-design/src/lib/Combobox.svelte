@@ -3,7 +3,8 @@
   A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options
   and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter
   chooses it, Escape closes the list and a second Escape clears the text, Alt+Arrow Down opens without moving. Leaving the
-  field restores the chosen option's label. With `filter={false}` the app supplies `options` for the text it gets in
+  field restores the chosen option's label. The text follows the value however it is set (bound by another input, or
+  chosen before its options arrived) while the user isn't typing. With `filter={false}` the app supplies `options` for the text it gets in
   `onquery` (a server search).
 -->
 <script module lang="ts">
@@ -65,7 +66,14 @@
   const t = getMessages();
   const id = $props.id();
   const labelOf = (v: string | null | undefined): string => options.find((o) => o.value === v)?.label ?? '';
-  let text = $state(labelOf(value));
+  let text = $state('');
+  // the value and its label last shown: a change of either from outside shows the label (typing changes neither)
+  let shownFor: [string | null | undefined, string] | undefined;
+  $effect.pre(() => {
+    const label = labelOf(value);
+    if (shownFor?.[0] !== value || shownFor[1] !== label) text = label;
+    shownFor = [value, label];
+  });
   let open = $state(false);
   let active = $state(-1);
   let list = $state<HTMLDivElement>();
@@ -94,9 +102,10 @@
 
   function choose(option: ComboboxOption): void {
     value = option.value;
-    text = option.label;
     hide();
     onchange?.(option.value);
+    // the value as it is now: the caller may have taken it and emptied the box (a list adding entries)
+    text = labelOf(value);
   }
 
   function input(): void {
