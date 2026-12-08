@@ -12,12 +12,14 @@ import {
   createActions,
   detailRoute,
   fieldKind,
+  findingPasses,
   findingText,
   formatValue,
   hashPath,
   idParam,
   initialInput,
   matchRoute,
+  mergeFindings,
   referencedAggregates,
   routesOf,
   sortOf,
@@ -205,5 +207,38 @@ describe('records and findings', () => {
       `L-1: nichts seit ${at}.`,
     );
     expect(findingText(f, {})).toBe('flow-silent');
+  });
+});
+
+describe('findings the app computes (Tarol Atlas 18)', () => {
+  const f = (severity: string, aggregate: string, code: string, id: string) => ({
+    code,
+    severity,
+    aggregate,
+    id,
+    values: {},
+  });
+  it("merges them in the backend's order: severity, aggregate, code, id; leaves out those the backend has", () => {
+    const server = [f('Error', 'System', 'a', '2b'), f('Warning', 'Component', 'b', '01')];
+    const extra = [
+      f('Info', 'Component', 'c', '01'),
+      f('Error', 'System', 'a', '1f'),
+      f('Error', 'Component', 'z', '09'),
+      f('Warning', 'Component', 'b', '01'),
+    ];
+    expect(mergeFindings(server, extra).map((x) => `${x.severity}/${x.aggregate}/${x.code}/${x.id}`)).toEqual([
+      'Error/Component/z/09',
+      'Error/System/a/1f',
+      'Error/System/a/2b',
+      'Warning/Component/b/01',
+      'Info/Component/c/01',
+    ]);
+  });
+  it("keeps those that pass the page's filter, as the backend filters", () => {
+    const extra = [f('Error', 'System', 'a', '1'), f('Warning', 'System', 'b', '2'), f('Info', 'Vendor', 'a', '3')];
+    expect(mergeFindings([], extra, { severity: ['Error', 'Warning'], limit: 200 })).toHaveLength(2);
+    expect(mergeFindings([], extra, { code: ['a'], aggregate: 'Vendor' }).map((x) => x.id)).toEqual(['3']);
+    expect(findingPasses(f('Error', 'System', 'a', '1'), { id: '1' })).toBe(true);
+    expect(findingPasses(f('Error', 'System', 'a', '1'), { id: '2' })).toBe(false);
   });
 });

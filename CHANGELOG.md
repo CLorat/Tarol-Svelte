@@ -18,6 +18,9 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-components`: ScreenApp's `navGroups`: an app's own navigation entries in a model's navigation group,
   after its screens (Atlas 17).
 
+* `@clorat/tarol-components`: `Findings`' `extra` and `FindingsPage.extra`: findings the app computes, merged into the
+  page in the backend's order (errors first) when they pass its filter, and counted in the navigation (Atlas 18).
+
 ### Changed (Tarol Atlas's requests)
 
 * `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the

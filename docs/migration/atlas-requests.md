@@ -11,6 +11,7 @@ on the code before).
 | 15 | Two related lists of one list break a detail page | built |
 | 16 | ListScreen takes no tabs | built |
 | 17 | An app's own navigation entries can't join a group | built (`navGroups`) |
+| 18 | The findings page shows only the server's findings | built (`extra`) |
 | 19 | A related list shows every column of its list | built for the fixed column; derived filter columns: see below |
 
 ## 15: two related lists of one list
@@ -79,3 +80,28 @@ entries as free as `nav`'s.
 **[verified]** `records.test.ts`, "puts the app's own entries into a navigation group": the "Fleet assets" group lists
 Trailers, Trailer kinds, Probe types, then the app's Depots; a "Reports" group the model doesn't have holds the app's
 entry alone; axe 0. It failed on the code before (no Depots in the group).
+
+## 18: findings the app computes
+
+**Finding confirmed** [verified by reading] `Findings.svelte`, `ScreenApp.svelte` (0.1.0-preview.19): the page listed
+`requests.tarolFindings` only, and the navigation's count was the backend's `total` for `count` (`count=true`, one row).
+Atlas computes 13 of its 23 findings in the browser (among them both errors of its seed), so with `findings` its count
+would read 0.
+
+**Change.**
+
+* `Findings` takes `extra` (findings of the backend's shape: `code`, `severity`, `aggregate`, `id`, `values`, a message
+  under `finding.<code>`). Those that pass the page's `filter` (`code`, `severity`, `aggregate` as a value or a set, `id`;
+  `limit` applies to the backend's only) join the backend's in its order: severity (errors first), aggregate, code, id
+  (Tarol-Net `Findings.Order`; a Guid's order equals its text's, lower case). An extra finding with the code, aggregate
+  and id of one the backend answered is shown once. The list's rows are keyed by code, aggregate and id (before: code
+  and id).
+* `FindingsPage.extra` (ScreenApp's `findings`): passed to the page, and the navigation's count adds the extra findings
+  that pass `count` (default: the errors) to the backend's total. The count cannot leave out an extra finding the backend
+  has too (it reads one row), so an app passes only findings the backend doesn't have.
+
+**[verified]** `records.test.ts`, "merges the app's own findings into the page": with an app's error and info, the count
+is 3 (the backend's error and warning and the app's error; the info is not counted), the page lists Error, Error, Warning,
+Info with the app's error first (aggregate `Depot` before `Trailer`) and its message from the texts; axe 0. It failed on
+the code before (the count was 2). `screens.test.ts`: the merge order, a duplicate left out, the filter applied as the
+backend does (`mergeFindings`, `findingPasses`: internal, not exported).

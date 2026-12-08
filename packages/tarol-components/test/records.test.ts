@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
+import type { Finding } from '../src/lib/index.js';
 import Trailers from './fixtures/Trailers.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -120,9 +121,9 @@ function client() {
   return { client: c, changes, reads };
 }
 
-function render(c: TarolClient, hash: string, findings = false, navGroups = false): void {
+function render(c: TarolClient, hash: string, findings = false, navGroups = false, extra?: Finding[]): void {
   location.hash = hash;
-  app = mount(Trailers, { target: document.body, props: { client: c, findings, navGroups } });
+  app = mount(Trailers, { target: document.body, props: { client: c, findings, navGroups, extra } });
   flushSync();
 }
 
@@ -331,6 +332,23 @@ describe('navigation and findings', () => {
           JSON.stringify(r.query) === '{"severity":["Error","Warning"],"count":true,"limit":1}',
       ),
     ).toBe(true);
+    await expectAccessible();
+  });
+
+  it("merges the app's own findings into the page in the backend's order and counts them (Tarol Atlas 18)", async () => {
+    const extra: Finding[] = [
+      { code: 'note', severity: 'Info', aggregate: 'Trailer', id: 't1', values: {} },
+      { code: 'certificate-expired', severity: 'Error', aggregate: 'Depot', id: 'd2', values: { name: 'api.example' } },
+    ];
+    render(client().client, '#/attention', true, false, extra);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    // the backend's two (errors and warnings) and the app's error; the info is not counted
+    await expect.element(nav.getByRole('status')).toHaveTextContent('3');
+    await expect.element(page.getByText('The certificate api.example expired.')).toBeInTheDocument();
+    await expect.element(page.getByText('probe-old')).toBeInTheDocument();
+    const items = [...document.querySelectorAll('.t-findings li')].map((li) => li.getAttribute('data-severity'));
+    expect(items).toEqual(['Error', 'Error', 'Warning', 'Info']);
+    expect(document.querySelector('.t-findings li')?.textContent).toContain('The certificate api.example expired.');
     await expectAccessible();
   });
 });

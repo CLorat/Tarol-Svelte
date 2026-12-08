@@ -31,6 +31,8 @@
     readonly refresh?: number | undefined;
     /** The link of a finding whose aggregate no screen shows. */
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
+    /** Findings the app computes, of the backend's shape: on the page in the backend's order, and counted by `count`. */
+    readonly extra?: readonly Finding[] | undefined;
   }
 
   /** The props of ScreenApp. */
@@ -86,7 +88,7 @@
   import { setScreenContext } from './screen-context.js';
   import ScreenDetail from './ScreenDetail.svelte';
   import ScreenList from './ScreenList.svelte';
-  import { detailRoute, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
+  import { detailRoute, findingPasses, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
 
   let {
     app,
@@ -182,11 +184,12 @@
   });
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
   const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
+  const countFilter = $derived(findings?.count ?? { severity: ['Error'] });
   // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves)
   const counted = query<Page<unknown>>(() => {
     const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)['tarolFindings'];
     // the backend counts them (`count=true` answers `total`); one row is enough to read
-    return findings && read ? read({ ...(findings.count ?? { severity: ['Error'] }), count: true, limit: 1 }) : null;
+    return findings && read ? read({ ...countFilter, count: true, limit: 1 }) : null;
   });
   $effect(() => {
     const every = findings?.refresh ?? 15_000;
@@ -196,7 +199,11 @@
       clearInterval(timer);
     };
   });
-  const findingsCount = $derived(counted.value?.total ?? counted.value?.items.length ?? 0);
+  // the backend's total and the app's own findings that pass the count's filter
+  const findingsCount = $derived(
+    (counted.value?.total ?? counted.value?.items.length ?? 0) +
+      (findings?.extra ?? []).filter((f) => findingPasses(f, countFilter)).length,
+  );
   const onFindings = $derived(findings !== undefined && matchRoute(findings.route, current) !== undefined);
 </script>
 
@@ -243,6 +250,7 @@
         empty={findings.empty}
         refresh={findings.refresh}
         fallback={findings.fallback}
+        extra={findings.extra}
       />
     {:else if match?.params}
       {@const m = match}

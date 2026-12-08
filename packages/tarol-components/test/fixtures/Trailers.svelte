@@ -8,9 +8,16 @@
   import { en as ui, ThemeRoot } from '@clorat/tarol-design';
   import { setTarol } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
-  import { ScreenApp, type FieldShape, type ScreenAppModel, type ScreenModel } from '../../src/lib/index.js';
+  import {
+    ScreenApp,
+    type FieldShape,
+    type Finding,
+    type ScreenAppModel,
+    type ScreenModel,
+  } from '../../src/lib/index.js';
 
-  const props: { client: TarolClient; findings?: boolean; navGroups?: boolean } = $props();
+  const props: { client: TarolClient; findings?: boolean; navGroups?: boolean; extra?: Finding[] | undefined } =
+    $props();
   setTarol(untrack(() => props.client));
 
   const policy: FieldShape = {
@@ -220,6 +227,7 @@
     'enum.SensorKind.Air': 'Air temperature',
     'enum.SensorKind.Door': 'Door',
     'finding.trailer-open': '{name}: the door is open since {since}.',
+    'finding.certificate-expired': 'The certificate {name} expired.',
   };
   const api = {
     requests,
@@ -240,7 +248,13 @@
     title="Fleet"
     navLabel="Screens"
     findings={props.findings
-      ? { route: '/attention', title: 'Needs attention', count: { severity: ['Error', 'Warning'] }, refresh: 0 }
+      ? {
+          route: '/attention',
+          title: 'Needs attention',
+          count: { severity: ['Error', 'Warning'] },
+          refresh: 0,
+          extra: props.extra,
+        }
       : undefined}
     navGroups={props.navGroups ? { Assets: depots, Reports: reports } : undefined}
   />

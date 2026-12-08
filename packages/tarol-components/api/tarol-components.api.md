@@ -253,6 +253,7 @@ export type Findings = ReturnType<typeof Findings>;
 export interface FindingsPage {
     readonly count?: Readonly<Record<string, unknown>> | undefined;
     readonly empty?: string | undefined;
+    readonly extra?: readonly Finding[] | undefined;
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
     readonly filter?: Readonly<Record<string, unknown>> | undefined;
     readonly refresh?: number | undefined;
