@@ -19,6 +19,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-codegen`: a `TimeSpan` (ASP.NET's pattern) has the shape `duration`.
 * `@clorat/tarol-design`: `Translate.locale` (ThemeRoot's locale on the translator); text `ui.menu`.
 
+### Added (findings pushed to the page; docs/migration/findings-push.md)
+
+* `@clorat/tarol-components`: `FindingsPage.live` and `Findings`' `live`: the push topic that says the findings changed
+  (Tarol-Net's `e.FindingsChanged()`, `<app>.findings-changed`); the page and the navigation count read again on its
+  messages, after their position, and after a reconnect. `refresh` stays the fallback for findings the clock changes.
+
 ### Changed (ThermoSphere's requests)
 
 * `@clorat/tarol-components`: the default screens, `Findings`, `ChangeHistory` and `Calendar` format numbers and dates in

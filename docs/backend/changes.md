@@ -92,3 +92,11 @@ See [../migration/thermosphere-requests-2.md](../migration/thermosphere-requests
 | # | Pri | Change | Why the client needs it | Where | Blocks | Status |
 |---|---|---|---|---|---|---|
 | BC-33 | P1 | **The names of users**: `GET /users?id=a&id=b` (operationId `tarolUsers`) answers `{ items: [{ id, name }] }` with the names from the identity provider's claims, leaving out an id it can't name, at least 50 ids per request | a member typed `User` (who raised, decided) is an id such as `qa-specialist-2`; a person reads a name (ThermoSphere S-15); the client has no source of names | Tarol-Net (an endpoint beside `/findings`, the identity provider's claims) | user names in the default screens (`usersFrom(client)`; without it the ids are shown) | requested; built in Tarol-Net in parallel (contract in the step note) |
+
+## Found while pushing findings to the page (2026-12-08)
+
+See [../migration/findings-push.md](../migration/findings-push.md).
+
+| # | Pri | Change | Why the client needs it | Where | Blocks | Status |
+|---|---|---|---|---|---|---|
+| BC-34 | P1 | **A UI event when the findings may have changed**: `<app>.findings-changed`, per tenant, published when a projection a finding reads wrote rows, at most once a second per tenant (the first at once), with `position` and no row data | ScreenApp's findings page and count read again on a timer (ThermoSphere: 15 s), so an alert showed up late; the client must not guess when to re-read | Tarol-Net `Tarol.Messaging.SignalR` (`UiEventsBuilder.FindingsChanged`), `Tarol.Queries` (`IProjectionObserver`) | an alert at once (the timer meanwhile) | requested; built in Tarol-Net in parallel (`docs/migration/messaging.md` §34 there) |
