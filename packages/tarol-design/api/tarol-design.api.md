@@ -248,6 +248,7 @@ export interface Toasts {
 // @public
 export type Translate = ((id: string, params?: MessageParams) => string) & {
     readonly has?: (id: string) => boolean;
+    readonly locale?: string | undefined;
 };
 
 // @public

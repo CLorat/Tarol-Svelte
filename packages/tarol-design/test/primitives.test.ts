@@ -8,6 +8,8 @@ import Choices from './fixtures/Choices.svelte';
 import Consent from './fixtures/Consent.svelte';
 import DialogHost from './fixtures/DialogHost.svelte';
 import Form from './fixtures/Form.svelte';
+import LocaleHost from './fixtures/LocaleHost.svelte';
+import Locale from './fixtures/Locale.svelte';
 import ToastHost from './fixtures/ToastHost.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -22,6 +24,18 @@ function render<P extends Record<string, unknown>>(component: Component<P>, prop
 }
 const values = () =>
   JSON.parse(document.querySelector('[data-testid=values]')?.textContent ?? '{}') as Record<string, unknown>;
+
+describe('the locale of the texts', () => {
+  it("is ThemeRoot's locale on the translator, for components that format values (ThermoSphere S-13)", () => {
+    render(LocaleHost, { locale: 'de' });
+    expect(document.querySelector('main p')?.textContent).toBe('de');
+  });
+
+  it('is undefined without a ThemeRoot', () => {
+    render(Locale);
+    expect(document.querySelector('p')?.textContent).toBe('none');
+  });
+});
 
 describe('fields and buttons', () => {
   it('label, hint and error are wired to the input and pass axe', async () => {
