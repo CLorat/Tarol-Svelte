@@ -192,7 +192,7 @@ Measured with the packages' `size` scripts (Vite + Svelte compiler, production, 
 
 | Entry | Before | After | Budget |
 | --- | --- | --- | --- |
-| tarol-components `ScreenApp` | 23.17 kB gzip, 19.86 kB brotli | 24.05 kB gzip, 20.5 kB brotli | 23.5 / 20 → **24.5 / 21 kB** (proposed SV-42) |
+| tarol-components `ScreenApp` | 23.17 kB gzip, 19.86 kB brotli | 24.05 kB gzip, 20.5 kB brotli | 23.5 / 20 → **24.5 / 21 kB** (SV-42) |
 | tarol-components `ListScreen` | 5.5 kB gzip, 4.81 kB brotli | 5.94 kB gzip, 5.2 kB brotli | 6 / 6 kB |
 | tarol-components `CommandForm` | 7.3 kB gzip | 7.34 kB gzip | 7.5 kB |
 | tarol-design `Combobox` | 3.24 kB gzip | 3.27 kB gzip | 4.8 kB |
@@ -202,9 +202,8 @@ ScreenApp per commit (gzip -9 of the same bundle, bytes): 23,038 on main; +11 (1
 ListScreen, which ScreenList renders), +74 (17), +321 (18: the merge, the filter check and the count), +187 (8: the
 shared ScreenActions; the two Dialogs it replaces were removed), +37 (11: the list's required rule), 23,918 in all.
 
-**Proposed SV-42** (the owner's decision; not recorded in [decisions.md](decisions.md) until answered): raise ScreenApp
-to 24.5 kB gzip / 21 kB brotli. The commit "size: raise ScreenApp's budget (proposed SV-42)" is separate so it can be
-dropped or changed. Not chosen: loading `Findings` on demand (SV-39 measured that a split saves little, adds a request
+**SV-42** ([decisions.md](decisions.md), confirmed by the owner 2026-12-08): raise ScreenApp to 24.5 kB gzip / 21 kB
+brotli. Not chosen: loading `Findings` on demand (SV-39 measured that a split saves little, adds a request
 and lets size-limit measure the entry without its chunks).
 
 ## Skill evaluation checklist
@@ -220,7 +219,7 @@ and lets size-limit measure the entry without its chunks).
 ## Tests and verification
 
 * **[verified]** `NODE_AUTH_TOKEN=x pnpm verify` passes (format, build, lint 0 warnings, typecheck, tests, size with the
-  proposed SV-42 budget, package checks with the docs app's props and the generated clients, API reports, `eng:test` 20
+  SV-42 budget, package checks with the docs app's props and the generated clients, API reports, `eng:test` 20
   of 20). Tests per package: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 59 (2 skipped; was 56),
   tarol-components 148 (was 137), tarol-design 40 (was 39), tarol-oidc 36 (5 skipped), tarol-svelte 76.
 * API reports regenerated with `pnpm api:update` (tarol-components: `ListScreenProps.tabs`/`tab`/`tabText`,
