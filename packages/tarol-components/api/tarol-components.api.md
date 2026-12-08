@@ -573,6 +573,7 @@ export interface ScreenAppProps extends ScreenOverrides {
     home?: string | undefined;
     icons?: Readonly<Record<string, Snippet>> | undefined;
     nav?: Snippet | undefined;
+    navGroups?: Readonly<Record<string, Snippet>> | undefined;
     navLabel: string;
     roles: readonly string[];
     routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;

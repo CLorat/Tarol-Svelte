@@ -15,6 +15,9 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   "All" and a tab each; over `rows` a tab keeps the rows its filters have the value for, over a `list` the caller's query
   reads the tab's `query`; a tab hides the filters it fixes. ScreenList draws its tabs through it (Atlas 16).
 
+* `@clorat/tarol-components`: ScreenApp's `navGroups`: an app's own navigation entries in a model's navigation group,
+  after its screens (Atlas 17).
+
 ### Changed (Tarol Atlas's requests)
 
 * `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the

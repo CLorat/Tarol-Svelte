@@ -120,9 +120,9 @@ function client() {
   return { client: c, changes, reads };
 }
 
-function render(c: TarolClient, hash: string, findings = false): void {
+function render(c: TarolClient, hash: string, findings = false, navGroups = false): void {
   location.hash = hash;
-  app = mount(Trailers, { target: document.body, props: { client: c, findings } });
+  app = mount(Trailers, { target: document.body, props: { client: c, findings, navGroups } });
   flushSync();
 }
 
@@ -272,6 +272,27 @@ describe('navigation and findings', () => {
     probe.style.color = accent;
     link.after(probe);
     expect(getComputedStyle(link).color).toBe(getComputedStyle(probe).color);
+  });
+
+  it("puts the app's own entries into a navigation group, after its screens (Tarol Atlas 17)", async () => {
+    render(client().client, '#/trailers', false, true);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    const assets = nav.getByRole('list', { name: 'Fleet assets' });
+    await expect.element(assets.getByRole('link', { name: 'Depots' })).toBeInTheDocument();
+    expect(
+      assets
+        .getByRole('link')
+        .elements()
+        .map((a) => a.textContent.trim()),
+    ).toEqual(['Trailers', 'Trailer kinds', 'Probe types', 'Depots']);
+    // a group no screen of the roles is in: the app's entries alone, after the model's groups
+    const reports = nav.getByRole('list', { name: 'Reports' });
+    await expect.element(reports.getByRole('link', { name: 'Monthly report' })).toBeInTheDocument();
+    const lists = [...nav.element().querySelectorAll('ul[aria-labelledby]')].map((u) =>
+      u.getAttribute('aria-labelledby'),
+    );
+    expect(lists).toHaveLength(2);
+    await expectAccessible();
   });
 
   it("marks only the screen shown as current, also below another screen's route", async () => {

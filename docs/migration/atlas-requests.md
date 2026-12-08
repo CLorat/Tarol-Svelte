@@ -10,6 +10,7 @@ on the code before).
 | --- | --- | --- |
 | 15 | Two related lists of one list break a detail page | built |
 | 16 | ListScreen takes no tabs | built |
+| 17 | An app's own navigation entries can't join a group | built (`navGroups`) |
 | 19 | A related list shows every column of its list | built for the fixed column; derived filter columns: see below |
 
 ## 15: two related lists of one list
@@ -63,3 +64,18 @@ ListScreen); what it renders and reads is unchanged (the S-11 test passes as it 
 the messages) keeps the two with Svelte ("2 of 2") and hides the Framework filter, the bound `tab` is `svelte`; a tab
 without a text is named by its key in words and with a set of values keeps the rows having one of them; "All" shows four
 again; axe 0. It failed on the code before (no tab list).
+
+## 17: an app's own entries in a navigation group
+
+**Finding confirmed.** ScreenApp rendered `nav` (the app's `<li>` entries) before the model's screens and groups, so
+Atlas's "Databases and shares" page stood above the groups instead of in "Landscape".
+
+**Change.** ScreenApp takes `navGroups`: the model's group name → a snippet of `<li>` entries, rendered inside that
+group's list after its screens. A name no screen the roles may open is in still gets its group (heading `nav.<group>`,
+else the name), after the model's groups, so an entry doesn't vanish with a role. `nav` is unchanged (entries before the
+screens). Chosen over a group per `routes` entry: a route has no title or link text, and the snippet keeps the app's
+entries as free as `nav`'s.
+
+**[verified]** `records.test.ts`, "puts the app's own entries into a navigation group": the "Fleet assets" group lists
+Trailers, Trailer kinds, Probe types, then the app's Depots; a "Reports" group the model doesn't have holds the app's
+entry alone; axe 0. It failed on the code before (no Depots in the group).

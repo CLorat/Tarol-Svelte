@@ -52,6 +52,11 @@
     /** Extra navigation entries (`<li>` elements), before the screens. */
     nav?: Snippet | undefined;
     /**
+     * Extra navigation entries in a group (`<li>` elements), by the model's group name (`{ Landscape: snippet }`): after
+     * the group's screens; a group the roles see no screen of shows them alone, after the model's groups.
+     */
+    navGroups?: Readonly<Record<string, Snippet>> | undefined;
+    /**
      * An icon per screen (by its name: `SystemsScreen`), before its title in the navigation, e.g. an inline `<svg>`
      * (AppShell sizes it to 1.25em). Decorative: hidden from assistive technology, the title names the link.
      */
@@ -92,6 +97,7 @@
     navLabel,
     routes = {},
     nav: navExtra,
+    navGroups = {},
     icons,
     actions,
     home,
@@ -170,6 +176,8 @@
       if (found) found.screens.push(s);
       else out.push({ group: g, screens: [s] });
     }
+    // a group of the app's own entries only: after the model's groups
+    for (const g of Object.keys(navGroups)) if (!out.some((x) => x.group === g)) out.push({ group: g, screens: [] });
     return out.sort((a, b) => (a.group === undefined ? -1 : b.group === undefined ? 1 : 0));
   });
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
@@ -218,6 +226,7 @@
             <span id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
             <ul aria-labelledby="{uid}-g{gi}">
               {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
+              {@render navGroups[g.group]?.()}
             </ul>
           </li>
         {/if}

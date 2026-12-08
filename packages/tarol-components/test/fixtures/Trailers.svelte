@@ -10,7 +10,7 @@
   import { untrack } from 'svelte';
   import { ScreenApp, type FieldShape, type ScreenAppModel, type ScreenModel } from '../../src/lib/index.js';
 
-  const props: { client: TarolClient; findings?: boolean } = $props();
+  const props: { client: TarolClient; findings?: boolean; navGroups?: boolean } = $props();
   setTarol(untrack(() => props.client));
 
   const policy: FieldShape = {
@@ -228,23 +228,20 @@
   };
 </script>
 
+{#snippet depots()}<li><a href="#/depots">Depots</a></li>{/snippet}
+{#snippet reports()}<li><a href="#/reports">Monthly report</a></li>{/snippet}
+
 <ThemeRoot messages={[texts, ui]}>
-  {#if props.findings}
-    <ScreenApp
-      {app}
-      {api}
-      roles={['clerk']}
-      {texts}
-      title="Fleet"
-      navLabel="Screens"
-      findings={{
-        route: '/attention',
-        title: 'Needs attention',
-        count: { severity: ['Error', 'Warning'] },
-        refresh: 0,
-      }}
-    />
-  {:else}
-    <ScreenApp {app} {api} roles={['clerk']} {texts} title="Fleet" navLabel="Screens" />
-  {/if}
+  <ScreenApp
+    {app}
+    {api}
+    roles={['clerk']}
+    {texts}
+    title="Fleet"
+    navLabel="Screens"
+    findings={props.findings
+      ? { route: '/attention', title: 'Needs attention', count: { severity: ['Error', 'Warning'] }, refresh: 0 }
+      : undefined}
+    navGroups={props.navGroups ? { Assets: depots, Reports: reports } : undefined}
+  />
 </ThemeRoot>
