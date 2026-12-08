@@ -4,12 +4,16 @@
   sortable headers, and "Download CSV" of exactly the rows shown. Over `rows` in memory everything runs in the browser:
   the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the
   headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the
-  list's query, the headers select the backend sort, and the CSV has the rows loaded so far. Needs a ThemeRoot (texts).
+  list's query, the headers select the backend sort, and the CSV has the rows loaded so far. With `tabs` (the model's tabs
+  of fixed filters) it shows "All" and a tab each; a tab hides the filters it fixes. Over `rows` a tab keeps the rows whose
+  filter of the same key has its value (one of its values for a set); over a `list` the caller puts the selected tab's
+  `query` into the list's query (`tab`, bindable). Needs a ThemeRoot (texts).
 -->
 <script module lang="ts">
   import type { List } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
   import type { Column, SortDirection } from './column.js';
+  import type { ListTabModel } from './screens.js';
 
   /** A filter of a ListScreen: a choice of one value, or "All". */
   export interface ListFilter<T = unknown> {
@@ -49,6 +53,15 @@
     sortDirection?: SortDirection | undefined;
     /** The CSV file's name without `.csv`; without it there is no "Download CSV". */
     csv?: string | undefined;
+    /**
+     * Tabs of fixed filters (the manifest's `ListTabModel`s: `read.tabs`), after "All". Over `rows` a tab keeps the rows
+     * whose filter of each key in its `query` has the value; over a `list` the caller's query reads the tab's `query`.
+     */
+    tabs?: readonly ListTabModel[] | undefined;
+    /** The selected tab's key, `*` for "All" (bindable). */
+    tab?: string | undefined;
+    /** A tab's text. Default: its `label` from the messages, else its key in words. */
+    tabText?: ((tab: ListTabModel) => string) | undefined;
   } & (
     | {
         /** Rows in memory: filtered, searched and sorted in the browser. */
@@ -64,10 +77,11 @@
 </script>
 
 <script lang="ts" generics="T">
-  import { Button, getMessages, Select, TextField } from '@clorat/tarol-design';
+  import { Button, getMessages, Select, Tabs, TextField } from '@clorat/tarol-design';
   import { sortRows } from './column.js';
   import { toCsv } from './csv.js';
   import DataTable from './DataTable.svelte';
+  import { humanize } from './screens.js';
 
   let {
     title,
@@ -81,13 +95,36 @@
     sort = $bindable(),
     sortDirection = $bindable(),
     csv,
+    tabs = [],
+    tab = $bindable('*'),
+    tabText,
     list,
     rows,
   }: ListScreenProps<T> = $props();
   const t = getMessages();
   const id = $props.id();
 
-  const all = $derived(list ? list.items : (rows ?? []));
+  // the selected tab's fixed values, each a set of texts (a filter's values are texts)
+  const fixedByTab = $derived(
+    Object.entries(tabs.find((x) => x.key === tab)?.query ?? {}).map(([key, v]) => ({
+      key,
+      values: (Array.isArray(v) ? (v as unknown[]) : [v]).map(String),
+    })),
+  );
+  const shownFilters = $derived(filters.filter((f) => !fixedByTab.some((x) => x.key === f.key)));
+  const textOf = (x: ListTabModel): string =>
+    tabText?.(x) ?? (t.has?.(x.label) === true ? t(x.label) : humanize(x.key));
+  // over rows a tab keeps the rows its filters have a value of; over a list the backend did
+  const all = $derived(
+    list
+      ? list.items
+      : (rows ?? []).filter((r) =>
+          fixedByTab.every(({ key, values }) => {
+            const f = filters.find((x) => x.key === key);
+            return !f?.values || f.values(r).some((v) => values.includes(v));
+          }),
+        ),
+  );
   const choices = (f: (typeof filters)[number]): readonly { value: string; label: string }[] =>
     f.options ??
     [...new Set(all.flatMap((r) => f.values?.(r) ?? []))]
@@ -100,7 +137,7 @@
       ? all
       : all.filter(
           (r) =>
-            filters.every((f) => {
+            shownFilters.every((f) => {
               const want = chosen[f.key];
               return want == null || !f.values || f.values(r).includes(want);
             }) &&
@@ -128,39 +165,53 @@
   }
 </script>
 
-<section class="t-list" aria-labelledby="{id}-title" aria-busy={list?.loading === true || undefined}>
-  <header class="t-list-header">
-    <svelte:element this={level === 2 ? 'h2' : 'h1'} id="{id}-title" class="t-list-title">{title}</svelte:element>
-    <p class="t-list-count" aria-live="polite">
-      {total === undefined
-        ? t('ui.countLoaded', { shown: shown.length })
-        : t('ui.count', { shown: shown.length, total })}
-    </p>
-    {#if csv !== undefined}
-      <Button variant="secondary" onclick={download}>{t('ui.csv')}</Button>
-    {/if}
-  </header>
-  {#if !list || filters.length > 0}
-    <div class="t-list-filters">
-      {#if !list}
-        <TextField label={t('ui.search')} type="search" bind:value={search} />
+{#if tabs.length > 0}
+  <Tabs
+    tabs={[{ id: '*', label: t('ui.allRows') }, ...tabs.map((x) => ({ id: x.key, label: textOf(x) }))]}
+    bind:selected={tab}
+    label={title}
+  >
+    {@render body()}
+  </Tabs>
+{:else}
+  {@render body()}
+{/if}
+
+{#snippet body()}
+  <section class="t-list" aria-labelledby="{id}-title" aria-busy={list?.loading === true || undefined}>
+    <header class="t-list-header">
+      <svelte:element this={level === 2 ? 'h2' : 'h1'} id="{id}-title" class="t-list-title">{title}</svelte:element>
+      <p class="t-list-count" aria-live="polite">
+        {total === undefined
+          ? t('ui.countLoaded', { shown: shown.length })
+          : t('ui.count', { shown: shown.length, total })}
+      </p>
+      {#if csv !== undefined}
+        <Button variant="secondary" onclick={download}>{t('ui.csv')}</Button>
       {/if}
-      {#each filters as f (f.key)}
-        <Select
-          label={f.label}
-          options={choices(f)}
-          anyLabel={t('ui.any')}
-          bind:value={() => chosen[f.key] ?? null, (v) => (chosen = { ...chosen, [f.key]: v })}
-        />
-      {/each}
-    </div>
-  {/if}
-  {#if shown.length === 0 && (!list || (list.ready && !list.loading))}
-    <p class="t-list-empty">{t('ui.noResults')}</p>
-  {:else}
-    <DataTable {...source} {columns} {cell} {rowKey} caption={title} bind:sort bind:sortDirection />
-  {/if}
-</section>
+    </header>
+    {#if !list || shownFilters.length > 0}
+      <div class="t-list-filters">
+        {#if !list}
+          <TextField label={t('ui.search')} type="search" bind:value={search} />
+        {/if}
+        {#each shownFilters as f (f.key)}
+          <Select
+            label={f.label}
+            options={choices(f)}
+            anyLabel={t('ui.any')}
+            bind:value={() => chosen[f.key] ?? null, (v) => (chosen = { ...chosen, [f.key]: v })}
+          />
+        {/each}
+      </div>
+    {/if}
+    {#if shown.length === 0 && (!list || (list.ready && !list.loading))}
+      <p class="t-list-empty">{t('ui.noResults')}</p>
+    {:else}
+      <DataTable {...source} {columns} {cell} {rowKey} caption={title} bind:sort bind:sortDirection />
+    {/if}
+  </section>
+{/snippet}
 
 <style>
   .t-list-header {

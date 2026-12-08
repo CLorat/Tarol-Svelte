@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import type { Created } from '@clorat/tarol-client';
-  import { Button, Dialog, getMessages, Tabs } from '@clorat/tarol-design';
+  import { Button, Dialog, getMessages } from '@clorat/tarol-design';
   import { list, type ReadRequest } from '@clorat/tarol-svelte';
   import type { Column } from './column.js';
   import CommandForm from './CommandForm.svelte';
@@ -130,10 +130,9 @@
       },
     ];
   });
-  // a value a tab or the page fixes is no filter to choose
-  const filters = $derived(
-    allFilters.filter(({ key }: { readonly key: string }) => !(key in tabQuery) && !(fixed && key in fixed)),
-  );
+  // a value the page fixes is no filter to choose (ListScreen hides those a tab fixes)
+  // svelte-ignore state_referenced_locally
+  const filters = allFilters.filter(({ key }: { readonly key: string }) => !(fixed && key in fixed));
   let chosen = $state<Readonly<Record<string, string | null>>>({});
   let sort = $state<string | undefined>();
   const query = $derived.by(() => {
@@ -182,49 +181,36 @@
     {/each}
   </div>
 {/if}
-{#if tabs.length > 0}
-  <Tabs
-    tabs={[
-      { id: '*', label: t('ui.allRows') },
-      ...tabs.map((x) => ({ id: x.key, label: text(ctx.texts, [x.label], humanize(x.key)) })),
-    ]}
-    bind:selected={tab}
-    label={title}
-  >
-    {@render page()}
-  </Tabs>
-{:else}
-  {@render page()}
-{/if}
-{#snippet page()}
-  <ListScreen
-    {title}
-    level={fixed ? 2 : 1}
-    {columns}
-    {filters}
-    list={rows}
-    rowKey={(r: Row) => String(r['id'])}
-    bind:chosen
-    bind:sort
-  >
-    {#snippet cell(row: Row, column: Column<Row>)}
-      {@const custom = overrideOf(ctx.overrides.cells, read.request, column.key)}
-      {@const ref = references[column.key]}
-      {@const via = copies[column.key]}
-      {#if custom}
-        {@render custom(row, column)}
-      {:else if ref && typeof row[column.key] === 'string' && ctx.href(ref, String(row[column.key]))}
-        <a href={ctx.href(ref, String(row[column.key]))}>{column.text?.(row)}</a>
-      {:else if via && references[via] && typeof row[via] === 'string' && ctx.href(references[via], row[via])}
-        <a href={ctx.href(references[via], row[via])}>{column.text?.(row)}</a>
-      {:else if column.key === visible[0] && detail(String(row['id']))}
-        <a href={detail(String(row['id']))}>{column.text?.(row)}</a>
-      {:else}
-        {column.text?.(row)}
-      {/if}
-    {/snippet}
-  </ListScreen>
-{/snippet}
+<ListScreen
+  {title}
+  level={fixed ? 2 : 1}
+  {columns}
+  {filters}
+  list={rows}
+  rowKey={(r: Row) => String(r['id'])}
+  {tabs}
+  tabText={(x) => text(ctx.texts, [x.label], humanize(x.key))}
+  bind:tab
+  bind:chosen
+  bind:sort
+>
+  {#snippet cell(row: Row, column: Column<Row>)}
+    {@const custom = overrideOf(ctx.overrides.cells, read.request, column.key)}
+    {@const ref = references[column.key]}
+    {@const via = copies[column.key]}
+    {#if custom}
+      {@render custom(row, column)}
+    {:else if ref && typeof row[column.key] === 'string' && ctx.href(ref, String(row[column.key]))}
+      <a href={ctx.href(ref, String(row[column.key]))}>{column.text?.(row)}</a>
+    {:else if via && references[via] && typeof row[via] === 'string' && ctx.href(references[via], row[via])}
+      <a href={ctx.href(references[via], row[via])}>{column.text?.(row)}</a>
+    {:else if column.key === visible[0] && detail(String(row['id']))}
+      <a href={detail(String(row['id']))}>{column.text?.(row)}</a>
+    {:else}
+      {column.text?.(row)}
+    {/if}
+  {/snippet}
+</ListScreen>
 {#if running}
   {@const a = running}
   <Dialog bind:open title={commandLabel(a)}>

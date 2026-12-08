@@ -9,6 +9,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-components`: a detail whose view has two related lists of one list (by two columns) no longer fails with
   `each_key_duplicate`; the related lists are keyed by list and column (Atlas 15).
 
+### Added (Tarol Atlas's requests)
+
+* `@clorat/tarol-components`: `ListScreen` takes `tabs` (the manifest's `ListTabModel`s), `tab` (bindable) and `tabText`:
+  "All" and a tab each; over `rows` a tab keeps the rows its filters have the value for, over a `list` the caller's query
+  reads the tab's `query`; a tab hides the filters it fixes. ScreenList draws its tabs through it (Atlas 16).
+
 ### Changed (Tarol Atlas's requests)
 
 * `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the

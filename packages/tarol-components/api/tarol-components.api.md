@@ -411,6 +411,9 @@ export type ListScreenProps<T> = {
     sort?: string | undefined;
     sortDirection?: SortDirection | undefined;
     csv?: string | undefined;
+    tabs?: readonly ListTabModel[] | undefined;
+    tab?: string | undefined;
+    tabText?: ((tab: ListTabModel) => string) | undefined;
 } & ({
     rows: readonly T[];
     list?: undefined;

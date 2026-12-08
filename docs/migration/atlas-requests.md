@@ -9,6 +9,7 @@ on the code before).
 | Request | What | Here |
 | --- | --- | --- |
 | 15 | Two related lists of one list break a detail page | built |
+| 16 | ListScreen takes no tabs | built |
 | 19 | A related list shows every column of its list | built for the fixed column; derived filter columns: see below |
 
 ## 15: two related lists of one list
@@ -41,3 +42,24 @@ request says). A record column in a list cell stays inline text (`Framework: Pos
 **[verified]** `records.test.ts`, "leaves out the column a related list is fixed by": the list by `trailer` has no "On
 trailer" header and the list by `home` no "Home" header; the probes' own page has both. It failed on the code before
 (the header was there).
+
+## 16: tabs on ListScreen
+
+**Finding confirmed.** The model's tabs (`tab "firewall" Links where state = Active`) reached only ScreenList over a
+server list. Atlas's pages that compute their rows render ListScreen and drew tarol-design's `Tabs` themselves
+(`LandscapeList.svelte`, about 25 lines).
+
+**Change.** `ListScreenProps` takes `tabs` (the manifest's `ListTabModel`s), `tab` (bindable, the selected key, `*` for
+"All", the default) and `tabText` (a tab's text; default: its `label` from the messages when the catalogue has it,
+`Translate.has`, else its key in words). With tabs, ListScreen renders `Tabs` labelled by its title: "All" (`ui.allRows`)
+and each tab, the list inside the panel. A tab hides the filters whose key its `query` names. Over `rows` it keeps the
+rows whose filter of that key has the tab's value (one of its values when the value is a set; compared as text, as the
+filter's `values` are texts), so the count and the CSV are the tab's rows; a key with no filter of `values` keeps every
+row. Over a `list` ListScreen cannot change the query: the caller reads the selected tab's `query` into it (`bind:tab`).
+ScreenList now does exactly that and lets ListScreen draw the tabs and hide their filters (before: its own `Tabs` around
+ListScreen); what it renders and reads is unchanged (the S-11 test passes as it was).
+
+**[verified]** `tarol-components/test/list-screen.test.ts`, "shows the tabs": over four rows, "On Svelte" (a label from
+the messages) keeps the two with Svelte ("2 of 2") and hides the Framework filter, the bound `tab` is `svelte`; a tab
+without a text is named by its key in words and with a set of values keeps the rows having one of them; "All" shows four
+again; axe 0. It failed on the code before (no tab list).
