@@ -530,7 +530,7 @@ const ordinal = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 export function findingPasses(f: Finding, filter: Readonly<Record<string, unknown>>): boolean {
   const passes = (key: string, value: string): boolean => {
     const want = filter[key];
-    return want == null || (Array.isArray(want) ? want.map(String).includes(value) : String(want) === value);
+    return want == null || (Array.isArray(want) ? want.includes(value) : want === value);
   };
   return (
     passes('code', f.code) && passes('severity', f.severity) && passes('aggregate', f.aggregate) && passes('id', f.id)

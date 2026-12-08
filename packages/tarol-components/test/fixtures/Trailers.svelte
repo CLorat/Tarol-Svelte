@@ -6,9 +6,10 @@
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
   import { en as ui, ThemeRoot } from '@clorat/tarol-design';
-  import { setTarol } from '@clorat/tarol-svelte';
+  import { query, setTarol } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
   import {
+    ScreenActions,
     ScreenApp,
     type FieldShape,
     type Finding,
@@ -16,8 +17,12 @@
     type ScreenModel,
   } from '../../src/lib/index.js';
 
-  const props: { client: TarolClient; findings?: boolean; navGroups?: boolean; extra?: Finding[] | undefined } =
-    $props();
+  const props: {
+    client: TarolClient;
+    findings?: boolean;
+    navGroups?: boolean;
+    extra?: Finding[] | undefined;
+  } = $props();
   setTarol(untrack(() => props.client));
 
   const policy: FieldShape = {
@@ -46,6 +51,11 @@
         kind: 'creation',
         params: {},
         fields: { name: { type: 'text' }, policies: { type: 'list', of: policy } },
+      },
+      renameTrailer: {
+        kind: 'change',
+        params: { trailer: { type: 'id', id: 'Trailer' } },
+        fields: { name: { type: 'text' } },
       },
       adjustCompartment: {
         kind: 'change',
@@ -95,6 +105,11 @@
   };
   const requests = {
     defineTrailer: (body: object) => ({ method: 'POST', path: '/trailers', body }),
+    renameTrailer: ({ trailer, ...body }: { trailer: string }) => ({
+      method: 'POST',
+      path: `/trailers/${trailer}/name`,
+      body,
+    }),
     adjustCompartment: ({ trailer, ...body }: { trailer: string }) => ({
       method: 'POST',
       path: `/trailers/${trailer}/compartments`,
@@ -131,6 +146,7 @@
       ],
       [
         { request: 'defineTrailer', label: 'command.DefineTrailer', aggregate: 'Trailer', kind: 'create' },
+        { request: 'renameTrailer', label: 'command.RenameTrailer', aggregate: 'Trailer', kind: 'change' },
         { request: 'adjustCompartment', label: 'command.AdjustCompartment', aggregate: 'Trailer', kind: 'change' },
       ],
       'Assets',
@@ -218,6 +234,7 @@
     'nav.Assets': 'Fleet assets',
     'command.DefineTrailer': 'Define trailer',
     'command.AdjustCompartment': 'Adjust',
+    'command.RenameTrailer': 'Rename',
     'field.Compartment.minimum': 'Lowest',
     'field.Compartment.suggested': 'Suggested',
     'field.AdjustCompartment.minimum': 'New lowest',
@@ -229,6 +246,10 @@
     'finding.trailer-open': '{name}: the door is open since {since}.',
     'finding.certificate-expired': 'The certificate {name} expired.',
   };
+  // the view a page of one's own shows (`#/own/t1`)
+  const trailer = query(() =>
+    location.hash.startsWith('#/own/') ? requests.trailerDetails({ trailer: location.hash.slice(6) }) : null,
+  );
   const api = {
     requests,
     rules: { defineTrailer: { 'policies[].minimum': [{ rule: 'Range' as const, code: 'Range', min: 0, max: 50 }] } },
@@ -236,6 +257,13 @@
   };
 </script>
 
+<!-- a page of one's own with the model's commands (Tarol Atlas 8) -->
+{#snippet own(params: Readonly<Record<string, string>>)}
+  <h1>Yard</h1>
+  <ScreenActions read="trailers" />
+  {@const id = params['id'] ?? ''}
+  <ScreenActions read="trailerDetails" {id} view={trailer} />
+{/snippet}
 {#snippet depots()}<li><a href="#/depots">Depots</a></li>{/snippet}
 {#snippet reports()}<li><a href="#/reports">Monthly report</a></li>{/snippet}
 
@@ -257,5 +285,6 @@
         }
       : undefined}
     navGroups={props.navGroups ? { Assets: depots, Reports: reports } : undefined}
+    routes={{ '/own/:id': own }}
   />
 </ThemeRoot>

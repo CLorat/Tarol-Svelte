@@ -10,17 +10,15 @@
   Needs a ScreenApp.
 -->
 <script lang="ts">
-  import type { Created } from '@clorat/tarol-client';
-  import { Button, Dialog, getMessages } from '@clorat/tarol-design';
+  import { getMessages } from '@clorat/tarol-design';
   import { list, type ReadRequest } from '@clorat/tarol-svelte';
   import type { Column } from './column.js';
-  import CommandForm from './CommandForm.svelte';
   import ListScreen from './ListScreen.svelte';
   import type { ListFilter } from './ListScreen.svelte';
   import { referenceNames } from './names.svelte.js';
+  import ScreenActions from './ScreenActions.svelte';
   import { getScreenContext, overrideOf } from './screen-context.js';
   import {
-    createActions,
     enumValues,
     formatValue,
     humanize,
@@ -28,7 +26,7 @@
     sortOf,
     text,
     withReference,
-    type ScreenActionModel,
+    type ListTabModel,
     type ScreenModel,
     type ScreenReadModel,
   } from './screens.js';
@@ -131,7 +129,6 @@
     ];
   });
   // a value the page fixes is no filter to choose (ListScreen hides those a tab fixes)
-  // svelte-ignore state_referenced_locally
   const filters = allFilters.filter(({ key }: { readonly key: string }) => !(fixed && key in fixed));
   let chosen = $state<Readonly<Record<string, string | null>>>({});
   let sort = $state<string | undefined>();
@@ -147,9 +144,6 @@
   });
   const rows = list<Row>(() => build?.(query) ?? null);
 
-  const actions = $derived(fixed ? [] : createActions(screen, read, ctx.app.actions(screen, ctx.roles)));
-  let running = $state<ScreenActionModel | undefined>();
-  let open = $state(false);
   const title = $derived(
     heading ??
       text(
@@ -158,28 +152,10 @@
         humanize(read.request),
       ),
   );
-  const commandLabel = (a: ScreenActionModel): string => text(ctx.texts, [a.label], humanize(a.request));
-
-  function created(a: ScreenActionModel, c: Created | undefined): void {
-    open = false;
-    const to = c?.id ? (a.aggregate === Agg ? detail(c.id) : ctx.href(a.aggregate, c.id)) : undefined;
-    if (to) ctx.go(to);
-  }
 </script>
 
-{#if actions.length > 0}
-  <div class="t-screen-actions">
-    {#each actions as a (a.request)}
-      <Button
-        onclick={() => {
-          running = a;
-          open = true;
-        }}
-      >
-        {commandLabel(a)}
-      </Button>
-    {/each}
-  </div>
+{#if !fixed}
+  <ScreenActions {screen} read={read.request} />
 {/if}
 <ListScreen
   {title}
@@ -189,7 +165,7 @@
   list={rows}
   rowKey={(r: Row) => String(r['id'])}
   {tabs}
-  tabText={(x) => text(ctx.texts, [x.label], humanize(x.key))}
+  tabText={(x: ListTabModel) => text(ctx.texts, [x.label], humanize(x.key))}
   bind:tab
   bind:chosen
   bind:sort
@@ -211,36 +187,3 @@
     {/if}
   {/snippet}
 </ListScreen>
-{#if running}
-  {@const a = running}
-  <Dialog bind:open title={commandLabel(a)}>
-    {#if open}
-      <CommandForm
-        command={a.request}
-        onsuccess={(c: Created | undefined) => {
-          created(a, c);
-        }}
-      >
-        {#snippet actions()}
-          <Button
-            variant="secondary"
-            onclick={() => {
-              open = false;
-            }}
-          >
-            {t('ui.cancel')}
-          </Button>
-        {/snippet}
-      </CommandForm>
-    {/if}
-  </Dialog>
-{/if}
-
-<style>
-  .t-screen-actions {
-    display: flex;
-    justify-content: end;
-    gap: var(--t-space-2);
-    margin-bottom: var(--t-space-2);
-  }
-</style>

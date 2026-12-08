@@ -153,10 +153,10 @@ export interface Column<T = unknown> {
     readonly wrap?: boolean;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_11" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_12" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const CommandForm: Component<Props_11, {}, "">;
+export const CommandForm: Component<Props_12, {}, "">;
 
 // @public
 export type CommandForm = ReturnType<typeof CommandForm>;
@@ -374,6 +374,9 @@ interface Highlight_2 {
 export { Highlight_2 as Highlight }
 
 // @public
+export function humanize(name: string): string;
+
+// @public
 export function initialInput(change: ChangeShape, from: Readonly<Record<string, unknown>> | undefined): Record<string, unknown>;
 
 // @public
@@ -501,10 +504,10 @@ export const RecordTable: Component<Props_8, {}, "">;
 // @public
 export type RecordTable = ReturnType<typeof RecordTable>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_12" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_13" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ReferenceField: Component<Props_12, {}, "">;
+export const ReferenceField: Component<Props_13, {}, "">;
 
 // @public
 export type ReferenceField = ReturnType<typeof ReferenceField>;
@@ -535,6 +538,25 @@ export interface ScreenActionModel {
     readonly label: string;
     readonly request: string;
 }
+
+// @public
+export interface ScreenActionPreset {
+    readonly choices?: Readonly<Record<string, readonly {
+        readonly value: unknown;
+        readonly label: string;
+    }[]>>;
+    readonly fixed?: Readonly<Record<string, unknown>>;
+}
+
+// Warning: (ae-forgotten-export) The symbol "Props_9" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ScreenActions: Component<Props_9, {
+start: (request: string, values?: ScreenActionPreset) => void;
+}, "">;
+
+// @public
+export type ScreenActions = ReturnType<typeof ScreenActions>;
 
 // @public
 export interface ScreenApi {
@@ -595,18 +617,18 @@ export interface ScreenContext {
     readonly texts: Readonly<Record<string, string>>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_10" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_11" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ScreenDetail: Component<Props_10, {}, "">;
+export const ScreenDetail: Component<Props_11, {}, "">;
 
 // @public
 export type ScreenDetail = ReturnType<typeof ScreenDetail>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_9" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_10" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ScreenList: Component<Props_9, {}, "">;
+export const ScreenList: Component<Props_10, {}, "">;
 
 // @public
 export type ScreenList = ReturnType<typeof ScreenList>;
@@ -683,6 +705,9 @@ export interface Shapes {
 
 // @public
 export type SortDirection = 'ascending' | 'descending';
+
+// @public
+export function text(texts: Readonly<Record<string, string>>, keys: readonly string[], fallback: string): string;
 
 // @public
 export function toCsv<T>(columns: readonly Column<T>[], rows: readonly T[]): string;

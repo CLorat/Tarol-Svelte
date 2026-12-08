@@ -8,6 +8,7 @@ on the code before).
 
 | Request | What | Here |
 | --- | --- | --- |
+| 8 | The model's commands on a page of one's own; `humanize`, `text` | built (`ScreenActions`) |
 | 15 | Two related lists of one list break a detail page | built |
 | 16 | ListScreen takes no tabs | built |
 | 17 | An app's own navigation entries can't join a group | built (`navGroups`) |
@@ -105,3 +106,33 @@ is 3 (the backend's error and warning and the app's error; the info is not count
 Info with the app's error first (aggregate `Depot` before `Trailer`) and its message from the texts; axe 0. It failed on
 the code before (the count was 2). `screens.test.ts`: the merge order, a duplicate left out, the filter applied as the
 backend does (`mergeFindings`, `findingPasses`: internal, not exported).
+
+## 8: the model's commands on a page of one's own
+
+**Finding confirmed** [verified by reading] `index.ts` (0.1.0-preview.19): `createActions` and `changeActions` were
+exported, but no part that offers them, nor `humanize` or `text`; Atlas wrote `ScreenCommands.svelte` (114 lines).
+
+**Change.**
+
+* `ScreenActions` (new export): props `read` (the request name), `screen` (default: the first screen showing the read),
+  `id` (a view's record), `view` (`{ value, version }`, a `query`). On a list read: the screen's creating commands
+  (`createActions`) as buttons; on a view read: its changing commands on the aggregate (`changeActions`) as the "Actions"
+  menu, without the commands the model puts on a record's rows (`rowActions`). The roles decide (`app.actions`). Each
+  opens `CommandForm` in a `Dialog`: a change with the id parameter found as ScreenDetail finds it (`idParam`), starting
+  from the view's values and sending its version; after a creation the new record's detail opens (this screen's view of
+  the aggregate first, else `href`). `start(request, preset)` (an instance export, `bind:this`) opens a command's form with
+  a row's values (`ScreenActionPreset`: `fixed`, `choices`, new export). Its label: `text(texts, [label],
+  humanize(request))`, as before.
+* `ScreenList` and `ScreenDetail` render their commands through it (before: each its own buttons or menu and Dialog). A
+  detail's row buttons open their form through `start`; the Dialog now sits in the detail's header actions (it is a modal
+  `<dialog>`, so nothing moves). One behaviour change: a creating command of another aggregate on a list's page opens the
+  new record on the list's screen's view of that aggregate when it has one (before: any screen's, `href`); for the list's
+  own aggregate nothing changes.
+* `humanize` and `text` are exported from the package's index.
+
+**[verified]** `records.test.ts`, "the model's commands on a page of one's own": a route of the app's own renders
+`ScreenActions` for the list and for the view; "Define trailer" opens its form, sends the creation and opens
+`#/trailers/t2`; the view's "Actions" menu offers "Rename" but not "Adjust" (a row command), the form starts from the
+view's name and sends `{ name }` to the record's path; axe 0. They failed on the code before (no `ScreenActions` export).
+Every test of ScreenList and ScreenDetail passes unchanged (creation, row commands, change forms), except that the row
+command test now opens the detail's menu to see that "Adjust" is not in it (the fixture's detail got a "Rename" command).

@@ -21,6 +21,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-components`: `Findings`' `extra` and `FindingsPage.extra`: findings the app computes, merged into the
   page in the backend's order (errors first) when they pass its filter, and counted in the navigation (Atlas 18).
 
+* `@clorat/tarol-components`: `ScreenActions` (a read's creating buttons or changing menu with their forms, for a page of
+  one's own; `start` opens a form with a row's values), `ScreenActionPreset`; `humanize` and `text` are exported. ScreenList
+  and ScreenDetail use it (Atlas 8).
+
 ### Changed (Tarol Atlas's requests)
 
 * `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the

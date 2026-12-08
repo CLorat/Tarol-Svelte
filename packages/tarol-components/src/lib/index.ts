@@ -30,6 +30,8 @@ export type { FindingsPage, ScreenAppProps } from './ScreenApp.svelte';
 export { default as Findings } from './Findings.svelte';
 export { default as RecordFields } from './RecordFields.svelte';
 export { default as RecordTable } from './RecordTable.svelte';
+export { default as ScreenActions } from './ScreenActions.svelte';
+export type { ScreenActionPreset } from './ScreenActions.svelte';
 export { default as ScreenList } from './ScreenList.svelte';
 export { default as ScreenDetail } from './ScreenDetail.svelte';
 export { default as CommandForm } from './CommandForm.svelte';
@@ -46,10 +48,12 @@ export {
   findingText,
   formatValue,
   hashPath,
+  humanize,
   initialInput,
   matchRoute,
   memberLabel,
   routesOf,
+  text,
 } from './screens.js';
 export type {
   ChangeShape,

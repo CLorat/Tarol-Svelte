@@ -175,7 +175,10 @@ describe('records', () => {
     await expect.element(table.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
     // only the outdated row offers it, and the command leaves the detail's menu
     expect(table.getByRole('button', { name: 'Adjust' }).elements()).toHaveLength(1);
-    expect(page.getByRole('button', { name: 'Actions' }).elements()).toHaveLength(0);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await expect.element(page.getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
+    expect(page.getByRole('menuitem', { name: 'Adjust' }).elements()).toHaveLength(0);
+    await userEvent.keyboard('{Escape}');
     await expectAccessible();
     await table.getByRole('button', { name: 'Adjust' }).click();
     const dialog = page.getByRole('dialog', { name: 'Adjust' });
@@ -350,5 +353,35 @@ describe('navigation and findings', () => {
     expect(items).toEqual(['Error', 'Error', 'Warning', 'Info']);
     expect(document.querySelector('.t-findings li')?.textContent).toContain('The certificate api.example expired.');
     await expectAccessible();
+  });
+});
+
+describe("the model's commands on a page of one's own (Tarol Atlas 8)", () => {
+  it("offers a list's creating commands as buttons and opens the new record", async () => {
+    const c = client();
+    render(c.client, '#/own/t1');
+    await expect.element(page.getByRole('heading', { name: 'Yard' })).toBeInTheDocument();
+    await page.getByRole('button', { name: 'Define trailer' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Define trailer' });
+    await dialog.getByRole('textbox', { name: /^Name/ }).fill('T-18');
+    await dialog.getByRole('button', { name: 'Define trailer' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]).toMatchObject({ path: '/trailers', body: { name: 'T-18', policies: [] } });
+    await expect.poll(() => location.hash).toBe('#/trailers/t2');
+  });
+
+  it("offers a view's changing commands as a menu, without those on a record's rows, from the view's values", async () => {
+    const c = client();
+    render(c.client, '#/own/t1');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    expect(page.getByRole('menuitem', { name: 'Adjust' }).elements()).toHaveLength(0);
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const name = page.getByRole('dialog', { name: 'Rename' }).getByRole('textbox', { name: /^Name/ });
+    await expect.element(name).toHaveValue('T-17');
+    await expectAccessible();
+    await name.fill('T-17b');
+    await page.getByRole('dialog', { name: 'Rename' }).getByRole('button', { name: 'Rename' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/name', body: { name: 'T-17b' } });
   });
 });

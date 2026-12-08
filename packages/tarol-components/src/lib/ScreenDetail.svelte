@@ -10,11 +10,11 @@
   another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.
 -->
 <script lang="ts">
-  import { Button, Dialog, getMessages, MenuButton } from '@clorat/tarol-design';
+  import { Button, getMessages } from '@clorat/tarol-design';
   import { query, type ReadRequest } from '@clorat/tarol-svelte';
-  import CommandForm from './CommandForm.svelte';
   import DetailLayout from './DetailLayout.svelte';
   import RecordTable from './RecordTable.svelte';
+  import ScreenActions, { type ScreenActionPreset } from './ScreenActions.svelte';
   import ScreenList from './ScreenList.svelte';
   import { referenceNames } from './names.svelte.js';
   import { getScreenContext, overrideOf } from './screen-context.js';
@@ -80,20 +80,14 @@
       return a ? [{ ...r, action: a }] : [];
     }),
   );
-  const changes = $derived(allowed.filter((a) => !onRows.some((r) => r.request === a.request)));
-  let running = $state<ScreenActionModel | undefined>();
-  let preset = $state<{ fixed: Record<string, unknown>; choices: Record<string, { value: unknown; label: string }[]> }>(
-    {
-      fixed: {},
-      choices: {},
-    },
-  );
+  // the header's commands: a row's button opens its form there
+  let commands = $state<{ start(request: string, values: ScreenActionPreset): void }>();
   type Row = Readonly<Record<string, unknown>>;
   const recordOf = (s: FieldShape): FieldShape => (s.type === 'list' ? s.of : s) ?? { type: 'record' };
   const offers = (r: RowActionModel, row: Row): boolean => r.when === undefined || row[r.when] === true;
   const runOnRow = (r: RowActionModel & { action: ScreenActionModel }, row: Row, s: FieldShape): void => {
     const record = recordOf(s);
-    preset = {
+    commands?.start(r.request, {
       fixed: Object.fromEntries(Object.entries(r.fill ?? {}).map(([input, m]) => [input, row[m]])),
       choices: Object.fromEntries(
         Object.entries(r.choose ?? {}).map(([input, members]) => [
@@ -106,17 +100,9 @@
             })),
         ]),
       ),
-    };
-    running = r.action;
-    open = true;
+    });
   };
-  let open = $state(false);
   const commandLabel = (a: ScreenActionModel): string => text(ctx.texts, [a.label], humanize(a.request));
-  const idsOf = (a: ScreenActionModel): Record<string, string> => {
-    const s = ctx.api.shapes.changes[a.request];
-    const p = s ? idParam(s, a.aggregate) : undefined;
-    return p && id !== undefined ? { [p]: id } : {};
-  };
   // svelte-ignore state_referenced_locally
   const aside = ctx.overrides.asides?.[read.request];
   const related = (model?.related ?? []).filter((r) => ctx.app.may?.(r.request, ctx.roles) ?? true);
@@ -194,53 +180,11 @@
       </div>
     {/each}
   {/snippet}
-  {#snippet actions(v: View | undefined)}
-    {#if changes.length > 0 && v}
-      <MenuButton
-        items={changes.map((a) => ({ id: a.request, label: commandLabel(a) }))}
-        onselect={(request) => {
-          preset = { fixed: {}, choices: {} };
-          running = changes.find((a) => a.request === request);
-          open = running !== undefined;
-        }}
-      >
-        {t('ui.actions')}
-      </MenuButton>
-    {/if}
+  {#snippet actions()}
+    <ScreenActions bind:this={commands} {screen} read={read.request} {id} {view} />
   {/snippet}
 </DetailLayout>
 {#snippet asideOf(v: View)}{@render aside?.(v)}{/snippet}
-{#if running}
-  {@const a = running}
-  <Dialog bind:open title={commandLabel(a)}>
-    {#if open}
-      <CommandForm
-        command={a.request}
-        ids={idsOf(a)}
-        from={Object.keys(preset.fixed).length > 0 || Object.keys(preset.choices).length > 0
-          ? undefined
-          : () => view.value}
-        version={() => view.version}
-        fixed={preset.fixed}
-        choices={preset.choices}
-        onsuccess={() => {
-          open = false;
-        }}
-      >
-        {#snippet actions()}
-          <Button
-            variant="secondary"
-            onclick={() => {
-              open = false;
-            }}
-          >
-            {t('ui.cancel')}
-          </Button>
-        {/snippet}
-      </CommandForm>
-    {/if}
-  </Dialog>
-{/if}
 
 <style>
   .t-related {
