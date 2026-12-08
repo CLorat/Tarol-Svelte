@@ -243,6 +243,20 @@ describe('tabs and related lists', () => {
     await expect.element(page.getByRole('table', { name: 'Policies' })).toBeInTheDocument();
     expect(c.reads.some((r) => r.path === '/probes' && JSON.stringify(r.query['home']) === '["t1"]')).toBe(true);
   });
+
+  it('leaves out the column a related list is fixed by (Tarol Atlas 19)', async () => {
+    render(client().client, '#/trailers/t1');
+    const on = page.getByRole('region', { name: 'Probes on this trailer' });
+    const based = page.getByRole('region', { name: 'Probes based here' });
+    await expect.element(on.getByRole('columnheader', { name: 'Home' })).toBeInTheDocument();
+    await expect.element(based.getByRole('columnheader', { name: 'On trailer' })).toBeInTheDocument();
+    expect(on.getByRole('columnheader', { name: 'On trailer' }).elements()).toHaveLength(0);
+    expect(based.getByRole('columnheader', { name: 'Home' }).elements()).toHaveLength(0);
+    // the list's own page shows every column
+    location.hash = '#/probes';
+    await expect.element(page.getByRole('columnheader', { name: 'On trailer' })).toBeInTheDocument();
+    await expect.element(page.getByRole('columnheader', { name: 'Home' })).toBeInTheDocument();
+  });
 });
 
 describe('navigation and findings', () => {

@@ -9,6 +9,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-components`: a detail whose view has two related lists of one list (by two columns) no longer fails with
   `each_key_duplicate`; the related lists are keyed by list and column (Atlas 15).
 
+### Changed (Tarol Atlas's requests)
+
+* `@clorat/tarol-components`: a related list (`ScreenList` with `fixed`) leaves out the columns it is fixed by and the
+  names copied through them (Atlas 19).
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

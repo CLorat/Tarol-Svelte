@@ -5,7 +5,8 @@
   a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean
   is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog.
   A list with tabs (`tabs` of the read) shows "All" and each tab, whose fixed query values replace their filters. With
-  `fixed` it is a list inside another page (a detail's related list): those values fixed, an `h2`, no actions, no tabs.
+  `fixed` it is a list inside another page (a detail's related list): those values fixed and their columns left out (with
+  the names copied through them), an `h2`, no actions, no tabs.
   Needs a ScreenApp.
 -->
 <script lang="ts">
@@ -67,8 +68,10 @@
   const shapeOf = (name: string) => withReference(shape.fields[name], references[name]);
   // a reference column that a copied name follows is shown by the name (the id says nothing to a person)
   const followed = new Set(Object.values(copies));
+  // a list inside a page leaves out what the page fixes: the column, and the names copied through it (Tarol Atlas 19)
+  const isFixed = (c: string): boolean => fixed !== undefined && (c in fixed || (copies[c] ?? '') in fixed);
   const visible = (model?.columns ?? Object.keys(shape.fields).filter((k) => k !== 'id')).filter(
-    (c) => !followed.has(c),
+    (c) => !followed.has(c) && !isFixed(c),
   );
   // the model's references, and those inside the records a column shows (a fixed child's asset type), read once by name
   const inRecords = Object.fromEntries(
