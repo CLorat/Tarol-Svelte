@@ -51,7 +51,7 @@
      * Tarol-Language's generated `messages.ts` exports it as `fieldEnums`.
      */
     enums?: Readonly<Record<string, string>> | undefined;
-    /** The locale of dates and numbers (`Intl`). Default: the user's. */
+    /** The locale of dates and numbers (`Intl`). Default: ThemeRoot's `locale`, else the browser's. */
     locale?: string | undefined;
     /** Starts each change with its target's name (`Webshop/shop-api: renamed`): for a history of several objects. */
     showTarget?: boolean | undefined;
@@ -128,9 +128,9 @@
   });
 
   const named = (id: string): string => names.get(id) ?? id;
-  const time = $derived(new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }));
-  const date = $derived(new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }));
-  const number = $derived(new Intl.NumberFormat(locale));
+  const time = $derived(new Intl.DateTimeFormat(locale ?? t.locale, { dateStyle: 'medium', timeStyle: 'short' }));
+  const date = $derived(new Intl.DateTimeFormat(locale ?? t.locale, { dateStyle: 'medium', timeZone: 'UTC' }));
+  const number = $derived(new Intl.NumberFormat(locale ?? t.locale));
 
   const eventText = (c: Change): string => {
     const id = changeEventId(c);

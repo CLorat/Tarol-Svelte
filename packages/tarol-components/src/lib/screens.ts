@@ -5,8 +5,10 @@ import type { ReadRequest, Rules } from '@clorat/tarol-svelte';
 
 /**
  * One field as tarol-codegen's `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
- * `uuid`, `id` (an id of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of
- * `of`), `record` (its `fields`) or `unknown`. `nullable`: null is a value; `optional`: the member may be absent.
+ * `duration` (a `TimeSpan`, `1.02:03:04`), `uuid`, `id` (an id of the aggregate `id`), `enum` (named `enum` in
+ * `shapes.enums`, or inline `values`), `list` (of `of`), `record` (its `fields`) or `unknown`; and `user`, which the default
+ * screens give a member the model types `User` (`ReadModel.users`). `nullable`: null is a value; `optional`: the member may
+ * be absent.
  */
 export interface FieldShape {
   /** The kind of value, one of those listed above. */
@@ -131,6 +133,10 @@ export interface ReadModel {
   readonly rowActions?: readonly RowActionModel[];
   /** A view's lists of the rows that refer to it: the list's request, its reference column, the heading (a message id). */
   readonly related?: readonly { readonly request: string; readonly column: string; readonly label: string }[];
+  /** The members (a list's columns, a view's fields) whose model type is `User`: shown by the person's name (S-15). */
+  readonly users?: readonly string[];
+  /** A view's member that names its record (`title` in the model): the detail's heading (S-16). */
+  readonly title?: string;
 }
 
 /**
@@ -216,6 +222,8 @@ export function fieldKind(shape: FieldShape, hint?: string, picker = true): Fiel
   switch (shape.type) {
     case 'text':
     case 'uuid':
+    case 'duration':
+    case 'user':
       return hint === 'multiline' ? 'textarea' : 'text';
     case 'number':
     case 'integer':
@@ -427,10 +435,93 @@ function plain(value: unknown): string {
 type T = (id: string, params?: Readonly<Record<string, string | number | undefined>>) => string;
 
 /**
- * A value as text, by its shape: an enum by its label (`enum.<Enum>.<value>`), a boolean as yes or no, numbers, dates and
- * instants by the browser's locale, a reference by the name `name` finds (else the id), a list joined with commas, a record
- * as `member: value` pairs with the model's labels (`field.<Record>.<member>`); nothing is `—`. The text of a list cell, its
- * search text and its CSV value.
+ * How an app writes its values (ThermoSphere S-13): `Intl` options for dates and instants, the style of durations. What
+ * is not given is the locale's default.
+ */
+export interface Notation {
+  /**
+   * A date (`2026-12-07`): `Intl.DateTimeFormat` options, e.g. `{ dateStyle: 'long' }` for "7 December 2026" in `en-GB`.
+   * Default: the locale's numeric date (`12/7/2026`, `7.12.2026`).
+   */
+  readonly date?: Intl.DateTimeFormatOptions | undefined;
+  /**
+   * An instant: `Intl.DateTimeFormat` options, e.g. `{ dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23' }`.
+   * Default: the locale's numeric date and time with seconds, as `toLocaleString` writes it.
+   */
+  readonly dateTime?: Intl.DateTimeFormatOptions | undefined;
+  /**
+   * A duration (`1.02:03:04`): its two largest units from the first that is not zero, in words of the locale: `short`
+   * (default: "1 hr 10 min", "1 Std. 10 Min."), `long` ("1 hour, 10 minutes"), `narrow` ("1h 10m"), or `digital` (as the
+   * backend writes it).
+   */
+  readonly duration?: 'short' | 'long' | 'narrow' | 'digital' | undefined;
+}
+
+/** What `formatValue` writes values with: the locale (`Intl`), the app's notation, and the names of users. */
+export interface ValueFormat {
+  /** The locale (`de`, `en-GB`). Default: the browser's. */
+  readonly locale?: string | undefined;
+  /** The app's notation of dates, instants and durations. */
+  readonly notation?: Notation | undefined;
+  /** The name of a user by id, or `undefined` while it loads or is unknown (the id is shown then). */
+  readonly user?: ((id: string) => string | undefined) | undefined;
+}
+
+// the formatters of a locale and options, made once: a list formats every cell with the same few
+const formats = new Map<string, unknown>();
+function cached<F>(Make: new (locale?: string, options?: object) => F, locale: string | undefined, options: object): F {
+  const key = `${Make.name} ${locale ?? ''} ${JSON.stringify(options)}`;
+  let f = formats.get(key) as F | undefined;
+  if (!f) formats.set(key, (f = new Make(locale, options)));
+  return f;
+}
+const dateFormat = (locale: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat =>
+  cached(Intl.DateTimeFormat, locale, options);
+const numberFormat = (locale: string | undefined, options: Intl.NumberFormatOptions = {}): Intl.NumberFormat =>
+  cached(Intl.NumberFormat, locale, options);
+// `toLocaleString`'s fields: numeric date and time with seconds
+const allFields: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+};
+const timeSpan = /^(-)?(?:(\d+)\.)?(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?$/;
+const spanUnits = ['day', 'hour', 'minute', 'second'] as const;
+
+/**
+ * A .NET `TimeSpan` as the backend writes it (`[-][d.]hh:mm:ss[.fffffff]`) in words: its largest unit that is not zero and
+ * the next one when that is not zero either, fractions of a second left out ("2 days 3 hr", "1 Std. 10 Min.", "45 sec";
+ * zero is "0 min"). `undefined` for a text of another form.
+ */
+export function formatDuration(
+  value: string,
+  locale?: string,
+  style: 'short' | 'long' | 'narrow' = 'short',
+): string | undefined {
+  const m = timeSpan.exec(value);
+  if (!m) return undefined;
+  const parts = [m[2], m[3], m[4], m[5]].map((p) => Number(p ?? 0));
+  const first = parts.findIndex((p) => p !== 0);
+  const shown = first < 0 ? [2] : first < 3 && parts[first + 1] !== 0 ? [first, first + 1] : [first];
+  const texts = shown.map((i, n) =>
+    numberFormat(locale, { style: 'unit', unit: spanUnits[i], unitDisplay: style }).format(
+      (n === 0 && m[1] ? -1 : 1) * (parts[i] ?? 0),
+    ),
+  );
+  return style === 'long'
+    ? new Intl.ListFormat(locale, { type: 'unit', style: 'long' }).format(texts)
+    : texts.join(' ');
+}
+
+/**
+ * A value as text, by its shape: an enum by its label (`enum.<Enum>.<value>`), a boolean as yes or no; numbers, dates,
+ * instants and durations in `format`'s locale and notation (by default the browser's locale and its defaults); a
+ * reference by the name `name` finds (else the id), a user by the name `format.user` finds (else the id); a list joined
+ * with commas, a record as `member: value` pairs with the model's labels (`field.<Record>.<member>`); nothing is `—`. The
+ * text of a list cell, its search text and its CSV value.
  */
 export function formatValue(
   value: unknown,
@@ -438,9 +529,11 @@ export function formatValue(
   texts: Readonly<Record<string, string>>,
   t: T,
   name: (aggregate: string, id: string) => string | undefined = () => undefined,
+  format: ValueFormat = {},
 ): string {
   if (value === null || value === undefined || value === '') return '—';
-  if (Array.isArray(value)) return value.map((v) => formatValue(v, shape?.of, texts, t, name)).join(', ');
+  if (Array.isArray(value)) return value.map((v) => formatValue(v, shape?.of, texts, t, name, format)).join(', ');
+  const { locale, notation = {} } = format;
   switch (shape?.type) {
     case 'enum':
       return shape.enum ? text(texts, [`enum.${shape.enum}.${plain(value)}`], plain(value)) : plain(value);
@@ -448,17 +541,35 @@ export function formatValue(
       return t(value === true ? 'ui.yes' : 'ui.no');
     case 'number':
     case 'integer':
-      return typeof value === 'number' ? value.toLocaleString() : plain(value);
-    case 'date':
-      return typeof value === 'string' ? new Date(`${value}T00:00:00`).toLocaleDateString() : plain(value);
-    case 'datetime':
-      return typeof value === 'string' ? new Date(value).toLocaleString() : plain(value);
+      return typeof value === 'number' ? numberFormat(locale).format(value) : plain(value);
+    case 'date': {
+      // a date has no time zone: read and written in UTC, so it is the same day everywhere
+      const d = typeof value === 'string' ? new Date(`${value}T00:00:00Z`) : undefined;
+      return d && !isNaN(d.getTime())
+        ? dateFormat(locale, { ...(notation.date ?? {}), timeZone: 'UTC' }).format(d)
+        : plain(value);
+    }
+    case 'datetime': {
+      const d = typeof value === 'string' ? new Date(value) : undefined;
+      return d && !isNaN(d.getTime()) ? dateFormat(locale, notation.dateTime ?? allFields).format(d) : plain(value);
+    }
+    case 'duration':
+      return (
+        (typeof value === 'string' && notation.duration !== 'digital'
+          ? formatDuration(value, locale, notation.duration)
+          : undefined) ?? plain(value)
+      );
+    case 'user':
+      return format.user?.(plain(value)) ?? plain(value);
     case 'id':
       return (shape.id ? name(shape.id, plain(value)) : undefined) ?? plain(value);
     case 'record':
       return typeof value === 'object'
         ? Object.entries(value)
-            .map(([k, v]) => `${memberLabel(shape, k, texts)}: ${formatValue(v, shape.fields?.[k], texts, t, name)}`)
+            .map(
+              ([k, v]) =>
+                `${memberLabel(shape, k, texts)}: ${formatValue(v, shape.fields?.[k], texts, t, name, format)}`,
+            )
             .join('; ')
         : plain(value);
     default:
@@ -476,6 +587,17 @@ export function withReference(shape: FieldShape | undefined, aggregate: string |
   if (!shape || !aggregate) return shape;
   if (shape.type === 'list' && shape.of) return { ...shape, of: { ...shape.of, type: 'id', id: aggregate } };
   return { ...shape, type: 'id', id: aggregate };
+}
+
+/** A field's shape as a user's (S-15): a member the model types `User` (`ReadModel.users`), or a list of them. */
+export function withUser(shape: FieldShape | undefined): FieldShape {
+  if (shape?.type === 'list') return { ...shape, of: { ...(shape.of ?? {}), type: 'user' } };
+  return { ...(shape ?? {}), type: 'user' };
+}
+
+/** The user ids in a value of a user member: a text, or a list of them. */
+export function userIds(value: unknown): string[] {
+  return (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string' && v !== '');
 }
 
 /**
@@ -514,12 +636,17 @@ export interface Finding {
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$/;
 
 /**
- * A finding's message: the model's text `finding.<code>` with its `{values}` filled in, an instant in the reader's locale
- * (short date and time), any other value as written; the code when the texts don't have the message.
+ * A finding's message: the model's text `finding.<code>` with its `{values}` filled in, an instant in the locale (short
+ * date and time, or the app's `dateTime` options), any other value as written; the code when the texts don't have the
+ * message.
  */
-export function findingText(f: Finding, texts: Readonly<Record<string, string>>, locale?: string): string {
-  const shown = (v: string): string =>
-    instant.test(v) ? new Date(v).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }) : v;
+export function findingText(
+  f: Finding,
+  texts: Readonly<Record<string, string>>,
+  locale?: string,
+  dateTime: Intl.DateTimeFormatOptions = { dateStyle: 'short', timeStyle: 'short' },
+): string {
+  const shown = (v: string): string => (instant.test(v) ? dateFormat(locale, dateTime).format(new Date(v)) : v);
   return text(texts, [`finding.${f.code}`], f.code).replace(/\{(\w+)\}/g, (_, k: string) => shown(f.values[k] ?? ''));
 }
 

@@ -12,8 +12,9 @@
 -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
+  import type { UserResolver } from './users.js';
   import type { ScreenOverrides } from './screen-context.js';
-  import type { Finding, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
+  import type { Finding, Notation, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
 
   /** ScreenApp's findings page (`Findings`) and its navigation entry, which counts the findings that need someone now. */
   export interface FindingsPage {
@@ -33,6 +34,8 @@
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
     /** Findings the app computes, of the backend's shape: on the page in the backend's order, and counted by `count`. */
     readonly extra?: readonly Finding[] | undefined;
+    /** The navigation entry's icon, as a screen's in `icons` (S-14). */
+    readonly icon?: Snippet | undefined;
   }
 
   /** The props of ScreenApp. */
@@ -74,6 +77,18 @@
     base?: string | undefined;
     /** A findings page (`Findings`) at its route, with a navigation entry and the count of what needs someone now. */
     findings?: FindingsPage | undefined;
+    /**
+     * The locale values are written in (`Intl`), e.g. `en-GB` for English texts with British dates. Default: ThemeRoot's
+     * `locale` (S-13).
+     */
+    locale?: string | undefined;
+    /** How dates, instants and durations are written (`Intl` options, the style of durations). Default: the locale's. */
+    notation?: Notation | undefined;
+    /**
+     * Names the users that members typed `User` hold (`ReadModel.users`, S-15), e.g. `usersFrom(client)`; called once per
+     * page with its ids. Without it a user is shown by its id.
+     */
+    users?: UserResolver | undefined;
   }
 
   export type { ScreenModel };
@@ -88,6 +103,7 @@
   import { setScreenContext } from './screen-context.js';
   import ScreenDetail from './ScreenDetail.svelte';
   import ScreenList from './ScreenList.svelte';
+  import { userNames } from './users.js';
   import { detailRoute, findingPasses, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
 
   let {
@@ -105,6 +121,9 @@
     home,
     base = '',
     findings,
+    locale,
+    notation,
+    users,
     screens,
     pages,
     cells,
@@ -118,6 +137,11 @@
   // svelte-ignore state_referenced_locally
   let path = $state(typeof location === 'undefined' ? '/' : hashPath(location.hash, base));
   const hashOf = (route: string): string => `#${base}${route}`;
+  // the users' names of the whole app, asked for per page (S-15)
+  // svelte-ignore state_referenced_locally
+  const named = users ? userNames(users) : undefined;
+  $effect(() => () => named?.stop());
+  const format = $derived({ locale: locale ?? t.locale, notation, user: named?.name });
 
   setScreenContext({
     get app() {
@@ -146,6 +170,10 @@
     go(to) {
       location.hash = to;
     },
+    get format() {
+      return format;
+    },
+    wantUsers: named?.want,
   });
 
   $effect(() => {
@@ -209,7 +237,11 @@
 
 {#snippet link(s: ScreenModel)}
   <a href={hashOf(s.route)} aria-current={match?.screen.name === s.name ? 'page' : undefined}>
-    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}{titleOf(s)}
+    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}<span
+      class="t-nav-label"
+    >
+      {titleOf(s)}
+    </span>
   </a>
 {/snippet}
 
@@ -220,7 +252,11 @@
       {#if findings}
         <li>
           <a href={hashOf(findings.route)} aria-current={onFindings ? 'page' : undefined}>
-            {findings.title}{#if findingsCount > 0}
+            {#if findings.icon}<span class="t-nav-icon" aria-hidden="true">{@render findings.icon()}</span>{/if}<span
+              class="t-nav-label"
+            >
+              {findings.title}
+            </span>{#if findingsCount > 0}
               <span class="t-nav-count" role="status">{findingsCount}</span>{/if}
           </a>
         </li>

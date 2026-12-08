@@ -25,7 +25,9 @@
     referencedAggregates,
     sortOf,
     text,
+    userIds,
     withReference,
+    withUser,
     type ListTabModel,
     type ScreenModel,
     type ScreenReadModel,
@@ -63,7 +65,10 @@
       [`field.${Agg}.${name}`, ...(copies[name] ? [`field.${Agg}.${copies[name]}`] : [])],
       humanize(name),
     );
-  const shapeOf = (name: string) => withReference(shape.fields[name], references[name]);
+  // a member typed User is shown by the person's name (S-15)
+  const users = model?.users ?? [];
+  const shapeOf = (name: string) =>
+    users.includes(name) ? withUser(shape.fields[name]) : withReference(shape.fields[name], references[name]);
   // a reference column that a copied name follows is shown by the name (the id says nothing to a person)
   const followed = new Set(Object.values(copies));
   // a list inside a page leaves out what the page fixes: the column, and the names copied through it (Tarol Atlas 19)
@@ -85,7 +90,7 @@
     return {
       key: name,
       header: label(name),
-      text: (row: Row) => formatValue(row[name], s, ctx.texts, t, names),
+      text: (row: Row) => formatValue(row[name], s, ctx.texts, t, names, ctx.format),
       ...(sort ? { sort: { value: sort, direction: 'ascending' as const } } : {}),
       ...(s?.type === 'number' || s?.type === 'integer' ? { align: 'end' as const } : {}),
       ...(s?.type === 'list' ? { wrap: true } : {}),
@@ -123,7 +128,7 @@
         label: label(name),
         options: values.map((v) => ({
           value: String(v),
-          label: formatValue(v, item?.type === 'boolean' ? item : (named ?? item), ctx.texts, t),
+          label: formatValue(v, item?.type === 'boolean' ? item : (named ?? item), ctx.texts, t, undefined, ctx.format),
         })),
       },
     ];
@@ -143,6 +148,10 @@
     return q;
   });
   const rows = list<Row>(() => build?.(query) ?? null);
+  // the names of the users the page shows, in one call (S-15)
+  $effect(() => {
+    if (users.length > 0) ctx.wantUsers?.(rows.items.flatMap((r) => users.flatMap((u) => userIds(r[u]))));
+  });
 
   const title = $derived(
     heading ??

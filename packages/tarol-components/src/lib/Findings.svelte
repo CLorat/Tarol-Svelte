@@ -2,8 +2,8 @@
   @component
   What needs attention: the model's findings (Tarol-Net's `GET /findings`, tarol-codegen's `requests.tarolFindings`) as a
   list, errors first as the backend sorts them. Each shows its severity (`ui.severityError` …) and its message from the
-  model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the reader's
-  locale, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is
+  model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the app's
+  locale and notation, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is
   read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event.
   Findings the app computes itself (`extra`, those the model can't say yet) join the list in the backend's order when they
   pass `filter`. Needs a ScreenApp.
@@ -57,6 +57,9 @@
   const items = $derived(read.value ? mergeFindings(read.value.items, extra, filter) : []);
   const severity = (f: Finding): string => t(`ui.severity${f.severity}`);
   const link = (f: Finding): string | undefined => ctx.href(f.aggregate, f.id) ?? fallback?.(f);
+  // an instant in the app's locale and notation (S-13)
+  const message = (f: Finding): string =>
+    findingText(f, ctx.texts, ctx.format?.locale ?? t.locale, ctx.format?.notation?.dateTime);
 </script>
 
 <section class="t-findings">
@@ -70,7 +73,7 @@
           {@const to = link(f)}
           <li data-severity={f.severity}>
             <span class="t-severity">{severity(f)}</span>
-            {#if to}<a href={to}>{findingText(f, ctx.texts)}</a>{:else}<span>{findingText(f, ctx.texts)}</span>{/if}
+            {#if to}<a href={to}>{message(f)}</a>{:else}<span>{message(f)}</span>{/if}
           </li>
         {/each}
       </ul>

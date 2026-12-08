@@ -2,7 +2,7 @@
 import type { Form } from '@clorat/tarol-svelte';
 import { getContext, setContext, type Snippet } from 'svelte';
 import type { Column } from './column.js';
-import type { ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
+import type { ScreenApi, ScreenAppModel, ScreenModel, ValueFormat } from './screens.js';
 
 /** A cell of a default list: the row and its column. */
 export type CellSnippet = Snippet<
@@ -55,6 +55,10 @@ export interface ScreenContext {
   link(route: string): string;
   /** Goes to a hash link from `href` or `link` (`#/rentals/1`). */
   go(link: string): void;
+  /** How the pages write values: the app's locale and notation, and the names of users (S-13, S-15). */
+  readonly format?: ValueFormat | undefined;
+  /** Asks for the names of these users; `format.user` answers once they are read. ScreenApp batches a page's ids. */
+  readonly wantUsers?: ((ids: readonly string[]) => void) | undefined;
 }
 
 const key = Symbol('tarol-screens');

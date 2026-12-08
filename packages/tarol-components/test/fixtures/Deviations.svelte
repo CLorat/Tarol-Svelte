@@ -1,0 +1,111 @@
+<!--
+  ScreenApp over a small hand-written model for ThermoSphere's requests S-13 to S-16: deviations with an instant, a
+  date, a duration and the users who raised and decided them; the view is headed by its reason (`title`); a findings
+  entry with an icon.
+-->
+<script lang="ts">
+  import type { TarolClient } from '@clorat/tarol-client';
+  import { de as uiDe, en as uiEn, ThemeRoot } from '@clorat/tarol-design';
+  import { setTarol } from '@clorat/tarol-svelte';
+  import { untrack } from 'svelte';
+  import {
+    ScreenApp,
+    type Notation,
+    type ScreenAppModel,
+    type ScreenModel,
+    type UserResolver,
+  } from '../../src/lib/index.js';
+
+  let {
+    client,
+    theme = 'en',
+    locale,
+    notation,
+    users,
+  }: {
+    client: TarolClient;
+    theme?: string;
+    locale?: string | undefined;
+    notation?: Notation | undefined;
+    users?: UserResolver | undefined;
+  } = $props();
+  setTarol(untrack(() => client));
+
+  const fields = {
+    id: { type: 'uuid' },
+    reason: { type: 'text', nullable: true },
+    raisedBy: { type: 'text' },
+    raisedAt: { type: 'datetime' },
+    decidedOn: { type: 'date', nullable: true },
+    used: { type: 'duration' },
+    reviewers: { type: 'list', of: { type: 'text' } },
+  } as const;
+  const shapes = {
+    enums: {},
+    changes: {},
+    reads: {
+      deviations: { kind: 'list', params: {}, fields },
+      deviationDetails: { kind: 'view', params: { deviation: { type: 'id', id: 'Deviation' } }, fields },
+    },
+  };
+  const requests = {
+    deviations: (query: object = {}) => ({ path: '/deviations', query }),
+    deviationDetails: ({ deviation }: { deviation: string }) => ({ path: `/deviations/${deviation}` }),
+    tarolFindings: (query: object = {}) => ({ path: '/findings', query }),
+  };
+  const screens: ScreenModel[] = [
+    {
+      name: 'DeviationsScreen',
+      route: '/deviations',
+      title: 'screen.DeviationsScreen',
+      reads: [
+        { kind: 'list', request: 'deviations', aggregate: 'Deviation', route: '/deviations' },
+        { kind: 'view', request: 'deviationDetails', aggregate: 'Deviation', route: '/deviations/:id' },
+      ],
+      actions: [],
+      navigation: { hidden: false, group: 'Quality' },
+    },
+  ];
+  const app: ScreenAppModel = {
+    screens,
+    reads: {
+      deviations: {
+        kind: 'list',
+        aggregate: 'Deviation',
+        columns: ['reason', 'raisedBy', 'raisedAt', 'decidedOn', 'used', 'reviewers'],
+        users: ['raisedBy', 'reviewers'],
+      },
+      deviationDetails: { kind: 'view', aggregate: 'Deviation', users: ['raisedBy', 'reviewers'], title: 'reason' },
+    },
+    pickers: {},
+    hints: {},
+    errorFields: {},
+    navigation: () => screens,
+    actions: () => [],
+  };
+  const texts: Readonly<Record<string, string>> = {
+    'screen.DeviationsScreen': 'Deviations',
+    'nav.Quality': 'Quality',
+    'field.Deviation.raisedBy': 'Raised by',
+    'field.Deviation.used': 'Budget used',
+  };
+</script>
+
+{#snippet bell()}<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /></svg>{/snippet}
+{#snippet doc()}<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" /></svg>{/snippet}
+
+<ThemeRoot locale={theme} messages={theme === 'de' ? [texts, uiDe] : [texts, uiEn]}>
+  <ScreenApp
+    {app}
+    api={{ requests, rules: {}, shapes }}
+    roles={['qa']}
+    {texts}
+    title="ThermoSphere"
+    navLabel="Portal"
+    {locale}
+    {notation}
+    {users}
+    icons={{ DeviationsScreen: doc }}
+    findings={{ route: '/findings', title: 'Needs attention', refresh: 0, icon: bell }}
+  />
+</ThemeRoot>

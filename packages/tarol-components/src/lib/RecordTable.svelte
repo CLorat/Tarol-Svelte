@@ -55,12 +55,13 @@
               {@const v = row[m]}
               {@const to = s.type === 'id' && s.id && typeof v === 'string' ? ctx.href(s.id, v) : undefined}
               <td>
-                {#if to}<a href={to}>{formatValue(v, s, ctx.texts, t, names)}</a>{:else}{formatValue(
+                {#if to}<a href={to}>{formatValue(v, s, ctx.texts, t, names, ctx.format)}</a>{:else}{formatValue(
                     v,
                     s,
                     ctx.texts,
                     t,
                     names,
+                    ctx.format,
                   )}{/if}
               </td>
             {/each}
