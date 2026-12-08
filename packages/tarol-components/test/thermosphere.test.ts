@@ -1,10 +1,10 @@
-// ThermoSphere's requests S-13 to S-16 (Tarol-Language docs/framework-changes.md) over a small hand-written model
+// ThermoSphere's requests S-8, S-13 to S-16 (Tarol-Language docs/framework-changes.md) over a small hand-written model
 // (fixtures/Deviations.svelte) and a client double: values in the app's locale and notation, users by name, a detail
-// headed by its record's title and the findings entry's icon.
+// headed by its record's title, the findings entry's icon, the menu's head, foot and closed state.
 import type { ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
 import { usersFrom, type Notation, type UserResolver } from '../src/lib/index.js';
@@ -16,6 +16,7 @@ afterEach(async () => {
   app = undefined;
   document.body.innerHTML = '';
   location.hash = '';
+  await page.viewport(1280, 800);
 });
 
 const ok = <T>(value: T): Result<T> => ({
@@ -165,11 +166,55 @@ describe('a detail headed by what names its record (S-16)', () => {
   });
 });
 
-describe('the menu (S-14)', () => {
+describe('the menu (S-8, S-14)', () => {
   it("gives the findings entry its icon, as a screen's", async () => {
     render('#/deviations');
     const link = page.getByRole('navigation', { name: 'Portal' }).getByRole('link', { name: 'Needs attention' });
     await expect.element(link).toBeVisible();
     expect(link.element().querySelector('.t-nav-icon svg')).not.toBeNull();
+  });
+
+  it('has a head and a foot, and no toggle without navClosed', async () => {
+    render('#/deviations', { menu: true });
+    await expect.element(page.getByTestId('head')).toHaveTextContent('ThermoSphere');
+    await expect.element(page.getByTestId('foot')).toHaveTextContent('Quinn Weber');
+    expect(page.getByRole('button', { name: 'Menu' }).query()).toBeNull();
+    const nav = page.getByRole('navigation', { name: 'Portal' }).element();
+    // the foot at the menu's bottom
+    const foot = page.getByTestId('foot').element().getBoundingClientRect();
+    expect(nav.getBoundingClientRect().bottom - foot.bottom).toBeLessThan(40);
+  });
+
+  it('closes to its icons and opens again; the links keep their names, a group is a line', async () => {
+    render('#/deviations', { menu: true, navClosed: false });
+    const nav = page.getByRole('navigation', { name: 'Portal' });
+    const wide = nav.element().getBoundingClientRect().width;
+    const toggle = page.getByRole('button', { name: 'Menu' });
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(page.getByTestId('head')).toHaveTextContent('TS');
+    await expect.element(page.getByTestId('foot')).toHaveTextContent('QW');
+    expect(nav.element().getBoundingClientRect().width).toBeLessThan(wide / 2);
+    const link = nav.getByRole('link', { name: 'Deviations' });
+    await expect.element(link).toBeVisible();
+    expect(link.element().querySelector('.t-nav-label')?.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    await expectAccessible();
+    await userEvent.click(toggle);
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(nav.element().getBoundingClientRect().width).toBe(wide);
+  });
+
+  it('is a drawer on a phone: closed it is its head only', async () => {
+    await page.viewport(375, 700);
+    render('#/deviations', { menu: true, navClosed: true });
+    const nav = page.getByRole('navigation', { name: 'Portal' });
+    await expect.element(page.getByTestId('head')).toBeVisible();
+    const entry = document.querySelector<HTMLElement>('a[href="#/deviations"]');
+    expect(entry?.checkVisibility()).toBe(false);
+    await userEvent.click(page.getByRole('button', { name: 'Menu' }));
+    await expect.element(nav.getByRole('link', { name: 'Deviations' })).toBeVisible();
+    await expect.element(page.getByTestId('foot')).toHaveTextContent('Quinn Weber');
+    await expectAccessible();
   });
 });

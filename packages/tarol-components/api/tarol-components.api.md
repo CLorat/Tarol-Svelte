@@ -23,7 +23,7 @@ import type { Violation } from '@clorat/tarol-client';
 // Warning: (ae-forgotten-export) The symbol "Props" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const AppShell: Component<Props, {}, "">;
+export const AppShell: Component<Props, {}, "navClosed">;
 
 // @public
 export type AppShell = ReturnType<typeof AppShell>;
@@ -580,7 +580,7 @@ export interface ScreenApi {
 }
 
 // @public
-export const ScreenApp: Component<ScreenAppProps, {}, "">;
+export const ScreenApp: Component<ScreenAppProps, {}, "navClosed">;
 
 // @public
 export type ScreenApp = ReturnType<typeof ScreenApp>;
@@ -611,7 +611,10 @@ export interface ScreenAppProps extends ScreenOverrides {
     icons?: Readonly<Record<string, Snippet>> | undefined;
     locale?: string | undefined;
     nav?: Snippet | undefined;
+    navClosed?: boolean | undefined;
+    navFoot?: Snippet<[closed: boolean]> | undefined;
     navGroups?: Readonly<Record<string, Snippet>> | undefined;
+    navHead?: Snippet<[closed: boolean]> | undefined;
     navLabel: string;
     notation?: Notation | undefined;
     roles: readonly string[];

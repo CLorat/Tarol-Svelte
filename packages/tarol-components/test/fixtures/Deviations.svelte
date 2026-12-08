@@ -1,7 +1,7 @@
 <!--
-  ScreenApp over a small hand-written model for ThermoSphere's requests S-13 to S-16: deviations with an instant, a
+  ScreenApp over a small hand-written model for ThermoSphere's requests S-8, S-13 to S-16: deviations with an instant, a
   date, a duration and the users who raised and decided them; the view is headed by its reason (`title`); a findings
-  entry with an icon.
+  entry with an icon; the menu's head, foot and closed state.
 -->
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
@@ -22,12 +22,16 @@
     locale,
     notation,
     users,
+    navClosed = $bindable(),
+    menu = false,
   }: {
     client: TarolClient;
     theme?: string;
     locale?: string | undefined;
     notation?: Notation | undefined;
     users?: UserResolver | undefined;
+    navClosed?: boolean | undefined;
+    menu?: boolean;
   } = $props();
   setTarol(untrack(() => client));
 
@@ -93,6 +97,8 @@
 
 {#snippet bell()}<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /></svg>{/snippet}
 {#snippet doc()}<svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" /></svg>{/snippet}
+{#snippet head(closed: boolean)}<span data-testid="head">{closed ? 'TS' : 'ThermoSphere'}</span>{/snippet}
+{#snippet foot(closed: boolean)}<span data-testid="foot">{closed ? 'QW' : 'Quinn Weber'}</span>{/snippet}
 
 <ThemeRoot locale={theme} messages={theme === 'de' ? [texts, uiDe] : [texts, uiEn]}>
   <ScreenApp
@@ -107,5 +113,8 @@
     {users}
     icons={{ DeviationsScreen: doc }}
     findings={{ route: '/findings', title: 'Needs attention', refresh: 0, icon: bell }}
+    navHead={menu ? head : undefined}
+    navFoot={menu ? foot : undefined}
+    bind:navClosed
   />
 </ThemeRoot>

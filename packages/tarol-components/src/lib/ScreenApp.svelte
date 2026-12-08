@@ -89,6 +89,15 @@
      * page with its ids. Without it a user is shown by its id.
      */
     users?: UserResolver | undefined;
+    /** The menu's head, above its entries (the app's badge); `closed` is the menu's state. */
+    navHead?: Snippet<[closed: boolean]> | undefined;
+    /** The menu's foot, below its entries (the user, sign-out); `closed` is the menu's state. */
+    navFoot?: Snippet<[closed: boolean]> | undefined;
+    /**
+     * The menu closed to its icons (bindable; AppShell's `navClosed`): set it, `true` or `false`, to offer the closed
+     * state and its toggle. Default: none, the menu is always open.
+     */
+    navClosed?: boolean | undefined;
   }
 
   export type { ScreenModel };
@@ -124,6 +133,9 @@
     locale,
     notation,
     users,
+    navHead,
+    navFoot,
+    navClosed = $bindable(),
     screens,
     pages,
     cells,
@@ -245,7 +257,7 @@
   </a>
 {/snippet}
 
-<AppShell {title} {navLabel} {actions}>
+<AppShell {title} {navLabel} {actions} {navHead} {navFoot} bind:navClosed>
   {#snippet nav()}
     <ul class="t-screen-nav">
       {@render navExtra?.()}
@@ -266,7 +278,7 @@
           {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
         {:else}
           <li class="t-nav-group">
-            <span id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
+            <span class="t-nav-heading" id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
             <ul aria-labelledby="{uid}-g{gi}">
               {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
               {@render navGroups[g.group]?.()}
@@ -341,6 +353,17 @@
   }
   .t-nav-group {
     margin-top: var(--t-space-3);
+  }
+  /* closed to icons (AppShell's navClosed): a group is a line, the count sits on its icon */
+  :global(.t-shell[data-closed]) .t-nav-group {
+    padding-top: var(--t-space-3);
+    border-top: 1px solid var(--t-color-border);
+  }
+  :global(.t-shell[data-closed]) a:has(.t-nav-icon) .t-nav-count {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 2px;
+    margin: 0;
   }
   .t-nav-group > span {
     display: block;

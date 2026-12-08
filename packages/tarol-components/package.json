@@ -118,7 +118,7 @@
     {
       "name": "AppShell",
       "path": ".size/appshell.js",
-      "limit": "2 kB",
+      "limit": "2.75 kB",
       "gzip": true
     },
     {
