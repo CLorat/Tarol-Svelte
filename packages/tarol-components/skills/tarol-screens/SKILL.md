@@ -3,7 +3,7 @@ name: tarol-screens
 description: >-
   Use when an app should show a Tarol model's screens, navigation and command forms without writing each screen. Covers
   ScreenApp (hash router, navigation by role, default list, detail and forms), its overrides (screens, pages, cells, values,
-  asides, inputs, routes, findings), CommandForm, ReferenceField, RecordFields, RecordTable, Findings, tarol-codegen's `shapes` and Tarol-Language's `screens.ts`. Do not
+  asides, inputs, routes, navGroups, findings), ScreenActions, CommandForm, ReferenceField, RecordFields, RecordTable, Findings, tarol-codegen's `shapes` and Tarol-Language's `screens.ts`. Do not
   hand-write routes, columns or form fields the model already has, and do not decompile or web-search the packages.
 ---
 
@@ -70,13 +70,14 @@ What the defaults do:
   view) is a button on each row whose `when` member is true, not in the menu; its form sends the row's `fill` values
   without showing them and offers `choose`'s values as radio buttons (an empty one left out).
   A view's `related` lists (`related Sensors by linkedAssets` in the model) follow the fields: the list filtered by this
-  record, headed `related.<View>.<List>`, for the roles `app.may` allows.
+  record, headed `related.<View>.<List>`, for the roles `app.may` allows, without the column it is fixed by.
 * **Tabs** of a list (`tab "unlinked" Sensors where openLink = false` → the read's `tabs`): "All" and each tab; a tab sends
   its fixed `query` and hides those filters.
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
 * **Findings** (`findings={{ route: '/findings', title, count: { code: [...] } }}`): a page of `GET /findings` with each
   finding's severity, its message `finding.<code>` with its values (an instant in the locale) and a link to its item, read
-  again every 15 s; the navigation entry shows the backend's total for `count` (default: the errors). `Findings` alone needs a `ScreenApp`.
+  again every 15 s; the navigation entry shows the backend's total for `count` (default: the errors). `extra`: findings the
+  app computes (same shape), merged in the backend's order and counted. `Findings` alone needs a `ScreenApp`.
 * **Form** per command, from `shapes.changes.<request>`: text with the backend's rules checked in the browser, numbers,
   dates, date-times, times, boxes, enum selects, a reference as a `Combobox` over the aggregate's picker list (`picker` in
   the model when it has two lists), several for a list of references, boxes for a list of enum values, one line per entry
@@ -87,8 +88,12 @@ What the defaults do:
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:
 `(form, path, label)`; set `form.values[path]` and call `form.touch(path)`), `routes` (`(params)`), `nav` (extra `<li>`
-entries), `actions` (header), `home` (the route of `#/`), `base` (the hash path the app lives below when the page has a
+entries before the screens), `navGroups` (`{ Landscape: snippet }`: `<li>` entries after a group's screens), `actions` (header), `home` (the route of `#/`), `base` (the hash path the app lives below when the page has a
 hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
+
+A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions read="systems" />` (create buttons),
+`<ScreenActions read="systemDetails" {id} view={detail} />` (the menu; `detail` is its `query`). Labels:
+`text(texts, [key], humanize(name))`.
 
 ## Common mistakes
 
@@ -98,7 +103,8 @@ hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
 | `cells={{ myRentals: { state } }}` (nested) | the override is ignored: keys are flat (`'myRentals.state'`) |
 | No `setTarol` above `ScreenApp` | `tarol-svelte: call setTarol(client) in a parent component first` |
 | A record member that is itself a record or a list | the form says "Member: this app has no input for it yet."; provide `inputs` |
-| A hand-written findings page with its own timer and message lookup | not needed: `findings` on `ScreenApp` (or `Findings`) |
+| A hand-written findings page with its own timer and message lookup | not needed: `findings` on `ScreenApp`, `extra` for the app's own |
+| Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
 | An aggregate with two lists and no `picker` in the model | Tarol-Language warns; the form asks for the id as text |
 | Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |
@@ -106,6 +112,6 @@ hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
 ## Notes
 
 * No reflection, no `eval`, no runtime dependency beyond Svelte; everything is data plus components.
-* Sizes (gzip, without Svelte and tarol-design): `ScreenApp` ~21 KB, `CommandForm` ~7 KB. A model's data adds a few KB.
+* Sizes (gzip, without Svelte and tarol-design): `ScreenApp` ~24 KB, `CommandForm` ~7 KB. A model's data adds a few KB.
 * Use the plain components (`ListScreen`, `DetailLayout`, `ChangeForm`, `FormField`) for a screen that is nothing like
   the defaults, and render it through `screens` or `pages`.

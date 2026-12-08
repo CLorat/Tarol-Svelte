@@ -206,3 +206,28 @@ shared ScreenActions; the two Dialogs it replaces were removed), +37 (11: the li
 to 24.5 kB gzip / 21 kB brotli. The commit "size: raise ScreenApp's budget (proposed SV-42)" is separate so it can be
 dropped or changed. Not chosen: loading `Findings` on demand (SV-39 measured that a split saves little, adds a request
 and lets size-limit measure the entry without its chunks).
+
+## Skill evaluation checklist
+
+| Skill | Task | Expected API | Mistake to avoid |
+| --- | --- | --- | --- |
+| tarol-screens | "Offer the model's create and change commands on our own systems page" | `<ScreenActions read="systems" />`, `<ScreenActions read="systemDetails" {id} view={detail} />` | copying ScreenDetail's id lookup, menu and Dialog |
+| tarol-screens | "Put our Databases page into the Landscape group" | `navGroups={{ Landscape: databases }}` with an `<li>` | a `nav` entry above the groups, or a hand-written navigation |
+| tarol-screens | "Show the findings we compute in the browser with the model's" | `findings={{ …, extra }}` (or `<Findings extra>`) | a page of one's own that drops the backend's count |
+| tarol-components | "Tabs on a list whose rows the page computes" | `<ListScreen {rows} tabs={read.tabs} bind:tab>` | drawing `Tabs` and filtering the rows by hand |
+| tarol-codegen | "Keep the findings in our snapshot type" | `TarolFindingsRow` from the generated module | a structural copy of the finding's shape |
+
+## Tests and verification
+
+* **[verified]** `NODE_AUTH_TOKEN=x pnpm verify` passes (format, build, lint 0 warnings, typecheck, tests, size with the
+  proposed SV-42 budget, package checks with the docs app's props and the generated clients, API reports, `eng:test` 20
+  of 20). Tests per package: tarol-admin 7, tarol-client 61 (8 skipped), tarol-codegen 59 (2 skipped; was 56),
+  tarol-components 148 (was 137), tarol-design 40 (was 39), tarol-oidc 36 (5 skipped), tarol-svelte 76.
+* API reports regenerated with `pnpm api:update` (tarol-components: `ListScreenProps.tabs`/`tab`/`tabText`,
+  `ScreenAppProps.navGroups`, `FindingsPage.extra`, `ScreenActions`, `ScreenActionPreset`, `humanize`, `text`).
+* The browser tests ran with the container's pre-installed Chromium (build 1243; the lockfile's Playwright wants 1255),
+  through a local `PLAYWRIGHT_BROWSERS_PATH` outside the repository, nothing committed.
+* **Not done here:** a docs app catalogue page for `ScreenActions` and its visual baselines (they come from the CI
+  container, SV-22); the e2e suites against the samples (Docker not used). **[unverified]** Atlas's catalogue on these
+  packages: it can drop `ScreenCommands.svelte`, the tab code of `LandscapeList.svelte`, its own nav entry for "Databases
+  and shares" and (once its findings page takes `extra`) its findings page and `ReportedFinding`.

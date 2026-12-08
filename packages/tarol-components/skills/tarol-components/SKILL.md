@@ -24,6 +24,8 @@ description: >-
    selects with "All" (`ListFilter`: `key`, `label`, `values(row)`), a search over the columns' `text`, sorting, and
    "Download CSV" of exactly the rows shown (formula guard, UTF-8 BOM). With `list` instead of `rows` the backend
    filters: give `options`, read `chosen[key]` (null = all) in the list's query. `toCsv(columns, rows)` for your own.
+   `tabs` (the read's `ListTabModel`s) and `bind:tab`: over rows a tab keeps the rows its filter of that key has the
+   value for; over a `list` put the tab's `query` into yours. A tab hides the filters it fixes.
 3. Wrap reads in `QueryState state={…}`: it shows skeletons for the first read, the empty text, the violation's message
    with a retry and its reference (the request id a user can quote), and a stale note while the list catches up with
    your own write.

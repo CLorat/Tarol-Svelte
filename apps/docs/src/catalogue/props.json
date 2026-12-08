@@ -82,7 +82,7 @@
   "Combobox": {
     "package": "@clorat/tarol-design",
     "name": "Combobox",
-    "doc": "A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter chooses it, Escape closes the list and a second Escape clears the text, Alt+Arrow Down opens without moving. Leaving the field restores the chosen option's label. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).",
+    "doc": "A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter chooses it, Escape closes the list and a second Escape clears the text, Alt+Arrow Down opens without moving. Leaving the field restores the chosen option's label. The text follows the value however it is set (bound by another input, or chosen before its options arrived) while the user isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).",
     "extends": "",
     "props": [
       {
@@ -1328,7 +1328,7 @@
   "Findings": {
     "package": "@clorat/tarol-components",
     "name": "Findings",
-    "doc": "What needs attention: the model's findings (Tarol-Net's `GET /findings`, tarol-codegen's `requests.tarolFindings`) as a list, errors first as the backend sorts them. Each shows its severity (`ui.severityError` …) and its message from the model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the reader's locale, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event. Needs a ScreenApp.",
+    "doc": "What needs attention: the model's findings (Tarol-Net's `GET /findings`, tarol-codegen's `requests.tarolFindings`) as a list, errors first as the backend sorts them. Each shows its severity (`ui.severityError` …) and its message from the model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the reader's locale, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event. Findings the app computes itself (`extra`, those the model can't say yet) join the list in the backend's order when they pass `filter`. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -1378,6 +1378,14 @@
         "bindable": false,
         "default": null,
         "doc": "The link of a finding whose aggregate no screen shows (`#/live`). Default: none, the finding is plain text."
+      },
+      {
+        "name": "extra",
+        "type": "readonly Finding[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "Findings the app computes, of the backend's shape: merged into the list in its order when they pass `filter`."
       }
     ]
   },
@@ -1584,7 +1592,7 @@
   "ListScreen": {
     "package": "@clorat/tarol-components",
     "name": "ListScreen",
-    "doc": "A list page: the title with \"n of m\", a row of filters (each with an \"All\" entry), a search, the DataTable with sortable headers, and \"Download CSV\" of exactly the rows shown. Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV has the rows loaded so far. Needs a ThemeRoot (texts).",
+    "doc": "A list page: the title with \"n of m\", a row of filters (each with an \"All\" entry), a search, the DataTable with sortable headers, and \"Download CSV\" of exactly the rows shown. Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV has the rows loaded so far. With `tabs` (the model's tabs of fixed filters) it shows \"All\" and a tab each; a tab hides the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`, bindable). Needs a ThemeRoot (texts).",
     "extends": "",
     "props": [
       {
@@ -1674,6 +1682,30 @@
         "bindable": false,
         "default": null,
         "doc": "The CSV file's name without `.csv`; without it there is no \"Download CSV\"."
+      },
+      {
+        "name": "tabs",
+        "type": "readonly ListTabModel[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "Tabs of fixed filters (the manifest's `ListTabModel`s: `read.tabs`), after \"All\". Over `rows` a tab keeps the rows whose filter of each key in its `query` has the value; over a `list` the caller's query reads the tab's `query`."
+      },
+      {
+        "name": "tab",
+        "type": "string",
+        "optional": true,
+        "bindable": true,
+        "default": "'*'",
+        "doc": "The selected tab's key, `*` for \"All\" (bindable)."
+      },
+      {
+        "name": "tabText",
+        "type": "((tab: ListTabModel) => string)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "A tab's text. Default: its `label` from the messages, else its key in words."
       },
       {
         "name": "rows",
@@ -1848,7 +1880,7 @@
   "ReferenceField": {
     "package": "@clorat/tarol-components",
     "name": "ReferenceField",
-    "doc": "A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row), filtering the rows it loaded as the user types. The chosen references of a list are shown as removable entries. Needs a ScreenApp around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-30), so it searches the first page (200 rows).",
+    "doc": "A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row), filtering the rows it loaded as the user types; the text box shows the name of the value however it was set. The chosen references of a list are shown as removable entries below the box. Needs a ScreenApp around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-30), so it searches the first page (200 rows).",
     "extends": "",
     "props": [
       {
@@ -1906,6 +1938,46 @@
         "bindable": false,
         "default": "[]",
         "doc": "The field's client rules (their bounds fill the message)."
+      }
+    ]
+  },
+  "ScreenActions": {
+    "package": "@clorat/tarol-components",
+    "name": "ScreenActions",
+    "doc": "The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an \"Actions\" menu (without those the model puts on a record's rows). The caller's roles decide which are offered. Each opens its form (`CommandForm`) in a Dialog: a change with the view's id (`id`) and values, sending the version the edit starts from (`view`); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes or offers. Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "read",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The read of the page as the model's screens name it (`systems`, `systemDetails`)."
+      },
+      {
+        "name": "screen",
+        "type": "ScreenModel",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The screen the read belongs to. Default: the first screen that shows it."
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "A view's id: its commands change this record."
+      },
+      {
+        "name": "view",
+        "type": "{ readonly value: unknown; readonly version: number | undefined }",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The view (a `query`): a change's form starts from its value and sends its version."
       }
     ]
   },
@@ -1978,6 +2050,14 @@
         "bindable": false,
         "default": null,
         "doc": "Extra navigation entries (`<li>` elements), before the screens."
+      },
+      {
+        "name": "navGroups",
+        "type": "Readonly<Record<string, Snippet>>",
+        "optional": true,
+        "bindable": false,
+        "default": "{}",
+        "doc": "Extra navigation entries in a group (`<li>` elements), by the model's group name (`{ Landscape: snippet }`): after the group's screens; a group the roles see no screen of shows them alone, after the model's groups."
       },
       {
         "name": "icons",
@@ -2056,7 +2136,7 @@
   "ScreenList": {
     "package": "@clorat/tarol-components",
     "name": "ScreenList",
-    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. A list with tabs (`tabs` of the read) shows \"All\" and each tab, whose fixed query values replace their filters. With `fixed` it is a list inside another page (a detail's related list): those values fixed, an `h2`, no actions, no tabs. Needs a ScreenApp.",
+    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. A list with tabs (`tabs` of the read) shows \"All\" and each tab, whose fixed query values replace their filters. With `fixed` it is a list inside another page (a detail's related list): those values fixed and their columns left out (with the names copied through them), an `h2`, no actions, no tabs. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
