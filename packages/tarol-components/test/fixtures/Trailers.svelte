@@ -1,10 +1,11 @@
 <!--
   ScreenApp over a small hand-written model with records (S-6, S-7, S-12) and findings (S-10): a trailer with a list of
   sensor policies, each with an enum, two numbers and a reference to a probe type; compartments, whose outdated rows offer a
-  command (S-12's command on a row); findings about trailers.
+  command (S-12's command on a row); findings about trailers, re-read on a push topic when `live` names one (N-10).
 -->
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
+  import type { PushClient } from '@clorat/tarol-client/push';
   import { en as ui, ThemeRoot } from '@clorat/tarol-design';
   import { query, setTarol } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
@@ -22,8 +23,13 @@
     findings?: boolean;
     navGroups?: boolean;
     extra?: Finding[] | undefined;
+    push?: PushClient | undefined;
+    live?: string | undefined;
   } = $props();
-  setTarol(untrack(() => props.client));
+  setTarol(
+    untrack(() => props.client),
+    untrack(() => props.push),
+  );
 
   const policy: FieldShape = {
     type: 'record',
@@ -292,6 +298,7 @@
           title: 'Needs attention',
           count: { severity: ['Error', 'Warning'] },
           refresh: 0,
+          live: props.live,
           extra: props.extra,
         }
       : undefined}

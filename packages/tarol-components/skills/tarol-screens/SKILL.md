@@ -84,7 +84,8 @@ What the defaults do:
 * **Findings** (`findings={{ route: '/findings', title, count: { code: [...] } }}`): a page of `GET /findings` with each
   finding's severity, its message `finding.<code>` with its values and a link to its item, read again every 15 s; the
   navigation entry (`icon`: a snippet) shows the backend's total for `count` (default: the errors). `extra`: findings the
-  app computes, merged and counted.
+  app computes, merged and counted. `live: '<app>.findings-changed'` (Tarol-Net `e.FindingsChanged()`, a push connection in
+  `setTarol`) re-reads both on each message; keep `refresh`, findings only the clock changes send none.
 * **Form** per command, from `shapes.changes.<request>`: an input per field kind (a reference is a `Combobox` over the
   aggregate's picker list; a record one input per member, a list of records a row per entry), the backend's rules
   checked in the browser. A 400's field error and a code the model maps (`errorFields`) appear at the field; other
@@ -109,6 +110,7 @@ A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions rea
 | No `setTarol` above `ScreenApp` | `tarol-svelte: call setTarol(client) in a parent component first` |
 | A record member that is itself a record or a list | the form says "Member: this app has no input for it yet."; provide `inputs` |
 | A hand-written findings page with its own timer and message lookup | not needed: `findings` on `ScreenApp`, `extra` for the app's own |
+| A short `refresh` (1 s) so an alert shows at once, or `refresh: 0` once `live` is set | `live` for writes; `refresh` stays for clock-only findings |
 | `toLocaleString()` in a `cells` override, or restyling `.t-shell-*` for a menu head | the browser's locale; use `notation`, `formatValue(…, ctx.format)`, `navHead`/`navFoot`/`navClosed` |
 | Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
 | Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |

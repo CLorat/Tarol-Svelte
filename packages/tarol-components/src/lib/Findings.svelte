@@ -4,14 +4,16 @@
   list, errors first as the backend sorts them. Each shows its severity (`ui.severityError` …) and its message from the
   model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the app's
   locale and notation, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is
-  read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event.
+  read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event, and
+  on each message of the `live` push topic (Tarol-Net's findings-changed), which tells a change a write caused at once.
   Findings the app computes itself (`extra`, those the model can't say yet) join the list in the backend's order when they
   pass `filter`. Needs a ScreenApp.
 -->
 <script lang="ts">
   import type { Page } from '@clorat/tarol-client';
   import { getMessages } from '@clorat/tarol-design';
-  import { query, type ReadRequest } from '@clorat/tarol-svelte';
+  import { query, type LiveTopic, type ReadRequest } from '@clorat/tarol-svelte';
+  import { untrack } from 'svelte';
   import QueryState from './QueryState.svelte';
   import { getScreenContext } from './screen-context.js';
   import { findingText, mergeFindings, type Finding } from './screens.js';
@@ -25,6 +27,12 @@
     empty?: string | undefined;
     /** How often the list is read again, in milliseconds; 0: only on focus and after the user's own changes. */
     refresh?: number | undefined;
+    /**
+     * The push topic that says the findings changed (Tarol-Net's `e.FindingsChanged()`: `<app>.findings-changed`): the list
+     * is read again on each message, after its `position`, and after a reconnect; `refresh` stays the fallback for findings
+     * that only the clock changes. Needs a push connection in `setTarol`. Read once.
+     */
+    live?: string | LiveTopic | undefined;
     /** The findings read's request name. Default: `tarolFindings`. */
     request?: string | undefined;
     /** The link of a finding whose aggregate no screen shows (`#/live`). Default: none, the finding is plain text. */
@@ -38,6 +46,7 @@
     filter = { limit: 200 },
     empty,
     refresh = 15_000,
+    live,
     request = 'tarolFindings',
     fallback,
     extra = [],
@@ -46,7 +55,9 @@
   const ctx = getScreenContext();
   // svelte-ignore state_referenced_locally
   const build = (ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)[request];
-  const read = query<Page<Finding>>(() => build?.(filter) ?? null);
+  // the topic is read once, as a query's options are
+  const topic = untrack(() => live);
+  const read = query<Page<Finding>>(() => build?.(filter) ?? null, topic ? { live: topic } : {});
   $effect(() => {
     if (refresh <= 0) return;
     const timer = setInterval(() => void read.refresh(), refresh);

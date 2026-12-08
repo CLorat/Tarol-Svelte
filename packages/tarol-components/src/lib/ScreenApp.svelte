@@ -11,6 +11,7 @@
   per filter, and needs no dependency.
 -->
 <script module lang="ts">
+  import type { LiveTopic } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
   import type { UserResolver } from './users.js';
   import type { ScreenOverrides } from './screen-context.js';
@@ -28,8 +29,17 @@
     readonly count?: Readonly<Record<string, unknown>> | undefined;
     /** The text when nothing needs attention. */
     readonly empty?: string | undefined;
-    /** How often the page and the count are read again, in milliseconds. Default: 15 000. */
+    /**
+     * How often the page and the count are read again, in milliseconds. Default: 15 000. With `live` it is the fallback for
+     * findings that only the clock changes (a sensor silent for an hour), which no message tells.
+     */
     readonly refresh?: number | undefined;
+    /**
+     * The push topic that says the findings changed (Tarol-Net's `e.FindingsChanged()`: `<app>.findings-changed`, or
+     * tarol-codegen's `topics.findingsChanged`): the page and the count are read again on each message (after its
+     * `position`) and after a reconnect. Needs a push connection in `setTarol`; without one only `refresh` reads. Read once.
+     */
+    readonly live?: string | LiveTopic | undefined;
     /** The link of a finding whose aggregate no screen shows. */
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
     /** Findings the app computes, of the backend's shape: on the page in the backend's order, and counted by `count`. */
@@ -107,6 +117,7 @@
   import { getMessages } from '@clorat/tarol-design';
   import type { Page } from '@clorat/tarol-client';
   import { query, type ReadRequest } from '@clorat/tarol-svelte';
+  import { untrack } from 'svelte';
   import AppShell from './AppShell.svelte';
   import Findings from './Findings.svelte';
   import { setScreenContext } from './screen-context.js';
@@ -225,12 +236,19 @@
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
   const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
   const countFilter = $derived(findings?.count ?? { severity: ['Error'] });
-  // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves)
-  const counted = query<Page<unknown>>(() => {
-    const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)['tarolFindings'];
-    // the backend counts them (`count=true` answers `total`); one row is enough to read
-    return findings && read ? read({ ...countFilter, count: true, limit: 1 }) : null;
-  });
+  // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves),
+  // and on the push topic that says they changed (read once, as a query's options are)
+  const findingsLive = untrack(() => findings?.live);
+  const counted = query<Page<unknown>>(
+    () => {
+      const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)[
+        'tarolFindings'
+      ];
+      // the backend counts them (`count=true` answers `total`); one row is enough to read
+      return findings && read ? read({ ...countFilter, count: true, limit: 1 }) : null;
+    },
+    findingsLive ? { live: findingsLive } : {},
+  );
   $effect(() => {
     const every = findings?.refresh ?? 15_000;
     if (!findings || every <= 0) return;
@@ -297,6 +315,7 @@
         filter={findings.filter}
         empty={findings.empty}
         refresh={findings.refresh}
+        live={findings.live}
         fallback={findings.fallback}
         extra={findings.extra}
       />

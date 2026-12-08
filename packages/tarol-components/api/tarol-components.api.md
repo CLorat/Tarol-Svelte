@@ -12,6 +12,7 @@ import { ComponentConstructorOptions } from 'svelte';
 import type { Created } from '@clorat/tarol-client';
 import { Form } from '@clorat/tarol-svelte';
 import type { List } from '@clorat/tarol-svelte';
+import { LiveTopic } from '@clorat/tarol-svelte';
 import type { Query } from '@clorat/tarol-svelte';
 import { Rule } from '@clorat/tarol-svelte';
 import type { Rules } from '@clorat/tarol-svelte';
@@ -258,6 +259,7 @@ export interface FindingsPage {
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
     readonly filter?: Readonly<Record<string, unknown>> | undefined;
     readonly icon?: Snippet | undefined;
+    readonly live?: string | LiveTopic | undefined;
     readonly refresh?: number | undefined;
     readonly route: string;
     readonly title: string;
