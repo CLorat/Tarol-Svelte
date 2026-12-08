@@ -11,6 +11,8 @@ import ReferenceField from './examples/ReferenceField.svelte';
 import ReferenceFieldSource from './examples/ReferenceField.svelte?raw';
 import ScreenApp from './examples/ScreenApp.svelte';
 import ScreenAppSource from './examples/ScreenApp.svelte?raw';
+import ScreenActions from './examples/ScreenActions.svelte';
+import ScreenActionsSource from './examples/ScreenActions.svelte?raw';
 import ScreenDetail from './examples/ScreenDetail.svelte';
 import ScreenDetailSource from './examples/ScreenDetail.svelte?raw';
 import ScreenList from './examples/ScreenList.svelte';
@@ -274,6 +276,12 @@ export const pages: readonly CataloguePage[] = [
   },
   { name: 'ScreenList', example: ScreenList, source: ScreenListSource, keys: [['as ListScreen', 'the list, its filters and the creating buttons']] },
   { name: 'ScreenDetail', example: ScreenDetail, source: ScreenDetailSource, keys: [['as MenuButton', 'the "Actions" menu of the changes']] },
+  {
+    name: 'ScreenActions',
+    example: ScreenActions,
+    source: ScreenActionsSource,
+    keys: [['as MenuButton', 'the "Actions" menu of a record\'s changes; Enter on a button opens its form']],
+  },
   { name: 'CommandForm', example: CommandForm, source: CommandFormSource, keys: [['Enter', 'submits from any field']] },
   {
     name: 'ReferenceField',
