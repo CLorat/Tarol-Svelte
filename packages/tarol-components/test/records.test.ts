@@ -1,6 +1,7 @@
 // Records in the default screens (S-6, S-7, S-12), the findings page (S-10) and the navigation's group headings (S-8),
 // over a small hand-written model (fixtures/Trailers.svelte) and a client double.
 import type { ChangeRequest, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
+import type { PushClient, PushedMessage } from '@clorat/tarol-client/push';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -28,12 +29,12 @@ const ok = <T>(value: T): Result<T> => ({
 
 function client() {
   const changes: ChangeRequest[] = [];
-  const reads: { path: string; query: Readonly<Record<string, unknown>> }[] = [];
+  const reads: { path: string; query: Readonly<Record<string, unknown>>; readAfter?: string | undefined }[] = [];
   const probes = [
     { id: 'p1', name: 'PT-100' },
     { id: 'p2', name: 'Door switch' },
   ];
-  const findings = [
+  const findings: Finding[] = [
     {
       code: 'trailer-open',
       severity: 'Error',
@@ -46,7 +47,7 @@ function client() {
   const c: TarolClient = {
     read<T>(path: string, o?: ReadOptions) {
       const query = o?.query ?? {};
-      reads.push({ path, query });
+      reads.push({ path, query, readAfter: o?.readAfter ?? undefined });
       const pageOf = (items: unknown[]) => ok({ items, next: null }) as Result<T>;
       // as Tarol-Net answers: `limit` rows, and with `count` the total of the filter
       const pageOfLimited = (items: unknown[]) =>
@@ -119,12 +120,54 @@ function client() {
     onChange: () => () => undefined,
     position: null,
   };
-  return { client: c, changes, reads };
+  return { client: c, changes, reads, findings };
 }
 
-function render(c: TarolClient, hash: string, findings = false, navGroups = false, extra?: Finding[]): void {
+/** A push connection the test drives: `emit` delivers a message to the topic's handlers, `reconnect` as after a drop. */
+function fakePush() {
+  const handlers = new Map<string, Set<(m: PushedMessage) => void>>();
+  const reconnects = new Set<() => void>();
+  const push: PushClient = {
+    subscribe: (topic: string, keyOrHandler: string | ((m: PushedMessage) => void)) => {
+      if (typeof keyOrHandler === 'string') throw new TypeError('no keyed topic here');
+      const set = handlers.get(topic) ?? new Set();
+      handlers.set(topic, set);
+      set.add(keyOrHandler);
+      return () => set.delete(keyOrHandler);
+    },
+    publish: () => Promise.resolve(null),
+    onReconnect: (l) => {
+      reconnects.add(l);
+      return () => reconnects.delete(l);
+    },
+    onState: () => () => undefined,
+    state: 'connected',
+    close: () => undefined,
+  };
+  return {
+    push,
+    handlers,
+    emit(topic: string, position: string | null): void {
+      for (const h of handlers.get(topic) ?? [])
+        h({ topic, id: '1', version: 1, subject: null, time: '', sender: 'fleet', data: {}, position });
+    },
+    reconnect(): void {
+      for (const l of reconnects) l();
+    },
+  };
+}
+
+function render(
+  c: TarolClient,
+  hash: string,
+  findings = false,
+  navGroups = false,
+  extra?: Finding[],
+  push?: PushClient,
+  live?: string,
+): void {
   location.hash = hash;
-  app = mount(Trailers, { target: document.body, props: { client: c, findings, navGroups, extra } });
+  app = mount(Trailers, { target: document.body, props: { client: c, findings, navGroups, extra, push, live } });
   flushSync();
 }
 
@@ -341,6 +384,48 @@ describe('navigation and findings', () => {
       ),
     ).toBe(true);
     await expectAccessible();
+  });
+
+  it('reads the page and the count again when the push topic says the findings changed, after its position (N-10)', async () => {
+    const c = client();
+    const p = fakePush();
+    render(c.client, '#/attention', true, false, undefined, p.push, 'fleet.findings-changed');
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('status')).toHaveTextContent('2');
+    expect(p.handlers.get('fleet.findings-changed')?.size).toBe(2); // the count and the page
+    c.findings.push({
+      code: 'trailer-open',
+      severity: 'Error',
+      aggregate: 'Trailer',
+      id: 't2',
+      values: { name: 'T-18' },
+    });
+    const before = c.reads.length;
+
+    p.emit('fleet.findings-changed', '42.7');
+
+    await expect.element(nav.getByRole('status')).toHaveTextContent('3');
+    await expect.poll(() => document.querySelectorAll('.t-findings li').length).toBe(3);
+    const again = c.reads.slice(before).filter((r) => r.path === '/findings');
+    expect(again).toHaveLength(2);
+    expect(again.every((r) => r.readAfter === '42.7')).toBe(true);
+    // after a reconnect (messages may be lost meanwhile) both read again
+    p.reconnect();
+    await expect.poll(() => c.reads.slice(before).filter((r) => r.path === '/findings').length).toBe(4);
+    await expectAccessible();
+  });
+
+  it('subscribes nothing without `live`, and a timer of 0 reads only once', async () => {
+    const c = client();
+    const p = fakePush();
+    render(c.client, '#/attention', true, false, undefined, p.push);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('status')).toHaveTextContent('2');
+    expect(p.handlers.size).toBe(0);
+    const before = c.reads.filter((r) => r.path === '/findings').length;
+    p.emit('fleet.findings-changed', '42.7');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(c.reads.filter((r) => r.path === '/findings')).toHaveLength(before);
   });
 
   it("merges the app's own findings into the page in the backend's order and counts them (Tarol Atlas 18)", async () => {

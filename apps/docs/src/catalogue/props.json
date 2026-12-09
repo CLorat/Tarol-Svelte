@@ -800,7 +800,7 @@
   "AppShell": {
     "package": "@clorat/tarol-components",
     "name": "AppShell",
-    "doc": "The page frame: a skip link, a header with the app's name and actions, an optional navigation and the main landmark. Below 40rem the navigation is stacked above the page (`navPosition=\"side\"`, the default) or a one-row bar at the bottom of the viewport, in thumb reach (`navPosition=\"bottom\"`: its list items share the row, each target at least 44 px high; the shell is then exactly the viewport's height and the page scrolls in the main landmark, never under the bar).",
+    "doc": "The page frame: a skip link, a header with the app's name and actions, an optional navigation and the main landmark. Below 40rem the navigation is stacked above the page (`navPosition=\"side\"`, the default) or a one-row bar at the bottom of the viewport, in thumb reach (`navPosition=\"bottom\"`: its list items share the row, each target at least 44 px high; the shell is then exactly the viewport's height and the page scrolls in the main landmark, never under the bar). The menu has a head (`navHead`, the app's badge) and a foot (`navFoot`, the user), and with `navClosed` set a closed state that a toggle in its head switches: closed to its icons beside the page (`--t-shell-nav-closed-width`), a link with an icon (`.t-nav-icon`) shows only it, its `.t-nav-label` visually hidden but still its name, a link without one keeps its label, a group's heading (`.t-nav-heading`) is visually hidden too; below 40rem the closed side menu is only its head, a drawer that opens over the page's top. Its open width is `--t-shell-nav-width`.",
     "extends": "",
     "props": [
       {
@@ -842,6 +842,30 @@
         "bindable": false,
         "default": null,
         "doc": "Header actions (user menu, sign-out)."
+      },
+      {
+        "name": "navHead",
+        "type": "Snippet<[closed: boolean]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The menu's head, above its entries (the app's badge); `closed` is the menu's state."
+      },
+      {
+        "name": "navFoot",
+        "type": "Snippet<[closed: boolean]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The menu's foot, at its bottom (the user, sign-out); `closed` is the menu's state."
+      },
+      {
+        "name": "navClosed",
+        "type": "boolean",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The menu closed to its icons (bindable). Set it, `true` or `false`, to offer the closed state: a toggle at the menu's head switches it. Default: none, the menu is always open and has no toggle."
       },
       {
         "name": "children",
@@ -936,8 +960,8 @@
         "type": "string",
         "optional": true,
         "bindable": false,
-        "default": "'en'",
-        "doc": "The locale of the date texts (`Intl`), e.g. the ThemeRoot's `de`. Default `en`."
+        "default": null,
+        "doc": "The locale of the date texts (`Intl`). Default: ThemeRoot's `locale`, else `en`."
       },
       {
         "name": "firstDay",
@@ -1041,7 +1065,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "The locale of dates and numbers (`Intl`). Default: the user's."
+        "doc": "The locale of dates and numbers (`Intl`). Default: ThemeRoot's `locale`, else the browser's."
       },
       {
         "name": "showTarget",
@@ -1328,7 +1352,7 @@
   "Findings": {
     "package": "@clorat/tarol-components",
     "name": "Findings",
-    "doc": "What needs attention: the model's findings (Tarol-Net's `GET /findings`, tarol-codegen's `requests.tarolFindings`) as a list, errors first as the backend sorts them. Each shows its severity (`ui.severityError` …) and its message from the model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the reader's locale, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event. Findings the app computes itself (`extra`, those the model can't say yet) join the list in the backend's order when they pass `filter`. Needs a ScreenApp.",
+    "doc": "What needs attention: the model's findings (Tarol-Net's `GET /findings`, tarol-codegen's `requests.tarolFindings`) as a list, errors first as the backend sorts them. Each shows its severity (`ui.severityError` …) and its message from the model's texts (`finding.<code>`, Tarol-Language's messages.ts) with its `{values}` filled in: an instant in the app's locale and notation, any other value as the backend wrote it. Each links to its item's detail (`href`), or to `fallback`. The list is read again every `refresh` milliseconds, as a finding that reads the clock (a silent sensor) changes without an event, and on each message of the `live` push topic (Tarol-Net's findings-changed), which tells a change a write caused at once. Findings the app computes itself (`extra`, those the model can't say yet) join the list in the backend's order when they pass `filter`. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -1362,6 +1386,14 @@
         "bindable": false,
         "default": "15_000",
         "doc": "How often the list is read again, in milliseconds; 0: only on focus and after the user's own changes."
+      },
+      {
+        "name": "live",
+        "type": "string | LiveTopic",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The push topic that says the findings changed (Tarol-Net's `e.FindingsChanged()`: `<app>.findings-changed`): the list is read again on each message, after its `position`, and after a reconnect; `refresh` stays the fallback for findings that only the clock changes. Needs a push connection in `setTarol`. Read once."
       },
       {
         "name": "request",
@@ -2098,6 +2130,54 @@
         "bindable": false,
         "default": null,
         "doc": "A findings page (`Findings`) at its route, with a navigation entry and the count of what needs someone now."
+      },
+      {
+        "name": "locale",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The locale values are written in (`Intl`), e.g. `en-GB` for English texts with British dates. Default: ThemeRoot's `locale` (S-13)."
+      },
+      {
+        "name": "notation",
+        "type": "Notation",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "How dates, instants and durations are written (`Intl` options, the style of durations). Default: the locale's."
+      },
+      {
+        "name": "users",
+        "type": "UserResolver",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Names the users that members typed `User` hold (`ReadModel.users`, S-15), e.g. `usersFrom(client)`; called once per page with its ids. Without it a user is shown by its id."
+      },
+      {
+        "name": "navHead",
+        "type": "Snippet<[closed: boolean]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The menu's head, above its entries (the app's badge); `closed` is the menu's state."
+      },
+      {
+        "name": "navFoot",
+        "type": "Snippet<[closed: boolean]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The menu's foot, below its entries (the user, sign-out); `closed` is the menu's state."
+      },
+      {
+        "name": "navClosed",
+        "type": "boolean",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The menu closed to its icons (bindable; AppShell's `navClosed`): set it, `true` or `false`, to offer the closed state and its toggle. Default: none, the menu is always open."
       }
     ]
   },

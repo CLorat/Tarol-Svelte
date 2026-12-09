@@ -3,7 +3,8 @@ name: tarol-screens
 description: >-
   Use when an app should show a Tarol model's screens, navigation and command forms without writing each screen. Covers
   ScreenApp (hash router, navigation by role, default list, detail and forms), its overrides (screens, pages, cells, values,
-  asides, inputs, routes, navGroups, findings), ScreenActions, CommandForm, ReferenceField, RecordFields, RecordTable, Findings, tarol-codegen's `shapes` and Tarol-Language's `screens.ts`. Do not
+  asides, inputs, routes, navGroups, findings), its locale, notation, users (usersFrom) and menu (navHead, navFoot,
+  navClosed), ScreenActions, CommandForm, ReferenceField, RecordFields, RecordTable, Findings, tarol-codegen's `shapes` and Tarol-Language's `screens.ts`. Do not
   hand-write routes, columns or form fields the model already has, and do not decompile or web-search the packages.
 ---
 
@@ -66,24 +67,29 @@ What the defaults do:
 * **Detail** per view (`/route/:id`; a per-tenant aggregate's view at the screen's route): every field, references as
   links by name, a record or a list of records as a table (`field.<Record>.<member>` headers, references inside linked by
   name), the screen's changing commands in an "Actions" menu; each form starts from the view and sends its version.
-  A command the model puts on a list of records' rows (`rowActions`, from `on placements when startConflict: …` in the
-  view) is a button on each row whose `when` member is true, not in the menu; its form sends the row's `fill` values
-  without showing them and offers `choose`'s values as radio buttons (an empty one left out).
+  A command on a list of records' rows (`rowActions`) is a button on each row whose `when` member is true, its form
+  filled from the row.
   A view's `related` lists (`related Sensors by linkedAssets` in the model) follow the fields: the list filtered by this
   record, headed `related.<View>.<List>`, for the roles `app.may` allows, without the column it is fixed by.
 * **Tabs** of a list (`tab "unlinked" Sensors where openLink = false` → the read's `tabs`): "All" and each tab; a tab sends
   its fixed `query` and hides those filters.
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
+  `navHead` and `navFoot` (snippets taking `closed`) are the menu's head and foot; `bind:navClosed` (start it `false`)
+  adds a toggle that closes the menu to its `icons` (a drawer on phones).
+* **Values**: numbers, dates, instants and durations (a `TimeSpan`: "1 hr 10 min") in ThemeRoot's `locale`, or
+  ScreenApp's `locale` (`en-GB`); `notation={{ date: { dateStyle: 'long' }, dateTime: { dateStyle: 'long', timeStyle:
+  'short', hourCycle: 'h23' }, duration: 'short' }}` (or `long`, `narrow`, `digital`). A member the model types `User`
+  (the read's `users`) shows the person's name with `users={usersFrom(client)}` (Tarol-Net's `GET /users`, one call per
+  page), else the id. A detail's heading is its view's `title` member (else the picker's name, else the screen's title).
 * **Findings** (`findings={{ route: '/findings', title, count: { code: [...] } }}`): a page of `GET /findings` with each
-  finding's severity, its message `finding.<code>` with its values (an instant in the locale) and a link to its item, read
-  again every 15 s; the navigation entry shows the backend's total for `count` (default: the errors). `extra`: findings the
-  app computes (same shape), merged in the backend's order and counted. `Findings` alone needs a `ScreenApp`.
-* **Form** per command, from `shapes.changes.<request>`: text with the backend's rules checked in the browser, numbers,
-  dates, date-times, times, boxes, enum selects, a reference as a `Combobox` over the aggregate's picker list (`picker` in
-  the model when it has two lists), several for a list of references, boxes for a list of enum values, one line per entry
-  for a list of texts, one input per member for a record and a row of them per entry for a list of records (Add, Remove;
-  a member's rule `<field>[].<member>` is checked at its row). A 400's field error and a code the model maps (`errorFields`: a unique key's 409) appear at the
-  field; other refusals above the button; a warning offers "Confirm".
+  finding's severity, its message `finding.<code>` with its values and a link to its item, read again every 15 s; the
+  navigation entry (`icon`: a snippet) shows the backend's total for `count` (default: the errors). `extra`: findings the
+  app computes, merged and counted. `live: '<app>.findings-changed'` (Tarol-Net `e.FindingsChanged()`, a push connection in
+  `setTarol`) re-reads both on each message; keep `refresh`, findings only the clock changes send none.
+* **Form** per command, from `shapes.changes.<request>`: an input per field kind (a reference is a `Combobox` over the
+  aggregate's picker list; a record one input per member, a list of records a row per entry), the backend's rules
+  checked in the browser. A 400's field error and a code the model maps (`errorFields`) appear at the field; other
+  refusals above the button; a warning offers "Confirm".
 
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:
@@ -104,14 +110,15 @@ A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions rea
 | No `setTarol` above `ScreenApp` | `tarol-svelte: call setTarol(client) in a parent component first` |
 | A record member that is itself a record or a list | the form says "Member: this app has no input for it yet."; provide `inputs` |
 | A hand-written findings page with its own timer and message lookup | not needed: `findings` on `ScreenApp`, `extra` for the app's own |
+| A short `refresh` (1 s) so an alert shows at once, or `refresh: 0` once `live` is set | `live` for writes; `refresh` stays for clock-only findings |
+| `toLocaleString()` in a `cells` override, or restyling `.t-shell-*` for a menu head | the browser's locale; use `notation`, `formatValue(…, ctx.format)`, `navHead`/`navFoot`/`navClosed` |
 | Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
-| An aggregate with two lists and no `picker` in the model | Tarol-Language warns; the form asks for the id as text |
 | Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |
 
 ## Notes
 
 * No reflection, no `eval`, no runtime dependency beyond Svelte; everything is data plus components.
-* Sizes (gzip, without Svelte and tarol-design): `ScreenApp` ~24 KB, `CommandForm` ~7 KB. A model's data adds a few KB.
+* Sizes (gzip, without Svelte and tarol-design): `ScreenApp` ~26 KB, `CommandForm` ~7 KB. A model's data adds a few KB.
 * Use the plain components (`ListScreen`, `DetailLayout`, `ChangeForm`, `FormField`) for a screen that is nothing like
   the defaults, and render it through `screens` or `pages`.

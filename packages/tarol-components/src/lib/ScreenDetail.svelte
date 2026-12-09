@@ -26,7 +26,9 @@
     memberLabel,
     referencedAggregates,
     text,
+    userIds,
     withReference,
+    withUser,
     type FieldShape,
     type RowActionModel,
     type ScreenActionModel,
@@ -64,11 +66,21 @@
   const Agg = read.aggregate;
   const fields = Object.keys(shape.fields).filter((k) => k !== 'id');
   const label = (name: string): string => text(ctx.texts, [`field.${Agg}.${name}`], humanize(name));
-  const shapeOf = (name: string) => withReference(shape.fields[name], references[name]);
-  // the heading: the record's name as its picker list names it, else the screen's title (a view's first text may be a
-  // code or a duration, which names nothing)
+  // a member typed User is shown by the person's name (S-15)
+  const users = model?.users ?? [];
+  const shapeOf = (name: string) =>
+    users.includes(name) ? withUser(shape.fields[name]) : withReference(shape.fields[name], references[name]);
+  $effect(() => {
+    const v = view.value;
+    if (v && users.length > 0) ctx.wantUsers?.(users.flatMap((u) => userIds(v[u])));
+  });
+  // the heading: the member the model names the record by (`title`, S-16), else the record's name as its picker list
+  // names it, else the screen's title (a view's first text may be a code or a duration, which names nothing)
   const named = ctx.app.pickers[Agg]?.label;
   const heading = (v: View): string => {
+    const own = model?.title;
+    if (own !== undefined && v[own] !== null && v[own] !== undefined && v[own] !== '')
+      return formatValue(v[own], shapeOf(own), ctx.texts, t, names, ctx.format);
     const value = named ? v[named] : undefined;
     return typeof value === 'string' && value !== '' ? value : text(ctx.texts, [screen.title], humanize(screen.name));
   };
@@ -96,7 +108,7 @@
             .filter((m) => row[m] !== null && row[m] !== undefined)
             .map((m) => ({
               value: row[m],
-              label: `${memberLabel(record, m, ctx.texts)}: ${formatValue(row[m], record.fields?.[m], ctx.texts, t, names)}`,
+              label: `${memberLabel(record, m, ctx.texts)}: ${formatValue(row[m], record.fields?.[m], ctx.texts, t, names, ctx.format)}`,
             })),
         ]),
       ),
@@ -122,7 +134,7 @@
             {#if custom}
               {@render custom(v[f], f, v)}
             {:else if s?.type === 'id' && s.id && typeof v[f] === 'string' && ctx.href(s.id, v[f])}
-              <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names)}</a>
+              <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names, ctx.format)}</a>
             {:else if s && (s.type === 'record' || (s.type === 'list' && s.of?.type === 'record'))}
               {@const here = onRows.filter((r) => r.field === f)}
               {#snippet buttons(row: Row)}
@@ -150,18 +162,14 @@
                 {#each v[f] as item, i (i)}
                   {@const to = ctx.href(of.id ?? '', String(item))}
                   <li>
-                    {#if to}<a href={to}>{formatValue(item, of, ctx.texts, t, names)}</a>{:else}{formatValue(
-                        item,
-                        of,
-                        ctx.texts,
-                        t,
-                        names,
-                      )}{/if}
+                    {#if to}<a href={to}>
+                        {formatValue(item, of, ctx.texts, t, names, ctx.format)}
+                      </a>{:else}{formatValue(item, of, ctx.texts, t, names, ctx.format)}{/if}
                   </li>
                 {/each}
               </ul>
             {:else}
-              {formatValue(v[f], s, ctx.texts, t, names)}
+              {formatValue(v[f], s, ctx.texts, t, names, ctx.format)}
             {/if}
           </dd>
         </div>

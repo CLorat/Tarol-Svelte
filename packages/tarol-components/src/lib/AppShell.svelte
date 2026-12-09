@@ -4,9 +4,14 @@
   Below 40rem the navigation is stacked above the page (`navPosition="side"`, the default) or a one-row bar at the bottom
   of the viewport, in thumb reach (`navPosition="bottom"`: its list items share the row, each target at least 44 px high;
   the shell is then exactly the viewport's height and the page scrolls in the main landmark, never under the bar).
+  The menu has a head (`navHead`, the app's badge) and a foot (`navFoot`, the user), and with `navClosed` set a closed state
+  that a toggle in its head switches: closed to its icons beside the page (`--t-shell-nav-closed-width`), a link with an
+  icon (`.t-nav-icon`) shows only it, its `.t-nav-label` visually hidden but still its name, a link without one keeps its
+  label, a group's heading (`.t-nav-heading`) is visually hidden too; below 40rem the closed side menu is only its head, a
+  drawer that opens over the page's top. Its open width is `--t-shell-nav-width`.
 -->
 <script lang="ts">
-  import { getMessages } from '@clorat/tarol-design';
+  import { Button, getMessages } from '@clorat/tarol-design';
   import type { Snippet } from 'svelte';
 
   interface Props {
@@ -20,21 +25,65 @@
     navPosition?: 'side' | 'bottom' | undefined;
     /** Header actions (user menu, sign-out). */
     actions?: Snippet | undefined;
+    /** The menu's head, above its entries (the app's badge); `closed` is the menu's state. */
+    navHead?: Snippet<[closed: boolean]> | undefined;
+    /** The menu's foot, at its bottom (the user, sign-out); `closed` is the menu's state. */
+    navFoot?: Snippet<[closed: boolean]> | undefined;
+    /**
+     * The menu closed to its icons (bindable). Set it, `true` or `false`, to offer the closed state: a toggle at the menu's
+     * head switches it. Default: none, the menu is always open and has no toggle.
+     */
+    navClosed?: boolean | undefined;
     /** The page. */
     children: Snippet;
   }
 
-  let { title, navLabel, nav, navPosition = 'side', actions, children }: Props = $props();
+  let {
+    title,
+    navLabel,
+    nav,
+    navPosition = 'side',
+    actions,
+    navHead,
+    navFoot,
+    navClosed = $bindable(),
+    children,
+  }: Props = $props();
   const t = getMessages();
+  const uid = $props.id();
+  const closed = $derived(navClosed === true);
 </script>
 
 <a class="t-skip" href="#t-main">{t('ui.skip')}</a>
-<div class="t-shell" data-nav={nav ? navPosition : undefined}>
+<div class="t-shell" data-nav={nav ? navPosition : undefined} data-closed={nav && closed ? '' : undefined}>
   <header class="t-shell-header">
     <span class="t-shell-title">{title}</span>
     {#if actions}<div class="t-shell-actions">{@render actions()}</div>{/if}
   </header>
-  {#if nav}<nav class="t-shell-nav" aria-label={navLabel}>{@render nav()}</nav>{/if}
+  {#if nav}
+    <nav class="t-shell-nav" aria-label={navLabel}>
+      {#if navHead !== undefined || navClosed !== undefined}
+        <div class="t-shell-nav-head">
+          {@render navHead?.(closed)}
+          {#if navClosed !== undefined}
+            <Button
+              variant="ghost"
+              aria-expanded={!closed}
+              aria-controls="{uid}-menu"
+              aria-label={t('ui.menu')}
+              onclick={() => (navClosed = !closed)}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" />
+              </svg>
+            </Button>
+          {/if}
+        </div>
+      {/if}
+      <div class="t-shell-nav-body" id="{uid}-menu">{@render nav()}</div>
+      {#if navFoot}<div class="t-shell-nav-foot">{@render navFoot(closed)}</div>{/if}
+    </nav>
+  {/if}
   <!-- with the bottom bar the page is its own scroll area, so it is a tab stop: the arrow keys scroll it (WCAG 2.1.1) -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll area must be focusable, axe scrollable-region-focusable; tatalu-feedback-2.md TS-19) -->
   <main id="t-main" class="t-shell-main" tabindex={nav && navPosition === 'bottom' ? 0 : -1}>{@render children()}</main>
@@ -60,7 +109,10 @@
     min-height: 100dvh;
   }
   .t-shell[data-nav] {
-    grid-template-columns: minmax(10rem, 14rem) 1fr;
+    grid-template-columns: var(--t-shell-nav-width, minmax(10rem, 14rem)) minmax(0, 1fr);
+  }
+  .t-shell[data-nav][data-closed] {
+    grid-template-columns: var(--t-shell-nav-closed-width, 4rem) minmax(0, 1fr);
   }
   .t-shell-header {
     grid-column: 1 / -1;
@@ -75,8 +127,40 @@
     font-weight: var(--t-weight-bold);
   }
   .t-shell-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--t-space-4);
     padding: var(--t-space-4);
     border-inline-end: 1px solid var(--t-color-border);
+  }
+  .t-shell-nav-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--t-space-2);
+  }
+  .t-shell-nav-foot {
+    margin-top: auto;
+  }
+  [data-closed] .t-shell-nav {
+    padding-inline: var(--t-space-2);
+  }
+  [data-closed] .t-shell-nav-head {
+    flex-direction: column;
+  }
+  [data-closed] .t-shell-nav :global(a:has(.t-nav-icon)) {
+    position: relative;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  [data-closed] .t-shell-nav :global(a:has(.t-nav-icon) .t-nav-label),
+  [data-closed] .t-shell-nav :global(.t-nav-heading) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   /*
     the navigation's links, the app's own and ScreenApp's: a list without bullets, each link a padded row (an icon before its text lines up), the current
@@ -125,12 +209,20 @@
     outline: none;
   }
   @media (max-width: 40rem) {
-    .t-shell[data-nav] {
+    .t-shell[data-nav],
+    .t-shell[data-nav][data-closed] {
       grid-template-columns: 1fr;
     }
     .t-shell-nav {
       border-inline-end: 0;
       border-bottom: 1px solid var(--t-color-border);
+    }
+    .t-shell[data-nav='side'][data-closed] .t-shell-nav-head {
+      flex-direction: row;
+    }
+    .t-shell[data-nav='side'][data-closed] .t-shell-nav-body,
+    .t-shell[data-nav='side'][data-closed] .t-shell-nav-foot {
+      display: none;
     }
     /*
       bottom: the shell is exactly the viewport; the page scrolls in its own area between the header and the bar, so

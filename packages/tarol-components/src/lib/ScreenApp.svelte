@@ -11,9 +11,11 @@
   per filter, and needs no dependency.
 -->
 <script module lang="ts">
+  import type { LiveTopic } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
+  import type { UserResolver } from './users.js';
   import type { ScreenOverrides } from './screen-context.js';
-  import type { Finding, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
+  import type { Finding, Notation, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
 
   /** ScreenApp's findings page (`Findings`) and its navigation entry, which counts the findings that need someone now. */
   export interface FindingsPage {
@@ -27,12 +29,23 @@
     readonly count?: Readonly<Record<string, unknown>> | undefined;
     /** The text when nothing needs attention. */
     readonly empty?: string | undefined;
-    /** How often the page and the count are read again, in milliseconds. Default: 15 000. */
+    /**
+     * How often the page and the count are read again, in milliseconds. Default: 15 000. With `live` it is the fallback for
+     * findings that only the clock changes (a sensor silent for an hour), which no message tells.
+     */
     readonly refresh?: number | undefined;
+    /**
+     * The push topic that says the findings changed (Tarol-Net's `e.FindingsChanged()`: `<app>.findings-changed`, or
+     * tarol-codegen's `topics.findingsChanged`): the page and the count are read again on each message (after its
+     * `position`) and after a reconnect. Needs a push connection in `setTarol`; without one only `refresh` reads. Read once.
+     */
+    readonly live?: string | LiveTopic | undefined;
     /** The link of a finding whose aggregate no screen shows. */
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
     /** Findings the app computes, of the backend's shape: on the page in the backend's order, and counted by `count`. */
     readonly extra?: readonly Finding[] | undefined;
+    /** The navigation entry's icon, as a screen's in `icons` (S-14). */
+    readonly icon?: Snippet | undefined;
   }
 
   /** The props of ScreenApp. */
@@ -74,6 +87,27 @@
     base?: string | undefined;
     /** A findings page (`Findings`) at its route, with a navigation entry and the count of what needs someone now. */
     findings?: FindingsPage | undefined;
+    /**
+     * The locale values are written in (`Intl`), e.g. `en-GB` for English texts with British dates. Default: ThemeRoot's
+     * `locale` (S-13).
+     */
+    locale?: string | undefined;
+    /** How dates, instants and durations are written (`Intl` options, the style of durations). Default: the locale's. */
+    notation?: Notation | undefined;
+    /**
+     * Names the users that members typed `User` hold (`ReadModel.users`, S-15), e.g. `usersFrom(client)`; called once per
+     * page with its ids. Without it a user is shown by its id.
+     */
+    users?: UserResolver | undefined;
+    /** The menu's head, above its entries (the app's badge); `closed` is the menu's state. */
+    navHead?: Snippet<[closed: boolean]> | undefined;
+    /** The menu's foot, below its entries (the user, sign-out); `closed` is the menu's state. */
+    navFoot?: Snippet<[closed: boolean]> | undefined;
+    /**
+     * The menu closed to its icons (bindable; AppShell's `navClosed`): set it, `true` or `false`, to offer the closed
+     * state and its toggle. Default: none, the menu is always open.
+     */
+    navClosed?: boolean | undefined;
   }
 
   export type { ScreenModel };
@@ -83,11 +117,13 @@
   import { getMessages } from '@clorat/tarol-design';
   import type { Page } from '@clorat/tarol-client';
   import { query, type ReadRequest } from '@clorat/tarol-svelte';
+  import { untrack } from 'svelte';
   import AppShell from './AppShell.svelte';
   import Findings from './Findings.svelte';
   import { setScreenContext } from './screen-context.js';
   import ScreenDetail from './ScreenDetail.svelte';
   import ScreenList from './ScreenList.svelte';
+  import { userNames } from './users.js';
   import { detailRoute, findingPasses, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
 
   let {
@@ -105,6 +141,12 @@
     home,
     base = '',
     findings,
+    locale,
+    notation,
+    users,
+    navHead,
+    navFoot,
+    navClosed = $bindable(),
     screens,
     pages,
     cells,
@@ -118,6 +160,11 @@
   // svelte-ignore state_referenced_locally
   let path = $state(typeof location === 'undefined' ? '/' : hashPath(location.hash, base));
   const hashOf = (route: string): string => `#${base}${route}`;
+  // the users' names of the whole app, asked for per page (S-15)
+  // svelte-ignore state_referenced_locally
+  const named = users ? userNames(users) : undefined;
+  $effect(() => () => named?.stop());
+  const format = $derived({ locale: locale ?? t.locale, notation, user: named?.name });
 
   setScreenContext({
     get app() {
@@ -146,6 +193,10 @@
     go(to) {
       location.hash = to;
     },
+    get format() {
+      return format;
+    },
+    wantUsers: named?.want,
   });
 
   $effect(() => {
@@ -185,12 +236,19 @@
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
   const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
   const countFilter = $derived(findings?.count ?? { severity: ['Error'] });
-  // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves)
-  const counted = query<Page<unknown>>(() => {
-    const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)['tarolFindings'];
-    // the backend counts them (`count=true` answers `total`); one row is enough to read
-    return findings && read ? read({ ...countFilter, count: true, limit: 1 }) : null;
-  });
+  // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves),
+  // and on the push topic that says they changed (read once, as a query's options are)
+  const findingsLive = untrack(() => findings?.live);
+  const counted = query<Page<unknown>>(
+    () => {
+      const read = (api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)[
+        'tarolFindings'
+      ];
+      // the backend counts them (`count=true` answers `total`); one row is enough to read
+      return findings && read ? read({ ...countFilter, count: true, limit: 1 }) : null;
+    },
+    findingsLive ? { live: findingsLive } : {},
+  );
   $effect(() => {
     const every = findings?.refresh ?? 15_000;
     if (!findings || every <= 0) return;
@@ -209,18 +267,26 @@
 
 {#snippet link(s: ScreenModel)}
   <a href={hashOf(s.route)} aria-current={match?.screen.name === s.name ? 'page' : undefined}>
-    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}{titleOf(s)}
+    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}<span
+      class="t-nav-label"
+    >
+      {titleOf(s)}
+    </span>
   </a>
 {/snippet}
 
-<AppShell {title} {navLabel} {actions}>
+<AppShell {title} {navLabel} {actions} {navHead} {navFoot} bind:navClosed>
   {#snippet nav()}
     <ul class="t-screen-nav">
       {@render navExtra?.()}
       {#if findings}
         <li>
           <a href={hashOf(findings.route)} aria-current={onFindings ? 'page' : undefined}>
-            {findings.title}{#if findingsCount > 0}
+            {#if findings.icon}<span class="t-nav-icon" aria-hidden="true">{@render findings.icon()}</span>{/if}<span
+              class="t-nav-label"
+            >
+              {findings.title}
+            </span>{#if findingsCount > 0}
               <span class="t-nav-count" role="status">{findingsCount}</span>{/if}
           </a>
         </li>
@@ -230,7 +296,7 @@
           {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
         {:else}
           <li class="t-nav-group">
-            <span id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
+            <span class="t-nav-heading" id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
             <ul aria-labelledby="{uid}-g{gi}">
               {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
               {@render navGroups[g.group]?.()}
@@ -249,6 +315,7 @@
         filter={findings.filter}
         empty={findings.empty}
         refresh={findings.refresh}
+        live={findings.live}
         fallback={findings.fallback}
         extra={findings.extra}
       />
@@ -305,6 +372,17 @@
   }
   .t-nav-group {
     margin-top: var(--t-space-3);
+  }
+  /* closed to icons (AppShell's navClosed): a group is a line, the count sits on its icon */
+  :global(.t-shell[data-closed]) .t-nav-group {
+    padding-top: var(--t-space-3);
+    border-top: 1px solid var(--t-color-border);
+  }
+  :global(.t-shell[data-closed]) a:has(.t-nav-icon) .t-nav-count {
+    position: absolute;
+    top: 0;
+    inset-inline-end: 2px;
+    margin: 0;
   }
   .t-nav-group > span {
     display: block;

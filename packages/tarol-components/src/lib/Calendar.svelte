@@ -37,7 +37,7 @@
     day?: Snippet<[string]> | undefined;
     /** Called when a day is activated (Enter, Space, click). Without it, the day view opens (when offered). */
     onselect?: ((day: string) => void) | undefined;
-    /** The locale of the date texts (`Intl`), e.g. the ThemeRoot's `de`. Default `en`. */
+    /** The locale of the date texts (`Intl`). Default: ThemeRoot's `locale`, else `en`. */
     locale?: string | undefined;
     /** The first day of the week: 0 Sunday … 6 Saturday. Default 1 (Monday). */
     firstDay?: number | undefined;
@@ -65,12 +65,13 @@
     tone,
     day,
     onselect,
-    locale = 'en',
+    locale: own,
     firstDay = 1,
     dots = 3,
   }: CalendarProps<T> = $props();
 
   const t = getMessages();
+  const locale = $derived(own ?? t.locale ?? 'en');
   const id = $props.id();
   let root: HTMLElement | undefined = $state();
 

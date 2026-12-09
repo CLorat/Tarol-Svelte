@@ -46,6 +46,7 @@ export {
   detailRoute,
   fieldKind,
   findingText,
+  formatDuration,
   formatValue,
   hashPath,
   humanize,
@@ -61,6 +62,7 @@ export type {
   FieldShape,
   Finding,
   ListTabModel,
+  Notation,
   ReadModel,
   ReadShape,
   RowActionModel,
@@ -71,4 +73,7 @@ export type {
   ScreenModel,
   ScreenReadModel,
   Shapes,
+  ValueFormat,
 } from './screens.js';
+export { usersFrom } from './users.js';
+export type { UserResolver } from './users.js';

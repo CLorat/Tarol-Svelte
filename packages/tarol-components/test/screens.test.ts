@@ -14,6 +14,7 @@ import {
   fieldKind,
   findingPasses,
   findingText,
+  formatDuration,
   formatValue,
   hashPath,
   idParam,
@@ -160,6 +161,82 @@ describe('values', () => {
     expect(formatValue('r1', { type: 'id', id: 'Rental' }, en, t)).toBe('r1');
     expect(sortOf(shapes.reads.stationRentals, 'startedAt')).toBe('StartedAt');
     expect(sortOf(shapes.reads.stationRentals, 'bike')).toBeUndefined();
+  });
+});
+
+describe("the app's locale and notation (S-13)", () => {
+  it("writes numbers, dates and instants in the given locale, not the browser's", () => {
+    const de = { locale: 'de' };
+    expect(formatValue(1234.5, { type: 'number' }, en, t, undefined, de)).toBe('1.234,5');
+    expect(formatValue('2026-12-07', { type: 'date' }, en, t, undefined, de)).toBe('7.12.2026');
+    expect(formatValue('2026-12-07', { type: 'date' }, en, t, undefined, { locale: 'en-US' })).toBe('12/7/2026');
+    const at = '2026-12-07T10:50:00Z';
+    expect(formatValue(at, { type: 'datetime' }, en, t, undefined, { locale: 'en-US' })).toBe(
+      new Date(at).toLocaleString('en-US'),
+    );
+    expect(formatValue('not a date', { type: 'date' }, en, t, undefined, de)).toBe('not a date');
+  });
+
+  it("takes the app's notation: a written-out date, 24-hour time", () => {
+    const format = {
+      locale: 'en',
+      notation: {
+        date: { dateStyle: 'long' },
+        dateTime: { dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23', timeZone: 'UTC' },
+      },
+    } as const;
+    expect(formatValue('2026-12-07', { type: 'date' }, en, t, undefined, format)).toBe('December 7, 2026');
+    expect(formatValue('2026-12-07T13:05:00Z', { type: 'datetime' }, en, t, undefined, format)).toBe(
+      'December 7, 2026 at 13:05',
+    );
+    expect(
+      formatValue('2026-12-07', { type: 'date' }, en, t, undefined, { locale: 'en-GB', notation: format.notation }),
+    ).toBe('7 December 2026');
+  });
+
+  it('writes a duration in words: its two largest units from the first that is not zero', () => {
+    expect(formatDuration('01:10:00', 'en')).toBe('1 hr 10 min');
+    expect(formatDuration('01:10:30.5', 'en')).toBe('1 hr 10 min');
+    expect(formatDuration('2.03:00:00', 'en')).toBe('2 days 3 hr');
+    expect(formatDuration('2.00:30:00', 'en')).toBe('2 days');
+    expect(formatDuration('00:00:45', 'en')).toBe('45 sec');
+    expect(formatDuration('00:00:00', 'en')).toBe('0 min');
+    expect(formatDuration('-00:05:00', 'en')).toBe('-5 min');
+    expect(formatDuration('01:10:00', 'de')).toBe('1 Std. 10 Min.');
+    expect(formatDuration('01:10:00', 'en', 'long')).toBe('1 hour, 10 minutes');
+    expect(formatDuration('01:10:00', 'de', 'long')).toBe('1 Stunde, 10 Minuten');
+    expect(formatDuration('01:10:00', 'en', 'narrow')).toBe('1h 10m');
+    expect(formatDuration('PT1H', 'en')).toBeUndefined();
+    const duration: FieldShape = { type: 'duration' };
+    expect(formatValue('01:10:00', duration, en, t, undefined, { locale: 'de' })).toBe('1 Std. 10 Min.');
+    expect(formatValue('01:10:00', duration, en, t, undefined, { notation: { duration: 'digital' } })).toBe('01:10:00');
+    expect(formatValue('soon', duration, en, t)).toBe('soon');
+  });
+
+  it("writes a finding's instant in the app's notation", () => {
+    const f = { code: 'c', severity: 'Error', aggregate: 'A', id: '1', values: { at: '2026-12-07T13:05:00Z' } };
+    expect(
+      findingText(f, { 'finding.c': 'since {at}' }, 'en-GB', {
+        dateStyle: 'long',
+        timeStyle: 'short',
+        timeZone: 'UTC',
+      }),
+    ).toBe('since 7 December 2026 at 13:05');
+  });
+});
+
+describe('users (S-15)', () => {
+  it('shows a user by the name the app knows, else by the id', () => {
+    const user: FieldShape = { type: 'user' };
+    const names = { user: (id: string) => (id === 'qa-2' ? 'Quinn Weber' : undefined) };
+    expect(formatValue('qa-2', user, en, t, undefined, names)).toBe('Quinn Weber');
+    expect(formatValue('qa-9', user, en, t, undefined, names)).toBe('qa-9');
+    expect(formatValue('qa-2', user, en, t)).toBe('qa-2');
+    expect(formatValue(['qa-2', 'qa-9'], { type: 'list', of: user }, en, t, undefined, names)).toBe(
+      'Quinn Weber, qa-9',
+    );
+    expect(fieldKind(user)).toBe('text');
+    expect(fieldKind({ type: 'duration' })).toBe('text');
   });
 });
 

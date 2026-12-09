@@ -307,10 +307,10 @@ export const shapes = {
       params: {},
       fields: {
         overdueAfter: {
-          type: "text",
+          type: "duration",
         },
         damageWindow: {
-          type: "text",
+          type: "duration",
         },
       },
     },
@@ -680,10 +680,10 @@ export const shapes = {
           type: "uuid",
         },
         overdueAfter: {
-          type: "text",
+          type: "duration",
         },
         damageWindow: {
-          type: "text",
+          type: "duration",
         },
       },
     },

@@ -48,6 +48,8 @@ export const en: Catalogue = {
   'ui.severityInfo': 'Note',
   'ui.yes': 'Yes',
   'ui.no': 'No',
+  // AppShell's menu toggle (open or closed is its aria-expanded)
+  'ui.menu': 'Menu',
   // the change history's texts (tarol-components ChangeHistory), here for the same reason
   'ui.history': 'Change history',
   'ui.historyTo': 'to',

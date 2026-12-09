@@ -12,17 +12,19 @@ import { ComponentConstructorOptions } from 'svelte';
 import type { Created } from '@clorat/tarol-client';
 import { Form } from '@clorat/tarol-svelte';
 import type { List } from '@clorat/tarol-svelte';
+import { LiveTopic } from '@clorat/tarol-svelte';
 import type { Query } from '@clorat/tarol-svelte';
 import { Rule } from '@clorat/tarol-svelte';
 import type { Rules } from '@clorat/tarol-svelte';
 import { Snippet } from 'svelte';
 import { SvelteComponent } from 'svelte';
+import type { TarolClient } from '@clorat/tarol-client';
 import type { Violation } from '@clorat/tarol-client';
 
 // Warning: (ae-forgotten-export) The symbol "Props" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const AppShell: Component<Props, {}, "">;
+export const AppShell: Component<Props, {}, "navClosed">;
 
 // @public
 export type AppShell = ReturnType<typeof AppShell>;
@@ -256,18 +258,23 @@ export interface FindingsPage {
     readonly extra?: readonly Finding[] | undefined;
     readonly fallback?: ((finding: Finding) => string | undefined) | undefined;
     readonly filter?: Readonly<Record<string, unknown>> | undefined;
+    readonly icon?: Snippet | undefined;
+    readonly live?: string | LiveTopic | undefined;
     readonly refresh?: number | undefined;
     readonly route: string;
     readonly title: string;
 }
 
 // @public
-export function findingText(f: Finding, texts: Readonly<Record<string, string>>, locale?: string): string;
+export function findingText(f: Finding, texts: Readonly<Record<string, string>>, locale?: string, dateTime?: Intl.DateTimeFormatOptions): string;
+
+// @public
+export function formatDuration(value: string, locale?: string, style?: 'short' | 'long' | 'narrow'): string | undefined;
 
 // Warning: (ae-forgotten-export) The symbol "T" needs to be exported by the entry point index.d.ts
 //
 // @public
-export function formatValue(value: unknown, shape: FieldShape | undefined, texts: Readonly<Record<string, string>>, t: T, name?: (aggregate: string, id: string) => string | undefined): string;
+export function formatValue(value: unknown, shape: FieldShape | undefined, texts: Readonly<Record<string, string>>, t: T, name?: (aggregate: string, id: string) => string | undefined, format?: ValueFormat): string;
 
 // Warning: (ae-forgotten-export) The symbol "Props_3" needs to be exported by the entry point index.d.ts
 //
@@ -439,6 +446,13 @@ export function matchRoute(pattern: string, path: string): Readonly<Record<strin
 // @public
 export function memberLabel(record: FieldShape, member: string, texts: Readonly<Record<string, string>>): string;
 
+// @public
+export interface Notation {
+    readonly date?: Intl.DateTimeFormatOptions | undefined;
+    readonly dateTime?: Intl.DateTimeFormatOptions | undefined;
+    readonly duration?: 'short' | 'long' | 'narrow' | 'digital' | undefined;
+}
+
 // Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -477,6 +491,8 @@ export interface ReadModel {
         readonly label: string;
     }[];
     readonly rowActions?: readonly RowActionModel[];
+    readonly title?: string;
+    readonly users?: readonly string[];
 }
 
 // @public
@@ -566,7 +582,7 @@ export interface ScreenApi {
 }
 
 // @public
-export const ScreenApp: Component<ScreenAppProps, {}, "">;
+export const ScreenApp: Component<ScreenAppProps, {}, "navClosed">;
 
 // @public
 export type ScreenApp = ReturnType<typeof ScreenApp>;
@@ -595,19 +611,26 @@ export interface ScreenAppProps extends ScreenOverrides {
     findings?: FindingsPage | undefined;
     home?: string | undefined;
     icons?: Readonly<Record<string, Snippet>> | undefined;
+    locale?: string | undefined;
     nav?: Snippet | undefined;
+    navClosed?: boolean | undefined;
+    navFoot?: Snippet<[closed: boolean]> | undefined;
     navGroups?: Readonly<Record<string, Snippet>> | undefined;
+    navHead?: Snippet<[closed: boolean]> | undefined;
     navLabel: string;
+    notation?: Notation | undefined;
     roles: readonly string[];
     routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
     texts: Readonly<Record<string, string>>;
     title: string;
+    users?: UserResolver | undefined;
 }
 
 // @public
 export interface ScreenContext {
     readonly api: ScreenApi;
     readonly app: ScreenAppModel;
+    readonly format?: ValueFormat | undefined;
     go(link: string): void;
     href(aggregate: string, id: string): string | undefined;
     link(route: string): string;
@@ -615,6 +638,7 @@ export interface ScreenContext {
     readonly overrides: ScreenOverrides;
     readonly roles: readonly string[];
     readonly texts: Readonly<Record<string, string>>;
+    readonly wantUsers?: ((ids: readonly string[]) => void) | undefined;
 }
 
 // Warning: (ae-forgotten-export) The symbol "Props_11" needs to be exported by the entry point index.d.ts
@@ -711,6 +735,19 @@ export function text(texts: Readonly<Record<string, string>>, keys: readonly str
 
 // @public
 export function toCsv<T>(columns: readonly Column<T>[], rows: readonly T[]): string;
+
+// @public
+export type UserResolver = (ids: readonly string[], signal: AbortSignal) => Promise<ReadonlyMap<string, string>>;
+
+// @public
+export function usersFrom(client: TarolClient, path?: string): UserResolver;
+
+// @public
+export interface ValueFormat {
+    readonly locale?: string | undefined;
+    readonly notation?: Notation | undefined;
+    readonly user?: ((id: string) => string | undefined) | undefined;
+}
 
 // @public
 export type ValueSnippet = Snippet<[value: unknown, field: string, view: Readonly<Record<string, unknown>>]>;

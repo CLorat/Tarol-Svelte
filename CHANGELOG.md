@@ -4,6 +4,32 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (ThermoSphere's requests S-8, S-13 to S-16; docs/migration/thermosphere-requests-2.md)
+
+* `@clorat/tarol-components`: ScreenApp's `locale` and `notation` (`Notation`: `Intl` options for dates and instants, a
+  duration style); `formatValue` takes a `ValueFormat` (locale, notation, a user's name); `formatDuration` writes a
+  `TimeSpan` in words ("1 hr 10 min", "1 Std. 10 Min."); dates, instants and durations of the default screens follow
+  them (S-13).
+* `@clorat/tarol-components`: `FindingsPage.icon`, the findings entry's icon (S-14).
+* `@clorat/tarol-components`: ScreenApp's `users` (`UserResolver`) and `usersFrom(client)` (Tarol-Net's `GET /users`):
+  the members the manifest marks as `users` show the person's name, one call per page (S-15).
+* `@clorat/tarol-components`: `ReadModel.title`: a detail is headed by its view's `title` member (S-16).
+* `@clorat/tarol-components`: AppShell's and ScreenApp's `navHead`, `navFoot` and bindable `navClosed` (a toggle closes
+  the menu to its icons, a drawer on phones), `--t-shell-nav-width` and `--t-shell-nav-closed-width` (S-8).
+* `@clorat/tarol-codegen`: a `TimeSpan` (ASP.NET's pattern) has the shape `duration`.
+* `@clorat/tarol-design`: `Translate.locale` (ThemeRoot's locale on the translator); text `ui.menu`.
+
+### Added (findings pushed to the page; docs/migration/findings-push.md)
+
+* `@clorat/tarol-components`: `FindingsPage.live` and `Findings`' `live`: the push topic that says the findings changed
+  (Tarol-Net's `e.FindingsChanged()`, `<app>.findings-changed`); the page and the navigation count read again on its
+  messages, after their position, and after a reconnect. `refresh` stays the fallback for findings the clock changes.
+
+### Changed (ThermoSphere's requests)
+
+* `@clorat/tarol-components`: the default screens, `Findings`, `ChangeHistory` and `Calendar` format numbers and dates in
+  ThemeRoot's locale (before: the browser's; `Calendar`: `en`). An invalid date is shown as written, not "Invalid Date".
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

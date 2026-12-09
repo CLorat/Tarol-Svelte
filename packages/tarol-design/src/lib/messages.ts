@@ -18,6 +18,11 @@ export type MessageParams = Readonly<Record<string, string | number | undefined>
 export type Translate = ((id: string, params?: MessageParams) => string) & {
   /** Whether a catalogue has exactly this id (no generic or `error.generic` fallback). */
   readonly has?: (id: string) => boolean;
+  /**
+   * The language of the texts (ThemeRoot's `locale`, e.g. `de`): the locale components format numbers and dates in, so
+   * they follow the app, not the browser. `undefined` without a ThemeRoot.
+   */
+  readonly locale?: string | undefined;
 };
 
 /**

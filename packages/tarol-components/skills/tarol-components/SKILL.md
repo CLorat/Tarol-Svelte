@@ -40,7 +40,8 @@ description: >-
    new value" / "Keep mine".
 5. `AppShell title nav actions` gives the skip link and the landmarks; pages go in its children. `navPosition="bottom"`
    makes the nav a bottom bar below 40rem (a `<ul>` of a few links); the page then scrolls in `main`
-   (`main.scrollTo`, not `window.scrollTo`). Do not add your own fixed bottom nav.
+   (`main.scrollTo`, not `window.scrollTo`). Do not add your own fixed bottom nav. `navHead`/`navFoot` (`(closed)`) and
+   `bind:navClosed` (closed to `.t-nav-icon`s; `.t-nav-label` stays the name); widths `--t-shell-nav-width`.
 5a. One aggregate's page: `<DetailLayout query={view} title={(a) => a.title}>` with snippets `children(a)`, `meta(a)`,
    `actions(a)`, `aside(a)`; it renders the `h1` and the loading/error states. Do not wrap it in `QueryState` again.
 5b. Global search: `<SearchBox label onselect={(hit) => open(hit.type, hit.aggregate)} />`; `types`, `limit`,

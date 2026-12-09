@@ -84,3 +84,19 @@ Checked against the rentals example of Tarol-Language (its host on Tarol-Net `ma
 | BC-30 | P1 | **A text query on lists** (`q`: a case-insensitive prefix or contains match on the list's text columns, or on one marked column) | a reference picker (`Combobox` over the referenced aggregate's list) searches only the first page it loads (`limit` 200) and filters it in the browser [verified: `GET /station-rentals?q=B` → 400 with `errors.q: ["Unknown"]`, BC-14]; with more rows than a page, a record can't be picked by name | `Tarol.Queries/ListQuery.cs` (a `Text` filter), `QueryEndpoints.cs`, the OpenAPI parameter | pickers over large lists (documented limit: the first 200 rows) | open |
 | BC-31 | P2 | **The sort direction and the default sort as data**: `sort`'s enum lists the members, and the default and a `[Descending]` member are only in the parameter's description ("The order (default StartedAt)") [verified] | a list column shows ascending sort only and cannot mark the list's default order; parsing a description is not a contract | `QueryEndpoints.cs` (the `sort` parameter: `x-tarol-sort: {default, descending: [...]}`) | — | open |
 | BC-32 | P2 | **A 409 of a unique key names its field**: `unique bike raises Rental.BikeOut` answers `409 {code: "Rental.BikeOut", detail: "Bike: B-1"}` without the member [verified] | the form shows the refusal at the bike field only because the model maps the code to the field (Tarol-Language's `errorFields`); a hand-written app has no such map | the unique-key check in `Tarol.Changes` (put the member in the problem's `errors`, as a 400 does) | — (the model's `errorFields` meanwhile) | open |
+
+## Found while building ThermoSphere's requests, round 2 (2026-12-08)
+
+See [../migration/thermosphere-requests-2.md](../migration/thermosphere-requests-2.md).
+
+| # | Pri | Change | Why the client needs it | Where | Blocks | Status |
+|---|---|---|---|---|---|---|
+| BC-33 | P1 | **The names of users**: `GET /users?id=a&id=b` (operationId `tarolUsers`) answers `{ items: [{ id, name }] }` with the names from the identity provider's claims, leaving out an id it can't name, at least 50 ids per request | a member typed `User` (who raised, decided) is an id such as `qa-specialist-2`; a person reads a name (ThermoSphere S-15); the client has no source of names | Tarol-Net (an endpoint beside `/findings`, the identity provider's claims) | user names in the default screens (`usersFrom(client)`; without it the ids are shown) | requested; built in Tarol-Net in parallel (contract in the step note) |
+
+## Found while pushing findings to the page (2026-12-08)
+
+See [../migration/findings-push.md](../migration/findings-push.md).
+
+| # | Pri | Change | Why the client needs it | Where | Blocks | Status |
+|---|---|---|---|---|---|---|
+| BC-34 | P1 | **A UI event when the findings may have changed**: `<app>.findings-changed`, per tenant, published when a projection a finding reads wrote rows, at most once a second per tenant (the first at once), with `position` and no row data | ScreenApp's findings page and count read again on a timer (ThermoSphere: 15 s), so an alert showed up late; the client must not guess when to re-read | Tarol-Net `Tarol.Messaging.SignalR` (`UiEventsBuilder.FindingsChanged`), `Tarol.Queries` (`IProjectionObserver`) | an alert at once (the timer meanwhile) | requested; built in Tarol-Net in parallel (`docs/migration/messaging.md` §34 there) |
