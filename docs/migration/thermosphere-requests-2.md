@@ -113,8 +113,8 @@ Measured with the packages' own `size` scripts (Vite + Svelte compiler, producti
 | Entry | Before (main, 0.1.0-preview.20) | S-13 to S-16 | With S-8 | Budget |
 | --- | --- | --- | --- | --- |
 | tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.55 kB gzip | 3.58 kB | 3.59 kB | 3.6 kB (unchanged) |
-| tarol-components `AppShell` | 1.90 kB gzip | 1.90 kB | 2.65 kB | 2 → **2.75 kB** (SV-43, proposed) |
-| tarol-components `ScreenApp` | 24.05 kB gzip, 20.5 kB brotli | 25.18 / 21.48 kB | 25.92 / 22.04 kB | 24.5 / 21 → **26.5 / 22.5 kB** (SV-43, proposed) |
+| tarol-components `AppShell` | 1.90 kB gzip | 1.90 kB | 2.65 kB | 2 → **2.75 kB** (SV-43) |
+| tarol-components `ScreenApp` | 24.05 kB gzip, 20.5 kB brotli | 25.18 / 21.48 kB | 25.92 / 22.04 kB | 24.5 / 21 → **26.5 / 22.5 kB** (SV-43) |
 | tarol-components `CommandForm` | 7.29 kB gzip | | 7.35 kB | 7.5 kB (unchanged) |
 
 Tried first: the toggle as tarol-design's `Button` (external) instead of a styled `<button>` of its own; the CSS comments
@@ -159,7 +159,7 @@ that closes the menu would load both).
 ## Verification
 
 * **[verified]** format check, build, lint (0 warnings), typecheck (every package and app: 0 errors, 0 warnings), every
-  package's tests (numbers above), `pnpm size` (budgets of SV-43 as proposed), `pnpm check:packages`, `pnpm api:check`
+  package's tests (numbers above), `pnpm size` (budgets of SV-43), `pnpm check:packages`, `pnpm api:check`
   (reports of tarol-codegen, tarol-design, tarol-components regenerated with `pnpm api:update`), `eng:test`.
 * `apps/screens` regenerated its rentals client: the settings' `overdueAfter` and `damageWindow` are `TimeSpan`s, now
   `duration` (their form still edits them as text); the docs app's `props.json` lists AppShell's new props.
