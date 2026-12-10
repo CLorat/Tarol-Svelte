@@ -56,9 +56,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Tarol-Net main after #177, #175 and #176: the preview.22 code, with Microsoft.Bcl.Cryptography pinned past
+      # Tarol-Net v0.1.0-preview.23, the release this one is built against (SV-20), with Microsoft.Bcl.Cryptography pinned past
       # GHSA-jhxf-6qff-p2jg (the sample's restore failed NU1903 on the earlier commit)
-      TAROL_NET_COMMIT: 65ddba9bb9c8f9db95287924b6bd80757797736f
+      TAROL_NET_COMMIT: 80f480d9fe0924905810cdaa47e6d6a2161b2946
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
