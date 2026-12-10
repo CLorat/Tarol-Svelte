@@ -78,7 +78,8 @@ What the defaults do:
   adds a toggle that closes the menu to its `icons` (a drawer on phones).
 * **Values**: numbers, dates, instants and durations (a `TimeSpan`: "1 hr 10 min") in ThemeRoot's `locale`, or
   ScreenApp's `locale` (`en-GB`); `notation={{ date: { dateStyle: 'long' }, dateTime: { dateStyle: 'long', timeStyle:
-  'short', hourCycle: 'h23' }, duration: 'short' }}` (or `long`, `narrow`, `digital`). A member the model types `User`
+  'short', hourCycle: 'h23' }, duration: 'short' }}` (or `long`, `narrow`, `digital`, or the app's own unit texts
+  `{ day: 'd', hour: 'h', minute: 'min', second: 's' }` for "1 h 10 min"). A member the model types `User`
   (the read's `users`) shows the person's name with `users={usersFrom(client)}` (Tarol-Net's `GET /users`, one call per
   page), else the id. A detail's heading is its view's `title` member (else the picker's name, else the screen's title).
 * **Findings** (`findings={{ route: '/findings', title, count: { code: [...] } }}`): a page of `GET /findings` with each

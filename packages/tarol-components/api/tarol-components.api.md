@@ -216,6 +216,14 @@ export interface DetailLayoutProps<T> {
 export function detailRoute(app: Pick<ScreenAppModel, 'screens'>, open: readonly ScreenModel[], aggregate: string, id: string): string | undefined;
 
 // @public
+export interface DurationUnits {
+    readonly day: string;
+    readonly hour: string;
+    readonly minute: string;
+    readonly second: string;
+}
+
+// @public
 export type FieldKind = 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'time' | 'checkbox' | 'select' | 'reference' | 'references' | 'choices' | 'texts' | 'record' | 'records' | 'unsupported';
 
 // @public
@@ -269,7 +277,7 @@ export interface FindingsPage {
 export function findingText(f: Finding, texts: Readonly<Record<string, string>>, locale?: string, dateTime?: Intl.DateTimeFormatOptions): string;
 
 // @public
-export function formatDuration(value: string, locale?: string, style?: 'short' | 'long' | 'narrow'): string | undefined;
+export function formatDuration(value: string, locale?: string, style?: 'short' | 'long' | 'narrow' | DurationUnits): string | undefined;
 
 // Warning: (ae-forgotten-export) The symbol "T" needs to be exported by the entry point index.d.ts
 //
@@ -450,7 +458,7 @@ export function memberLabel(record: FieldShape, member: string, texts: Readonly<
 export interface Notation {
     readonly date?: Intl.DateTimeFormatOptions | undefined;
     readonly dateTime?: Intl.DateTimeFormatOptions | undefined;
-    readonly duration?: 'short' | 'long' | 'narrow' | 'digital' | undefined;
+    readonly duration?: 'short' | 'long' | 'narrow' | 'digital' | DurationUnits | undefined;
 }
 
 // Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
