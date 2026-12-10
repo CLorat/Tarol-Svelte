@@ -4,18 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Changed (ThermoSphere's request S-17; docs/migration/thermosphere-requests-3.md)
-
-* `@clorat/tarol-components`: `SearchBox`'s `describe` adds its text after the hit's title instead of replacing it, as
-  its documentation said.
-
-### Added (ThermoSphere's requests S-18, S-19)
-
-* `@clorat/tarol-components`: `DurationUnits`: `Notation.duration` and `formatDuration` take the app's own unit texts
-  ("1 h 10 min").
-* `@clorat/tarol-components`: `pickers[…].labelRef`: a reference whose picker label is itself a reference (a quality
-  event named by its goods) shows by that reference's name, not by an id (S-19, with Tarol-Language D-57).
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -36,7 +24,22 @@ reserved word. `0.1.0-preview.20` is built against Tarol-Net `0.1.0-preview.20`:
 (tabs on `ListScreen`, an app's own navigation entries and findings, `ScreenActions`, a named row type per list) and fixes of
 related lists and reference pickers. `0.1.0-preview.21` is built against Tarol-Net `0.1.0-preview.21`: ThermoSphere's requests
 of round 2 (values in the app's locale and notation, users by name, a detail's title, the findings icon, the menu's head,
-foot and closed state) and findings read again when the backend pushes that they changed.
+foot and closed state) and findings read again when the backend pushes that they changed. There is no tarol-svelte
+`0.1.0-preview.22` (Tarol-Net `0.1.0-preview.22` was followed by `0.1.0-preview.23` before it was cut); `0.1.0-preview.23` is
+built against Tarol-Net `0.1.0-preview.23`: ThermoSphere's requests of round 3 (`SearchBox`'s `describe` after the title, the
+app's own duration units, pickers named through a reference).
+
+### Changed in 0.1.0-preview.23 (ThermoSphere's request S-17; docs/migration/thermosphere-requests-3.md)
+
+* `@clorat/tarol-components`: `SearchBox`'s `describe` adds its text after the hit's title instead of replacing it, as
+  its documentation said.
+
+### Added in 0.1.0-preview.23 (ThermoSphere's requests S-18, S-19)
+
+* `@clorat/tarol-components`: `DurationUnits`: `Notation.duration` and `formatDuration` take the app's own unit texts
+  ("1 h 10 min").
+* `@clorat/tarol-components`: `pickers[…].labelRef`: a reference whose picker label is itself a reference (a quality
+  event named by its goods) shows by that reference's name, not by an id (S-19, with Tarol-Language D-57).
 
 ### Added in 0.1.0-preview.21 (ThermoSphere's requests S-8, S-13 to S-16; docs/migration/thermosphere-requests-2.md)
 
