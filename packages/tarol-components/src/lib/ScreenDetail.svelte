@@ -81,7 +81,9 @@
     const own = model?.title;
     if (own !== undefined && v[own] !== null && v[own] !== undefined && v[own] !== '')
       return formatValue(v[own], shapeOf(own), ctx.texts, t, names, ctx.format);
-    const value = named ? v[named] : undefined;
+    const raw = named ? v[named] : undefined;
+    const via = ctx.app.pickers[Agg]?.labelRef;
+    const value = via && typeof raw === 'string' ? (names(via, raw) ?? raw) : raw;
     return typeof value === 'string' && value !== '' ? value : text(ctx.texts, [screen.title], humanize(screen.name));
   };
   const allowed = $derived(changeActions(read, ctx.app.actions(screen, ctx.roles)));

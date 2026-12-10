@@ -45,7 +45,8 @@ description: >-
 5a. One aggregate's page: `<DetailLayout query={view} title={(a) => a.title}>` with snippets `children(a)`, `meta(a)`,
    `actions(a)`, `aside(a)`; it renders the `h1` and the loading/error states. Do not wrap it in `QueryState` again.
 5b. Global search: `<SearchBox label onselect={(hit) => open(hit.type, hit.aggregate)} />`; `types`, `limit`,
-   `minLength` (2), `debounce` (150 ms), `snippets` (default `true`). Hits are `SearchHit` (`type`, `id`, `aggregate`,
+   `minLength` (2), `debounce` (150 ms), `snippets` (default `true`), `describe` (text after the title, e.g. the type's
+   name; it never replaces the title). Hits are `SearchHit` (`type`, `id`, `aggregate`,
    `title`, `score`, `snippet?`, `highlights?`); the snippet is plain text with UTF-16 ranges: render your own with
    `highlight(snippet, highlights)` → `{ text, mark }[]` as text nodes and `<mark>`.
 5c. `DataTable` is a grid with keyboard navigation: at most one widget (link, button) per cell. Focus follows the row

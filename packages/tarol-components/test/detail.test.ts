@@ -87,8 +87,8 @@ function detailClient() {
   };
 }
 
-function render(client: TarolClient): void {
-  app = mount(Detail, { target: document.body, props: { client } });
+function render(client: TarolClient, describe?: (hit: { readonly type: string }) => string): void {
+  app = mount(Detail, { target: document.body, props: { client, ...(describe ? { describe } : {}) } });
   flushSync();
 }
 
@@ -184,6 +184,21 @@ describe('SearchBox', () => {
     expect(option?.querySelector('script, b, img')).toBeNull();
     expect([...(option?.querySelectorAll('mark') ?? [])].map((m) => m.textContent)).toEqual(['<script>', 'Irises']);
     await expectAccessible();
+  });
+
+  it('shows what describe says after the title, never instead of it (S-17)', async () => {
+    const d = detailClient();
+    render(d.client, (hit) => `type ${hit.type}`);
+    await userEvent.click(page.getByRole('combobox', { name: 'Search' }));
+    await userEvent.keyboard('ir');
+    await expect
+      .poll(() => document.querySelector('[role=option]')?.textContent ?? '')
+      .toContain('Irises · type Auction');
+    expect(document.querySelector('[role=option] .t-hit-kind')?.textContent).toBe(' · type Auction');
+    await expectAccessible();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect.element(page.getByTestId('opened')).toHaveTextContent('Auction:a1');
+    expect(document.querySelector<HTMLInputElement>('[role=combobox]')!.value).not.toContain('type Auction');
   });
 
   it('aborts the previous request when the text changes', async () => {

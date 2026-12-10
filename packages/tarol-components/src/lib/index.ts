@@ -58,6 +58,7 @@ export {
 } from './screens.js';
 export type {
   ChangeShape,
+  DurationUnits,
   FieldKind,
   FieldShape,
   Finding,
