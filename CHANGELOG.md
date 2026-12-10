@@ -9,10 +9,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `@clorat/tarol-components`: `SearchBox`'s `describe` adds its text after the hit's title instead of replacing it, as
   its documentation said.
 
-### Added (ThermoSphere's request S-18)
+### Added (ThermoSphere's requests S-18, S-19)
 
 * `@clorat/tarol-components`: `DurationUnits`: `Notation.duration` and `formatDuration` take the app's own unit texts
   ("1 h 10 min").
+* `@clorat/tarol-components`: `pickers[…].labelRef`: a reference whose picker label is itself a reference (a quality
+  event named by its goods) shows by that reference's name, not by an id (S-19, with Tarol-Language D-57).
 
 ## [0.1.0]
 

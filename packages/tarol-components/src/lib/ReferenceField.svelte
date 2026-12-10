@@ -10,6 +10,8 @@
 <script lang="ts">
   import { Button, Combobox, getMessages, VisuallyHidden } from '@clorat/tarol-design';
   import { at, list, type Form, type ReadRequest, type Rule } from '@clorat/tarol-svelte';
+  import { untrack } from 'svelte';
+  import { referenceNames } from './names.svelte.js';
   import { setAt } from './paths.js';
   import { getScreenContext } from './screen-context.js';
 
@@ -40,9 +42,14 @@
       : undefined,
   );
   const rows = list<Readonly<Record<string, unknown>>>(() => build?.({ limit: 200 }) ?? null);
-  const options = $derived(
-    rows.items.map((r) => ({ value: String(r['id']), label: String(r[picker?.label ?? 'id'] ?? r['id']) })),
-  );
+  // a label that is itself a reference (`labelRef`, S-19) is named through that aggregate's picker
+  const via = untrack(() => ctx.app.pickers[aggregate]?.labelRef);
+  const names = referenceNames(ctx, via ? [via] : []);
+  const nameOf = (r: Readonly<Record<string, unknown>>): string => {
+    const raw = String(r[picker?.label ?? 'id'] ?? r['id']);
+    return via ? (names(via, raw) ?? raw) : raw;
+  };
+  const options = $derived(rows.items.map((r) => ({ value: String(r['id']), label: nameOf(r) })));
   const labelOf = (id: string): string => options.find((o) => o.value === id)?.label ?? id;
   const chosen = $derived(multiple ? ((at(form.values, path) as string[] | null | undefined) ?? []) : []);
   const code = $derived(form.error(path));

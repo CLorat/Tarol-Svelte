@@ -166,8 +166,13 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
   readonly screens: readonly S[];
   /** What the model says about each read, by request name. */
   readonly reads: Readonly<Record<string, ReadModel>>;
-  /** Per aggregate: the list a reference is picked from, and the column naming its rows. */
-  readonly pickers: Readonly<Record<string, { readonly list: string; readonly label: string }>>;
+  /**
+   * Per aggregate: the list a reference is picked from, and the column naming its rows; `labelRef` when that column is
+   * itself a reference, to the aggregate whose picker names it (S-19).
+   */
+  readonly pickers: Readonly<
+    Record<string, { readonly list: string; readonly label: string; readonly labelRef?: string | undefined }>
+  >;
   /** Input hints per command and field (`multiline`). */
   readonly hints: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** Per command: the field a coded refusal belongs to. */

@@ -605,6 +605,7 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
     readonly pickers: Readonly<Record<string, {
         readonly list: string;
         readonly label: string;
+        readonly labelRef?: string | undefined;
     }>>;
     readonly reads: Readonly<Record<string, ReadModel>>;
     readonly screens: readonly S[];
