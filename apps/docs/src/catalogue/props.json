@@ -2256,7 +2256,7 @@
   "SearchBox": {
     "package": "@clorat/tarol-components",
     "name": "SearchBox",
-    "doc": "The global search box over the backend's `MapTarolSearch` entry (`GET /search?q=…`): a `Combobox` that asks the server as the user types (debounced, the previous request aborted) and lists the hits: the title, and under it the backend's snippet with the matched words in `<mark>`. Choosing a hit calls `onselect` with it, e.g. to navigate to its aggregate. Every server text is rendered as text: the snippet is plain text with highlight ranges (UTF-16 offsets), never markup.",
+    "doc": "The global search box over the backend's `MapTarolSearch` entry (`GET /search?q=…`): a `Combobox` that asks the server as the user types (debounced, the previous request aborted) and lists the hits: the title (and after it what `describe` says of the hit, e.g. its type's name), and under it the backend's snippet with the matched words in `<mark>`. Choosing a hit calls `onselect` with it, e.g. to navigate to its aggregate. Every server text is rendered as text: the snippet is plain text with highlight ranges (UTF-16 offsets), never markup.",
     "extends": "",
     "props": [
       {
@@ -2321,7 +2321,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "Shows a type's name next to a hit's title, e.g. `(type) => t('type.' + type)`. Default: the title only."
+        "doc": "Text shown after a hit's title, muted, e.g. its type's name: `(hit) => t('type.' + hit.type)`. It adds to the title, never replaces it. Default: the title only."
       },
       {
         "name": "placeholder",
