@@ -34,15 +34,22 @@
   const t = getMessages();
   const ctx = getScreenContext();
   const picker = $derived(ctx.app.pickers[aggregate]);
-  const build = $derived(
-    picker
-      ? (ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)[picker.list]
-      : undefined,
-  );
-  const rows = list<Readonly<Record<string, unknown>>>(() => build?.({ limit: 200 }) ?? null);
-  const options = $derived(
-    rows.items.map((r) => ({ value: String(r['id']), label: String(r[picker?.label ?? 'id'] ?? r['id']) })),
-  );
+  const requests = ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>;
+  const rowsOf = (a: () => string | undefined) =>
+    list<Readonly<Record<string, unknown>>>(() => {
+      const p = ctx.app.pickers[a() ?? ''];
+      return p ? (requests[p.list]?.({ limit: 200 }) ?? null) : null;
+    });
+  const rows = rowsOf(() => aggregate);
+  // a label that is itself a reference (`labelRef`, S-19) is named through that aggregate's picker, one step deep
+  const viaRows = rowsOf(() => picker?.labelRef);
+  const nameOf = (r: Readonly<Record<string, unknown>>): string => {
+    const raw = String(r[picker?.label ?? 'id'] ?? r['id']);
+    const label = ctx.app.pickers[picker?.labelRef ?? '']?.label;
+    const named = label ? viaRows.items.find((v) => v['id'] === raw)?.[label] : undefined;
+    return typeof named === 'string' && named !== '' ? named : raw;
+  };
+  const options = $derived(rows.items.map((r) => ({ value: String(r['id']), label: nameOf(r) })));
   const labelOf = (id: string): string => options.find((o) => o.value === id)?.label ?? id;
   const chosen = $derived(multiple ? ((at(form.values, path) as string[] | null | undefined) ?? []) : []);
   const code = $derived(form.error(path));

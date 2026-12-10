@@ -37,6 +37,7 @@ const rows = [
     decidedOn: '2026-12-07',
     used: '01:10:00',
     reviewers: ['qa-2', 'qa-3'],
+    qualityEvent: 'q1',
   },
   {
     id: 'd2',
@@ -46,6 +47,7 @@ const rows = [
     decidedOn: null,
     used: '2.03:00:00',
     reviewers: [],
+    qualityEvent: 'q2',
   },
 ];
 
@@ -55,6 +57,18 @@ function client() {
     read<T>(path: string, o?: ReadOptions) {
       reads.push({ path, query: o?.query ?? {} });
       if (path === '/deviations') return Promise.resolve(ok({ items: rows, next: null }) as Result<T>);
+      if (path === '/quality-events')
+        return Promise.resolve(
+          ok({
+            items: [
+              { id: 'q1', goods: 'g1', actionTaken: null },
+              { id: 'q2', goods: 'g9', actionTaken: null },
+            ],
+            next: null,
+          }) as Result<T>,
+        );
+      if (path === '/goods')
+        return Promise.resolve(ok({ items: [{ id: 'g1', reference: 'DN-1001' }], next: null }) as Result<T>);
       if (path === '/findings') return Promise.resolve(ok({ items: [], next: null, total: 0 }) as Result<T>);
       if (path === '/users') {
         const ids = o?.query?.['id'];
@@ -163,6 +177,22 @@ describe('a detail headed by what names its record (S-16)', () => {
     await expect.element(page.getByRole('heading', { level: 1, name: 'Door left open' })).toBeVisible();
     location.hash = '#/deviations/d2';
     await expect.element(page.getByRole('heading', { level: 1, name: 'Deviations' })).toBeVisible();
+  });
+});
+
+describe('a reference named through its picker label, itself a reference (S-19)', () => {
+  it("names a quality event by its goods' reference, and by its own id when the goods are unknown, one read each", async () => {
+    const c = render('#/deviations');
+    await expect.element(page.getByText('Door left open')).toBeVisible();
+    await expect.poll(async () => (await cells(1)).at(-1)).toBe('DN-1001');
+    expect((await cells(2)).at(-1)).toBe('q2');
+    expect(c.reads.filter((r) => r.path === '/quality-events')).toHaveLength(1);
+    expect(c.reads.filter((r) => r.path === '/goods')).toHaveLength(1);
+
+    location.hash = '#/deviations/d1';
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Door left open' })).toBeVisible();
+    await expect.element(page.getByText('DN-1001', { exact: true })).toBeVisible();
+    await expectAccessible();
   });
 });
 

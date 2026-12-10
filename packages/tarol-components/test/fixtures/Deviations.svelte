@@ -1,6 +1,6 @@
 <!--
-  ScreenApp over a small hand-written model for ThermoSphere's requests S-8, S-13 to S-16: deviations with an instant, a
-  date, a duration and the users who raised and decided them; the view is headed by its reason (`title`); a findings
+  ScreenApp over a small hand-written model for ThermoSphere's requests S-8, S-13 to S-16 and S-19: deviations with an instant, a
+  date, a duration, the users who raised and decided them and a quality event named by its goods (S-19); the view is headed by its reason (`title`); a findings
   entry with an icon; the menu's head, foot and closed state.
 -->
 <script lang="ts">
@@ -43,6 +43,7 @@
     decidedOn: { type: 'date', nullable: true },
     used: { type: 'duration' },
     reviewers: { type: 'list', of: { type: 'text' } },
+    qualityEvent: { type: 'id', id: 'QualityEvent', nullable: true },
   } as const;
   const shapes = {
     enums: {},
@@ -50,12 +51,24 @@
     reads: {
       deviations: { kind: 'list', params: {}, fields },
       deviationDetails: { kind: 'view', params: { deviation: { type: 'id', id: 'Deviation' } }, fields },
+      qualityEvents: {
+        kind: 'list',
+        params: {},
+        fields: {
+          id: { type: 'uuid' },
+          goods: { type: 'id', id: 'Goods' },
+          actionTaken: { type: 'text', nullable: true },
+        } as const,
+      },
+      goods: { kind: 'list', params: {}, fields: { id: { type: 'uuid' }, reference: { type: 'text' } } as const },
     },
   };
   const requests = {
     deviations: (query: object = {}) => ({ path: '/deviations', query }),
     deviationDetails: ({ deviation }: { deviation: string }) => ({ path: `/deviations/${deviation}` }),
     tarolFindings: (query: object = {}) => ({ path: '/findings', query }),
+    qualityEvents: (query: object = {}) => ({ path: '/quality-events', query }),
+    goods: (query: object = {}) => ({ path: '/goods', query }),
   };
   const screens: ScreenModel[] = [
     {
@@ -76,12 +89,23 @@
       deviations: {
         kind: 'list',
         aggregate: 'Deviation',
-        columns: ['reason', 'raisedBy', 'raisedAt', 'decidedOn', 'used', 'reviewers'],
+        columns: ['reason', 'raisedBy', 'raisedAt', 'decidedOn', 'used', 'reviewers', 'qualityEvent'],
         users: ['raisedBy', 'reviewers'],
+        references: { qualityEvent: 'QualityEvent' },
       },
-      deviationDetails: { kind: 'view', aggregate: 'Deviation', users: ['raisedBy', 'reviewers'], title: 'reason' },
+      deviationDetails: {
+        kind: 'view',
+        aggregate: 'Deviation',
+        users: ['raisedBy', 'reviewers'],
+        title: 'reason',
+        references: { qualityEvent: 'QualityEvent' },
+      },
     },
-    pickers: {},
+    // S-19: a quality event is named by its goods, a reference named by the goods' picker
+    pickers: {
+      QualityEvent: { list: 'qualityEvents', label: 'goods', labelRef: 'Goods' },
+      Goods: { list: 'goods', label: 'reference' },
+    },
     hints: {},
     errorFields: {},
     navigation: () => screens,
