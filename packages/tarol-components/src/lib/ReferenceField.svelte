@@ -10,8 +10,6 @@
 <script lang="ts">
   import { Button, Combobox, getMessages, VisuallyHidden } from '@clorat/tarol-design';
   import { at, list, type Form, type ReadRequest, type Rule } from '@clorat/tarol-svelte';
-  import { untrack } from 'svelte';
-  import { referenceNames } from './names.svelte.js';
   import { setAt } from './paths.js';
   import { getScreenContext } from './screen-context.js';
 
@@ -36,18 +34,20 @@
   const t = getMessages();
   const ctx = getScreenContext();
   const picker = $derived(ctx.app.pickers[aggregate]);
-  const build = $derived(
-    picker
-      ? (ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)[picker.list]
-      : undefined,
-  );
-  const rows = list<Readonly<Record<string, unknown>>>(() => build?.({ limit: 200 }) ?? null);
-  // a label that is itself a reference (`labelRef`, S-19) is named through that aggregate's picker
-  const via = untrack(() => ctx.app.pickers[aggregate]?.labelRef);
-  const names = referenceNames(ctx, via ? [via] : []);
+  const requests = ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>;
+  const rowsOf = (a: () => string | undefined) =>
+    list<Readonly<Record<string, unknown>>>(() => {
+      const p = ctx.app.pickers[a() ?? ''];
+      return p ? (requests[p.list]?.({ limit: 200 }) ?? null) : null;
+    });
+  const rows = rowsOf(() => aggregate);
+  // a label that is itself a reference (`labelRef`, S-19) is named through that aggregate's picker, one step deep
+  const viaRows = rowsOf(() => picker?.labelRef);
   const nameOf = (r: Readonly<Record<string, unknown>>): string => {
     const raw = String(r[picker?.label ?? 'id'] ?? r['id']);
-    return via ? (names(via, raw) ?? raw) : raw;
+    const label = ctx.app.pickers[picker?.labelRef ?? '']?.label;
+    const named = label ? viaRows.items.find((v) => v['id'] === raw)?.[label] : undefined;
+    return typeof named === 'string' && named !== '' ? named : raw;
   };
   const options = $derived(rows.items.map((r) => ({ value: String(r['id']), label: nameOf(r) })));
   const labelOf = (id: string): string => options.find((o) => o.value === id)?.label ?? id;

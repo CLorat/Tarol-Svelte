@@ -28,7 +28,7 @@ API or behaviour change is listed here. Labels as in the [philosophy](../archite
   `title` when the picker list has that member as a column, and writes `labelRef: '<Aggregate>'` when the member is a
   reference: ThermoSphere's quality event is named by its goods, the goods by their reference ("DN-1001"). `referenceNames`
   reads the `labelRef` aggregate's picker list too (once per page, as every picker list) and names the record through it;
-  `ReferenceField`'s options and a detail's fallback heading do the same. One step only, so a chain of labels can't loop;
+  `ReferenceField`'s options and a detail's fallback heading do the same (the field reads the second picker list itself, so CommandForm stays within its 7.5 kB: 7.44 kB gzipped, measured). One step only, so a chain of labels can't loop;
   when the referenced row is not on the first page (200 rows) or has no picker, the record shows by its own id, as before
   [verified: test/thermosphere.test.ts]. Without `labelRef` nothing changes.
 

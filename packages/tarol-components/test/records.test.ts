@@ -32,7 +32,7 @@ function client() {
   const reads: { path: string; query: Readonly<Record<string, unknown>>; readAfter?: string | undefined }[] = [];
   const probes = [
     { id: 'p1', name: 'PT-100' },
-    { id: 'p2', name: 'Door switch' },
+    { id: 'p2', name: 'Door switch', trailer: 't1' },
   ];
   const findings: Finding[] = [
     {
@@ -165,9 +165,13 @@ function render(
   extra?: Finding[],
   push?: PushClient,
   live?: string,
+  labelRef = false,
 ): void {
   location.hash = hash;
-  app = mount(Trailers, { target: document.body, props: { client: c, findings, navGroups, extra, push, live } });
+  app = mount(Trailers, {
+    target: document.body,
+    props: { client: c, findings, navGroups, extra, push, live, labelRef },
+  });
   flushSync();
 }
 
@@ -483,6 +487,17 @@ describe('reference pickers (Tarol Atlas 11, 13)', () => {
     await page.getByRole('menuitem', { name: 'Rename' }).click();
     const probe = page.getByRole('dialog', { name: 'Rename' }).getByRole('combobox', { name: /^Probe/ });
     await expect.element(probe).toHaveValue('Door switch');
+  });
+
+  it("names the options through a label that is itself a reference, else by the label's value (S-19)", async () => {
+    render(client().client, '#/trailers/t1', false, false, undefined, undefined, undefined, true);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const probe = page.getByRole('dialog', { name: 'Rename' }).getByRole('combobox', { name: /^Probe/ });
+    await expect.element(probe).toHaveValue('T-17');
+    await probe.click();
+    await expect.element(page.getByRole('option', { name: 'T-17' })).toBeInTheDocument();
+    await expect.element(page.getByRole('option', { name: 'p1' })).toBeInTheDocument();
   });
 
   it('lists the chosen references after the label, and an empty list is not required', async () => {

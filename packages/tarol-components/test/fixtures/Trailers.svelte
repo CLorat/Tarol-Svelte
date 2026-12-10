@@ -25,6 +25,7 @@
     extra?: Finding[] | undefined;
     push?: PushClient | undefined;
     live?: string | undefined;
+    labelRef?: boolean;
   } = $props();
   setTarol(
     untrack(() => props.client),
@@ -222,7 +223,15 @@
       probeTypes: { kind: 'list', aggregate: 'ProbeType', columns: ['name'] },
       probeTypeDetails: { kind: 'view', aggregate: 'ProbeType' },
     },
-    pickers: { Trailer: { list: 'trailers', label: 'name' }, ProbeType: { list: 'probeTypes', label: 'name' } },
+    // with `labelRef` a probe type is named by its trailer, itself a reference (S-19)
+    pickers: untrack(() =>
+      props.labelRef
+        ? {
+            Trailer: { list: 'trailers', label: 'name' },
+            ProbeType: { list: 'probeTypes', label: 'trailer', labelRef: 'Trailer' },
+          }
+        : { Trailer: { list: 'trailers', label: 'name' }, ProbeType: { list: 'probeTypes', label: 'name' } },
+    ),
     hints: {},
     errorFields: {},
     navigation: () => screens,
