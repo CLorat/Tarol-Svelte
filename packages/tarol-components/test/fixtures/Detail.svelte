@@ -11,7 +11,7 @@
     highest: number;
   }
 
-  const props: { client: TarolClient; aside?: boolean } = $props();
+  const props: { client: TarolClient; aside?: boolean; describe?: (hit: SearchHit) => string } = $props();
   setTarol(untrack(() => props.client));
   const view = query<Auction>(() => ({ path: '/auctions/a' }));
   const bid = changeForm(
@@ -28,7 +28,7 @@
 
 <ThemeRoot>
   <header>
-    <SearchBox label="Search" debounce={0} onselect={(h) => (opened = h)} />
+    <SearchBox label="Search" debounce={0} onselect={(h) => (opened = h)} describe={props.describe} />
   </header>
   <main>
     <DetailLayout query={view} title={(a) => a.title}>

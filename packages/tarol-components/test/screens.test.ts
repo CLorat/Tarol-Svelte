@@ -207,9 +207,17 @@ describe("the app's locale and notation (S-13)", () => {
     expect(formatDuration('01:10:00', 'de', 'long')).toBe('1 Stunde, 10 Minuten');
     expect(formatDuration('01:10:00', 'en', 'narrow')).toBe('1h 10m');
     expect(formatDuration('PT1H', 'en')).toBeUndefined();
+    // S-18: the app's own unit texts, the number in the locale
+    const units = { day: 'd', hour: 'h', minute: 'min', second: 's' };
+    expect(formatDuration('01:10:00', 'en-GB', units)).toBe('1 h 10 min');
+    expect(formatDuration('2.03:00:00', 'de-DE', units)).toBe('2 d 3 h');
+    expect(formatDuration('00:00:00', 'en-GB', units)).toBe('0 min');
+    expect(formatDuration('-00:05:00', 'en-GB', units)).toBe('-5 min');
+    expect(formatDuration('1234.00:00:00', 'de-DE', units)).toBe('1.234 d');
     const duration: FieldShape = { type: 'duration' };
     expect(formatValue('01:10:00', duration, en, t, undefined, { locale: 'de' })).toBe('1 Std. 10 Min.');
     expect(formatValue('01:10:00', duration, en, t, undefined, { notation: { duration: 'digital' } })).toBe('01:10:00');
+    expect(formatValue('01:10:00', duration, en, t, undefined, { notation: { duration: units } })).toBe('1 h 10 min');
     expect(formatValue('soon', duration, en, t)).toBe('soon');
   });
 

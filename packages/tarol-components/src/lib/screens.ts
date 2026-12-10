@@ -166,8 +166,13 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
   readonly screens: readonly S[];
   /** What the model says about each read, by request name. */
   readonly reads: Readonly<Record<string, ReadModel>>;
-  /** Per aggregate: the list a reference is picked from, and the column naming its rows. */
-  readonly pickers: Readonly<Record<string, { readonly list: string; readonly label: string }>>;
+  /**
+   * Per aggregate: the list a reference is picked from, and the column naming its rows; `labelRef` when that column is
+   * itself a reference, to the aggregate whose picker names it (S-19).
+   */
+  readonly pickers: Readonly<
+    Record<string, { readonly list: string; readonly label: string; readonly labelRef?: string | undefined }>
+  >;
   /** Input hints per command and field (`multiline`). */
   readonly hints: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** Per command: the field a coded refusal belongs to. */
@@ -451,10 +456,26 @@ export interface Notation {
   readonly dateTime?: Intl.DateTimeFormatOptions | undefined;
   /**
    * A duration (`1.02:03:04`): its two largest units from the first that is not zero, in words of the locale: `short`
-   * (default: "1 hr 10 min", "1 Std. 10 Min."), `long` ("1 hour, 10 minutes"), `narrow` ("1h 10m"), or `digital` (as the
-   * backend writes it).
+   * (default: "1 hr 10 min", "1 Std. 10 Min."; en-GB writes "10 mins"), `long` ("1 hour, 10 minutes"), `narrow`
+   * ("1h 10m"), `digital` (as the backend writes it), or the app's own unit texts (`DurationUnits`; "h" and "min" write
+   * "1 h 10 min", the number in the locale).
    */
-  readonly duration?: 'short' | 'long' | 'narrow' | 'digital' | undefined;
+  readonly duration?: 'short' | 'long' | 'narrow' | 'digital' | DurationUnits | undefined;
+}
+
+/**
+ * A notation's own texts for a duration's units, written after the number with a space ("1 h 10 min"), the same for one
+ * and many: abbreviations, as a design's notation writes them. A notation is per locale, so is each text.
+ */
+export interface DurationUnits {
+  /** Days, e.g. "d". */
+  readonly day: string;
+  /** Hours, e.g. "h". */
+  readonly hour: string;
+  /** Minutes, e.g. "min". */
+  readonly minute: string;
+  /** Seconds, e.g. "s". */
+  readonly second: string;
 }
 
 /** What `formatValue` writes values with: the locale (`Intl`), the app's notation, and the names of users. */
@@ -494,23 +515,26 @@ const spanUnits = ['day', 'hour', 'minute', 'second'] as const;
 /**
  * A .NET `TimeSpan` as the backend writes it (`[-][d.]hh:mm:ss[.fffffff]`) in words: its largest unit that is not zero and
  * the next one when that is not zero either, fractions of a second left out ("2 days 3 hr", "1 Std. 10 Min.", "45 sec";
- * zero is "0 min"). `undefined` for a text of another form.
+ * zero is "0 min"), with the locale's unit names in a style, or with the app's own (`DurationUnits`, "1 h 10 min").
+ * `undefined` for a text of another form.
  */
 export function formatDuration(
   value: string,
   locale?: string,
-  style: 'short' | 'long' | 'narrow' = 'short',
+  style: 'short' | 'long' | 'narrow' | DurationUnits = 'short',
 ): string | undefined {
   const m = timeSpan.exec(value);
   if (!m) return undefined;
   const parts = [m[2], m[3], m[4], m[5]].map((p) => Number(p ?? 0));
   const first = parts.findIndex((p) => p !== 0);
   const shown = first < 0 ? [2] : first < 3 && parts[first + 1] !== 0 ? [first, first + 1] : [first];
-  const texts = shown.map((i, n) =>
-    numberFormat(locale, { style: 'unit', unit: spanUnits[i], unitDisplay: style }).format(
-      (n === 0 && m[1] ? -1 : 1) * (parts[i] ?? 0),
-    ),
-  );
+  const texts = shown.map((i, n) => {
+    const amount = (n === 0 && m[1] ? -1 : 1) * (parts[i] ?? 0);
+    const unit = spanUnits[i] ?? 'minute';
+    return typeof style === 'object'
+      ? `${numberFormat(locale).format(amount)} ${style[unit]}`
+      : numberFormat(locale, { style: 'unit', unit, unitDisplay: style }).format(amount);
+  });
   return style === 'long'
     ? new Intl.ListFormat(locale, { type: 'unit', style: 'long' }).format(texts)
     : texts.join(' ');

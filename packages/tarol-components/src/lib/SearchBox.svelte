@@ -1,8 +1,9 @@
 <!--
   @component
   The global search box over the backend's `MapTarolSearch` entry (`GET /search?q=…`): a `Combobox` that asks the server
-  as the user types (debounced, the previous request aborted) and lists the hits: the title, and under it the backend's
-  snippet with the matched words in `<mark>`. Choosing a hit calls `onselect` with it, e.g. to navigate to its aggregate.
+  as the user types (debounced, the previous request aborted) and lists the hits: the title (and after it what `describe`
+  says of the hit, e.g. its type's name), and under it the backend's snippet with the matched words in `<mark>`. Choosing
+  a hit calls `onselect` with it, e.g. to navigate to its aggregate.
   Every server text is rendered as text: the snippet is plain text with highlight ranges (UTF-16 offsets), never markup.
 -->
 <script module lang="ts">
@@ -48,7 +49,10 @@
     minLength?: number | undefined;
     /** Milliseconds to wait after the last keystroke. Default 150. */
     debounce?: number | undefined;
-    /** Shows a type's name next to a hit's title, e.g. `(type) => t('type.' + type)`. Default: the title only. */
+    /**
+     * Text shown after a hit's title, muted, e.g. its type's name: `(hit) => t('type.' + hit.type)`. It adds to the title,
+     * never replaces it. Default: the title only.
+     */
     describe?: ((hit: SearchHit) => string) | undefined;
     /** The input's placeholder (already translated). */
     placeholder?: string | undefined;
@@ -78,7 +82,7 @@
   let running: AbortController | undefined;
 
   const key = (h: SearchHit): string => `${h.type}:${h.id}`;
-  const options = $derived(hits.map((h) => ({ value: key(h), label: describe ? describe(h) : h.title })));
+  const options = $derived(hits.map((h) => ({ value: key(h), label: h.title })));
 
   function search(text: string): void {
     clearTimeout(timer);
@@ -129,7 +133,10 @@
 
 {#snippet item(option: { value: string; label: string })}
   {@const hit = hits.find((h) => key(h) === option.value)}
-  <span class="t-hit-title">{option.label}</span>
+  {@const kind = hit && describe ? describe(hit) : ''}
+  <span class="t-hit-title">
+    {option.label}{#if kind}<span class="t-hit-kind">{` · ${kind}`}</span>{/if}
+  </span>
   {#if hit?.snippet}
     <span class="t-hit-snippet">
       {#each highlight(hit.snippet, hit.highlights) as s, i (i)}{#if s.mark}<mark>
@@ -143,6 +150,9 @@
   .t-hit-title,
   .t-hit-snippet {
     display: block;
+  }
+  .t-hit-kind {
+    color: var(--t-color-fg-muted);
   }
   .t-hit-snippet {
     color: var(--t-color-fg-muted);
