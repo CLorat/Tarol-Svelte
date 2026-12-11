@@ -3,7 +3,7 @@ name: tarol-components
 description: >-
   Use when building a Tarol app's screens from default components: a table of a backend list or of rows in memory, a
   list page with filters, search and CSV, loading/empty/error states, a form bound to a backend change, the page shell,
-  or a calendar. Covers DataTable, Column, ListScreen, toCsv, QueryState, ChangeForm, FormField, AppShell and Calendar
+  or a calendar. Covers DataTable, Column, ListScreen, ListQuery, listRows, toCsv, QueryState, ChangeForm, FormField, AppShell and Calendar
   from @clorat/tarol-components. Do not render large lists with a plain {#each}, fake a List, write your own CSV,
   loading/error branches or calendar grid, or map server field errors by hand.
 ---
@@ -27,6 +27,11 @@ description: >-
    query. `toCsv(columns, rows)` for your own.
    `tabs` (the read's `ListTabModel`s) and `bind:tab`: over rows a tab keeps the rows its filter of that key has the
    value for; over a `list` put the tab's `query` into yours. A tab hides the chips it fixes.
+   `multiple: true` on a `ListFilter`: checkboxes, `chosen[key]` is an array, a row with any value is kept (OR within,
+   AND across). The query bar: `{#snippet bar()}<ListQuery filters={filters.map((f) => ({ ...f, choices:
+   filterChoices(rows, f) }))} bind:chosen bind:search />{/snippet}`, then `query={bar}` and `bind:search` on ListScreen
+   (`kind:db,file-share c:high erp`). `listRows(rows, columns, filters, { chosen, search, tab }, tabs)` is ListScreen's
+   rule, to keep the same rows elsewhere.
 3. Wrap reads in `QueryState state={…}`: it shows skeletons for the first read, the empty text, the violation's message
    with a retry and its reference (the request id a user can quote), and a stale note while the list catches up with
    your own write.
@@ -92,6 +97,7 @@ description: >-
 | `FormField path="Reserve"` (C# casing) | no error shown: server paths are camelCase (`reserve`) |
 | no `rules` on a FormField | the message has no bounds ("The value is out of range.") |
 | `getByRole('combobox', { name: 'Framework' })` in tests of a ListScreen | not found: a filter is a chip (`button` named by its label, or "label: value"); click it, then the `menuitemradio` |
+| a `ListQuery` and ListScreen not both bound to the same `chosen` and `search` | the bar and the chips disagree |
 | `getByRole('cell')` in tests of a DataTable | the cells are `gridcell`s (the table is a grid) |
 | ESLint `no-unsafe-*` on `row` in a `cell` snippet (or `e` in a Calendar `entry`) | typescript-eslint cannot infer a generic component's snippet types: write `{#snippet cell(row: AuctionRow, c: Column)}`, `rowKey={(r: AuctionRow) => r.id}`, `{#snippet entry(e: E)}` (svelte-check infers them) |
 | content below a `QueryState` jumps when the data arrives (CLS) | pass `rows` close to the page size, or reserve a `min-height` |

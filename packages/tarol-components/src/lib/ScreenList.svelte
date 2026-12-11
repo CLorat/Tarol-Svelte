@@ -15,6 +15,7 @@
   import type { Column } from './column.js';
   import ListScreen from './ListScreen.svelte';
   import type { ListFilter } from './ListScreen.svelte';
+  import type { ChosenValue } from './list-rows.js';
   import { referenceNames } from './names.svelte.js';
   import ScreenActions from './ScreenActions.svelte';
   import { getScreenContext, overrideOf } from './screen-context.js';
@@ -135,14 +136,16 @@
   });
   // a value the page fixes is no filter to choose (ListScreen hides those a tab fixes)
   const filters = allFilters.filter(({ key }: { readonly key: string }) => !(fixed && key in fixed));
-  let chosen = $state<Readonly<Record<string, string | null>>>({});
+  let chosen = $state<Readonly<Record<string, ChosenValue>>>({});
   let sort = $state<string | undefined>();
   const query = $derived.by(() => {
     const q: Record<string, unknown> = { count: true, ...asQuery(tabQuery), ...asQuery(fixed ?? {}) };
     for (const [k, v] of Object.entries(chosen)) {
-      if (v === null || k in q) continue;
+      // the screen's filters take one value each (no `multiple`): a list sends it as its set
+      const one = typeof v === 'string' ? v : (v?.[0] ?? null);
+      if (one === null || k in q) continue;
       const f = shape.filters?.[k];
-      q[k] = f?.type === 'list' ? [v] : f?.type === 'boolean' ? v === 'true' : v;
+      q[k] = f?.type === 'list' ? [one] : f?.type === 'boolean' ? one === 'true' : one;
     }
     if (sort) q['sort'] = sort;
     return q;

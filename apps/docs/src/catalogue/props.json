@@ -1621,10 +1621,58 @@
       }
     ]
   },
+  "ListQuery": {
+    "package": "@clorat/tarol-components",
+    "name": "ListQuery",
+    "doc": "The query bar of a list (suggestion 29): one field that reads `kind:database,file-share c:high erp` into the filters' `chosen` and the `search`, both bindable, so it sits in ListScreen's `query` snippet bound to the same state as the chips. A chip's change rewrites the text; typing changes the chips. It completes a filter's name and, after `name:`, its values (a combobox: arrows choose, Enter or Tab takes, Escape closes). What it can't read (an unknown filter or value, several values for a filter that takes one) is named under the field and changes nothing. The language is list-query.ts.",
+    "extends": "",
+    "props": [
+      {
+        "name": "filters",
+        "type": "readonly QueryFilter[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The filters it reads, with their choices (ListScreen's filters with `filterChoices(rows, f)` or `options`)."
+      },
+      {
+        "name": "chosen",
+        "type": "Readonly<Record<string, ChosenValue>>",
+        "optional": true,
+        "bindable": true,
+        "default": "{}",
+        "doc": "The chosen value per filter key, as ListScreen's `chosen` (bindable)."
+      },
+      {
+        "name": "search",
+        "type": "string | null",
+        "optional": true,
+        "bindable": true,
+        "default": "''",
+        "doc": "The search text: the words that are no `name:value` (bindable)."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The field's label (default `ui.query`)."
+      },
+      {
+        "name": "placeholder",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The placeholder, e.g. an example query."
+      }
+    ]
+  },
   "ListScreen": {
     "package": "@clorat/tarol-components",
     "name": "ListScreen",
-    "doc": "A list page: the title with \"n of m\", a search and a row of filter chips, the DataTable with sortable headers, and \"Download CSV\" of exactly the rows shown. A chip is a filter's button: it shows the label, or \"label: value\" when a value is chosen, and opens a menu of \"All\" and the values (with the number of rows each keeps over `rows`, a field to narrow them above 8); on a narrow screen the menu is a sheet at the bottom. \"Clear filters\" follows the chips while one is set. Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV has the rows loaded so far. With `tabs` (the model's tabs of fixed filters) it shows \"All\" and a tab each; a tab hides the chips of the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`, bindable). Needs a ThemeRoot (texts).",
+    "doc": "A list page: the title with \"n of m\", a search and a row of filter chips, the DataTable with sortable headers, and \"Download CSV\" of exactly the rows shown. A chip is a filter's button: it shows the label, or \"label: value\" when a value is chosen, and opens a menu of \"All\" and the values (with the number of rows each keeps over `rows`, a field to narrow them above 8); a `multiple` filter's menu has a checkbox per value and stays open, a row with any of them is kept (\"label: first +n\"); on a narrow screen the menu is a sheet at the bottom. \"Clear filters\" follows the chips while one is set. Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV has the rows loaded so far. With `tabs` (the model's tabs of fixed filters) it shows \"All\" and a tab each; a tab hides the chips of the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`, bindable). `query` replaces the search field (an app's ListQuery). The rule over `rows` is `listRows` (list-rows.ts). Needs a ThemeRoot (texts).",
     "extends": "",
     "props": [
       {
@@ -1677,11 +1725,11 @@
       },
       {
         "name": "chosen",
-        "type": "Readonly<Record<string, string | null>>",
+        "type": "Readonly<Record<string, ChosenValue>>",
         "optional": true,
         "bindable": true,
         "default": "{}",
-        "doc": "The chosen value per filter key, `null` for \"All\" (bindable). Over a `list`, its query reads them."
+        "doc": "The chosen value per filter key, `null` for \"All\", an array for a `multiple` filter (bindable). Over a `list`, its query reads them."
       },
       {
         "name": "search",
@@ -1738,6 +1786,14 @@
         "bindable": false,
         "default": null,
         "doc": "A tab's text. Default: its `label` from the messages, else its key in words."
+      },
+      {
+        "name": "query",
+        "type": "Snippet",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Replaces the search field, e.g. with a ListQuery bound to the same `chosen` and `search`."
       },
       {
         "name": "rows",

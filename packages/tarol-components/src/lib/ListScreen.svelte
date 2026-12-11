@@ -3,22 +3,25 @@
   A list page: the title with "n of m", a search and a row of filter chips, the DataTable with sortable headers, and
   "Download CSV" of exactly the rows shown. A chip is a filter's button: it shows the label, or "label: value" when a value
   is chosen, and opens a menu of "All" and the values (with the number of rows each keeps over `rows`, a field to narrow
-  them above 8); on a narrow screen the menu is a sheet at the bottom. "Clear filters" follows the chips while one is set.
+  them above 8); a `multiple` filter's menu has a checkbox per value and stays open, a row with any of them is kept ("label:
+  first +n"); on a narrow screen the menu is a sheet at the bottom. "Clear filters" follows the chips while one is set.
   Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search
   keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it:
   `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV
   has the rows loaded so far. With `tabs` (the model's tabs of fixed filters) it shows "All" and a tab each; a tab hides
   the chips of the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of
   its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`,
-  bindable). Needs a ThemeRoot (texts).
+  bindable). `query` replaces the search field (an app's ListQuery). The rule over `rows` is `listRows` (list-rows.ts).
+  Needs a ThemeRoot (texts).
 -->
 <script module lang="ts">
   import type { List } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
   import type { Column, SortDirection } from './column.js';
+  import type { ChosenValue } from './list-rows.js';
   import type { ListTabModel } from './screens.js';
 
-  /** A filter of a ListScreen: a choice of one value, or "All". */
+  /** A filter of a ListScreen: a choice of one value (several with `multiple`), or "All". */
   export interface ListFilter<T = unknown> {
     /** A stable key: the key of its value in `chosen`. */
     readonly key: string;
@@ -30,6 +33,11 @@
     readonly options?: readonly { readonly value: string; readonly label: string }[];
     /** The text of a value for the default choices. Default: the value. */
     textOf?(value: string): string;
+    /**
+     * Several values can be chosen; a row with any of them is kept (OR within the filter, AND across filters), and its
+     * value in `chosen` is an array. Over a `list` the list's query must read several values.
+     */
+    readonly multiple?: boolean | undefined;
   }
 
   /** The props of ListScreen: the common ones and either `list` or `rows`. */
@@ -46,8 +54,11 @@
     rowKey: (row: T) => string;
     /** Renders one cell. Default: the column's `text`. */
     cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
-    /** The chosen value per filter key, `null` for "All" (bindable). Over a `list`, its query reads them. */
-    chosen?: Readonly<Record<string, string | null>> | undefined;
+    /**
+     * The chosen value per filter key, `null` for "All", an array for a `multiple` filter (bindable). Over a `list`, its
+     * query reads them.
+     */
+    chosen?: Readonly<Record<string, ChosenValue>> | undefined;
     /** The search text (bindable). Over `rows` only: a list has no text filter (use SearchBox). */
     search?: string | null | undefined;
     /** The sort (bindable), as DataTable's `sort`. */
@@ -65,6 +76,8 @@
     tab?: string | undefined;
     /** A tab's text. Default: its `label` from the messages, else its key in words. */
     tabText?: ((tab: ListTabModel) => string) | undefined;
+    /** Replaces the search field, e.g. with a ListQuery bound to the same `chosen` and `search`. */
+    query?: Snippet | undefined;
   } & (
     | {
         /** Rows in memory: filtered, searched and sorted in the browser. */
@@ -84,6 +97,7 @@
   import FilterChoice from './FilterChoice.svelte';
   import FilterPanel from './FilterPanel.svelte';
   import { sortRows } from './column.js';
+  import { chosenValues, filterChoices, rowChosen, rowMatches, tabRows, tabValues } from './list-rows.js';
   import { toCsv } from './csv.js';
   import DataTable from './DataTable.svelte';
   import { humanize } from './screens.js';
@@ -103,76 +117,44 @@
     tabs = [],
     tab = $bindable('*'),
     tabText,
+    query,
     list,
     rows,
   }: ListScreenProps<T> = $props();
   const t = getMessages();
   const id = $props.id();
 
-  // the selected tab's fixed values, each a set of texts (a filter's values are texts)
-  const fixedByTab = $derived(
-    Object.entries(tabs.find((x) => x.key === tab)?.query ?? {}).map(([key, v]) => ({
-      key,
-      values: (Array.isArray(v) ? (v as unknown[]) : [v]).map(String),
-    })),
-  );
+  // the selected tab's fixed values; a tab hides the chips of the filters it fixes
+  const fixedByTab = $derived(tabValues(tabs, tab));
   const shownFilters = $derived(filters.filter((f) => !fixedByTab.some((x) => x.key === f.key)));
   const textOf = (x: ListTabModel): string =>
     tabText?.(x) ?? (t.has?.(x.label) === true ? t(x.label) : humanize(x.key));
   // over rows a tab keeps the rows its filters have a value of; over a list the backend did
-  const all = $derived(
-    list
-      ? list.items
-      : (rows ?? []).filter((r) =>
-          fixedByTab.every(({ key, values }) => {
-            const f = filters.find((x) => x.key === key);
-            return !f?.values || f.values(r).some((v) => values.includes(v));
-          }),
-        ),
-  );
-  const choices = (f: (typeof filters)[number]): readonly { value: string; label: string }[] =>
-    f.options ??
-    [...new Set(all.flatMap((r) => f.values?.(r) ?? []))]
-      .map((value) => ({ value, label: f.textOf?.(value) ?? value }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  const needle = $derived((search ?? '').trim().toLocaleLowerCase());
-  const matches = (r: T): boolean =>
-    needle === '' || columns.some((c) => c.text?.(r).toLocaleLowerCase().includes(needle));
+  const all = $derived(list ? list.items : tabRows(rows ?? [], filters, tabs, tab));
+  const matches = (r: T): boolean => rowMatches(r, columns, search);
   // a filter's values with the number of rows each keeps, given the search and the other filters (over rows only)
   const counted = (f: ListFilter): { value: string; label: string; count?: number }[] => {
-    if (list || !f.values) return [...choices(f)];
-    const base = all.filter(
-      (r) =>
-        matches(r) &&
-        shownFilters.every(
-          (o) => o.key === f.key || chosen[o.key] == null || !o.values || o.values(r).includes(chosen[o.key] ?? ''),
-        ),
-    );
-    return choices(f).map((c) => ({ ...c, count: base.filter((r) => f.values?.(r).includes(c.value)).length }));
+    if (list || !f.values) return filterChoices(all, f);
+    const base = all.filter((r) => matches(r) && rowChosen(r, shownFilters, chosen, f.key));
+    return filterChoices(all, f).map((c) => ({
+      ...c,
+      count: base.filter((r) => f.values?.(r).includes(c.value)).length,
+    }));
   };
-  const active = $derived(shownFilters.filter((f) => chosen[f.key] != null));
+  const active = $derived(shownFilters.filter((f) => chosenValues(chosen[f.key]).length > 0));
   const valueText = (f: ListFilter): string => {
-    const v = chosen[f.key] ?? '';
-    return f.options?.find((o) => o.value === v)?.label ?? f.textOf?.(v) ?? v;
+    const [v = '', ...more] = chosenValues(chosen[f.key]);
+    const first = f.options?.find((o) => o.value === v)?.label ?? f.textOf?.(v) ?? v;
+    return more.length > 0 ? `${first} +${String(more.length)}` : first;
   };
-  const setFilter = (key: string, v: string | null): void => {
+  const setFilter = (key: string, v: ChosenValue): void => {
     chosen = { ...chosen, [key]: v };
   };
   const clearAll = (): void => {
     chosen = Object.fromEntries(Object.keys(chosen).map((k) => [k, null]));
   };
-  // over rows: the rows that have every chosen value and contain the search text in a column's text
-  const kept = $derived(
-    list
-      ? all
-      : all.filter(
-          (r) =>
-            shownFilters.every((f) => {
-              const want = chosen[f.key];
-              return want == null || !f.values || f.values(r).includes(want);
-            }) && matches(r),
-        ),
-  );
+  // over rows: the rows with a chosen value of every filter and the search text in a column's text (listRows)
+  const kept = $derived(list ? all : all.filter((r) => rowChosen(r, shownFilters, chosen) && matches(r)));
   // the rows in the table's order, for the CSV (DataTable sorts the same way)
   const shown = $derived.by(() => {
     if (list) return kept;
@@ -210,10 +192,11 @@
   <FilterChoice
     label={f.label}
     options={counted(f)}
+    multiple={f.multiple === true}
     bind:value={
-      () => chosen[f.key] ?? null,
+      () => chosenValues(chosen[f.key]),
       (v) => {
-        setFilter(f.key, v);
+        setFilter(f.key, v.length === 0 ? null : f.multiple === true ? v : (v[0] ?? null));
       }
     }
     onchosen={close}
@@ -221,7 +204,7 @@
 {/snippet}
 
 {#snippet chip(f: ListFilter)}
-  {@const on = chosen[f.key] != null}
+  {@const on = chosenValues(chosen[f.key]).length > 0}
   <FilterPanel
     title={f.label}
     triggerClass="t-list-chip"
@@ -255,7 +238,9 @@
     </header>
     {#if !list || shownFilters.length > 0}
       <div class="t-list-bar">
-        {#if !list}
+        {#if query}
+          {@render query()}
+        {:else if !list}
           <input
             class="t-list-search"
             type="search"

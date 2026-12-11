@@ -1,7 +1,9 @@
 <!--
   @component
-  Internal (ListScreen's filter chips): the values of one filter as a single-choice menu ("All" first), each with the
-  number of rows it keeps; a value that keeps none is disabled. Arrow keys, Home and End move; Enter or Space choose. Above 8 values a field narrows them.
+  Internal (ListScreen's filter chips): the values of one filter as a menu ("All" first), each with the number of rows it
+  keeps; a value that keeps none is disabled. One value: choosing closes the menu. `multiple`: a checkbox per value that
+  toggles and keeps the menu open; "All" clears them. Arrow keys, Home and End move; Enter or Space choose. Above 8 values
+  a field narrows them.
 -->
 <script lang="ts">
   import { getMessages } from '@clorat/tarol-design';
@@ -11,13 +13,16 @@
     label: string;
     /** The values, their texts and how many rows each keeps (absent: not known, e.g. over a backend list). */
     options: readonly { readonly value: string; readonly label: string; readonly count?: number | undefined }[];
-    /** The chosen value, `null` for "All" (bindable). */
-    value: string | null;
-    /** Called after a value was chosen. */
+    /** The chosen values, `[]` for "All" (bindable). */
+    value: readonly string[];
+    /** Several values: checkboxes that toggle. */
+    multiple?: boolean | undefined;
+    /** Called after a single value or "All" was chosen. */
     onchosen?: (() => void) | undefined;
   }
 
-  let { label, options, value = $bindable(), onchosen }: Props = $props();
+  let { label, options, value = $bindable(), multiple = false, onchosen }: Props = $props();
+  const role = $derived(multiple ? 'menuitemcheckbox' : 'menuitemradio');
   const t = getMessages();
   let find = $state('');
   let menu = $state<HTMLDivElement>();
@@ -25,12 +30,16 @@
   const shown = $derived(needle === '' ? options : options.filter((o) => o.label.toLocaleLowerCase().includes(needle)));
 
   function choose(v: string | null): void {
-    value = v;
+    if (multiple && v !== null) {
+      value = value.includes(v) ? value.filter((x) => x !== v) : [...value, v];
+      return;
+    }
+    value = v === null ? [] : [v];
     onchosen?.();
   }
 
   function keydown(e: KeyboardEvent): void {
-    const items = [...(menu?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])];
+    const items = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const to =
       e.key === 'ArrowDown'
@@ -58,7 +67,7 @@
     onkeydown={(e) => {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        menu?.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus();
+        menu?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
       }
     }}
   />
@@ -67,8 +76,8 @@
   {#if needle === ''}
     <button
       type="button"
-      role="menuitemradio"
-      aria-checked={value === null}
+      {role}
+      aria-checked={value.length === 0}
       onclick={() => {
         choose(null);
       }}
@@ -79,9 +88,9 @@
   {#each shown as o (o.value)}
     <button
       type="button"
-      role="menuitemradio"
-      aria-checked={value === o.value}
-      disabled={o.count === 0 && value !== o.value}
+      {role}
+      aria-checked={value.includes(o.value)}
+      disabled={o.count === 0 && !value.includes(o.value)}
       onclick={() => {
         choose(o.value);
       }}
@@ -139,7 +148,20 @@
   button[aria-checked='true'] {
     font-weight: var(--t-weight-medium);
   }
-  button[aria-checked='true']::before {
+  button[role='menuitemcheckbox']::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0.6rem;
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border: 1.5px solid var(--t-color-border-strong);
+    border-radius: 3px;
+  }
+  button[role='menuitemcheckbox'][aria-checked='true']::before {
+    border-color: var(--t-color-accent);
+    background: var(--t-color-accent);
+  }
+  button[role='menuitemradio'][aria-checked='true']::before {
     content: '';
     position: absolute;
     inset-inline-start: 0.75rem;
