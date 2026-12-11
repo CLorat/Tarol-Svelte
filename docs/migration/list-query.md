@@ -65,7 +65,11 @@ look and rule are decided. The owner asked for them to be built and released (20
   with the bar not rewriting its text after a chip's change (`written !== read` → `… && text === ''`), the query bar test
   fails (`expected 'framework:java,svelte size:large bill'` to be `'framework:java,svelte bill'`), restored it passes.
 * The docs app's catalogue has a ListQuery page (a ListScreen with the bar, a `multiple` filter set); its render,
-  axe and CLS test passes. Its visual baselines come from the CI `visual` job's artifact (SV-22).
+  axe and CLS test passes. Its 4 visual baselines: the CI `visual` job failed on them as missing (and on nothing
+  else); its artifact could not be downloaded from this session (the artifact store's host is not allowed), so they were
+  rendered in the job's own image (`mcr.microsoft.com/playwright:v1.65.1-noble`, `TAROL_VISUAL=1`, the same command),
+  where ListScreen's 4 existing baselines passed unchanged as a control, then reviewed and committed (SV-22's manual
+  step, with the image instead of the artifact).
 * `pnpm verify` passes; the whole repository: 465 tests pass, 15 are skipped (as on main).
 
 ## Bundle sizes **[verified]**
