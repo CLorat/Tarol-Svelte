@@ -209,6 +209,18 @@
     outline: none;
   }
   @media (max-width: 40rem) {
+    /* PROTOTYPE (phone): the header's actions take a line of their own and may shrink, so the page is no wider than the screen */
+    .t-shell-header {
+      flex-wrap: wrap;
+    }
+    .t-shell-actions {
+      flex: 1 1 100%;
+      min-inline-size: 0;
+    }
+    .t-shell-actions :global(input) {
+      min-inline-size: 0;
+      inline-size: 100%;
+    }
     .t-shell[data-nav],
     .t-shell[data-nav][data-closed] {
       grid-template-columns: 1fr;

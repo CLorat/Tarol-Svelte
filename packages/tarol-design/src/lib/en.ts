@@ -43,6 +43,15 @@ export const en: Catalogue = {
   'ui.removeEntry': 'Remove',
   // the first tab of a list's page, without the fixed filters of the others
   'ui.allRows': 'All',
+  // the filters of a list (ListScreen's filter layouts)
+  'ui.filters': 'Filters',
+  'ui.filtersActive': 'Filters ({count})',
+  'ui.filterBy': 'Filter by {label}',
+  'ui.clearFilters': 'Clear filters',
+  'ui.removeFilter': 'Remove filter {label}: {value}',
+  'ui.findValue': 'Find a value',
+  'ui.done': 'Done',
+  'ui.moreFilters': 'More filters',
   'ui.severityError': 'Error',
   'ui.severityWarning': 'Warning',
   'ui.severityInfo': 'Note',
