@@ -9,6 +9,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   over `rows`, as a menu below it, or as a sheet at the bottom of a phone's screen; above 8 values a field narrows them;
   "Clear filters" resets them. Tests that chose a filter with `selectOptions` on its `combobox` click its `button` and
   then a `menuitemradio` (step 23, [filter-chips.md](docs/migration/filter-chips.md)).
+* `@clorat/tarol-components`: `AppShell` below 40rem puts the header's `actions` on a line of their own (**fix**: an app's
+  own search made a phone's page wider than the screen).
 * `@clorat/tarol-design`: texts `ui.clearFilters` and `ui.findValue` (en, de).
 
 ## [0.1.0]

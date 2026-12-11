@@ -44,6 +44,11 @@ The look is decided here, not in Tarol Atlas or the language: `ListScreen` rende
 * New CSS classes on the page: `t-list-bar`, `t-list-search`, `t-list-chips`, `t-list-chip`, `t-list-clear`;
   `t-list-filters` is gone.
 
+* **Behaviour, `AppShell` below 40rem (a fix)**: the header's `actions` (an app's own search) take a line of their own
+  and shrink to the screen. Before, the header did not wrap: Tarol Atlas's title and "Find" field made a 393 px phone's
+  page 521 px wide, so lists, their filters and the sheet were partly off screen (the grid had it too). Owner, 2026-12-11:
+  in this PR.
+
 ### `@clorat/tarol-design`
 
 * `en`/`de`: `ui.clearFilters` ("Clear filters", "Filter zurücksetzen"), `ui.findValue` ("Find a value", "Wert suchen").
@@ -59,8 +64,8 @@ with Tarol Atlas's `shoot.cjs` against its seeded host with this build in place 
 | Before: systems / components | 249 / 308 | — | 425 / 600 | 132 / 132 |
 | Chips: systems / components | 91 / 91 | 91 / 91 | 91 / 91 | 58 / 91 |
 
-The phone's "before" was measured with the prototype's AppShell header fix (see "Not in this PR"); without it the
-phone's page is wider than the screen in both. Two taps choose a value (the chip, the value); the grid needed two as well (the select, the option). A third filter
+The phone's "before" row was measured in the prototype, which had AppShell's header fix (above); the chips row with this
+build before that fix was added (the filters' room does not depend on it, the page's width does). Two taps choose a value (the chip, the value); the grid needed two as well (the select, the option). A third filter
 does not add a row.
 
 ## Accessibility **[verified]**
@@ -78,13 +83,15 @@ Measured with the packages' own `size` scripts (Vite + Svelte compiler, producti
 | Entry | Before (main, 0.1.0-preview.23) | Chips | Budget |
 | --- | --- | --- | --- |
 | tarol-components `ListScreen` (with DataTable) | 5.94 kB gzip, 5.20 kB brotli | 8.63 / 7.57 kB | 6 / 6 → **9 / 8 kB** (SV-44) |
-| tarol-components `ScreenApp` | 26.15 kB gzip, 22.28 kB brotli | 29.05 / 24.47 kB | 26.5 / 22.5 → **29.5 / 25 kB** (SV-44) |
+| tarol-components `ScreenApp` | 26.15 kB gzip, 22.28 kB brotli | 29.08 / 24.52 kB | 26.5 / 22.5 → **29.5 / 25 kB** (SV-44) |
+| tarol-components `AppShell` (the phone header) | 2.65 kB gzip | 2.69 kB | 2.75 kB (unchanged) |
 | tarol-design `ThemeRoot` (with Toaster, messages de+en) | 3.59 kB gzip | 3.62 kB | 3.6 → **3.7 kB** (SV-44) |
 
 Tried first: the four prototype layouts measured side by side (columns 9.24 kB, sheet 8.25, fold 6.97, chips 8.78 kB gzip
 for ListScreen); the chip build keeps only its own code (−0.15 kB against the prototype's chips), six of the prototype's
 eight texts were dropped, "All" reuses `ui.any`. The rest is the feature: the panel with its placement and focus
-handling, the menu with its keys, the counts and the find field.
+handling, the menu with its keys, the counts and the find field. AppShell's header rule keeps its comment in the doc
+comment, not the CSS (Svelte keeps CSS comments in the bundle): 2.75 kB → 2.69 kB, within its budget.
 
 ## Tests **[verified]**
 
@@ -92,7 +99,9 @@ handling, the menu with its keys, the counts and the find field.
   names the chip, "All" clears; counts follow the search and the other filters and disable a value that keeps none; the
   focus moves into the menu, keys choose, Escape returns the focus; "Clear filters"; the find field above 8 values; a tab
   hides its chip; over a `list` the values have no numbers and the query gets the value. `records.test.ts` and
-  `screen-app.test.ts` find the generated lists' filters as chips. The whole package: 172 tests pass.
+  `screen-app.test.ts` find the generated lists' filters as chips. `components.test.ts`: AppShell with an app's search on
+  a 393 px viewport keeps the page within the screen; red before the fix (`expected 495 to be less than or equal to
+  393`), green after. The whole package: 173 tests pass.
 * **A test that fails on purpose**: with the search left out of the counts (`matches(r) &&` → `true &&` in `counted`),
   "counts each value among the rows the search and the other filters keep …" fails (`Received element is not disabled`),
   the other 9 pass; restored, all pass.
@@ -102,9 +111,6 @@ handling, the menu with its keys, the counts and the find field.
 
 ## Not in this PR
 
-* **AppShell on a phone**: the top row (the app's title and its own search) does not wrap, so on a 393 px phone the page
-  is 521 px wide and the list, its chips and the sheet are partly off screen. This is AppShell's, not the filters'
-  (the grid had it too); the prototype's fix (`flex-wrap` on the header below 40rem) is a separate PR.
 * **Visual baselines** of the docs catalogue's `ListScreen` page change; they are taken by hand in the CI container
   (SV-22), none exist yet.
 * **Tarol Atlas** takes the chips up after a release (the owner's step): its end-to-end tests choose filters with
