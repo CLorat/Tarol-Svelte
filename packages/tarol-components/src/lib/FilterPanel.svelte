@@ -1,6 +1,6 @@
 <!--
   @component
-  PROTOTYPE (list filters on a tablet): a button that opens a panel on the native `popover` (light dismiss, Escape). On a
+  Internal (ListScreen's filter chips): a button that opens a panel on the native `popover` (light dismiss, Escape). On a
   wide screen the panel hangs below its button; below 40rem it is a sheet at the bottom of the screen. Focus moves into
   the panel when it opens and back to the button when it closes.
 -->
@@ -48,7 +48,11 @@
     if (open) {
       place();
       await tick(); // the content renders once open
-      panel?.querySelector<HTMLElement>('[data-autofocus], input, [aria-checked="true"], button, select')?.focus();
+      // the first of these, in this order: a selector list would pick the first in the document ("All" before the chosen)
+      const first = ['[data-autofocus]', 'input', '[aria-checked="true"]', 'button', 'select']
+        .map((q) => panel?.querySelector<HTMLElement>(q))
+        .find((e) => e != null);
+      first?.focus();
     } else if (panel?.contains(document.activeElement) || document.activeElement === document.body) button?.focus();
   }
 

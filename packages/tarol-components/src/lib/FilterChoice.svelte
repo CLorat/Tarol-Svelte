@@ -1,7 +1,7 @@
 <!--
   @component
-  PROTOTYPE (list filters on a tablet): the values of one filter as a single-choice menu ("All" first), each with the
-  number of rows it keeps. Arrow keys, Home and End move; Enter or Space choose. Above 8 values a field narrows them.
+  Internal (ListScreen's filter chips): the values of one filter as a single-choice menu ("All" first), each with the
+  number of rows it keeps; a value that keeps none is disabled. Arrow keys, Home and End move; Enter or Space choose. Above 8 values a field narrows them.
 -->
 <script lang="ts">
   import { getMessages } from '@clorat/tarol-design';
@@ -65,7 +65,14 @@
 {/if}
 <div bind:this={menu} class="t-fc" role="menu" aria-label={label} tabindex="-1" onkeydown={keydown}>
   {#if needle === ''}
-    <button type="button" role="menuitemradio" aria-checked={value === null} onclick={() => { choose(null); }}>
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={value === null}
+      onclick={() => {
+        choose(null);
+      }}
+    >
       <span>{t('ui.any')}</span>
     </button>
   {/if}
@@ -75,7 +82,9 @@
       role="menuitemradio"
       aria-checked={value === o.value}
       disabled={o.count === 0 && value !== o.value}
-      onclick={() => { choose(o.value); }}
+      onclick={() => {
+        choose(o.value);
+      }}
     >
       <span>{o.label}</span>
       {#if o.count !== undefined}<span class="t-fc-count">{o.count}</span>{/if}
