@@ -105,14 +105,15 @@ comment, not the CSS (Svelte keeps CSS comments in the bundle): 2.75 kB → 2.69
 * **A test that fails on purpose**: with the search left out of the counts (`matches(r) &&` → `true &&` in `counted`),
   "counts each value among the rows the search and the other filters keep …" fails (`Received element is not disabled`),
   the other 9 pass; restored, all pass.
+* **Visual baselines**: the CI `visual` job failed on the 12 images of ListScreen, ScreenApp and ScreenList (the chip
+  instead of the select, the rows higher). The new images come from that run's artifact (SV-22); their diffs show only the
+  filter row and the rows below it moved.
 * **A real bug the tests found**: reopening a chip focused "All" instead of the chosen value: the panel's
   `querySelector('[data-autofocus], input, [aria-checked="true"], button')` returns the first match in document order,
   not the first selector. `FilterPanel` now tries the selectors in order.
 
 ## Not in this PR
 
-* **Visual baselines** of the docs catalogue's `ListScreen` page change; they are taken by hand in the CI container
-  (SV-22), none exist yet.
 * **Tarol Atlas** takes the chips up after a release (the owner's step): its end-to-end tests choose filters with
   `getByLabel(…).selectOption(…)` and move to the chip, its screenshots are retaken. Its colours stay.
 * Filters of more than one value per filter, and filters in the column headers (the prototype's "columns" layout).
