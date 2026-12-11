@@ -4,15 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-* `@clorat/tarol-components`: `ListScreen`'s filters, and so every generated list's, are a row of chips instead of a grid of
-  selects (**behaviour change**, no API change). A chip opens "All" and the values, with the number of rows each keeps
-  over `rows`, as a menu below it, or as a sheet at the bottom of a phone's screen; above 8 values a field narrows them;
-  "Clear filters" resets them. Tests that chose a filter with `selectOptions` on its `combobox` click its `button` and
-  then a `menuitemradio` (step 23, [filter-chips.md](docs/migration/filter-chips.md)).
-* `@clorat/tarol-components`: `AppShell` below 40rem puts the header's `actions` on a line of their own (**fix**: an app's
-  own search made a phone's page wider than the screen).
-* `@clorat/tarol-design`: texts `ui.clearFilters` and `ui.findValue` (en, de).
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -36,7 +27,20 @@ of round 2 (values in the app's locale and notation, users by name, a detail's t
 foot and closed state) and findings read again when the backend pushes that they changed. There is no tarol-svelte
 `0.1.0-preview.22` (Tarol-Net `0.1.0-preview.22` was followed by `0.1.0-preview.23` before it was cut); `0.1.0-preview.23` is
 built against Tarol-Net `0.1.0-preview.23`: ThermoSphere's requests of round 3 (`SearchBox`'s `describe` after the title, the
-app's own duration units, pickers named through a reference).
+app's own duration units, pickers named through a reference). `0.1.0-preview.24` is built against Tarol-Net
+`0.1.0-preview.24` (the same code as preview.23, cut for this release): a list's filters as chips and AppShell's header on
+a phone.
+
+### Changed in 0.1.0-preview.24 (Tarol Atlas on tablets; docs/migration/filter-chips.md)
+
+* `@clorat/tarol-components`: `ListScreen`'s filters, and so every generated list's, are a row of chips instead of a grid of
+  selects (**behaviour change**, no API change). A chip opens "All" and the values, with the number of rows each keeps
+  over `rows`, as a menu below it, or as a sheet at the bottom of a phone's screen; above 8 values a field narrows them;
+  "Clear filters" resets them. Tests that chose a filter with `selectOptions` on its `combobox` click its `button` and
+  then a `menuitemradio` (step 23, [filter-chips.md](docs/migration/filter-chips.md)).
+* `@clorat/tarol-components`: `AppShell` below 40rem puts the header's `actions` on a line of their own (**fix**: an app's
+  own search made a phone's page wider than the screen).
+* `@clorat/tarol-design`: texts `ui.clearFilters` and `ui.findValue` (en, de).
 
 ### Changed in 0.1.0-preview.23 (ThermoSphere's request S-17; docs/migration/thermosphere-requests-3.md)
 
