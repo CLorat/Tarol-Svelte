@@ -264,11 +264,11 @@ describe('tabs and related lists', () => {
     const tabs = page.getByRole('tablist', { name: 'Probes' });
     await expect.element(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
     await expect.element(page.getByRole('gridcell', { name: 'S-3' })).toBeInTheDocument();
-    await expect.element(page.getByRole('combobox', { name: 'Spare' })).toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Spare' })).toBeInTheDocument();
     await tabs.getByRole('tab', { name: 'Spare probes' }).click();
     await expect.element(page.getByRole('gridcell', { name: 'S-1' })).not.toBeInTheDocument();
     await expect.element(page.getByRole('gridcell', { name: 'S-2' })).toBeInTheDocument();
-    expect(page.getByRole('combobox', { name: 'Spare' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Spare' }).elements()).toHaveLength(0);
     expect(c.reads.some((r) => r.path === '/probes' && r.query['spare'] === true)).toBe(true);
     await expectAccessible();
   });

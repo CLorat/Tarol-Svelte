@@ -64,13 +64,13 @@
     {
       "name": "ListScreen (with DataTable; tarol-design external)",
       "path": ".size/list.js",
-      "limit": "6 kB",
+      "limit": "9 kB",
       "gzip": true
     },
     {
       "name": "ListScreen (brotli)",
       "path": ".size/list.js",
-      "limit": "6 kB",
+      "limit": "8 kB",
       "brotli": true
     },
     {
@@ -148,13 +148,13 @@
     {
       "name": "ScreenApp (router, default list, detail and forms; tarol-design external)",
       "path": ".size/screenapp.js",
-      "limit": "26.5 kB",
+      "limit": "29.5 kB",
       "gzip": true
     },
     {
       "name": "ScreenApp (brotli)",
       "path": ".size/screenapp.js",
-      "limit": "22.5 kB",
+      "limit": "25 kB",
       "brotli": true
     },
     {

@@ -180,7 +180,8 @@ describe('the default list', () => {
     await expect.element(table.getByRole('columnheader', { name: /^Started at/ })).toBeInTheDocument();
     expect(table.getByRole('columnheader', { name: 'Rider' }).elements()).toHaveLength(0); // not a model column
     await expect.element(table.getByRole('link', { name: 'B-1' })).toHaveAttribute('href', '#/rentals/r1');
-    await page.getByRole('combobox', { name: 'State' }).selectOptions('Returned');
+    await page.getByRole('button', { name: 'State' }).click();
+    await page.getByRole('menuitemradio', { name: 'Returned' }).click();
     await expect.poll(() => c.reads.at(-1)?.query['state']).toBe('Returned');
     await expectAccessible();
   });

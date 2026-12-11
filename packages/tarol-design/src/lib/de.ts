@@ -56,6 +56,9 @@ export const de: Catalogue = {
   'ui.removeEntry': 'Entfernen',
   // the first tab of a list's page, without the fixed filters of the others
   'ui.allRows': 'Alle',
+  // a list's filter chips: the button that clears them all, the field that narrows a long list of values
+  'ui.clearFilters': 'Filter zurücksetzen',
+  'ui.findValue': 'Wert suchen',
   'ui.severityError': 'Fehler',
   'ui.severityWarning': 'Warnung',
   'ui.severityInfo': 'Hinweis',

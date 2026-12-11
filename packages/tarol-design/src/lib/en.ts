@@ -43,6 +43,9 @@ export const en: Catalogue = {
   'ui.removeEntry': 'Remove',
   // the first tab of a list's page, without the fixed filters of the others
   'ui.allRows': 'All',
+  // a list's filter chips: the button that clears them all, the field that narrows a long list of values
+  'ui.clearFilters': 'Clear filters',
+  'ui.findValue': 'Find a value',
   'ui.severityError': 'Error',
   'ui.severityWarning': 'Warning',
   'ui.severityInfo': 'Note',

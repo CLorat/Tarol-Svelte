@@ -25,6 +25,12 @@
   ];
   const filters: ListFilter<System>[] = [
     { key: 'framework', label: 'Framework', values: (r) => r.frameworks, textOf: (v) => v.toUpperCase() },
+    {
+      key: 'size',
+      label: 'Size',
+      values: (r) => [r.components >= 5 ? 'large' : 'small'],
+      textOf: (v) => (v === 'large' ? 'Large' : 'Small'),
+    },
   ];
 </script>
 

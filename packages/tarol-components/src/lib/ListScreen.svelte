@@ -1,13 +1,16 @@
 <!--
   @component
-  A list page: the title with "n of m", a row of filters (each with an "All" entry), a search, the DataTable with
-  sortable headers, and "Download CSV" of exactly the rows shown. Over `rows` in memory everything runs in the browser:
-  the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the
-  headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the
-  list's query, the headers select the backend sort, and the CSV has the rows loaded so far. With `tabs` (the model's tabs
-  of fixed filters) it shows "All" and a tab each; a tab hides the filters it fixes. Over `rows` a tab keeps the rows whose
-  filter of the same key has its value (one of its values for a set); over a `list` the caller puts the selected tab's
-  `query` into the list's query (`tab`, bindable). Needs a ThemeRoot (texts).
+  A list page: the title with "n of m", a search and a row of filter chips, the DataTable with sortable headers, and
+  "Download CSV" of exactly the rows shown. A chip is a filter's button: it shows the label, or "label: value" when a value
+  is chosen, and opens a menu of "All" and the values (with the number of rows each keeps over `rows`, a field to narrow
+  them above 8); on a narrow screen the menu is a sheet at the bottom. "Clear filters" follows the chips while one is set.
+  Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search
+  keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it:
+  `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV
+  has the rows loaded so far. With `tabs` (the model's tabs of fixed filters) it shows "All" and a tab each; a tab hides
+  the chips of the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of
+  its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`,
+  bindable). Needs a ThemeRoot (texts).
 -->
 <script module lang="ts">
   import type { List } from '@clorat/tarol-svelte';
@@ -77,7 +80,9 @@
 </script>
 
 <script lang="ts" generics="T">
-  import { Button, getMessages, Select, Tabs, TextField } from '@clorat/tarol-design';
+  import { Button, getMessages, Tabs } from '@clorat/tarol-design';
+  import FilterChoice from './FilterChoice.svelte';
+  import FilterPanel from './FilterPanel.svelte';
   import { sortRows } from './column.js';
   import { toCsv } from './csv.js';
   import DataTable from './DataTable.svelte';
@@ -131,6 +136,31 @@
       .map((value) => ({ value, label: f.textOf?.(value) ?? value }))
       .sort((a, b) => a.label.localeCompare(b.label));
   const needle = $derived((search ?? '').trim().toLocaleLowerCase());
+  const matches = (r: T): boolean =>
+    needle === '' || columns.some((c) => c.text?.(r).toLocaleLowerCase().includes(needle));
+  // a filter's values with the number of rows each keeps, given the search and the other filters (over rows only)
+  const counted = (f: ListFilter): { value: string; label: string; count?: number }[] => {
+    if (list || !f.values) return [...choices(f)];
+    const base = all.filter(
+      (r) =>
+        matches(r) &&
+        shownFilters.every(
+          (o) => o.key === f.key || chosen[o.key] == null || !o.values || o.values(r).includes(chosen[o.key] ?? ''),
+        ),
+    );
+    return choices(f).map((c) => ({ ...c, count: base.filter((r) => f.values?.(r).includes(c.value)).length }));
+  };
+  const active = $derived(shownFilters.filter((f) => chosen[f.key] != null));
+  const valueText = (f: ListFilter): string => {
+    const v = chosen[f.key] ?? '';
+    return f.options?.find((o) => o.value === v)?.label ?? f.textOf?.(v) ?? v;
+  };
+  const setFilter = (key: string, v: string | null): void => {
+    chosen = { ...chosen, [key]: v };
+  };
+  const clearAll = (): void => {
+    chosen = Object.fromEntries(Object.keys(chosen).map((k) => [k, null]));
+  };
   // over rows: the rows that have every chosen value and contain the search text in a column's text
   const kept = $derived(
     list
@@ -140,8 +170,7 @@
             shownFilters.every((f) => {
               const want = chosen[f.key];
               return want == null || !f.values || f.values(r).includes(want);
-            }) &&
-            (needle === '' || columns.some((c) => c.text?.(r).toLocaleLowerCase().includes(needle))),
+            }) && matches(r),
         ),
   );
   // the rows in the table's order, for the CSV (DataTable sorts the same way)
@@ -177,6 +206,40 @@
   {@render body()}
 {/if}
 
+{#snippet choice(f: ListFilter, close: () => void)}
+  <FilterChoice
+    label={f.label}
+    options={counted(f)}
+    bind:value={
+      () => chosen[f.key] ?? null,
+      (v) => {
+        setFilter(f.key, v);
+      }
+    }
+    onchosen={close}
+  />
+{/snippet}
+
+{#snippet chip(f: ListFilter)}
+  {@const on = chosen[f.key] != null}
+  <FilterPanel
+    title={f.label}
+    triggerClass="t-list-chip"
+    active={on}
+    triggerLabel={on ? `${f.label}: ${valueText(f)}` : undefined}
+  >
+    {#snippet trigger()}
+      {#if on}{f.label}: <strong>{valueText(f)}</strong>{:else}{f.label}{/if}
+      <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+        <path d="M1 3l4 4 4-4" stroke="currentColor" fill="none" stroke-width="1.5" />
+      </svg>
+    {/snippet}
+    {#snippet children(close: () => void)}
+      {@render choice(f, close)}
+    {/snippet}
+  </FilterPanel>
+{/snippet}
+
 {#snippet body()}
   <section class="t-list" aria-labelledby="{id}-title" aria-busy={list?.loading === true || undefined}>
     <header class="t-list-header">
@@ -191,18 +254,26 @@
       {/if}
     </header>
     {#if !list || shownFilters.length > 0}
-      <div class="t-list-filters">
+      <div class="t-list-bar">
         {#if !list}
-          <TextField label={t('ui.search')} type="search" bind:value={search} />
-        {/if}
-        {#each shownFilters as f (f.key)}
-          <Select
-            label={f.label}
-            options={choices(f)}
-            anyLabel={t('ui.any')}
-            bind:value={() => chosen[f.key] ?? null, (v) => (chosen = { ...chosen, [f.key]: v })}
+          <input
+            class="t-list-search"
+            type="search"
+            placeholder={t('ui.search')}
+            aria-label={t('ui.search')}
+            bind:value={search}
           />
-        {/each}
+        {/if}
+        {#if shownFilters.length > 0}
+          <div class="t-list-chips">
+            {#each shownFilters as f (f.key)}
+              {@render chip(f)}
+            {/each}
+            {#if active.length > 0}
+              <button type="button" class="t-list-clear" onclick={clearAll}>{t('ui.clearFilters')}</button>
+            {/if}
+          </div>
+        {/if}
       </div>
     {/if}
     {#if shown.length === 0 && (!list || (list.ready && !list.loading))}
@@ -232,11 +303,77 @@
     margin-inline-end: auto;
     color: var(--t-color-fg-muted);
   }
-  .t-list-filters {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    gap: var(--t-space-3);
-    margin-block: var(--t-space-4);
+  .t-list-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--t-space-2);
+    margin-block: var(--t-space-3);
+  }
+  .t-list-search {
+    box-sizing: border-box;
+    flex: 1 1 12rem;
+    max-inline-size: 22rem;
+    min-block-size: var(--t-control-height);
+    padding: 0 var(--t-space-3);
+    border: 1px solid var(--t-color-border-strong);
+    border-radius: var(--t-radius-2);
+    background: var(--t-color-bg);
+    color: var(--t-color-fg);
+    font: inherit;
+  }
+  .t-list-search:focus-visible {
+    outline: 2px solid var(--t-color-focus);
+    outline-offset: 1px;
+  }
+  .t-list-chips {
+    display: flex;
+    gap: var(--t-space-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    padding-block: 2px;
+  }
+  @media (max-width: 40rem) {
+    .t-list-chips {
+      flex-basis: 100%;
+      order: 3;
+    }
+  }
+  :global(.t-list-chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--t-space-1);
+    flex: none;
+    min-block-size: 2.25rem;
+    padding: 0 var(--t-space-3);
+    border: 1px solid var(--t-color-border-strong);
+    border-radius: 999px;
+    background: var(--t-color-bg);
+    white-space: nowrap;
+  }
+  :global(button.t-list-chip.t-fp-active) {
+    border-color: var(--t-color-accent);
+    background: var(--t-color-accent);
+    color: var(--t-color-accent-fg);
+  }
+  :global(.t-list-chip:focus-visible),
+  .t-list-clear:focus-visible {
+    outline: 2px solid var(--t-color-focus);
+    outline-offset: 2px;
+  }
+  .t-list-clear {
+    flex: none;
+    white-space: nowrap;
+    padding: 0 var(--t-space-2);
+    min-block-size: 2.25rem;
+    border: 0;
+    background: none;
+    color: var(--t-color-accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .t-list-empty {
     color: var(--t-color-fg-muted);

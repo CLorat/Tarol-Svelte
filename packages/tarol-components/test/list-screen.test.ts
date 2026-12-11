@@ -25,6 +25,15 @@ const systems = [
   { id: 's3', name: '=cmd|calc', frameworks: ['java'], components: 1 },
   { id: 's4', name: 'search, "full"', frameworks: ['dotnet'], components: 3 },
 ];
+/** A filter's chip: its label, or "label: value" once a value is chosen. */
+const chip = (label: string) => page.getByRole('button', { name: new RegExp(`^${label}(: .*)?$`) });
+/** Opens a filter's chip and chooses a value by its text (`All` for none). */
+async function choose(label: string, value: string): Promise<void> {
+  await chip(label).click();
+  await page.getByRole('menuitemradio', { name: new RegExp(`^${value}( \\d+)?$`) }).click();
+}
+/** An element's text with its white space collapsed. */
+const text = (l: { element(): Element }) => l.element().textContent.replace(/\s+/g, ' ').trim();
 const names = () => [...document.querySelectorAll('tbody tr')].map((r) => r.querySelector('td')?.textContent.trim());
 
 /** Captures the CSV download: the Blob's text and the file name, without a real download. */
@@ -57,11 +66,12 @@ describe('ListScreen over rows in memory', () => {
     const tabs = page.getByRole('tablist', { name: 'Systems' });
     await expect.element(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
     await expect.element(page.getByText('4 of 4')).toBeInTheDocument();
-    await expect.element(page.getByRole('combobox', { name: 'Framework' })).toBeInTheDocument();
+    await expect.element(chip('Framework')).toBeInTheDocument();
     await tabs.getByRole('tab', { name: 'On Svelte' }).click();
     await expect.element(page.getByText('2 of 2')).toBeInTheDocument();
     expect(names()).toEqual(['billing', 'Atlas']);
-    expect(page.getByRole('combobox', { name: 'Framework' }).elements()).toHaveLength(0);
+    expect(chip('Framework').elements()).toHaveLength(0); // the tab fixes it: no chip
+    await expect.element(chip('Size')).toBeInTheDocument();
     await expect.element(page.getByTestId('tab')).toHaveTextContent('svelte');
     // a tab without a text in the messages: its key in words; a set of values keeps a row with any of them
     await tabs.getByRole('tab', { name: 'Jvm-or-dotnet' }).click();
@@ -71,25 +81,100 @@ describe('ListScreen over rows in memory', () => {
     await expectAccessible();
   });
 
-  it('shows "n of m", filters by a value a row has, and "All" clears the filter', async () => {
+  it('shows "n of m", filters by a chip`s value, and "All" clears the filter', async () => {
     render(ListRows, { rows: systems });
     await expect.element(page.getByRole('heading', { level: 1, name: 'Systems' })).toBeInTheDocument();
     await expect.element(page.getByText('4 of 4')).toBeInTheDocument();
-    const framework = page.getByRole('combobox', { name: 'Framework' });
-    // the choices are the rows' distinct values by their text, after "All"
-    expect([...framework.element().querySelectorAll('option')].map((o) => o.textContent)).toEqual([
-      'All',
-      'DOTNET',
-      'JAVA',
-      'SVELTE',
-    ]);
-    await userEvent.selectOptions(framework, 'SVELTE');
+    const framework = chip('Framework');
+    await expect.element(framework).toHaveAttribute('aria-expanded', 'false');
+    await framework.click();
+    await expect.element(framework).toHaveAttribute('aria-expanded', 'true');
+    const menu = page.getByRole('menu', { name: 'Framework' });
+    // "All", then the rows' distinct values by their text, each with the number of rows it keeps
+    expect(
+      menu
+        .getByRole('menuitemradio')
+        .elements()
+        .map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['All', 'DOTNET 2', 'JAVA 1', 'SVELTE 2']);
+    await expectAccessible();
+    await menu.getByRole('menuitemradio', { name: /^SVELTE/ }).click();
     expect(names()).toEqual(['billing', 'Atlas']);
     await expect.element(page.getByText('2 of 4')).toBeInTheDocument();
-    await userEvent.selectOptions(framework, 'All');
+    // the chip says the value and keeps the focus; the menu is closed
+    await expect.element(chip('Framework')).toHaveAccessibleName('Framework: SVELTE');
+    await expect.element(chip('Framework')).toHaveFocus();
+    expect(page.getByRole('menu').query()).toBeNull();
+    await choose('Framework', 'All');
     expect(names()).toHaveLength(4);
     await expect.element(page.getByTestId('chosen')).toHaveTextContent('{"framework":null}');
     await expectAccessible();
+  });
+
+  it('counts each value among the rows the search and the other filters keep, and disables a value that keeps none', async () => {
+    render(ListRows, { rows: systems });
+    await choose('Size', 'Small'); // =cmd|calc (java), search (dotnet)
+    await chip('Framework').click();
+    const svelte = page.getByRole('menuitemradio', { name: /^SVELTE/ });
+    expect(text(svelte)).toBe('SVELTE 0');
+    await expect.element(svelte).toBeDisabled();
+    expect(text(page.getByRole('menuitemradio', { name: /^JAVA/ }))).toBe('JAVA 1');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.type(page.getByRole('searchbox', { name: 'Search' }), 'search');
+    await chip('Framework').click();
+    await expect.element(page.getByRole('menuitemradio', { name: /^JAVA/ })).toBeDisabled();
+    await expect.poll(() => text(page.getByRole('menuitemradio', { name: /^DOTNET/ }))).toBe('DOTNET 1');
+  });
+
+  it('moves the focus into the menu, chooses by keyboard, and Escape returns the focus to the chip', async () => {
+    render(ListRows, { rows: systems });
+    const framework = chip('Framework');
+    framework.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('menuitemradio', { name: 'All' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(page.getByRole('menu').query()).toBeNull();
+    await expect.element(framework).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}'); // All → DOTNET → JAVA
+    expect(names()).toEqual(['=cmd|calc']);
+    await expect.element(chip('Framework')).toHaveFocus();
+    // reopened, the focus starts on the chosen value
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByRole('menuitemradio', { name: /^JAVA/ })).toHaveFocus();
+    await expect.element(page.getByRole('menuitemradio', { name: /^JAVA/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('shows "Clear filters" while a filter is set; it clears them all', async () => {
+    render(ListRows, { rows: systems });
+    expect(page.getByRole('button', { name: 'Clear filters' }).query()).toBeNull();
+    await choose('Framework', 'DOTNET');
+    await choose('Size', 'Large');
+    expect(names()).toEqual(['billing']);
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    expect(names()).toHaveLength(4);
+    await expect.element(page.getByTestId('chosen')).toHaveTextContent('{"framework":null,"size":null}');
+    expect(page.getByRole('button', { name: 'Clear filters' }).query()).toBeNull();
+  });
+
+  it('narrows a long list of values with a field above 8 values', async () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      id: `m${String(i)}`,
+      name: `system ${String(i)}`,
+      frameworks: [`fw${String(i)}`],
+      components: i,
+    }));
+    render(ListRows, { rows: many });
+    await chip('Framework').click();
+    const find = page.getByRole('searchbox', { name: 'Find a value' });
+    await expect.element(find).toHaveFocus();
+    await userEvent.type(find, 'fw7');
+    expect(page.getByRole('menuitemradio').elements()).toHaveLength(1); // "All" goes while narrowing
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(names()).toEqual(['system 7']);
+    // a filter with fewer values has no field
+    await chip('Size').click();
+    expect(page.getByRole('searchbox', { name: 'Find a value' }).query()).toBeNull();
   });
 
   it('searches the columns` text, case-insensitive, and says when nothing matches', async () => {
@@ -109,7 +194,7 @@ describe('ListScreen over rows in memory', () => {
   it('downloads exactly the rows shown, in the table`s order, as UTF-8 CSV with the formula guard', async () => {
     render(ListRows, { rows: systems });
     const csv = captureDownload();
-    await userEvent.selectOptions(page.getByRole('combobox', { name: 'Framework' }), 'DOTNET');
+    await choose('Framework', 'DOTNET');
     await page.getByRole('button', { name: /^Components/ }).click(); // descending first
     expect(names()).toEqual(['billing', 'search, "full"']);
     await page.getByRole('button', { name: 'Download CSV' }).click();
@@ -117,7 +202,7 @@ describe('ListScreen over rows in memory', () => {
     expect(await csv.text()).toBe(
       '﻿Name,Frameworks,Components\r\nbilling,"svelte, dotnet",9\r\n"search, ""full""",dotnet,3\r\n',
     );
-    await userEvent.selectOptions(page.getByRole('combobox', { name: 'Framework' }), 'JAVA');
+    await choose('Framework', 'JAVA');
     await page.getByRole('button', { name: 'Download CSV' }).click();
     expect(await csv.text()).toBe("﻿Name,Frameworks,Components\r\n'=cmd|calc,java,1\r\n");
   });
@@ -130,12 +215,15 @@ describe('ListScreen over a list', () => {
     await expect.element(page.getByRole('gridcell', { name: 'Auction 1' })).toBeInTheDocument();
     expect(page.getByRole('searchbox').query()).toBeNull();
     await expect.element(page.getByText('2 loaded')).toBeInTheDocument(); // the page has no total
-    await userEvent.selectOptions(page.getByRole('combobox', { name: 'Status' }), 'Closed');
+    await chip('Status').click();
+    // over a list the backend counts: the values come without a number
+    await expect.poll(() => text(page.getByRole('menuitemradio', { name: 'Closed' }))).toBe('Closed');
+    await page.getByRole('menuitemradio', { name: 'Closed' }).click();
     await expect.poll(() => f.reads.at(-1)?.query['status']).toBe('Closed');
     // rows are the backend's: no client filtering, no client sort (the Bids column's sortBy is ignored)
     expect(names()).toEqual(['Auction 0', 'Auction 1']);
     expect(page.getByRole('button', { name: /^Bids/ }).query()).toBeNull();
-    await userEvent.selectOptions(page.getByRole('combobox', { name: 'Status' }), 'All');
+    await choose('Status', 'All');
     await expect.poll(() => f.reads.at(-1)?.query['status']).toBeUndefined();
     await expectAccessible();
   });
