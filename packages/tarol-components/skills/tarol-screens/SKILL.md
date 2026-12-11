@@ -61,7 +61,7 @@ description: >-
 What the defaults do:
 
 * **List** per list read: the model's columns and labels (`field.<Aggregate>.<column>`), enum labels, enum and boolean
-  filters, sortable columns from the list's `sort`, the first column links to the detail, a reference column (or the
+  filters as chips, sortable columns from the list's `sort`, the first column links to the detail, a reference column (or the
   copied name standing for it) links to the referenced detail. Creating commands of the screen are buttons opening
   `CommandForm` in a `Dialog`; after success the app opens the new record.
 * **Detail** per view (`/route/:id`; a per-tenant aggregate's view at the screen's route): every field, references as
@@ -72,7 +72,7 @@ What the defaults do:
   A view's `related` lists (`related Sensors by linkedAssets` in the model) follow the fields: the list filtered by this
   record, headed `related.<View>.<List>`, for the roles `app.may` allows, without the column it is fixed by.
 * **Tabs** of a list (`tab "unlinked" Sensors where openLink = false` → the read's `tabs`): "All" and each tab; a tab sends
-  its fixed `query` and hides those filters.
+  its fixed `query` and hides those chips.
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
   `navHead` and `navFoot` (snippets taking `closed`) are the menu's head and foot; `bind:navClosed` (start it `false`)
   adds a toggle that closes the menu to its `icons` (a drawer on phones).

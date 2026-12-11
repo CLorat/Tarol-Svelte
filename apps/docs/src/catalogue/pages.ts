@@ -198,7 +198,10 @@ export const pages: readonly CataloguePage[] = [
     example: ListScreen,
     source: ListScreenSource,
     keys: [
-      ['Tab', 'search, filters, "Download CSV", then the table'],
+      ['Tab', '"Download CSV", search, the filter chips and "Clear filters", then the table'],
+      ['Enter or Space on a chip', 'opens its values: "All" first, each with the number of rows it keeps'],
+      ['Arrow keys, Home, End', 'move through the values; Enter chooses and returns to the chip'],
+      ['Escape', 'closes the values, back to the chip'],
       ['as DataTable', 'in the table'],
     ],
   },

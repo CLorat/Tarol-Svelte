@@ -20,12 +20,13 @@ description: >-
    paging is "load more". Over rows a column's `sortBy(row)` sorts in the browser (`sortFirst`, a second click
    reverses; `bind:sort` is the column key, `bind:sortDirection`). Above 200 rows only visible rows render. `filter`
    narrows the shown rows in the browser; paging stays the list's. `wrap: true` lets a column's text break.
-2a. A list page: `<ListScreen title {rows} {columns} {filters} rowKey csv="systems" bind:chosen>`: "n of m", filter
-   selects with "All" (`ListFilter`: `key`, `label`, `values(row)`), a search over the columns' `text`, sorting, and
-   "Download CSV" of exactly the rows shown (formula guard, UTF-8 BOM). With `list` instead of `rows` the backend
-   filters: give `options`, read `chosen[key]` (null = all) in the list's query. `toCsv(columns, rows)` for your own.
+2a. A list page: `<ListScreen title {rows} {columns} {filters} rowKey csv="systems" bind:chosen>`: "n of m", a chip
+   per filter opening "All" and its values with their row counts (`ListFilter`: `key`, `label`, `values(row)`), a
+   search over the columns' `text`, sorting, and "Download CSV" of exactly the rows shown (formula guard, UTF-8 BOM).
+   With `list` instead of `rows` the backend filters: give `options`, read `chosen[key]` (null = all) in the list's
+   query. `toCsv(columns, rows)` for your own.
    `tabs` (the read's `ListTabModel`s) and `bind:tab`: over rows a tab keeps the rows its filter of that key has the
-   value for; over a `list` put the tab's `query` into yours. A tab hides the filters it fixes.
+   value for; over a `list` put the tab's `query` into yours. A tab hides the chips it fixes.
 3. Wrap reads in `QueryState state={…}`: it shows skeletons for the first read, the empty text, the violation's message
    with a retry and its reference (the request id a user can quote), and a stale note while the list catches up with
    your own write.
@@ -90,6 +91,7 @@ description: >-
 | a hand-wired `<input type="checkbox">` for a consent | no server error on it, no `aria-invalid`: use `FormField type="checkbox"` |
 | `FormField path="Reserve"` (C# casing) | no error shown: server paths are camelCase (`reserve`) |
 | no `rules` on a FormField | the message has no bounds ("The value is out of range.") |
+| `getByRole('combobox', { name: 'Framework' })` in tests of a ListScreen | not found: a filter is a chip (`button` named by its label, or "label: value"); click it, then the `menuitemradio` |
 | `getByRole('cell')` in tests of a DataTable | the cells are `gridcell`s (the table is a grid) |
 | ESLint `no-unsafe-*` on `row` in a `cell` snippet (or `e` in a Calendar `entry`) | typescript-eslint cannot infer a generic component's snippet types: write `{#snippet cell(row: AuctionRow, c: Column)}`, `rowKey={(r: AuctionRow) => r.id}`, `{#snippet entry(e: E)}` (svelte-check infers them) |
 | content below a `QueryState` jumps when the data arrives (CLS) | pass `rows` close to the page size, or reserve a `min-height` |
