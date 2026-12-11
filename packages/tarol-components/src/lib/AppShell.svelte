@@ -8,7 +8,8 @@
   that a toggle in its head switches: closed to its icons beside the page (`--t-shell-nav-closed-width`), a link with an
   icon (`.t-nav-icon`) shows only it, its `.t-nav-label` visually hidden but still its name, a link without one keeps its
   label, a group's heading (`.t-nav-heading`) is visually hidden too; below 40rem the closed side menu is only its head, a
-  drawer that opens over the page's top. Its open width is `--t-shell-nav-width`.
+  drawer that opens over the page's top. Its open width is `--t-shell-nav-width`. Below 40rem the header's `actions` (an
+  app's own search) take a line of their own and shrink to the screen, so the page is never wider than the screen.
 -->
 <script lang="ts">
   import { Button, getMessages } from '@clorat/tarol-design';
@@ -209,6 +210,17 @@
     outline: none;
   }
   @media (max-width: 40rem) {
+    .t-shell-header {
+      flex-wrap: wrap;
+    }
+    .t-shell-actions {
+      flex: 1 1 100%;
+      min-inline-size: 0;
+    }
+    .t-shell-actions :global(input) {
+      min-inline-size: 0;
+      inline-size: 100%;
+    }
     .t-shell[data-nav],
     .t-shell[data-nav][data-closed] {
       grid-template-columns: 1fr;

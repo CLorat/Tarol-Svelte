@@ -10,6 +10,7 @@ import ChoiceForm from './fixtures/ChoiceForm.svelte';
 import ConsentForm from './fixtures/ConsentForm.svelte';
 import Failing from './fixtures/Failing.svelte';
 import OrphanForm from './fixtures/OrphanForm.svelte';
+import ShellActions from './fixtures/ShellActions.svelte';
 import Table from './fixtures/Table.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -127,6 +128,19 @@ describe('DataTable in QueryState and AppShell', () => {
     await expect.element(page.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#t-main');
     await expect.element(page.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     await expect.element(page.getByRole('main')).toBeInTheDocument();
+  });
+
+  it('keeps a phone`s page as wide as the screen: the header`s actions take a line of their own', async () => {
+    await page.viewport(393, 852);
+    try {
+      render(ShellActions, {});
+      await expect.element(page.getByRole('searchbox', { name: /Find/ })).toBeInTheDocument();
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(393);
+      const field = page.getByRole('searchbox', { name: /Find/ }).element().getBoundingClientRect();
+      expect(field.right).toBeLessThanOrEqual(393);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 });
 
