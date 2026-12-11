@@ -47,6 +47,8 @@ import Graph from './examples/Graph.svelte';
 import GraphSource from './examples/Graph.svelte?raw';
 import ListScreen from './examples/ListScreen.svelte';
 import ListScreenSource from './examples/ListScreen.svelte?raw';
+import ListQuery from './examples/ListQuery.svelte';
+import ListQuerySource from './examples/ListQuery.svelte?raw';
 import Dialog from './examples/Dialog.svelte';
 import DialogSource from './examples/Dialog.svelte?raw';
 import Field from './examples/Field.svelte';
@@ -203,6 +205,17 @@ export const pages: readonly CataloguePage[] = [
       ['Arrow keys, Home, End', 'move through the values; Enter chooses and returns to the chip'],
       ['Escape', 'closes the values, back to the chip'],
       ['as DataTable', 'in the table'],
+    ],
+  },
+  {
+    name: 'ListQuery',
+    example: ListQuery,
+    source: ListQuerySource,
+    keys: [
+      ['Typing', '`name:value,value` sets a filter, other words search; the chips follow'],
+      ['ArrowDown, ArrowUp', 'open the completions and move through them'],
+      ['Enter or Tab', "takes the completion: a filter's name, then its values"],
+      ['Escape', 'closes the completions'],
     ],
   },
   {

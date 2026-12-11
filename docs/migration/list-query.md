@@ -64,6 +64,8 @@ look and rule are decided. The owner asked for them to be built and released (20
   `rowChosen`), the `listRows` test, the `multiple` filter test and the query bar test fail (3 of 20), restored all pass;
   with the bar not rewriting its text after a chip's change (`written !== read` → `… && text === ''`), the query bar test
   fails (`expected 'framework:java,svelte size:large bill'` to be `'framework:java,svelte bill'`), restored it passes.
+* The docs app's catalogue has a ListQuery page (a ListScreen with the bar, a `multiple` filter set); its render,
+  axe and CLS test passes. Its visual baselines come from the CI `visual` job's artifact (SV-22).
 * `pnpm verify` passes; the whole repository: 465 tests pass, 15 are skipped (as on main).
 
 ## Bundle sizes **[verified]**
