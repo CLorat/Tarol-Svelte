@@ -40,8 +40,6 @@
     rowHeight?: number | undefined;
     /** The height of the scroll area when virtualized. Default `70vh`. */
     maxHeight?: string | undefined;
-    /** PROTOTYPE: rendered in a column's header after its text (a column's filter). */
-    headerEnd?: Snippet<[Column<NoInfer<T>>]> | undefined;
   } & (
     | {
         /** The list from `list(...)`: backend sort, paging with "load more". */
@@ -76,7 +74,6 @@
     virtualizeAbove = 200,
     rowHeight = 40,
     maxHeight = '70vh',
-    headerEnd,
   }: DataTableProps<T> = $props();
   const source = $derived(list ? list.items : (given ?? []));
   const kept = $derived(filter ? source.filter(filter) : source);
@@ -258,7 +255,6 @@
             {:else}
               {c.header}
             {/if}
-            {@render headerEnd?.(c)}
           </th>
         {/each}
       </tr>
