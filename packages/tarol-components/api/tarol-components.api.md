@@ -137,6 +137,15 @@ export interface ChangeValue {
 }
 
 // @public
+export function choiceOf(f: QueryFilter, value: string): string | undefined;
+
+// @public
+export type ChosenValue = string | readonly string[] | null;
+
+// @public
+export function chosenValues(v: ChosenValue | undefined): readonly string[];
+
+// @public
 export function cleanInput(change: ChangeShape, input: Readonly<Record<string, unknown>>): Record<string, unknown>;
 
 // @public
@@ -162,6 +171,16 @@ export const CommandForm: Component<Props_12, {}, "">;
 
 // @public
 export type CommandForm = ReturnType<typeof CommandForm>;
+
+// @public
+export function completions(text: string, caret: number, filters: readonly QueryFilter[]): {
+    from: number;
+    to: number;
+    items: {
+        insert: string;
+        label: string;
+    }[];
+};
 
 // @public
 export function createActions(screen: ScreenModel, read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[];
@@ -243,6 +262,15 @@ export interface FieldShape {
 }
 
 // @public
+export function filterChoices<T>(rows: readonly T[], f: RowFilter<T>): {
+    value: string;
+    label: string;
+}[];
+
+// @public
+export function filterOf(filters: readonly QueryFilter[], key: string): QueryFilter | undefined;
+
+// @public
 export interface Finding {
     readonly aggregate: string;
     readonly code: string;
@@ -277,7 +305,13 @@ export interface FindingsPage {
 export function findingText(f: Finding, texts: Readonly<Record<string, string>>, locale?: string, dateTime?: Intl.DateTimeFormatOptions): string;
 
 // @public
+export const fold: (s: string) => string;
+
+// @public
 export function formatDuration(value: string, locale?: string, style?: 'short' | 'long' | 'narrow' | DurationUnits): string | undefined;
+
+// @public
+export function formatQuery(filters: readonly QueryFilter[], chosen: Readonly<Record<string, ChosenValue | undefined>>, search: string | null | undefined): string;
 
 // Warning: (ae-forgotten-export) The symbol "T" needs to be exported by the entry point index.d.ts
 //
@@ -401,6 +435,7 @@ export type InputSnippet = Snippet<[form: Form<Record<string, unknown>, unknown>
 export interface ListFilter<T = unknown> {
     readonly key: string;
     readonly label: string;
+    readonly multiple?: boolean | undefined;
     readonly options?: readonly {
         readonly value: string;
         readonly label: string;
@@ -408,6 +443,24 @@ export interface ListFilter<T = unknown> {
     textOf?(value: string): string;
     values?(row: T): readonly string[];
 }
+
+// @public
+export const ListQuery: Component<ListQueryProps, {}, "chosen" | "search">;
+
+// @public
+export type ListQuery = ReturnType<typeof ListQuery>;
+
+// @public
+export interface ListQueryProps {
+    chosen?: Readonly<Record<string, ChosenValue>> | undefined;
+    filters: readonly QueryFilter[];
+    label?: string | undefined;
+    placeholder?: string | undefined;
+    search?: string | null | undefined;
+}
+
+// @public
+export function listRows<T>(rows: readonly T[], columns: readonly Column<T>[], filters: readonly RowFilter<T>[], state: RowState, tabs?: readonly ListTabModel[]): T[];
 
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_5" needs to be exported by the entry point index.d.ts
 //
@@ -425,7 +478,7 @@ export type ListScreenProps<T> = {
     filters?: readonly ListFilter<NoInfer<T>>[] | undefined;
     rowKey: (row: T) => string;
     cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
-    chosen?: Readonly<Record<string, string | null>> | undefined;
+    chosen?: Readonly<Record<string, ChosenValue>> | undefined;
     search?: string | null | undefined;
     sort?: string | undefined;
     sortDirection?: SortDirection | undefined;
@@ -433,6 +486,7 @@ export type ListScreenProps<T> = {
     tabs?: readonly ListTabModel[] | undefined;
     tab?: string | undefined;
     tabText?: ((tab: ListTabModel) => string) | undefined;
+    query?: Snippet | undefined;
 } & ({
     rows: readonly T[];
     list?: undefined;
@@ -459,6 +513,33 @@ export interface Notation {
     readonly date?: Intl.DateTimeFormatOptions | undefined;
     readonly dateTime?: Intl.DateTimeFormatOptions | undefined;
     readonly duration?: 'short' | 'long' | 'narrow' | 'digital' | DurationUnits | undefined;
+}
+
+// @public
+export interface ParsedQuery {
+    readonly chosen: Record<string, ChosenValue>;
+    readonly problems: readonly QueryProblem[];
+    readonly search: string;
+}
+
+// @public
+export function parseQuery(text: string, filters: readonly QueryFilter[]): ParsedQuery;
+
+// @public
+export interface QueryFilter {
+    readonly choices: readonly {
+        readonly value: string;
+        readonly label: string;
+    }[];
+    readonly key: string;
+    readonly label: string;
+    readonly multiple?: boolean | undefined;
+}
+
+// @public
+export interface QueryProblem {
+    readonly kind: 'filter' | 'value' | 'one';
+    readonly term: string;
 }
 
 // Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
@@ -553,6 +634,30 @@ export interface RowActionModel {
     readonly fill?: Readonly<Record<string, string>>;
     readonly request: string;
     readonly when?: string;
+}
+
+// @public
+export function rowChosen<T>(row: T, filters: readonly RowFilter<T>[], chosen: RowState['chosen'], except?: string): boolean;
+
+// @public
+export interface RowFilter<T> {
+    readonly key: string;
+    readonly options?: readonly {
+        readonly value: string;
+        readonly label: string;
+    }[];
+    textOf?(value: string): string;
+    values?(row: T): readonly string[];
+}
+
+// @public
+export function rowMatches<T>(row: T, columns: readonly Column<T>[], search: string | null | undefined): boolean;
+
+// @public
+export interface RowState {
+    readonly chosen?: Readonly<Record<string, ChosenValue | undefined>> | undefined;
+    readonly search?: string | null | undefined;
+    readonly tab?: string | undefined;
 }
 
 // @public
@@ -738,6 +843,18 @@ export interface Shapes {
 
 // @public
 export type SortDirection = 'ascending' | 'descending';
+
+// @public
+export function tabRows<T>(rows: readonly T[], filters: readonly RowFilter<T>[], tabs: readonly ListTabModel[], tab: string | undefined): T[];
+
+// @public
+export function tabValues(tabs: readonly ListTabModel[], tab: string | undefined): {
+    key: string;
+    values: string[];
+}[];
+
+// @public
+export function terms(text: string): string[];
 
 // @public
 export function text(texts: Readonly<Record<string, string>>, keys: readonly string[], fallback: string): string;

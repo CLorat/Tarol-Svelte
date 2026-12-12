@@ -59,6 +59,10 @@ export const de: Catalogue = {
   // a list's filter chips: the button that clears them all, the field that narrows a long list of values
   'ui.clearFilters': 'Filter zurücksetzen',
   'ui.findValue': 'Wert suchen',
+  'ui.query': 'Filtern und suchen',
+  'ui.queryFilter': 'Kein Filter {term}',
+  'ui.queryValue': 'Kein Wert {term}',
+  'ui.queryOne': 'Nur ein Wert: {term}',
   'ui.severityError': 'Fehler',
   'ui.severityWarning': 'Warnung',
   'ui.severityInfo': 'Hinweis',

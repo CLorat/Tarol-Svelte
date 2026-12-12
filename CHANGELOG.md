@@ -4,6 +4,18 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (Tarol Atlas's requests 25, 26, 29; docs/migration/list-query.md)
+
+* `@clorat/tarol-components`: `ListFilter.multiple`: several values per filter, as checkboxes; a row with any of them is
+  kept. `ListScreenProps.chosen` holds an array for such a filter (`ChosenValue`; **type change**: `string | null` →
+  `string | readonly string[] | null`).
+* `@clorat/tarol-components`: `ListQuery`, a query bar (`kind:database,file-share c:high erp`) bound to the same `chosen`
+  and `search` as the chips, with completion; `ListScreen`'s `query` snippet puts it in place of the search field;
+  `parseQuery`, `formatQuery`, `completions` are its language.
+* `@clorat/tarol-components`: `listRows` and its parts (`rowChosen`, `rowMatches`, `tabRows`, `filterChoices`, …):
+  ListScreen's rule for the rows it keeps, to keep the same rows elsewhere.
+* `@clorat/tarol-design`: texts `ui.query`, `ui.queryFilter`, `ui.queryValue`, `ui.queryOne` (en, de).
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

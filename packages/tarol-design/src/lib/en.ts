@@ -46,6 +46,11 @@ export const en: Catalogue = {
   // a list's filter chips: the button that clears them all, the field that narrows a long list of values
   'ui.clearFilters': 'Clear filters',
   'ui.findValue': 'Find a value',
+  // the query bar (tarol-components ListQuery): its label, and what it could not read
+  'ui.query': 'Filter and search',
+  'ui.queryFilter': 'No filter {term}',
+  'ui.queryValue': 'No value {term}',
+  'ui.queryOne': 'One value only: {term}',
   'ui.severityError': 'Error',
   'ui.severityWarning': 'Warning',
   'ui.severityInfo': 'Note',

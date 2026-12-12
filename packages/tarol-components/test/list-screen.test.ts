@@ -177,6 +177,80 @@ describe('ListScreen over rows in memory', () => {
     expect(page.getByRole('searchbox', { name: 'Find a value' }).query()).toBeNull();
   });
 
+  it('chooses several values of a `multiple` filter: checkboxes, the menu stays open, a row with any of them is kept', async () => {
+    render(ListRows, { rows: systems, multiple: true });
+    await chip('Framework').click();
+    const menu = page.getByRole('menu', { name: 'Framework' });
+    expect(menu.getByRole('menuitemradio').elements()).toHaveLength(0);
+    await menu.getByRole('menuitemcheckbox', { name: /^JAVA/ }).click();
+    await menu.getByRole('menuitemcheckbox', { name: /^SVELTE/ }).click();
+    // OR within the filter: java or svelte; the menu is still open
+    expect(names()).toEqual(['billing', 'Atlas', '=cmd|calc']);
+    await expect.element(menu.getByRole('menuitemcheckbox', { name: /^JAVA/ })).toHaveAttribute('aria-checked', 'true');
+    await expect.element(page.getByTestId('chosen')).toHaveTextContent('{"framework":["java","svelte"]}');
+    await expectAccessible();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(chip('Framework')).toHaveAccessibleName('Framework: JAVA +1');
+    // AND across filters
+    await choose('Size', 'Large');
+    expect(names()).toEqual(['billing', 'Atlas']);
+    // unchecking the last value is "All"; "All" clears every value and closes the menu
+    await chip('Framework').click();
+    await page.getByRole('menuitemcheckbox', { name: /^JAVA/ }).click();
+    await expect.element(page.getByTestId('chosen')).toHaveTextContent('{"framework":["svelte"],"size":"large"}');
+    await page.getByRole('menuitemcheckbox', { name: 'All' }).click();
+    expect(page.getByRole('menu').query()).toBeNull();
+    await expect.element(page.getByTestId('chosen')).toHaveTextContent('{"framework":null,"size":"large"}');
+  });
+
+  it('reads the query bar into the chips and the search, and writes a chip`s change back into the text', async () => {
+    render(ListRows, { rows: systems, multiple: true, query: true });
+    expect(page.getByRole('searchbox', { name: 'Search' }).query()).toBeNull(); // the bar replaces the field
+    const bar = page.getByRole('combobox', { name: 'Filter and search' });
+    await userEvent.type(bar, 'framework:java,svelte size:large bill');
+    expect(names()).toEqual(['billing']);
+    await expect.element(chip('Framework')).toHaveAccessibleName('Framework: JAVA +1');
+    await expect.element(chip('Size')).toHaveAccessibleName('Size: Large');
+    await expect.element(page.getByTestId('search')).toHaveTextContent('bill');
+    // a chip writes the text in the filters' order, the search last
+    await choose('Size', 'All');
+    await expect.element(bar).toHaveValue('framework:java,svelte bill');
+    // what it cannot read is named and changes nothing
+    await userEvent.clear(bar);
+    await userEvent.type(bar, 'colour:red size:huge');
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'No filter' }))
+      .toHaveTextContent('No filter colour:red · No value size:huge');
+    await expect.element(bar).toHaveAttribute('aria-invalid', 'true');
+    expect(names()).toHaveLength(4);
+    await expectAccessible();
+  });
+
+  it('completes a filter`s name, then its values, by keyboard', async () => {
+    render(ListRows, { rows: systems, multiple: true, query: true });
+    const bar = page.getByRole('combobox', { name: 'Filter and search' });
+    await userEvent.type(bar, 'fr');
+    const list = page.getByRole('listbox', { name: 'Filter and search' });
+    expect(
+      list
+        .getByRole('option')
+        .elements()
+        .map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+    ).toEqual(['Framework framework:']);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(bar).toHaveValue('framework:');
+    // after `name:` the values, by their text; the second is chosen with ArrowDown and taken with Tab
+    await expect.poll(() => list.getByRole('option').elements().length).toBe(3);
+    await userEvent.keyboard('{ArrowDown}{Tab}');
+    await expect.element(bar).toHaveValue('framework:java ');
+    expect(names()).toEqual(['=cmd|calc']);
+    await userEvent.keyboard('{Backspace},');
+    await expect.poll(() => list.getByRole('option').elements().length).toBe(2); // java is taken
+    await userEvent.keyboard('{Escape}');
+    await expect.element(list).not.toBeInTheDocument(); // hidden: no listbox to the accessibility tree
+    await expectAccessible();
+  });
+
   it('searches the columns` text, case-insensitive, and says when nothing matches', async () => {
     render(ListRows, { rows: systems });
     const search = page.getByRole('searchbox', { name: 'Search' });

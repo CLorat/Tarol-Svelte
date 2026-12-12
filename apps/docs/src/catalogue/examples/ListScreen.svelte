@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ListScreen, type Column, type ListFilter } from '@clorat/tarol-components';
+  import { ListScreen, type ChosenValue, type Column, type ListFilter } from '@clorat/tarol-components';
 
   // rows the app computed (a join, a count): ListScreen filters, searches, sorts and exports them in the browser
   interface Painter {
@@ -28,7 +28,7 @@
     },
   ];
   const filters: ListFilter<Painter>[] = [{ key: 'movement', label: 'Movement', values: (r) => r.movements }];
-  let chosen = $state<Record<string, string | null>>({});
+  let chosen = $state<Record<string, ChosenValue>>({});
   let sort = $state<string | undefined>('works');
 </script>
 
