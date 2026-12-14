@@ -30,7 +30,9 @@ built against Tarol-Net `0.1.0-preview.23`: ThermoSphere's requests of round 3 (
 app's own duration units, pickers named through a reference). `0.1.0-preview.24` is built against Tarol-Net
 `0.1.0-preview.24` (the same code as preview.23, cut for this release): a list's filters as chips and AppShell's header on
 a phone. `0.1.0-preview.25` is built against Tarol-Net `0.1.0-preview.25` (the same code as preview.24, cut for this
-release): several values per filter, the query bar and ListScreen's row rule for Tarol Atlas.
+release): several values per filter, the query bar and ListScreen's row rule for Tarol Atlas. `0.1.0-preview.26` is built
+against Tarol-Net `0.1.0-preview.26` (max and min rollups, CLorat/Tarol-Net#183), cut so that all three parts share the
+version; no change in the packages.
 
 ### Added in 0.1.0-preview.25 (Tarol Atlas's requests 25, 26, 29; docs/migration/list-query.md)
 
