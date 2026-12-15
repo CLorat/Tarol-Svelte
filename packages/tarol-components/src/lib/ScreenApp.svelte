@@ -76,6 +76,11 @@
      * (AppShell sizes it to 1.25em). Decorative: hidden from assistive technology, the title names the link.
      */
     icons?: Readonly<Record<string, Snippet>> | undefined;
+    /**
+     * The icon of a screen whose model names one (`icon "server"`, Tarol-Language D-60: the manifest's `screens[].icon`),
+     * rendered with that name, so one snippet serves every screen. Decorative, like `icons`, whose entry for a screen wins.
+     */
+    icon?: Snippet<[name: string]> | undefined;
     /** Header actions (sign-out, reload). */
     actions?: Snippet | undefined;
     /** The route of `#/` and of an empty hash. Default: the first screen the caller may open. */
@@ -137,6 +142,7 @@
     nav: navExtra,
     navGroups = {},
     icons,
+    icon,
     actions,
     home,
     base = '',
@@ -267,9 +273,11 @@
 
 {#snippet link(s: ScreenModel)}
   <a href={hashOf(s.route)} aria-current={match?.screen.name === s.name ? 'page' : undefined}>
-    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">{@render icons[s.name]?.()}</span>{/if}<span
-      class="t-nav-label"
-    >
+    {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">
+        {@render icons[s.name]?.()}
+      </span>{:else if icon && s.icon}<span class="t-nav-icon" aria-hidden="true">
+        {@render icon(s.icon)}
+      </span>{/if}<span class="t-nav-label">
       {titleOf(s)}
     </span>
   </a>
