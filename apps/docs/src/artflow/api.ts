@@ -143,10 +143,23 @@ export type AuctionSearchQuery = {
   readonly limit?: number | undefined;
   /** Also count every row of the filters (total) */
   readonly count?: boolean | undefined;
+  /** Also count the rows of the filters per value of these filters (facets); repeat the key or separate by commas */
+  readonly facets?: readonly "settled"[] | undefined;
 };
 
 /** A row of AuctionSearch. */
 export type AuctionSearchRow = AuctionRow;
+
+/** The facet counts of AuctionSearch (`facets: [...]`): per facet the values held, the most frequent first. */
+export type AuctionSearchFacets = {
+  /** The values of settled held by the rows of the filters, the most frequent first (an array column: per element) */
+  settled?: ({
+  /** A value of settled (null: the rows without one) */
+  value: boolean | null;
+  /** The rows that hold the value */
+  count: number;
+})[];
+};
 
 /** The codes AuctionView answers with, as the backend declares them (x-tarol-errors). */
 export type AuctionViewCode = "Auction.NotFound" | "Auth.Forbidden";
@@ -170,10 +183,23 @@ export type MyAuctionsQuery = {
   readonly limit?: number | undefined;
   /** Also count every row of the filters (total) */
   readonly count?: boolean | undefined;
+  /** Also count the rows of the filters per value of these filters (facets); repeat the key or separate by commas */
+  readonly facets?: readonly "settled"[] | undefined;
 };
 
 /** A row of MyAuctions. */
 export type MyAuctionsRow = AuctionRow;
+
+/** The facet counts of MyAuctions (`facets: [...]`): per facet the values held, the most frequent first. */
+export type MyAuctionsFacets = {
+  /** The values of settled held by the rows of the filters, the most frequent first (an array column: per element) */
+  settled?: ({
+  /** A value of settled (null: the rows without one) */
+  value: boolean | null;
+  /** The rows that hold the value */
+  count: number;
+})[];
+};
 
 /** The codes NoteAuction answers with, as the backend declares them (x-tarol-errors). */
 export type NoteAuctionCode = "Auction.NotFound" | "Auth.Forbidden" | "Idempotency.DuplicateKey" | "Idempotency.KeyReused" | "Stream.VersionConflict";
@@ -379,6 +405,7 @@ export const shapes = {
         },
       },
       sort: ["HighestBid", "OpenedAt"],
+      facets: ["settled"],
     },
     auctionView: {
       kind: "view",
@@ -445,6 +472,7 @@ export const shapes = {
         },
       },
       sort: [],
+      facets: ["settled"],
     },
   },
 } as const;
@@ -498,6 +526,12 @@ export const rules = {
   placeBid: {
     "amount": [{"rule":"Required","code":"Required"}],
   },
+} as const;
+
+/** The bounds of each read's query values (minItems, maxItems, minimum, maximum), e.g. `changeHistory(…, { limits: limits.tarolAudit })`. */
+export const limits = {
+  auctionSearch: { facets: { maxItems: 8 } },
+  myAuctions: { facets: { maxItems: 8 } },
 } as const;
 
 /** The codes each operation answers with (x-tarol-errors), e.g. to check that a message catalogue has them all. */
@@ -555,9 +589,9 @@ export function tarol(client: TarolClient) {
     },
     queries: {
       /** GET /auctions */
-      auctionSearch: (query?: AuctionSearchQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<AuctionSearchRow>, AuctionSearchCode>> => {
+      auctionSearch: (query?: AuctionSearchQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<AuctionSearchRow, AuctionSearchFacets>, AuctionSearchCode>> => {
         const r = requests.auctionSearch(query);
-        return client.read<Page<AuctionSearchRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<AuctionSearchRow>, AuctionSearchCode>>;
+        return client.read<Page<AuctionSearchRow, AuctionSearchFacets>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<AuctionSearchRow, AuctionSearchFacets>, AuctionSearchCode>>;
       },
       /** GET /auctions/{auction} */
       auctionView: (p: { readonly auction: AuctionId }, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<AuctionView, AuctionViewCode>> => {
@@ -565,9 +599,9 @@ export function tarol(client: TarolClient) {
         return client.read<AuctionView>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<AuctionView, AuctionViewCode>>;
       },
       /** GET /my/auctions */
-      myAuctions: (query?: MyAuctionsQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<MyAuctionsRow>, MyAuctionsCode>> => {
+      myAuctions: (query?: MyAuctionsQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<Page<MyAuctionsRow, MyAuctionsFacets>, MyAuctionsCode>> => {
         const r = requests.myAuctions(query);
-        return client.read<Page<MyAuctionsRow>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<MyAuctionsRow>, MyAuctionsCode>>;
+        return client.read<Page<MyAuctionsRow, MyAuctionsFacets>>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<Page<MyAuctionsRow, MyAuctionsFacets>, MyAuctionsCode>>;
       },
       /** GET /tarol/admin/dead/{kind} */
       tarolAdminDeadLetters: (p: { readonly kind: string }, query?: TarolAdminDeadLettersQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<DeadLetterPageView, TarolAdminDeadLettersCode>> => {

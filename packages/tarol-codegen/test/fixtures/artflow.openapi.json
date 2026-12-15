@@ -75,6 +75,19 @@
             }
           },
           {
+            "name": "facets",
+            "in": "query",
+            "description": "Also count the rows of the filters per value of these filters (facets); repeat the key or separate by commas",
+            "schema": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "enum": ["settled"],
+                "type": "string"
+              }
+            }
+          },
+          {
             "name": "Tarol-Read-After",
             "in": "header",
             "description": "Wait until the list contains the change that answered this Tarol-Position (bounded; then Tarol-Stale: true)",
@@ -132,6 +145,39 @@
                       "type": "integer",
                       "description": "With count=true: the rows of the filters",
                       "format": "int64"
+                    },
+                    "facets": {
+                      "type": "object",
+                      "properties": {
+                        "settled": {
+                          "type": "array",
+                          "items": {
+                            "required": ["value", "count"],
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": ["null", "boolean"],
+                                "description": "A value of settled (null: the rows without one)"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "description": "The rows that hold the value",
+                                "format": "int64"
+                              }
+                            }
+                          },
+                          "description": "The values of settled held by the rows of the filters, the most frequent first (an array column: per element)"
+                        }
+                      },
+                      "description": "With facets=…: the rows of the filters (and the caller's scope) per value of each asked facet; not limited by the page"
+                    },
+                    "facetsCapped": {
+                      "type": "array",
+                      "items": {
+                        "enum": ["settled"],
+                        "type": "string"
+                      },
+                      "description": "With facets=…: the facets that hold more values than answered (500, the most frequent)"
                     }
                   }
                 }
@@ -1272,6 +1318,19 @@
             }
           },
           {
+            "name": "facets",
+            "in": "query",
+            "description": "Also count the rows of the filters per value of these filters (facets); repeat the key or separate by commas",
+            "schema": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "enum": ["settled"],
+                "type": "string"
+              }
+            }
+          },
+          {
             "name": "Tarol-Read-After",
             "in": "header",
             "description": "Wait until the list contains the change that answered this Tarol-Position (bounded; then Tarol-Stale: true)",
@@ -1329,6 +1388,39 @@
                       "type": "integer",
                       "description": "With count=true: the rows of the filters",
                       "format": "int64"
+                    },
+                    "facets": {
+                      "type": "object",
+                      "properties": {
+                        "settled": {
+                          "type": "array",
+                          "items": {
+                            "required": ["value", "count"],
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": ["null", "boolean"],
+                                "description": "A value of settled (null: the rows without one)"
+                              },
+                              "count": {
+                                "type": "integer",
+                                "description": "The rows that hold the value",
+                                "format": "int64"
+                              }
+                            }
+                          },
+                          "description": "The values of settled held by the rows of the filters, the most frequent first (an array column: per element)"
+                        }
+                      },
+                      "description": "With facets=…: the rows of the filters (and the caller's scope) per value of each asked facet; not limited by the page"
+                    },
+                    "facetsCapped": {
+                      "type": "array",
+                      "items": {
+                        "enum": ["settled"],
+                        "type": "string"
+                      },
+                      "description": "With facets=…: the facets that hold more values than answered (500, the most frequent)"
                     }
                   }
                 }

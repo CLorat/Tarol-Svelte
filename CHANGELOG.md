@@ -4,20 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
-
-* A screen's icon from the model ([screen-icons.md](docs/migration/screen-icons.md)): `ScreenApp` takes `icon`, one snippet
-  that receives the name a screen's model gives (`icon "server"`, Tarol-Language D-60, `ScreenModel.icon`); an `icons` entry
-  for the screen still wins.
-* Figures without rows (Tarol Atlas 47, [figures.md](docs/migration/figures.md)): `Page` types Tarol-Net's facet counts
-  (`facets`, `facetsCapped`), tarol-codegen generates `<List>Facets` and lists a list's facets in `shapes`, and
-  tarol-components' `Figures` (also a screen's `figures` in ScreenApp) shows the backend's counts per value.
-* A list's tab in the route (Tarol Atlas 48): `#/sites?tab=open` opens the list on that tab.
-
-### Changed
-
-* `hashPath` leaves the hash's query part out (`#/sites?tab=open` → `/sites`).
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -46,7 +32,22 @@ app's own duration units, pickers named through a reference). `0.1.0-preview.24`
 a phone. `0.1.0-preview.25` is built against Tarol-Net `0.1.0-preview.25` (the same code as preview.24, cut for this
 release): several values per filter, the query bar and ListScreen's row rule for Tarol Atlas. `0.1.0-preview.26` is built
 against Tarol-Net `0.1.0-preview.26` (max and min rollups, CLorat/Tarol-Net#183), cut so that all three parts share the
-version; no change in the packages.
+version; no change in the packages. `0.1.0-preview.27` is built against Tarol-Net `0.1.0-preview.27` (rollups within a
+hierarchy and facet counts, CLorat/Tarol-Net#185, #186): a screen's icon from the model and figures without rows.
+
+### Added in 0.1.0-preview.27 (Tarol Atlas 47, 48; Tarol-Language D-60; docs/migration/figures.md, screen-icons.md)
+
+* A screen's icon from the model ([screen-icons.md](docs/migration/screen-icons.md)): `ScreenApp` takes `icon`, one snippet
+  that receives the name a screen's model gives (`icon "server"`, Tarol-Language D-60, `ScreenModel.icon`); an `icons` entry
+  for the screen still wins.
+* Figures without rows (Tarol Atlas 47, [figures.md](docs/migration/figures.md)): `Page` types Tarol-Net's facet counts
+  (`facets`, `facetsCapped`), tarol-codegen generates `<List>Facets` and lists a list's facets in `shapes`, and
+  tarol-components' `Figures` (also a screen's `figures` in ScreenApp) shows the backend's counts per value.
+* A list's tab in the route (Tarol Atlas 48): `#/sites?tab=open` opens the list on that tab.
+
+### Changed in 0.1.0-preview.27 (Tarol Atlas 48)
+
+* `hashPath` leaves the hash's query part out (`#/sites?tab=open` → `/sites`).
 
 ### Added in 0.1.0-preview.25 (Tarol Atlas's requests 25, 26, 29; docs/migration/list-query.md)
 
