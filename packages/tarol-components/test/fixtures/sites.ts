@@ -1,5 +1,5 @@
-// A start page of figures over a sites list (Tarol Atlas 47, 48): the model as Tarol-Language's `figures` would write it
-// (docs/migration/figures.md), the generated shapes and requests as tarol-codegen writes them for Tarol-Net's facets.
+// A start page of figures over a sites list (Tarol Atlas 47, 48): the model as Tarol-Language's `figures` writes it
+// (docs/migration/figures.md §4), the generated shapes and requests as tarol-codegen writes them for Tarol-Net's facets.
 import type { ScreenAppModel, ScreenModel, Shapes } from '../../src/lib/index.js';
 
 export const office = '0196f000-0000-7000-8000-0000000000c1';

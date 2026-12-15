@@ -8,8 +8,8 @@ Atlas filed suggestion 47 ("a list's facet counts") and 48 ("a link to a list's 
 The backend part is Tarol-Net's facet counts (BC-35; Tarol-Net `docs/migration/queries.md` §27 on the branch
 `claude/list-facets`, not merged): `?facets=state,categories` on a generated list counts every row of the filters and the
 caller's list scope per value of the list's own enum, `bool?` and `Guid?` filters (an id or enum array per element), and the
-page adds `facets` and `facetsCapped`. The manifest part (`figures` on a screen) is Tarol-Language's, proposed in
-[§4](#4-what-tarol-language-would-write-proposed); the components read it as described here.
+page adds `facets` and `facetsCapped`. The manifest part (`figures` on a screen) is Tarol-Language's ([§4](#4-what-tarol-language-writes));
+the components read it as described here.
 
 ## 1. What changed
 
@@ -61,19 +61,17 @@ Red on purpose **[verified]**, each switched off on its own:
 | components: references not named by the picker | `names the values …` |
 | components: the page's rows counted instead of `total` | 3 tests |
 
-## 4. What Tarol-Language would write (proposed)
+## 4. What Tarol-Language writes
 
-Tarol-Language could not be attached to this session (the request to add the repository was refused), so the construct is
-proposed here, not built. The components read this shape:
+Built on Tarol-Language's branch `claude/list-facets` (its `docs/language.md` §10, test `figures.test.ts`), not merged:
 
 ```
 screen OverviewScreen {
   route "/overview"
   title en "Overview" de "Übersicht"
   figures {
-    count Sites where state == Open by categories tab "open" as openSites en "Open sites" de "Standorte in Betrieb"
-    count Processes where state == Active by kind as processes en "Active processes" de "Aktive Prozesse"
-    count Objectives where state == Open as objectives en "Open objectives" de "Offene Ziele"
+    count Sites where state = Open by categories as openSites en "Open sites" de "Standorte in Betrieb"
+    count Teams as teams en "Teams"
   }
 }
 ```
@@ -81,12 +79,15 @@ screen OverviewScreen {
 ```ts
 figures: [
   { key: 'open-sites', label: 'figure.OverviewScreen.open-sites', request: 'sites', query: { state: 'Open' }, by: 'categories', tab: 'open' },
+  { key: 'teams', label: 'figure.OverviewScreen.teams', request: 'teams' },
 ]
 ```
 
-The checks the language would need: the list exists and has an endpoint; each `where` names a filter of the list with a value
-of its type (as a tab's `where`); `by` names one of the list's facets (an enum, `Bool` or reference filter; a list column is
-counted per element); `tab` names a tab of a screen that shows the list with the same values; the key is unique per screen.
+`where` is written and checked as a tab's (`=`, `and`); `by` must be a filter of an enum, a state, a `Bool`, a reference or a
+list of them; the name is unique per screen; `tab` is the tab of the first screen showing the list that fixes the same values
+(so `listRoute` finds it there). A screen of figures alone has no reads, and its roles are those that may read a figure's
+list. The rentals example's station screen shows two figures; `apps/screens` here still holds the rentals files of before
+(they are copied from Tarol-Language's generated output when it is released).
 
 ## 5. Skill evaluation checklist
 
