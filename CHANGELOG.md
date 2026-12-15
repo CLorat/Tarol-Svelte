@@ -35,7 +35,9 @@ against Tarol-Net `0.1.0-preview.26` (max and min rollups, CLorat/Tarol-Net#183)
 version; no change in the packages. `0.1.0-preview.27` is built against Tarol-Net `0.1.0-preview.27` (rollups within a
 hierarchy and facet counts, CLorat/Tarol-Net#185, #186): a screen's icon from the model and figures without rows. `0.1.0-preview.28`
 is built against Tarol-Net `0.1.0-preview.28` (the store before the host starts, every aggregate audited, matched rollups,
-CLorat/Tarol-Net#188 … #190): a figure's enum values by their texts.
+CLorat/Tarol-Net#188 … #190): a figure's enum values by their texts. `0.1.0-preview.29` is built against Tarol-Net
+`0.1.0-preview.29` (the seed runner, CLorat/Tarol-Net#192), cut so that all three parts share the version; no change in the
+packages.
 
 ### Fixed in 0.1.0-preview.28 (Tarol Atlas 56; docs/migration/figures.md §4a)
 
