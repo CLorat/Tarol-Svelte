@@ -470,6 +470,126 @@ export async function run(): Promise<readonly TarolFindingsRow[]> {
   });
 });
 
+describe('facet counts of a list (Tarol-Net queries.md §27, Tarol Atlas 47)', () => {
+  // as Tarol-Net's OpenAPI transformer writes them: the facets parameter, and the page's facets typed per filter
+  const status = { type: 'string', enum: ['Open', 'Closed'] } as const;
+  const value = (schema: Schema): Schema => ({
+    type: 'object',
+    required: ['value', 'count'],
+    properties: { value: schema, count: { type: 'integer', format: 'int64' } },
+  });
+  const paths: OpenApiDocument['paths'] = {
+    '/sites': {
+      get: {
+        operationId: 'Sites',
+        'x-tarol-kind': 'list',
+        parameters: [
+          { name: 'state', in: 'query', schema: status },
+          { name: 'categories', in: 'query', schema: { type: 'array', items: { type: 'string', format: 'uuid' } } },
+          { name: 'staffed', in: 'query', schema: { type: 'boolean' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', format: 'int32' } },
+          { name: 'count', in: 'query', schema: { type: 'boolean' } },
+          {
+            name: 'facets',
+            in: 'query',
+            schema: { type: 'array', maxItems: 8, items: { type: 'string', enum: ['state', 'categories', 'staffed'] } },
+          },
+        ],
+        responses: {
+          '200': {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['items', 'next'],
+                  properties: {
+                    items: { type: 'array', items: { $ref: '#/components/schemas/SitesRow' } },
+                    next: { type: ['null', 'string'] },
+                    total: { type: 'integer', format: 'int64' },
+                    facets: {
+                      type: 'object',
+                      properties: {
+                        state: {
+                          type: 'array',
+                          items: value({ type: ['null', 'string'], enum: ['Open', 'Closed', null] }),
+                        },
+                        categories: { type: 'array', items: value({ type: ['null', 'string'], format: 'uuid' }) },
+                        staffed: { type: 'array', items: value({ type: ['null', 'boolean'] }) },
+                      },
+                    },
+                    facetsCapped: {
+                      type: 'array',
+                      items: { type: 'string', enum: ['state', 'categories', 'staffed'] },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+  const schemas: Record<string, Schema> = {
+    SitesRow: {
+      type: 'object',
+      required: ['id', 'state'],
+      properties: { id: { type: 'string', format: 'uuid' }, state: status },
+    },
+  };
+  const code = generate(doc(schemas, paths));
+
+  it('types the facets parameter and the page of a list with its facet counts', () => {
+    expect(code).toContain('readonly facets?: readonly ("state" | "categories" | "staffed")[] | undefined;');
+    expect(code).toContain('export type SitesFacets = {');
+    expect(code).toContain('Promise<Result<Page<SitesRow, SitesFacets>>>');
+  });
+
+  it("keeps facets out of a list's filters in shapes and names them there", () => {
+    const shapes = /export const shapes = (\{[\s\S]*?\}) as const;/.exec(code)?.[1] ?? '';
+    expect(shapes).toContain('facets: ["state", "categories", "staffed"]');
+    const filters = shapes.slice(shapes.indexOf('filters: {'), shapes.indexOf('sort: ['));
+    expect(filters).toContain('staffed: {');
+    expect(filters).not.toContain('facets');
+  });
+
+  it('leaves the page of a list without facets as it was', () => {
+    const plain = structuredClone(paths) as {
+      '/sites': { get: { parameters: unknown[]; responses: Record<string, unknown> } };
+    };
+    const props = (
+      plain['/sites'].get.responses['200'] as {
+        content: { 'application/json': { schema: { properties: Record<string, unknown> } } };
+      }
+    ).content['application/json'].schema.properties;
+    delete props['facets'];
+    delete props['facetsCapped'];
+    const without = generate(doc(schemas, plain));
+    expect(without).toContain('Promise<Result<Page<SitesRow>>>');
+    expect(without).not.toContain('SitesFacets');
+  });
+
+  it('compiles: a start page counts by state without reading rows, typed down to the enum', () => {
+    const usage = `
+import { createClient } from '@clorat/tarol-client';
+import { tarol, requests } from './api.js';
+
+export async function open(): Promise<number> {
+  const page = await tarol(createClient({ baseUrl: '/api' })).queries.sites({ facets: ['state', 'categories'], limit: 1 });
+  if (!page.ok) return 0;
+  const state: 'Open' | 'Closed' | null | undefined = page.value.facets?.state?.[0]?.value;
+  const capped: readonly ('state' | 'categories' | 'staffed')[] = page.value.facetsCapped ?? [];
+  void capped;
+  void requests.sites({ facets: ['staffed'] });
+  return page.value.facets?.state?.find((v) => v.value === state)?.count ?? 0;
+}
+// @ts-expect-error a facet the list does not have
+void requests.sites({ facets: ['owner'] });
+`;
+    expect(typecheck({ 'api.ts': code, 'usage.ts': usage })).toEqual([]);
+  });
+});
+
 describe('errors instead of any', () => {
   const fails = (d: OpenApiDocument, pointer: string) => {
     expect(() => generate(d)).toThrow(GenerateError);
