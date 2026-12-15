@@ -87,7 +87,7 @@ export interface Created<I extends string = string> {
   readonly version: number;
 }
 
-/** One value of a facet and how many rows of the list's filters hold it (Tarol-Net queries.md §27). */
+/** One value of a facet and how many rows of the list's filters hold it (Tarol-Net queries.md §28). */
 export interface FacetCount<V = unknown> {
   /** The value as the filter reads it (an enum's name, an id, `true`); `null` for the rows without one. */
   readonly value: V;

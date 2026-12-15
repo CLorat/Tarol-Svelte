@@ -1,7 +1,7 @@
 <!--
   @component
   A screen's figures (a start page): each the number of rows of a list with fixed query values, counted by the backend
-  (`count`), and with `by` the rows per value of one of its filters (`facets`, Tarol-Net queries.md §27), the most frequent
+  (`count`), and with `by` the rows per value of one of its filters (`facets`, Tarol-Net queries.md §28), the most frequent
   first. No row is read, so a figure stays right past a list's 200 rows. A figure links to its list, on its tab when it
   names one (`#/sites?tab=open`); a value is named as the list names it (an enum's text, a referenced record's name).
   Needs a ScreenApp.

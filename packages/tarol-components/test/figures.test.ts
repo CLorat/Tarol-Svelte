@@ -1,5 +1,5 @@
 // Figures (a start page, Tarol Atlas 47) and a list's tab in the route (Tarol Atlas 48), over a client double that answers
-// counts and facet counts as Tarol-Net does (queries.md §27). No figure reads a row.
+// counts and facet counts as Tarol-Net does (queries.md §28). No figure reads a row.
 import type { ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';

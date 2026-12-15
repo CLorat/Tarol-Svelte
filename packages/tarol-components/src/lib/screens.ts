@@ -53,7 +53,7 @@ export interface ReadShape {
   readonly filters?: Readonly<Record<string, FieldShape>>;
   /** A list's sort members (`StartedAt`). */
   readonly sort?: readonly string[];
-  /** The filters a list counts its rows by (`?facets=`, Tarol-Net queries.md §27). */
+  /** The filters a list counts its rows by (`?facets=`, Tarol-Net queries.md §28). */
   readonly facets?: readonly string[];
 }
 

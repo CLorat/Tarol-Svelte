@@ -5,7 +5,7 @@ requirements in force per source, active processes per kind, policies in force, 
 its figures are wrong **[verified by reading]** (Atlas `ui/src/lib/overview.ts`: `overview()` filters the page it was given).
 Atlas filed suggestion 47 ("a list's facet counts") and 48 ("a link to a list's tab").
 
-The backend part is Tarol-Net's facet counts (BC-35; Tarol-Net `docs/migration/queries.md` §27 on the branch
+The backend part is Tarol-Net's facet counts (BC-35; Tarol-Net `docs/migration/queries.md` §28 on the branch
 `claude/list-facets`, not merged): `?facets=state,categories` on a generated list counts every row of the filters and the
 caller's list scope per value of the list's own enum, `bool?` and `Guid?` filters (an id or enum array per element), and the
 page adds `facets` and `facetsCapped`. The manifest part (`figures` on a screen) is Tarol-Language's ([§4](#4-what-tarol-language-writes));

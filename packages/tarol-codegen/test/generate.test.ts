@@ -470,7 +470,7 @@ export async function run(): Promise<readonly TarolFindingsRow[]> {
   });
 });
 
-describe('facet counts of a list (Tarol-Net queries.md §27, Tarol Atlas 47)', () => {
+describe('facet counts of a list (Tarol-Net queries.md §28, Tarol Atlas 47)', () => {
   // as Tarol-Net's OpenAPI transformer writes them: the facets parameter, and the page's facets typed per filter
   const status = { type: 'string', enum: ['Open', 'Closed'] } as const;
   const value = (schema: Schema): Schema => ({

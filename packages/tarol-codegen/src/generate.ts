@@ -533,7 +533,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         // a name for the row, also where the document writes it inline (GET /findings): `<Operation>Row` (Tarol Atlas 7)
         const row = rowType(o);
         if (row.name !== row.type) out.push(`/** A row of ${o.type}. */`, `export type ${row.name} = ${row.type};`, '');
-        // the facet counts (Tarol-Net queries.md §27): `<Operation>Facets`, each value typed as its filter, for `Page<Row, F>`
+        // the facet counts (Tarol-Net queries.md §28): `<Operation>Facets`, each value typed as its filter, for `Page<Row, F>`
         const counted = resolve(success(o) ?? {}).properties?.['facets'];
         if (counted) {
           facets = `${o.type}Facets`;
@@ -732,7 +732,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         (p) => p.in === 'query' && !['sort', 'after', 'limit', 'offset', 'count', 'facets'].includes(p.name),
       );
       const sort = (o.op.parameters ?? []).find((p) => p.in === 'query' && p.name === 'sort')?.schema?.enum;
-      // the filters a list counts its rows by (Tarol-Net queries.md §27): `?facets=` names them
+      // the filters a list counts its rows by (Tarol-Net queries.md §28): `?facets=` names them
       const facetNames = (o.op.parameters ?? []).find((p) => p.in === 'query' && p.name === 'facets')?.schema?.items
         ?.enum;
       shapeReads[o.name] = {
