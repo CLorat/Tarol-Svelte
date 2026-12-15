@@ -19,6 +19,8 @@ description: >-
    `tarol-codegen: …` on **stderr** and nothing on stdout; `wrote <file>` is the only stdout. So `tarol-codegen … >/dev/null`
    still shows the error, but a script must check the exit code (`set -e`, `&&`), never chain with `;`.
 3. Use the three exports:
+   * A list with facets (Tarol-Net `?facets=`) reads `Page<XRow, XFacets>`: `requests.x({ facets: ['state'], limit: 1 })`,
+     then `page.facets?.state` (`{ value, count }[]`, each value typed as its filter). `shapes.reads.x.facets` names them.
    * `requests.<op>(…)` builds a `ReadRequest` or `ChangeRequest`: pass it to `list(() => requests.x(q))`,
      `query(() => requests.y(p))`, `changeForm(requests.z, initial)` from `@clorat/tarol-svelte`. A view by id carries
      `subject` (its stream id) and `stream`, so its `live` topics skip messages about other aggregates.

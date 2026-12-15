@@ -4,6 +4,17 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+* Figures without rows (Tarol Atlas 47, [figures.md](docs/migration/figures.md)): `Page` types Tarol-Net's facet counts
+  (`facets`, `facetsCapped`), tarol-codegen generates `<List>Facets` and lists a list's facets in `shapes`, and
+  tarol-components' `Figures` (also a screen's `figures` in ScreenApp) shows the backend's counts per value.
+* A list's tab in the route (Tarol Atlas 48): `#/sites?tab=open` opens the list on that tab.
+
+### Changed
+
+* `hashPath` leaves the hash's query part out (`#/sites?tab=open` → `/sites`).
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
