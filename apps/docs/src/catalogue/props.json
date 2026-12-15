@@ -1366,10 +1366,10 @@
       {
         "name": "label",
         "type": "string",
-        "optional": true,
+        "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "The section's accessible name. Default: the text `ui.figures`."
+        "doc": "The section's accessible name (ScreenApp gives the screen's title)."
       }
     ]
   },
