@@ -4,12 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Fixed
-
-* `Figures` names a figure's values `by` an enum by the enum's texts (`enum.ProcessKind.ValueCreating`), through the row
-  field of the same name, where it showed the member (`ValueCreating`): a generated filter's enum is inline, without a name
-  (Tarol Atlas 56; [figures.md](docs/migration/figures.md) §4a).
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -39,7 +33,15 @@ a phone. `0.1.0-preview.25` is built against Tarol-Net `0.1.0-preview.25` (the s
 release): several values per filter, the query bar and ListScreen's row rule for Tarol Atlas. `0.1.0-preview.26` is built
 against Tarol-Net `0.1.0-preview.26` (max and min rollups, CLorat/Tarol-Net#183), cut so that all three parts share the
 version; no change in the packages. `0.1.0-preview.27` is built against Tarol-Net `0.1.0-preview.27` (rollups within a
-hierarchy and facet counts, CLorat/Tarol-Net#185, #186): a screen's icon from the model and figures without rows.
+hierarchy and facet counts, CLorat/Tarol-Net#185, #186): a screen's icon from the model and figures without rows. `0.1.0-preview.28`
+is built against Tarol-Net `0.1.0-preview.28` (the store before the host starts, every aggregate audited, matched rollups,
+CLorat/Tarol-Net#188 … #190): a figure's enum values by their texts.
+
+### Fixed in 0.1.0-preview.28 (Tarol Atlas 56; docs/migration/figures.md §4a)
+
+* `Figures` names a figure's values `by` an enum by the enum's texts (`enum.ProcessKind.ValueCreating`), through the row
+  field of the same name, where it showed the member (`ValueCreating`): a generated filter's enum is inline, without a name
+  (Tarol Atlas 56; [figures.md](docs/migration/figures.md) §4a).
 
 ### Added in 0.1.0-preview.27 (Tarol Atlas 47, 48; Tarol-Language D-60; docs/migration/figures.md, screen-icons.md)
 
