@@ -405,7 +405,9 @@ export function matchRoute(pattern: string, path: string): Readonly<Record<strin
  * (`/admin`), the path below it (`#/admin/rentals/1` → `/rentals/1`), and `/` for a hash outside it.
  */
 export function hashPath(hash: string, base = ''): string {
-  let p = hash.replace(/^#/, '').replace(/\?.*$/, '');
+  // the query cut at its first `?` by position: a regular expression here is slow on a hash of many `?` (CodeQL)
+  const at = hash.indexOf('?');
+  let p = (at < 0 ? hash : hash.slice(0, at)).replace(/^#/, '');
   if (base) p = p === base || p.startsWith(`${base}/`) ? p.slice(base.length) : '';
   return p.startsWith('/') ? p : '/';
 }
