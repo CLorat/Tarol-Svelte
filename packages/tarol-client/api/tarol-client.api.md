@@ -61,6 +61,15 @@ export interface Created<I extends string = string> {
 }
 
 // @public
+export interface FacetCount<V = unknown> {
+    readonly count: number;
+    readonly value: V;
+}
+
+// @public
+export type Facets = Readonly<Record<string, readonly FacetCount[]>>;
+
+// @public
 export interface Failed<C extends string = string> {
     readonly ok: false;
     readonly requestId?: string;
@@ -106,7 +115,9 @@ export interface Ok<T> {
 }
 
 // @public
-export interface Page<T> {
+export interface Page<T, F extends object = Facets> {
+    readonly facets?: Partial<F>;
+    readonly facetsCapped?: readonly (keyof F & string)[];
     readonly items: readonly T[];
     readonly next: string | null;
     readonly total?: number;
