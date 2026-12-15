@@ -51,7 +51,8 @@ lockfile's Playwright expects a Chromium build that is not installed here).
 
 The catalogue has a `Figures` page (`apps/docs/src/catalogue/examples/Figures.svelte`): a start page of three figures over
 the demo auctions, whose in-memory client now filters by `settled` and `seller` and answers `facets`. The catalogue e2e
-(render, axe, CLS) passes on it in both themes **[verified]**; its visual baselines come from the CI container (SV-12).
+(render, axe, CLS) passes on it in both themes **[verified]**; its visual baselines were made in the CI image (`mcr.microsoft.com/playwright:v1.65.1-noble`, the docs served from the
+host), which reproduced the committed Findings baselines exactly **[verified]** (SV-12).
 `hashPath` cuts the query at the first `?` by position instead of `/\?.*$/`, which CodeQL flagged as slow on a hash of many
 `?` (js/polynomial-redos); the same result, its tests unchanged.
 
