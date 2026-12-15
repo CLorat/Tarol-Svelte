@@ -724,6 +724,7 @@ export interface ScreenAppProps extends ScreenOverrides {
     base?: string | undefined;
     findings?: FindingsPage | undefined;
     home?: string | undefined;
+    icon?: Snippet<[name: string]> | undefined;
     icons?: Readonly<Record<string, Snippet>> | undefined;
     locale?: string | undefined;
     nav?: Snippet | undefined;
@@ -774,6 +775,7 @@ export type ScreenList = ReturnType<typeof ScreenList>;
 // @public
 export interface ScreenModel {
     readonly actions: readonly ScreenActionModel[];
+    readonly icon?: string;
     readonly name: string;
     readonly navigation: {
         readonly hidden: boolean;

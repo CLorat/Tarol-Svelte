@@ -115,6 +115,8 @@ export interface ScreenModel {
   readonly actions: readonly ScreenActionModel[];
   /** Whether the navigation hides it, and its group. */
   readonly navigation: { readonly hidden: boolean; readonly group?: string };
+  /** Its navigation entry's icon, a kebab-case name the app maps to a picture (`icon "server"`, Tarol-Language D-60). */
+  readonly icon?: string;
 }
 
 /** What the model says about a read beyond its schema: a list's visible columns, its reference and copied columns. */

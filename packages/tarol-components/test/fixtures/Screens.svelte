@@ -10,6 +10,14 @@
   import { ScreenApp } from '../../src/lib/index.js';
 
   const props: { client: TarolClient; roles: readonly string[]; overrides?: boolean; base?: string } = $props();
+  // the model names the invoices' icon (Tarol-Language D-60), as a newer generator writes it into screens[].icon
+  const withIcon = <S extends { readonly name: string }>(s: S): S =>
+    s.name === 'InvoicesScreen' ? { ...s, icon: 'invoice' } : s;
+  const named = {
+    ...app,
+    screens: app.screens.map(withIcon),
+    navigation: (roles: readonly string[]) => app.navigation(roles).map(withIcon),
+  };
   setTarol(untrack(() => props.client));
   const api = { requests, rules, shapes };
 </script>
@@ -19,6 +27,9 @@
     {String(row['state'])}!
   </strong>{/snippet}
 {#snippet bike()}<svg data-testid="icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /></svg>{/snippet}
+{#snippet icon(name: string)}<svg data-testid="named-icon" data-name={name} viewBox="0 0 16 16">
+    <rect width="12" height="12" />
+  </svg>{/snippet}
 {#snippet settings()}<h1>Own settings page</h1>{/snippet}
 {#snippet amount(_form: unknown, path: string, label: string)}<p data-testid="amount">{label} at {path}</p>{/snippet}
 {#snippet history(v: Readonly<Record<string, unknown>>)}<p data-testid="aside">
@@ -28,7 +39,7 @@
 <ThemeRoot messages={[en, ui]}>
   {#if props.overrides}
     <ScreenApp
-      {app}
+      app={named}
       {api}
       roles={props.roles}
       texts={en}
@@ -40,6 +51,7 @@
       inputs={{ 'issueInvoice.amount': amount }}
       asides={{ rentalDetails: history }}
       icons={{ MyRentalsScreen: bike }}
+      {icon}
     />
   {:else}
     <ScreenApp {app} {api} roles={props.roles} texts={en} title="Rentals" navLabel="Screens" base={props.base} />

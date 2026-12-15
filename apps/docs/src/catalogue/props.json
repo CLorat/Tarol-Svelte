@@ -2156,6 +2156,14 @@
         "doc": "An icon per screen (by its name: `SystemsScreen`), before its title in the navigation, e.g. an inline `<svg>` (AppShell sizes it to 1.25em). Decorative: hidden from assistive technology, the title names the link."
       },
       {
+        "name": "icon",
+        "type": "Snippet<[name: string]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The icon of a screen whose model names one (`icon \"server\"`, Tarol-Language D-60: the manifest's `screens[].icon`), rendered with that name, so one snippet serves every screen. Decorative, like `icons`, whose entry for a screen wins."
+      },
+      {
         "name": "actions",
         "type": "Snippet",
         "optional": true,
