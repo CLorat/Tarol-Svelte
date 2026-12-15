@@ -42,6 +42,9 @@ export const de: Catalogue = {
   'ui.graphEdges': 'Die Pfeile als Liste',
   'ui.graphEdge': '{source} → {target}',
   // die Texte der Screen-App (tarol-components ScreenApp, CommandForm)
+  // die Kennzahlen einer Seite (tarol-components Figures)
+  'ui.figureNone': 'Ohne',
+  'ui.figureMore': 'und weitere',
   'ui.notFound': 'Diese Seite gibt es nicht.',
   'ui.home': 'Zur Startseite',
   'ui.actions': 'Aktionen',

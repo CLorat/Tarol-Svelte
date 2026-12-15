@@ -53,6 +53,8 @@ export interface ReadShape {
   readonly filters?: Readonly<Record<string, FieldShape>>;
   /** A list's sort members (`StartedAt`). */
   readonly sort?: readonly string[];
+  /** The filters a list counts its rows by (`?facets=`, Tarol-Net queries.md §27). */
+  readonly facets?: readonly string[];
 }
 
 /** tarol-codegen's `shapes` export. */
@@ -115,6 +117,28 @@ export interface ScreenModel {
   readonly actions: readonly ScreenActionModel[];
   /** Whether the navigation hides it, and its group. */
   readonly navigation: { readonly hidden: boolean; readonly group?: string };
+  /** The figures it shows above what it reads (a start page: counts of lists, without their rows). */
+  readonly figures?: readonly FigureModel[];
+}
+
+/**
+ * A figure of a screen (Tarol-Language's `figures { count Sites where state == Open by categories }`): the rows of a list
+ * with fixed query values, counted by the backend (`count`), or per value of one of its filters (`facets`); it links to the
+ * list, on its tab when it names one.
+ */
+export interface FigureModel {
+  /** The figure's key, kebab-case (`open-sites`). */
+  readonly key: string;
+  /** Its label, a message id (`figure.<Screen>.<key>`). */
+  readonly label: string;
+  /** The list's request name (`sites`). */
+  readonly request: string;
+  /** The query values it fixes, as the endpoint reads them (`{ state: 'Open' }`; a set filter as a set). */
+  readonly query?: Readonly<Record<string, unknown>>;
+  /** The filter it counts by (`categories`): a count per value besides the total. */
+  readonly by?: string;
+  /** The key of the list's tab its link opens (`open`). */
+  readonly tab?: string;
 }
 
 /** What the model says about a read beyond its schema: a list's visible columns, its reference and copied columns. */
@@ -379,9 +403,27 @@ export function matchRoute(pattern: string, path: string): Readonly<Record<strin
  * (`/admin`), the path below it (`#/admin/rentals/1` → `/rentals/1`), and `/` for a hash outside it.
  */
 export function hashPath(hash: string, base = ''): string {
-  let p = hash.replace(/^#/, '');
+  let p = hash.replace(/^#/, '').replace(/\?.*$/, '');
   if (base) p = p === base || p.startsWith(`${base}/`) ? p.slice(base.length) : '';
   return p.startsWith('/') ? p : '/';
+}
+
+/** The query values of the route in the URL's hash (`#/sites?tab=open` → `tab=open`, Tarol Atlas 48). */
+export function hashQuery(hash: string): URLSearchParams {
+  const at = hash.indexOf('?');
+  return new URLSearchParams(at < 0 ? '' : hash.slice(at + 1));
+}
+
+/** The route of a list read (the first screen's that shows it), with its tab (`/sites?tab=open`); `undefined` for none. */
+export function listRoute(screens: readonly ScreenModel[], request: string, tab?: string): string | undefined {
+  const read = screens.flatMap((s) => s.reads).find((r) => r.kind === 'list' && r.request === request);
+  if (!read) return undefined;
+  return tab && read.tabs?.some((x) => x.key === tab) ? `${read.route}?tab=${encodeURIComponent(tab)}` : read.route;
+}
+
+/** The query of a figure: its fixed values, one row, the backend's count, and the facet it counts by. */
+export function figureQuery(figure: FigureModel): Record<string, unknown> {
+  return { ...figure.query, count: true, limit: 1, ...(figure.by ? { facets: [figure.by] } : {}) };
 }
 
 /**

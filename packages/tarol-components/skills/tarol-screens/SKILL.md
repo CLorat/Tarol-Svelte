@@ -72,7 +72,12 @@ What the defaults do:
   A view's `related` lists (`related Sensors by linkedAssets` in the model) follow the fields: the list filtered by this
   record, headed `related.<View>.<List>`, for the roles `app.may` allows, without the column it is fixed by.
 * **Tabs** of a list (`tab "unlinked" Sensors where openLink = false` → the read's `tabs`): "All" and each tab; a tab sends
-  its fixed `query` and hides those chips.
+  its fixed `query` and hides those chips. `#/sensors?tab=unlinked` opens the list on a tab (an unknown key: "All").
+* **Figures** (a screen's `figures`: `{ key, label, request, query?, by?, tab? }`): above the list at the screen's route, or
+  alone on a screen without reads. Each is the backend's `total` of the list with `query` fixed, and with `by` the rows per
+  value of that filter (`facets`, the list's `shapes.reads.<list>.facets`); a referenced value is named by its picker, an
+  enum by `enum.<Enum>.<value>`. It links to the list on its `tab`. Never count rows of a page in the browser: past 200
+  rows the figure is wrong. Standalone: `<Figures figures={…} />` inside a ScreenApp.
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
   `navHead` and `navFoot` (snippets taking `closed`) are the menu's head and foot; `bind:navClosed` (start it `false`)
   adds a toggle that closes the menu to its `icons` (a drawer on phones).

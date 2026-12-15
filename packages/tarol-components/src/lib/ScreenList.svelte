@@ -43,11 +43,13 @@
     fixed?: Readonly<Record<string, unknown>> | undefined;
     /** The heading, instead of the list's own. */
     title?: string | undefined;
+    /** The tab it opens on (the route's `?tab=`); "All" for none or an unknown key. */
+    tab?: string | undefined;
   }
 
   type Row = Readonly<Record<string, unknown>>;
 
-  let { screen, read, fixed, title: heading }: Props = $props();
+  let { screen, read, fixed, title: heading, tab: opened }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
   // one page per read: the props never change while it lives (ScreenApp keys it by route)
@@ -105,7 +107,8 @@
 
   // svelte-ignore state_referenced_locally
   const tabs = fixed ? [] : (read.tabs ?? []);
-  let tab = $state('*');
+  // svelte-ignore state_referenced_locally
+  let tab = $state(opened !== undefined && tabs.some((x) => x.key === opened) ? opened : '*');
   const tabQuery = $derived(tabs.find((x) => x.key === tab)?.query ?? {});
   // a fixed value is sent as the endpoint reads it: a set filter's as a set
   const asQuery = (values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
