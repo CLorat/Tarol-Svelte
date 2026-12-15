@@ -166,7 +166,21 @@ describe('ScreenApp', () => {
     expect(mine.getByTestId('icon').element().closest('[aria-hidden="true"]')).not.toBeNull();
     // AppShell sizes it with the text (1.25em)
     expect(mine.getByTestId('icon').element().getBoundingClientRect().width).toBeGreaterThan(0);
-    expect(nav.getByRole('link', { name: 'Invoices' }).element().querySelector('svg')).toBeNull();
+    expect(nav.getByRole('link', { name: 'Station' }).element().querySelector('svg')).toBeNull();
+    await expectAccessible();
+  });
+
+  it('renders the icon the model names through one snippet, and lets icons win for its screen', async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/rentals', true);
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    const invoices = nav.getByRole('link', { name: 'Invoices' });
+    await expect.element(invoices.getByTestId('named-icon')).toHaveAttribute('data-name', 'invoice');
+    expect(invoices.getByTestId('named-icon').element().closest('[aria-hidden="true"]')).not.toBeNull();
+    // MyRentalsScreen has an entry in icons: that one shows, not the snippet
+    const mine = nav.getByRole('link', { name: 'My rentals', exact: true });
+    await expect.element(mine.getByTestId('icon')).toBeInTheDocument();
+    expect(mine.element().querySelector('[data-testid="named-icon"]')).toBeNull();
     await expectAccessible();
   });
 });

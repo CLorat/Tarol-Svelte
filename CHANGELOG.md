@@ -6,6 +6,9 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Added
 
+* A screen's icon from the model ([screen-icons.md](docs/migration/screen-icons.md)): `ScreenApp` takes `icon`, one snippet
+  that receives the name a screen's model gives (`icon "server"`, Tarol-Language D-60, `ScreenModel.icon`); an `icons` entry
+  for the screen still wins.
 * Figures without rows (Tarol Atlas 47, [figures.md](docs/migration/figures.md)): `Page` types Tarol-Net's facet counts
   (`facets`, `facetsCapped`), tarol-codegen generates `<List>Facets` and lists a list's facets in `shapes`, and
   tarol-components' `Figures` (also a screen's `figures` in ScreenApp) shows the backend's counts per value.

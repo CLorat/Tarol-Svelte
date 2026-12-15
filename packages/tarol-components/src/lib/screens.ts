@@ -117,6 +117,8 @@ export interface ScreenModel {
   readonly actions: readonly ScreenActionModel[];
   /** Whether the navigation hides it, and its group. */
   readonly navigation: { readonly hidden: boolean; readonly group?: string };
+  /** Its navigation entry's icon, a kebab-case name the app maps to a picture (`icon "server"`, Tarol-Language D-60). */
+  readonly icon?: string;
   /** The figures it shows above what it reads (a start page: counts of lists, without their rows). */
   readonly figures?: readonly FigureModel[];
 }
