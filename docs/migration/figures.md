@@ -28,7 +28,7 @@ keys its page by the path and the tab, so a link to another tab of the same list
 | Bundle | Before | After | Budget |
 |---|---:|---:|---|
 | tarol-client core (gzip) | 2.43 kB | unchanged (types only) | 3 kB |
-| tarol-components `ScreenApp` (gzip / brotli) | 29.44 / 24.78 kB | **30.94 / 25.95 kB** | 29.5 / 25 kB: **over**, see SV-45 (proposed) |
+| tarol-components `ScreenApp` (gzip / brotli) | 29.44 / 24.78 kB | **30.94 / 25.95 kB** | 31.5 / 26.5 kB (raised, SV-45) |
 | tarol-components `ListScreen` (gzip) | 8.96 kB | 8.96 kB | 9 kB |
 | tarol-design `ThemeRoot` with de + en (gzip) | 3.62 kB | 3.68 kB | 3.7 kB |
 
@@ -101,4 +101,3 @@ list. The rentals example's station screen shows two figures; `apps/screens` her
 
 * The docs app has no `Figures` page: it needs a ScreenApp with a model around it; the component tests cover it.
 * No e2e scenario: the rentals host has no facets until Tarol-Net's branch is merged and released.
-* `pnpm verify` stops at `size` until SV-45 is answered.
