@@ -4,6 +4,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+* A screen's icon from the model ([screen-icons.md](docs/migration/screen-icons.md)): `ScreenApp` takes `icon`, one snippet
+  that receives the name a screen's model gives (`icon "server"`, Tarol-Language D-60, `ScreenModel.icon`); an `icons` entry
+  for the screen still wins.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
