@@ -87,14 +87,35 @@ export interface Created<I extends string = string> {
   readonly version: number;
 }
 
-/** A keyset page of a list (`{items, next, total?}`); pass `next` as `after` to get the following page. */
-export interface Page<T> {
+/** One value of a facet and how many rows of the list's filters hold it (Tarol-Net queries.md §28). */
+export interface FacetCount<V = unknown> {
+  /** The value as the filter reads it (an enum's name, an id, `true`); `null` for the rows without one. */
+  readonly value: V;
+  /** The rows that hold it (an array column: the rows whose array holds it). */
+  readonly count: number;
+}
+
+/** The facets of a list by name, each the values held with their counts, the most frequent first. */
+export type Facets = Readonly<Record<string, readonly FacetCount[]>>;
+
+/**
+ * A keyset page of a list (`{items, next, total?, facets?}`); pass `next` as `after` to get the following page. `F` types
+ * the facet counts (tarol-codegen's `<List>Facets`).
+ */
+export interface Page<T, F extends object = Facets> {
   /** The rows of this page, in the query's sort order. */
   readonly items: readonly T[];
   /** The cursor of the next page, or `null` on the last page. */
   readonly next: string | null;
   /** The number of all matching rows, when the query asked for it (`count: true`). */
   readonly total?: number;
+  /**
+   * With `facets: [...]`: per asked facet the values held by every row of the filters (and the caller's scope, not only
+   * this page), the most frequent first, at most 500.
+   */
+  readonly facets?: Partial<F>;
+  /** With `facets`: the asked facets that hold more values than answered. */
+  readonly facetsCapped?: readonly (keyof F & string)[];
 }
 
 /** A change the client committed, as reported to {@link TarolClient.onChange} listeners. */

@@ -31,6 +31,22 @@ const auctions: DemoAuction[] = Array.from({ length: 240 }, (_, i) => ({
   bids: (i * 7) % 11,
 }));
 
+/** An auction is settled once its bidding ended: every fourth here. */
+const settled = (a: DemoAuction): boolean => Number(a.id.slice(0, 10)) % 4 === 0;
+
+/** The facet counts of the rows per asked column (Tarol-Net queries.md §28), the most frequent first. */
+const facets = (rows: readonly DemoAuction[], names: readonly string[]) =>
+  Object.fromEntries(
+    names.map((name) => {
+      const counts = new Map<unknown, number>();
+      for (const a of rows) {
+        const v = name === 'settled' ? settled(a) : name === 'seller' ? a.seller : undefined;
+        counts.set(v, (counts.get(v) ?? 0) + 1);
+      }
+      return [name, [...counts].map(([value, count]) => ({ value, count })).sort((x, y) => y.count - x.count)];
+    }),
+  );
+
 /** The first auction's change log, newest first, as Tarol.Audit's `GET /history` answers it (`MapAudit`). */
 const history = (target: string) => {
   const row = (
@@ -78,7 +94,7 @@ const ok = <T>(value: T, version?: number): Result<T> => ({
 });
 
 /**
- * An in-memory TarolClient for the catalogue (no backend): `GET /auctions` (keyset pages, `sort`), `GET /auctions/{id}`,
+ * An in-memory TarolClient for the catalogue (no backend): `GET /auctions` (keyset pages, `sort`, the filters `settled` and `seller`, `facets`), `GET /auctions/{id}`,
  * `GET /search?q=`, `GET /findings`, `GET /history` (the audit log of an auction), the admin entry below `/tarol/admin`, and changes that succeed after 300 ms, except a bid below the
  * reserve (400 `amount: Range`).
  */
@@ -94,7 +110,12 @@ export function demoClient(): TarolClient {
     read<T>(path: string, o?: ReadOptions): Promise<Result<T>> {
       const q = o?.query ?? {};
       if (path === '/auctions') {
-        const sorted = [...auctions].sort((a, b) =>
+        const rows = auctions.filter(
+          (a) =>
+            (q['settled'] === undefined || settled(a) === q['settled']) &&
+            (q['seller'] === undefined || a.seller === q['seller']),
+        );
+        const sorted = [...rows].sort((a, b) =>
           q['sort'] === 'Title' ? a.title.localeCompare(b.title) : b.highestBid - a.highestBid,
         );
         const limit = Number(q['limit'] ?? 20);
@@ -104,6 +125,7 @@ export function demoClient(): TarolClient {
           items,
           next: start + limit < sorted.length ? String(start + limit) : null,
           ...(q['count'] === true ? { total: sorted.length } : {}),
+          ...(Array.isArray(q['facets']) ? { facets: facets(sorted, q['facets'] as readonly string[]) } : {}),
         };
         return delay(ok(page) as Result<T>);
       }

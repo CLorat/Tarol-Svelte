@@ -29,6 +29,9 @@ export const en: Catalogue = {
   'ui.graphEdges': 'The arrows as a list',
   'ui.graphEdge': '{source} → {target}',
   // the screen app's texts (tarol-components ScreenApp, CommandForm), here for the same reason
+  // a screen's figures (tarol-components Figures)
+  'ui.figureNone': 'None',
+  'ui.figureMore': 'and more',
   'ui.notFound': 'This page does not exist.',
   'ui.home': 'Go to the start page',
   'ui.actions': 'Actions',

@@ -1,6 +1,8 @@
 import type { Component } from 'svelte';
 import CommandForm from './examples/CommandForm.svelte';
 import CommandFormSource from './examples/CommandForm.svelte?raw';
+import Figures from './examples/Figures.svelte';
+import FiguresSource from './examples/Figures.svelte?raw';
 import Findings from './examples/Findings.svelte';
 import FindingsSource from './examples/Findings.svelte?raw';
 import RecordFields from './examples/RecordFields.svelte';
@@ -308,4 +310,5 @@ export const pages: readonly CataloguePage[] = [
   { name: 'RecordFields', example: RecordFields, source: RecordFieldsSource, keys: [['Tab', 'each member, then Remove, then Add']] },
   { name: 'RecordTable', example: RecordTable, source: RecordTableSource, keys: [['Tab', 'the links of the references']] },
   { name: 'Findings', example: Findings, source: FindingsSource, keys: [['Tab', 'the link of each finding']] },
+  { name: 'Figures', example: Figures, source: FiguresSource, keys: [['Tab', 'the link of each figure']] },
 ];

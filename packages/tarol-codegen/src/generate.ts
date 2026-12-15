@@ -528,12 +528,25 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
             .join('\n')}\n};`,
           '',
         );
+      let facets = '';
       if (o.kind === 'list') {
         // a name for the row, also where the document writes it inline (GET /findings): `<Operation>Row` (Tarol Atlas 7)
         const row = rowType(o);
         if (row.name !== row.type) out.push(`/** A row of ${o.type}. */`, `export type ${row.name} = ${row.type};`, '');
+        // the facet counts (Tarol-Net queries.md §28): `<Operation>Facets`, each value typed as its filter, for `Page<Row, F>`
+        const counted = resolve(success(o) ?? {}).properties?.['facets'];
+        if (counted) {
+          facets = `${o.type}Facets`;
+          if (Object.keys(schemas).some((k) => pascal(k) === facets))
+            throw new GenerateError(o.pointer, `the facets type ${facets} has the name of a schema`);
+          out.push(
+            `/** The facet counts of ${o.type} (\`facets: [...]\`): per facet the values held, the most frequent first. */`,
+            `export type ${facets} = ${ts(counted, `${o.pointer}/responses/200/content/application~1json/schema/properties/facets`)};`,
+            '',
+          );
+        }
       }
-      const result = o.kind === 'list' ? `Page<${o.type}Row>` : viewType(o);
+      const result = o.kind === 'list' ? `Page<${o.type}Row${facets ? `, ${facets}` : ''}>` : viewType(o);
       const args = [
         pathParams.length ? `${destructure}: ${pathType}` : '',
         queryParams.length ? `query: ${queryType}${queryRequired ? '' : ' = {}'}` : '',
@@ -716,9 +729,12 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       const s = resolve(success(o) ?? {});
       const row = o.kind === 'list' ? resolve(s.properties?.['items']?.items ?? {}) : s;
       const query = (o.op.parameters ?? []).filter(
-        (p) => p.in === 'query' && !['sort', 'after', 'limit', 'offset', 'count'].includes(p.name),
+        (p) => p.in === 'query' && !['sort', 'after', 'limit', 'offset', 'count', 'facets'].includes(p.name),
       );
       const sort = (o.op.parameters ?? []).find((p) => p.in === 'query' && p.name === 'sort')?.schema?.enum;
+      // the filters a list counts its rows by (Tarol-Net queries.md §28): `?facets=` names them
+      const facetNames = (o.op.parameters ?? []).find((p) => p.in === 'query' && p.name === 'facets')?.schema?.items
+        ?.enum;
       shapeReads[o.name] = {
         kind: o.kind,
         params: paramsOf(o),
@@ -729,6 +745,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
                 query.map((p) => [p.name, fieldShape(p.schema ?? { type: 'string' }, false, new Set())]),
               ),
               sort: (sort ?? []).filter((v): v is string => typeof v === 'string'),
+              ...(facetNames ? { facets: facetNames.filter((v): v is string => typeof v === 'string') } : {}),
             }
           : {}),
       };

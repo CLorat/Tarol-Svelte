@@ -129,7 +129,8 @@
   import ScreenDetail from './ScreenDetail.svelte';
   import ScreenList from './ScreenList.svelte';
   import { userNames } from './users.js';
-  import { detailRoute, findingPasses, hashPath, matchRoute, routesOf, text, humanize } from './screens.js';
+  import { detailRoute, findingPasses, hashPath, hashQuery, matchRoute, routesOf, text, humanize } from './screens.js';
+  import Figures from './Figures.svelte';
 
   let {
     app,
@@ -165,6 +166,8 @@
   const open = $derived(app.navigation(roles));
   // svelte-ignore state_referenced_locally
   let path = $state(typeof location === 'undefined' ? '/' : hashPath(location.hash, base));
+  // the route's tab (`#/sites?tab=open`, Tarol Atlas 48): a figure or a link opens a list on it
+  let tab = $state(typeof location === 'undefined' ? undefined : (hashQuery(location.hash).get('tab') ?? undefined));
   const hashOf = (route: string): string => `#${base}${route}`;
   // the users' names of the whole app, asked for per page (S-15)
   // svelte-ignore state_referenced_locally
@@ -208,6 +211,7 @@
   $effect(() => {
     const changed = (): void => {
       path = hashPath(location.hash, base);
+      tab = hashQuery(location.hash).get('tab') ?? undefined;
     };
     addEventListener('hashchange', changed);
     return () => {
@@ -241,6 +245,10 @@
   });
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
   const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
+  // a screen's figures at its own route: a start page of figures alone, or above the list it shows there
+  const figured = $derived(
+    app.screens.find((s) => (s.figures?.length ?? 0) > 0 && matchRoute(s.route, current) !== undefined),
+  );
   const countFilter = $derived(findings?.count ?? { severity: ['Error'] });
   // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves),
   // and on the push topic that says they changed (read once, as a query's options are)
@@ -314,7 +322,7 @@
       {/each}
     </ul>
   {/snippet}
-  {#key current}
+  {#key `${current}?${tab ?? ''}`}
     {#if extra?.params}
       {@render extra.render(extra.params)}
     {:else if findings && onFindings}
@@ -327,8 +335,15 @@
         fallback={findings.fallback}
         extra={findings.extra}
       />
+    {:else if figured?.figures && match?.screen !== figured}
+      <h1>{titleOf(figured)}</h1>
+      <Figures figures={figured.figures} label={titleOf(figured)} />
     {:else if match?.params}
       {@const m = match}
+      {#if figured?.figures && m.read.route === m.screen.route}
+        {@const figures = figured.figures}
+        <Figures {figures} label={titleOf(figured)} />
+      {/if}
       {@const page = pages?.[m.read.request]}
       {@const whole = m.read.route === m.screen.route ? screens?.[m.screen.name] : undefined}
       {#if whole}
@@ -346,7 +361,7 @@
           </nav>
         {/if}
         {#if m.read.kind === 'list'}
-          <ScreenList screen={m.screen} read={m.read} />
+          <ScreenList screen={m.screen} read={m.read} {tab} />
         {:else}
           <ScreenDetail screen={m.screen} read={m.read} id={m.params?.['id']} />
         {/if}

@@ -1349,6 +1349,30 @@
       }
     ]
   },
+  "Figures": {
+    "package": "@clorat/tarol-components",
+    "name": "Figures",
+    "doc": "A screen's figures (a start page): each the number of rows of a list with fixed query values, counted by the backend (`count`), and with `by` the rows per value of one of its filters (`facets`, Tarol-Net queries.md §28), the most frequent first. No row is read, so a figure stays right past a list's 200 rows. A figure links to its list, on its tab when it names one (`#/sites?tab=open`); a value is named as the list names it (an enum's text, a referenced record's name). Needs a ScreenApp.",
+    "extends": "",
+    "props": [
+      {
+        "name": "figures",
+        "type": "readonly FigureModel[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The figures, in the model's order."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The section's accessible name (ScreenApp gives the screen's title)."
+      }
+    ]
+  },
   "Findings": {
     "package": "@clorat/tarol-components",
     "name": "Findings",
@@ -2314,6 +2338,14 @@
         "bindable": false,
         "default": null,
         "doc": "The heading, instead of the list's own."
+      },
+      {
+        "name": "tab",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The tab it opens on (the route's `?tab=`); \"All\" for none or an unknown key."
       }
     ]
   },

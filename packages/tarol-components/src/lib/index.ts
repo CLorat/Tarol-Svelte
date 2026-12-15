@@ -34,6 +34,7 @@ export { toCsv } from './csv.js';
 export { default as ScreenApp } from './ScreenApp.svelte';
 export type { FindingsPage, ScreenAppProps } from './ScreenApp.svelte';
 export { default as Findings } from './Findings.svelte';
+export { default as Figures } from './Figures.svelte';
 export { default as RecordFields } from './RecordFields.svelte';
 export { default as RecordTable } from './RecordTable.svelte';
 export { default as ScreenActions } from './ScreenActions.svelte';
@@ -51,12 +52,15 @@ export {
   changeActions,
   detailRoute,
   fieldKind,
+  figureQuery,
   findingText,
   formatDuration,
   formatValue,
   hashPath,
+  hashQuery,
   humanize,
   initialInput,
+  listRoute,
   matchRoute,
   memberLabel,
   routesOf,
@@ -67,6 +71,7 @@ export type {
   DurationUnits,
   FieldKind,
   FieldShape,
+  FigureModel,
   Finding,
   ListTabModel,
   Notation,

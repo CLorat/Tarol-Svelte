@@ -5,6 +5,8 @@ export type {
   ChangeRequest,
   ClientOptions,
   Created,
+  FacetCount,
+  Facets,
   Page,
   QueryValue,
   ReadOptions,

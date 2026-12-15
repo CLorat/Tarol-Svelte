@@ -100,3 +100,11 @@ See [../migration/findings-push.md](../migration/findings-push.md).
 | # | Pri | Change | Why the client needs it | Where | Blocks | Status |
 |---|---|---|---|---|---|---|
 | BC-34 | P1 | **A UI event when the findings may have changed**: `<app>.findings-changed`, per tenant, published when a projection a finding reads wrote rows, at most once a second per tenant (the first at once), with `position` and no row data | ScreenApp's findings page and count read again on a timer (ThermoSphere: 15 s), so an alert showed up late; the client must not guess when to re-read | Tarol-Net `Tarol.Messaging.SignalR` (`UiEventsBuilder.FindingsChanged`), `Tarol.Queries` (`IProjectionObserver`) | an alert at once (the timer meanwhile) | requested; built in Tarol-Net in parallel (`docs/migration/messaging.md` §34 there) |
+
+## Found while building figures for Tarol Atlas (2026-12-15)
+
+See [../migration/figures.md](../migration/figures.md).
+
+| # | Pri | Change | Why the client needs it | Where | Blocks | Status |
+|---|---|---|---|---|---|---|
+| BC-35 | P1 | **A list's facet counts**: `?facets=state,categories` on a generated list answers `facets` (per facet the values held by every row of the filters and the caller's scope, with their counts, most frequent first, at most 500) and `facetsCapped`, typed in the OpenAPI document | a start page counted one page of rows in the browser and was wrong past 200 rows (Tarol Atlas 47) | Tarol-Net `Tarol.Queries` (`ListQuery.Facets`), `Tarol.Queries.Npgsql`, `Tarol.Changes.AspNetCore` | figures in ScreenApp | built in Tarol-Net on the branch `claude/list-facets` (`docs/migration/queries.md` §28 there), not merged |
