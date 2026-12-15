@@ -64,7 +64,8 @@ export const shapes: Shapes = {
       params: {},
       fields: { id: { type: 'uuid' }, name: { type: 'text' }, state: { type: 'enum', enum: 'SiteState' } },
       filters: {
-        state: { type: 'enum', enum: 'SiteState', optional: true },
+        // as tarol-codegen writes a query's enum: inline, without the enum's name (Tarol Atlas 56)
+        state: { type: 'enum', values: ['Open', 'Closed'], optional: true },
         categories: { type: 'list', of: { type: 'uuid' }, optional: true },
       },
       sort: [],

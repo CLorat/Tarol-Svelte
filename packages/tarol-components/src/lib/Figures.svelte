@@ -26,13 +26,18 @@
   const ctx = getScreenContext();
   const requests = ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>;
 
-  // the shape of a figure's values: its filter's (an item of a set filter), an id of the aggregate the column refers to
+  // the shape of a figure's values: its filter's (an item of a set filter), an id of the aggregate the column refers to;
+  // an enum is named by the row field's enum, as ScreenList names a filter's values (a query's inline enum has no name)
   const shapeOf = (f: FigureModel): FieldShape | undefined => {
     if (!f.by) return undefined;
-    const filter = ctx.api.shapes.reads[f.request]?.filters?.[f.by];
+    const read = ctx.api.shapes.reads[f.request];
+    const filter = read?.filters?.[f.by];
     const item = filter?.type === 'list' ? filter.of : filter;
     const refers = ctx.app.reads[f.request]?.references?.[f.by];
-    return refers ? { type: 'id', id: refers } : item;
+    if (refers) return { type: 'id', id: refers };
+    const field = read?.fields[f.by];
+    const named = field?.type === 'list' ? field.of : field;
+    return item?.type === 'enum' && !item.enum && named?.type === 'enum' && named.enum ? named : item;
   };
   // one read per figure, made once: ScreenApp keys the page by its route
   // svelte-ignore state_referenced_locally

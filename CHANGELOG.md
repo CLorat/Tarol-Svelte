@@ -4,6 +4,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+* `Figures` names a figure's values `by` an enum by the enum's texts (`enum.ProcessKind.ValueCreating`), through the row
+  field of the same name, where it showed the member (`ValueCreating`): a generated filter's enum is inline, without a name
+  (Tarol Atlas 56; [figures.md](docs/migration/figures.md) §4a).
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
