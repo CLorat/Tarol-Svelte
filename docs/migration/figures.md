@@ -96,6 +96,16 @@ list of them; the name is unique per screen; `tab` is the tab of the first scree
 list. The rentals example's station screen shows two figures; `apps/screens` here still holds the rentals files of before
 (they are copied from Tarol-Language's generated output when it is released).
 
+## 4a. An enum's values by its texts (Tarol Atlas 56)
+
+`count BusinessProcesses where state = Active by kind` showed `ValueCreating 6` instead of the enum's text. tarol-codegen
+writes a query parameter's enum inline (`{ type: 'enum', values: [...] }`): Tarol-Net's OpenAPI gives a filter an inline
+schema, so the enum has no name there, while the row's field is the named enum (`{ type: 'enum', enum: 'ProcessKind' }`).
+`Figures` now names a value through the row field of the same name when the filter's enum has none, as `ScreenList`
+already names a filter's choices; a referenced record and a named enum are unchanged. The component test's fixture now
+writes the filter as tarol-codegen does; with it the test fails without the change (`In operation` shown as `Open`)
+**[verified]**. tarol-codegen is unchanged: the filter keeps the values the backend accepts.
+
 ## 5. Skill evaluation checklist
 
 | Skill | Task | Expected | Mistakes to avoid |
