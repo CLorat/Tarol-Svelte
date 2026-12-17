@@ -1,4 +1,4 @@
-# Step 6: `@clorat/tarol-oidc` (OIDC code + PKCE, Zitadel preset)
+# Step 6: `@clorat/tarol-oidc` (OIDC code + PKCE, Zitadel and Entra ID presets)
 
 > **Since step 12** ([backend-fixes.md](backend-fixes.md), 2026-11-20): Tarol-Net #91 closed BC-1 … BC-17 and the client
 > removed every limitation this note records as waiting for one (the browser login against the sample: B3, with BC-18). The text below is the state of its step.
@@ -115,5 +115,105 @@ enforces. The Testcontainers integration test (as Tarol-Net's `Zitadel.cs`) and 
 | "Sign out" | `oidc.logout()` with `onSignOut: () => tarol.invalidate()` | clearing only local state (the Zitadel session stays) |
 | "Which tenant is this?" | `oidc.provider.tenant()` / `zitadelTenant(org)` | hashing the org id differently from the backend |
 | "Local Zitadel on http" | `allowHttp: true` | disabling TLS checks globally |
+
+An agent passes when it uses only these names and its code type-checks against the package.
+
+## 7. Entra ID preset (2026-12-17)
+
+The owner asked for Entra ID (Azure AD) as an identity provider for Tarol and Atlas, ready but not configured for any test
+or deployment. The backend side is `Tarol.Security.EntraId`, CLorat/Tarol-Net#199, released in Tarol-Net
+`0.1.0-preview.31`; this section is built from Tarol-Net main at `1cd0fc2` (first from #199's branch at `5feae26`), its
+`docs/migration/rest.md` §19 and its `EntraIdProvider` test fixture.
+
+**What the backend does** [verified by reading `EntraIdOptions.cs`, `EntraIdClaims.cs`, `EntraIdTarolBuilderExtensions.cs`
+at `1cd0fc2`]: authority
+`<instance><tid>/v2.0` or `<instance>organizations/v2.0`; each token's `iss` must be the v2.0 issuer of its own `tid`, and
+that directory the configured one or in `AllowedTenants`; `common`, `consumers` and v1.0 tokens are refused; `roles` and
+the mapped `groups` become roles; the tenant is `EntraIdTenants.Of(tid)`, the Guid itself (`Guid.ToString()`: lowercase
+`D` form); users are `Actor.User(oid)` (`EntraIdClaims.cs:94`, the owner's decision of 2026-12-17), and `AddEntraId`
+sets `oid` as the name claim and `ChangeEndpointOptions.SubjectClaim` (`/me`, search audiences).
+
+**Public API (new)**, report `packages/tarol-oidc/api/tarol-oidc-entra-id.api.md`:
+* `/entra-id`: `entraId(options)` → `OidcOptions`; `EntraIdOptions` (`tenantId`, `apiScope`, `allowedTenants?`,
+  `groupRoles?`, `instance?`, `scopes?`, plus the `OidcOptions` other than `issuer`, `scopes`, `claims`, `issuers`);
+  `organizations`; `entraIdScopes(apiScope)`, `entraIdTenant(tid)`, `entraIdRoles(claims, groupRoles?)`,
+  `entraIdClaims(claims, groupRoles?)`, `entraIdIssuers(allowedTenants, instance?)`.
+* Core: `OidcClaimsMapping.subject?` (the user's id when it is not `sub`; `session.subject` and `lastSession().subject`
+  take it). `OidcOptions.issuers?: OidcIssuers` (`metadata`, `token(claims)`), also re-exported by `/zitadel` and `/entra-id`
+  (reports `tarol-oidc.api.md`, `tarol-oidc-zitadel.api.md` updated).
+
+**Behaviour change**: none without `issuers`. With it, discovery expects `issuers.metadata` as the document's `issuer`, and
+before a token response (code exchange and refresh) is processed, the ID token's claims are read unvalidated to ask
+`issuers.token(claims)` which issuer it must name; oauth4webapi then checks `iss` against that (a refused token is checked
+against the template, which no token names: `signed-out` / `invalid_response`; on refresh the error is thrown).
+
+**Choices made while building**
+* `organizations` needs this hook: Entra's discovery document names `https://login.microsoftonline.com/{tenantid}/v2.0`
+  [verified: `curl https://login.microsoftonline.com/organizations/v2.0/.well-known/openid-configuration`, 2026-12-17;
+  it does not announce `authorization_response_iss_parameter_supported`], so oauth4webapi's exact discovery check fails,
+  and each ID token names its own directory. oauth4webapi 3.8.9 has internal `_expectedIssuer` / `_nodiscoverycheck` symbols
+  for exactly this, but they are not in its type declarations (not public API), so the hook uses public calls only: the
+  expected issuer is set on a copy of the server metadata per response. The check equals the backend's
+  `EntraIdTenants.Issuers`, and the backend checks the access token again.
+* `allowedTenants` is required with `organizations` and must be the backend's list; the client refuses other directories
+  so that the UI does not sign in someone whose every call is 401.
+* `apiScope` is required and must contain `/` (`<App ID URI>/<scope>`): a scope without a resource is a Microsoft Graph
+  scope and yields a Graph access token (rest.md §19: "the API scope is required, or the access token is for Graph").
+* Tenant and roles from the **ID token** as for Zitadel. `groupRoles` mirrors the backend's `GroupRoles` (case-insensitive
+  object ids, roles once, app roles first).
+* **Subject = `oid`**: Microsoft's ID token reference says "The subject is a pairwise identifier and is unique to an
+  application ID" and "Two apps that request ID tokens for a user receive different `sub` claims, but the same `oid`"
+  [verified by reading learn.microsoft.com `id-token-claims-reference`, updated 2026-12-05]. The backend's actor is
+  `oid` since #199's final version, so the preset maps `session.subject` from the ID token's `oid` (`''` when absent, never
+  `sub`), and asks for `profile`: "the `profile` scope is required to receive this claim" (the `oid` row of the same page)
+  [verified by reading]. `sub` stays in `session.claims`.
+* `roles` in the ID token: Microsoft's reference lists it without a condition; the condition that the roles must be assigned
+  on the SPA's registration is Tarol-Net's note (rest.md §19) and documented for access tokens only [verified by reading].
+
+**Backend changes needed**: none found; nothing added to `docs/backend/changes.md`.
+
+**Suppressions**: none.
+
+**Verification (2026-12-17)**
+* Unit tests, `test/entra-id.test.ts`: **22** (scopes, tenant, roles and groups, claims, subject from `oid` not `sub`, issuers of `organizations`, the
+  options refused as by the backend, the preset's issuer and scopes; the core hook through the fake server at sign-in and
+  refresh, refused, mismatched, absent, wrong metadata) [verified].
+* Container tests, `test/entra-id.containers.test.ts` (`TAROL_CONTAINERS=1`, new CI step in the build job): **8** against
+  **navikt/mock-oauth2-server 2.1.10** in Testcontainers, the image and token shapes of Tarol-Net's `EntraIdProvider`
+  (made-up directory ids; no real tenant). The full code + PKCE flow over HTTP: `organizations` signs Contoso's user in
+  (subject `oid` while `sub` differs, tenant from `tid`, app roles, the scope
+  `openid profile offline_access api://<api>/access_as_user`, refresh with the new ID token
+  checked again), a mapped group grants its role, a second allowed directory gets its own tenant; refused: a directory not
+  allowed, another directory's issuer, a v1.0 issuer, no `tid`; one directory: its user signs in, another directory's
+  issuer is refused. The mock's `organizations` document names its own URL, so the test rewrites its `issuer` to the
+  template Entra's document has [verified, 8/8, 5.3 s].
+* Deliberate violations: dropping the hook on refresh fails 2 tests; dropping the allowed-directory check fails 2 tests;
+  mapping the subject from `sub` fails 2 (1 unit, 1 container) [verified].
+* Size (size-limit, two runs, same numbers): `createOidc` 8.27 → **8.43 KB gzip** (7.44 → **7.59 KB brotli**), +160 B for
+  the hook; with the Zitadel preset 8.69 → **8.84 KB gzip** (7.96 KB brotli); with the Entra ID preset **8,999 B gzip** (1 B under the budget: the next change to the preset needs the budget
+  decided)
+  (8.10 KB brotli), budget 9 KB (SV-15) [verified]. The preset's error messages were shortened to stay within it. CodeQL flagged `/\/+$/` on `instance` (polynomial
+  on many `/`); a loop trims the slashes instead, with a test of 100,000 slashes.
+* New dev dependency `testcontainers` 12.2.2 (dependencies.md).
+* `pnpm verify`: exit 0, 500 tests passed, 23 skipped (the gated contract and container tests) [verified]. Here the
+  component tests ran on the preinstalled Chromium headless shell 1243 through a local symlink (the session's network blocks
+  `cdn.playwright.dev`); CI installs Playwright 1.65.2's own build.
+
+**Not done**
+* No real directory, no Aspire or sample wiring, Atlas not configured (as asked).
+* No e2e against Tarol-Net's `AddEntraId` backend (the sample has no Entra wiring); the backend's own integration tests
+  cover the access token side with the same provider.
+* No `common`/personal accounts, no Graph lookup for group overage (as the backend).
+
+### Skill evaluation checklist (`tarol-oidc-entra-id`)
+
+| Task | Expected API | Mistakes to avoid |
+|---|---|---|
+| "Sign in with our company's Entra directory" | `createOidc(entraId({ tenantId: '<tid>', clientId, apiScope: 'api://<api>/access_as_user', redirectUri }))` | MSAL; `tenantId: 'common'`; no API scope (Graph token, 401) |
+| "Accept two customer directories" | `tenantId: organizations, allowedTenants: [a, b]` | a list different from the backend's `AllowedTenants` |
+| "Which tenant is this?" | `oidc.provider.tenant()` / `entraIdTenant(tid)` | reading a `tenant` claim (absent) |
+| "A group grants the bidder role" | `groupRoles: { '<group object id>': 'bidder' }`, same as the backend | group names (the token has object ids) |
+| "Is this my auction?" | `record.seller === oidc.session()?.subject` (the `oid`) | `session.claims.sub` (pairwise per registration) |
+| "US government cloud" | `instance: 'https://login.microsoftonline.us/'` | hard-coding another issuer |
 
 An agent passes when it uses only these names and its code type-checks against the package.

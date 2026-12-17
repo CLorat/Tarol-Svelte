@@ -4,12 +4,30 @@ import * as oauth from 'oauth4webapi';
 /** The part of `Storage` the login needs between the redirect and its callback; `sessionStorage` by default. */
 export type OidcStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** What the app reads from the ID token's claims: the tenant and the roles. The Zitadel preset supplies one. */
+/** What the app reads from the ID token's claims: the tenant and the roles. The presets supply one. */
 export interface OidcClaimsMapping {
+  /**
+   * The user's id as the backend records the actor, when it is not the `sub` claim (Entra ID: `oid`). Default: `sub`.
+   */
+  readonly subject?: string | undefined;
   /** The tenant the backend derives from the same token; part of the client's cache keys. */
   readonly tenant: string | null;
   /** The roles the backend grants, for role-dependent actions in the UI. */
   readonly roles: readonly string[];
+}
+
+/**
+ * The issuers of a server whose ID tokens each name another issuer: Entra ID's `organizations` endpoint signs users of many
+ * directories in, and each ID token names its own directory's issuer. The Entra ID preset supplies it.
+ */
+export interface OidcIssuers {
+  /** The `issuer` the discovery document names (Entra ID: `https://login.microsoftonline.com/{tenantid}/v2.0`). */
+  readonly metadata: string;
+  /**
+   * The issuer an ID token must name, from its claims (read before they are validated: the result is then compared with
+   * the token's `iss`), or `null` to refuse the token.
+   */
+  readonly token: (claims: Readonly<Record<string, unknown>>) => string | null;
 }
 
 /** Settings of `createOidc`. */
@@ -27,6 +45,8 @@ export interface OidcOptions {
   /** Maps the ID token's claims to tenant and roles. Default: the `tenant` claim and the `roles` array claim. */
   readonly claims?:
     ((claims: Readonly<Record<string, unknown>>) => OidcClaimsMapping | Promise<OidcClaimsMapping>) | undefined;
+  /** For a server whose ID tokens name another issuer than its discovery document; default: every issuer is `issuer`. */
+  readonly issuers?: OidcIssuers | undefined;
   /** Allows `http:` issuers, for a local authorization server only. Default `false`. */
   readonly allowHttp?: boolean | undefined;
   /** Defaults to `globalThis.fetch`, taken at call time. */
@@ -50,7 +70,7 @@ export interface OidcOptions {
 
 /** The person who signed in last on this device ({@link OidcOptions.lastSession}); no tokens. */
 export interface LastSession {
-  /** The `sub` claim. */
+  /** The user's id: the `sub` claim, or what the claims mapping gives (Entra ID: `oid`). */
   readonly subject: string;
   /** The tenant, as the backend derives it. */
   readonly tenant: string | null;
@@ -69,7 +89,7 @@ export type RestoreResult =
 
 /** The signed-in user, from the ID token (philosophy P5: auth is handled once). */
 export interface OidcSession {
-  /** The `sub` claim. */
+  /** The user's id: the `sub` claim, or what the claims mapping gives (Entra ID: `oid`). */
   readonly subject: string;
   /** The tenant, as the backend derives it. */
   readonly tenant: string | null;
@@ -163,11 +183,23 @@ const defaultClaims = (claims: Readonly<Record<string, unknown>>): OidcClaimsMap
   roles: Array.isArray(claims['roles']) ? claims['roles'].filter((r): r is string => typeof r === 'string') : [],
 });
 
+/** The payload of a JWT, not validated; `null` when it is not one. */
+const payload = (jwt: string): Readonly<Record<string, unknown>> | null => {
+  try {
+    const part = (jwt.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/');
+    const json: unknown = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), (c) => c.charCodeAt(0))));
+    return typeof json === 'object' && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+};
+
 const here = (): string => `${location.pathname}${location.search}${location.hash}`;
 
 /** Creates the login. Nothing is requested until {@link Oidc.login}, {@link Oidc.restore} or {@link Oidc.handleRedirect}. */
 export function createOidc(options: OidcOptions): Oidc {
   const issuer = new URL(options.issuer);
+  const metadataIssuer = new URL(options.issuers?.metadata ?? options.issuer);
   const client: oauth.Client = { client_id: options.clientId };
   const auth = oauth.None();
   // oauth4webapi passes method, headers, body, redirect and signal: a subset of RequestInit
@@ -211,12 +243,26 @@ export function createOidc(options: OidcOptions): Oidc {
   const discover = (): Promise<oauth.AuthorizationServer> => {
     server ??= oauth
       .discoveryRequest(issuer, { algorithm: 'oidc', ...http() })
-      .then((r) => oauth.processDiscoveryResponse(issuer, r))
+      .then((r) => oauth.processDiscoveryResponse(metadataIssuer, r))
       .catch((e: unknown) => {
         server = undefined; // a failed discovery is tried again by the next call
         throw e;
       });
     return server;
+  };
+
+  // the server as one token response must see it: with `issuers`, the issuer its ID token must name (a template, which no
+  // token names, when the token is refused); oauth4webapi then compares it with the token's `iss`
+  const serverFor = async (as: oauth.AuthorizationServer, response: Response): Promise<oauth.AuthorizationServer> => {
+    if (!options.issuers) return as;
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    const idToken = typeof body === 'object' && body !== null ? (body as { id_token?: unknown }).id_token : undefined;
+    const claims = typeof idToken === 'string' ? payload(idToken) : null;
+    const expected = claims ? options.issuers.token(claims) : null;
+    return expected === null ? as : { ...as, issuer: expected };
   };
 
   const set = (next: Tokens | null): void => {
@@ -241,7 +287,7 @@ export function createOidc(options: OidcOptions): Oidc {
       refresh: r.refresh_token ?? previous?.refresh,
       idToken: r.id_token ?? previous?.idToken,
       session: {
-        subject: typeof claims['sub'] === 'string' ? claims['sub'] : '',
+        subject: mapped.subject ?? (typeof claims['sub'] === 'string' ? claims['sub'] : ''),
         tenant: mapped.tenant,
         roles: mapped.roles,
         claims,
@@ -264,7 +310,7 @@ export function createOidc(options: OidcOptions): Oidc {
       try {
         const as = await discover();
         const response = await oauth.refreshTokenGrantRequest(as, client, auth, current.refresh, http());
-        const result = await oauth.processRefreshTokenResponse(as, client, response);
+        const result = await oauth.processRefreshTokenResponse(await serverFor(as, response), client, response);
         if (tokens !== current) return tokens !== null; // signed out or in again meanwhile
         set(await accept(result, current));
         return true;
@@ -338,7 +384,7 @@ export function createOidc(options: OidcOptions): Oidc {
         pending.verifier,
         http(),
       );
-      const result = await oauth.processAuthorizationCodeResponse(as, client, response, {
+      const result = await oauth.processAuthorizationCodeResponse(await serverFor(as, response), client, response, {
         expectedNonce: pending.nonce,
         requireIdToken: true,
         ...(pending.maxAge === undefined ? {} : { maxAge: pending.maxAge }),

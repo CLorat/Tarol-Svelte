@@ -41,7 +41,14 @@ export interface Oidc {
 // @public
 export interface OidcClaimsMapping {
     readonly roles: readonly string[];
+    readonly subject?: string | undefined;
     readonly tenant: string | null;
+}
+
+// @public
+export interface OidcIssuers {
+    readonly metadata: string;
+    readonly token: (claims: Readonly<Record<string, unknown>>) => string | null;
 }
 
 // @public
@@ -51,6 +58,7 @@ export interface OidcOptions {
     readonly clientId: string;
     readonly fetch?: typeof fetch | undefined;
     readonly issuer: string;
+    readonly issuers?: OidcIssuers | undefined;
     readonly lastSession?: boolean | OidcStorage | undefined;
     readonly navigate?: ((url: string) => void) | undefined;
     readonly online?: (() => boolean) | undefined;

@@ -3,7 +3,8 @@
 Login for single-page apps on [Tarol](https://github.com/CLorat/Tarol-Net) backends: OpenID Connect authorization code
 with PKCE on [`oauth4webapi`](https://github.com/panva/oauth4webapi), tokens **in memory only**, refresh ahead of expiry
 and after a 401, logout through the end-session endpoint. It implements the `TokenProvider` port of
-`@clorat/tarol-client`. The `/zitadel` preset matches `Tarol.Security.Zitadel`: scopes, roles and the tenant id.
+`@clorat/tarol-client`. The `/zitadel` preset matches `Tarol.Security.Zitadel`, the `/entra-id` preset
+`Tarol.Security.EntraId`: scopes, roles and the tenant id.
 
 ```ts
 import { createClient } from '@clorat/tarol-client';
@@ -46,6 +47,34 @@ reads the roles of `urn:zitadel:iam:org:project:<projectId>:roles` granted in th
 tenant exactly as the backend does (`ZitadelTenants.Of`: SHA-256 of `"zitadel-organisation:" + org`, a version 8 Guid),
 so `provider.tenant()` equals the backend's tenant. Enable *User roles inside ID Token* and *User Info inside ID Token* on
 the Zitadel app for roles and organisation to be in the ID token; the backend reads the access token itself.
+
+## Entra ID
+
+```ts
+import { entraId, organizations } from '@clorat/tarol-oidc/entra-id';
+
+const oidc = createOidc(
+  entraId({
+    tenantId: '<directory id>', // or organizations, with allowedTenants: ['<directory id>', …]
+    clientId: '…', // the SPA's app registration (platform "Single-page application")
+    apiScope: 'api://<the API's client id>/access_as_user',
+    redirectUri: `${location.origin}/callback`,
+  }),
+);
+```
+
+`entraId(…)` signs in at the v2.0 endpoint `https://login.microsoftonline.com/<tenant>/v2.0` (`instance` changes the host:
+a national cloud, a test provider) and asks for `openid`, `profile`, `offline_access` and the API's scope (without it the access
+token is for Microsoft Graph and every backend call is 401). The tenant is the ID token's `tid` in lowercase, which is
+the backend's `EntraIdTenants.Of(tid)`: Entra issues no `tenant` claim. `session.subject` is the ID token's `oid`, the backend's actor
+(`Actor.User(oid)`); Entra's `sub` is pairwise per app registration, and `profile` is what puts `oid` into the ID token. The roles are the ID token's `roles` (app roles,
+present when they are assigned on the SPA's registration too) plus the roles of the groups in `groupRoles`, the same map
+as the backend's `GroupRoles`.
+
+With `tenantId: organizations` the discovery document names its issuer as a template (`…/{tenantid}/v2.0`), and each
+ID token names its own directory's issuer. The preset sets `OidcOptions.issuers`: an ID token is accepted only when its
+`iss` is the v2.0 issuer of its own `tid`, and that directory is in `allowedTenants` (the backend's `AllowedTenants`); else
+the callback is `signed-out` with `invalid_response`. `common` and `consumers` throw: personal accounts have no directory.
 
 ## Security notes
 
