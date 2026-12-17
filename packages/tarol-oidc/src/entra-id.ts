@@ -33,9 +33,12 @@ export interface EntraIdOptions extends Omit<OidcOptions, 'issuer' | 'scopes' | 
 
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** `instance` with one trailing slash. */
-const hostOf = (instance: string | undefined): string =>
-  (instance ?? 'https://login.microsoftonline.com/').replace(/\/+$/, '') + '/';
+/** `instance` with one trailing slash (a loop, not a regular expression: linear for any input). */
+const hostOf = (instance = 'https://login.microsoftonline.com/'): string => {
+  let end = instance.length;
+  while (instance[end - 1] === '/') end--; // instance[-1] is undefined: stops at 0
+  return instance.slice(0, end) + '/';
+};
 
 /**
  * The scopes Tarol's Entra ID backend needs: the API's scope (its access token, not Microsoft Graph's), `profile` (Entra puts
@@ -69,7 +72,7 @@ export function entraIdRoles(
     const role = groups.get(g.toLowerCase());
     return role ? [role] : [];
   });
-  return [...new Set([...strings(claims['roles']), ...fromGroups].filter((r) => r !== ''))];
+  return [...new Set([...strings(claims['roles']), ...fromGroups])];
 }
 
 /**

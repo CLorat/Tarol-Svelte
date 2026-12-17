@@ -175,7 +175,7 @@ against the template, which no token names: `signed-out` / `invalid_response`; o
 **Suppressions**: none.
 
 **Verification (2026-12-17)**
-* Unit tests, `test/entra-id.test.ts`: **21** (scopes, tenant, roles and groups, claims, subject from `oid` not `sub`, issuers of `organizations`, the
+* Unit tests, `test/entra-id.test.ts`: **22** (scopes, tenant, roles and groups, claims, subject from `oid` not `sub`, issuers of `organizations`, the
   options refused as by the backend, the preset's issuer and scopes; the core hook through the fake server at sign-in and
   refresh, refused, mismatched, absent, wrong metadata) [verified].
 * Container tests, `test/entra-id.containers.test.ts` (`TAROL_CONTAINERS=1`, new CI step in the build job): **8** against
@@ -190,10 +190,12 @@ against the template, which no token names: `signed-out` / `invalid_response`; o
 * Deliberate violations: dropping the hook on refresh fails 2 tests; dropping the allowed-directory check fails 2 tests;
   mapping the subject from `sub` fails 2 (1 unit, 1 container) [verified].
 * Size (size-limit, two runs, same numbers): `createOidc` 8.27 → **8.43 KB gzip** (7.44 → **7.59 KB brotli**), +160 B for
-  the hook; with the Zitadel preset 8.69 → **8.84 KB gzip** (7.96 KB brotli); with the Entra ID preset **8.98 KB gzip**
-  (8.10 KB brotli), budget 9 KB (SV-15) [verified]. The preset's error messages were shortened to stay within it.
+  the hook; with the Zitadel preset 8.69 → **8.84 KB gzip** (7.96 KB brotli); with the Entra ID preset **8,999 B gzip** (1 B under the budget: the next change to the preset needs the budget
+  decided)
+  (8.10 KB brotli), budget 9 KB (SV-15) [verified]. The preset's error messages were shortened to stay within it. CodeQL flagged `/\/+$/` on `instance` (polynomial
+  on many `/`); a loop trims the slashes instead, with a test of 100,000 slashes.
 * New dev dependency `testcontainers` 12.2.2 (dependencies.md).
-* `pnpm verify`: exit 0, 499 tests passed, 23 skipped (the gated contract and container tests) [verified]. Here the
+* `pnpm verify`: exit 0, 500 tests passed, 23 skipped (the gated contract and container tests) [verified]. Here the
   component tests ran on the preinstalled Chromium headless shell 1243 through a local symlink (the session's network blocks
   `cdn.playwright.dev`); CI installs Playwright 1.65.2's own build.
 

@@ -90,6 +90,11 @@ describe('entraIdIssuers', () => {
     expect(issuers.token({ tid: 'organizations' })).toBeNull();
   });
 
+  it('trims any number of trailing slashes from the instance, quickly', () => {
+    const many = entraIdIssuers([contoso], `https://login.microsoftonline.us${'/'.repeat(100_000)}`);
+    expect(many.token({ tid: contoso })).toBe(`https://login.microsoftonline.us/${contoso}/v2.0`);
+  });
+
   it('uses the instance of a national cloud or a test provider', () => {
     const us = entraIdIssuers([contoso], 'https://login.microsoftonline.us');
     expect(us.token({ tid: contoso })).toBe(`https://login.microsoftonline.us/${contoso}/v2.0`);

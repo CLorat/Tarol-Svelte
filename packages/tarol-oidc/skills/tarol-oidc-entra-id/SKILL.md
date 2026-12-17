@@ -84,5 +84,5 @@ For one directory: `tenantId: '<tid>'` and no `allowedTenants`.
 ## Notes
 
 The `organizations` endpoint's discovery document names its issuer `…/{tenantid}/v2.0`; the preset sets
-`OidcOptions.issuers` so that each ID token is checked against its own directory's issuer. Size: 8.98 KB gzip with
+`OidcOptions.issuers` so that each ID token is checked against its own directory's issuer. Size: 9.0 KB gzip with
 `createOidc` (budget 9 KB).
