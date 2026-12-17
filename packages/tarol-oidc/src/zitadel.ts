@@ -1,6 +1,6 @@
 import type { OidcClaimsMapping, OidcOptions } from './oidc.js';
 
-export type { OidcClaimsMapping, OidcOptions, OidcStorage } from './oidc.js';
+export type { OidcClaimsMapping, OidcIssuers, OidcOptions, OidcStorage } from './oidc.js';
 
 /** Settings of {@link zitadel}: the {@link OidcOptions} without the parts the preset fills in. */
 export interface ZitadelOptions extends Omit<OidcOptions, 'scopes' | 'claims'> {

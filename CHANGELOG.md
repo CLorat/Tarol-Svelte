@@ -4,6 +4,14 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+* `@clorat/tarol-oidc/entra-id`: a Microsoft Entra ID preset for backends secured by `Tarol.Security.EntraId`
+  (CLorat/Tarol-Net#199): `entraId`, `organizations`, `entraIdScopes`, `entraIdTenant`, `entraIdRoles`, `entraIdClaims`,
+  `entraIdIssuers`, `EntraIdOptions`; skill `tarol-oidc-entra-id`.
+* `@clorat/tarol-oidc`: `OidcOptions.issuers` (`OidcIssuers`), for a server whose ID tokens each name another issuer than
+  its discovery document (Entra ID's `organizations`).
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

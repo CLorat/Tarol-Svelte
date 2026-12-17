@@ -45,6 +45,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # The Entra ID preset against an Entra-shaped identity provider (navikt/mock-oauth2-server) in Testcontainers; the
+      # runner's Docker starts it. Skipped by `pnpm test` without TAROL_CONTAINERS=1.
+      - name: Identity provider tests (Testcontainers)
+        env:
+          TAROL_CONTAINERS: '1'
+        run: npx vitest run packages/tarol-oidc/test/entra-id.containers.test.ts
       - run: pnpm size
       - run: pnpm check:packages
       - run: pnpm api:check

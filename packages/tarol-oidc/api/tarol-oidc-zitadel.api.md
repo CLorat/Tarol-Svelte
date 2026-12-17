@@ -11,12 +11,19 @@ export interface OidcClaimsMapping {
 }
 
 // @public
+export interface OidcIssuers {
+    readonly metadata: string;
+    readonly token: (claims: Readonly<Record<string, unknown>>) => string | null;
+}
+
+// @public
 export interface OidcOptions {
     readonly allowHttp?: boolean | undefined;
     readonly claims?: ((claims: Readonly<Record<string, unknown>>) => OidcClaimsMapping | Promise<OidcClaimsMapping>) | undefined;
     readonly clientId: string;
     readonly fetch?: typeof fetch | undefined;
     readonly issuer: string;
+    readonly issuers?: OidcIssuers | undefined;
     readonly lastSession?: boolean | OidcStorage | undefined;
     readonly navigate?: ((url: string) => void) | undefined;
     readonly online?: (() => boolean) | undefined;

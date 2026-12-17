@@ -1,7 +1,7 @@
 {
   "name": "@clorat/tarol-oidc",
   "version": "0.1.0",
-  "description": "OIDC login for Tarol SPAs: authorization code with PKCE, tokens in memory, refresh, logout, and a Zitadel preset.",
+  "description": "OIDC login for Tarol SPAs: authorization code with PKCE, tokens in memory, refresh, logout, and Zitadel and Entra ID presets.",
   "license": "AGPL-3.0-only",
   "type": "module",
   "sideEffects": false,
@@ -22,6 +22,10 @@
       "types": "./dist/zitadel.d.ts",
       "default": "./dist/zitadel.js"
     },
+    "./entra-id": {
+      "types": "./dist/entra-id.d.ts",
+      "default": "./dist/entra-id.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -35,8 +39,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "size": "size-limit",
     "check:package": "publint --strict && attw --pack . --profile esm-only",
-    "api:update": "api-extractor run --local && api-extractor run --local -c api-extractor.zitadel.json",
-    "api:check": "api-extractor run && api-extractor run -c api-extractor.zitadel.json"
+    "api:update": "api-extractor run --local && api-extractor run --local -c api-extractor.zitadel.json && api-extractor run --local -c api-extractor.entra-id.json",
+    "api:check": "api-extractor run && api-extractor run -c api-extractor.zitadel.json && api-extractor run -c api-extractor.entra-id.json"
   },
   "dependencies": {
     "@clorat/tarol-client": "workspace:*",
@@ -66,6 +70,19 @@
       "import": {
         "dist/index.js": "{ createOidc }",
         "dist/zitadel.js": "{ zitadel }"
+      },
+      "limit": "9 kB",
+      "gzip": true
+    },
+    {
+      "name": "with the Entra ID preset",
+      "path": [
+        "dist/index.js",
+        "dist/entra-id.js"
+      ],
+      "import": {
+        "dist/index.js": "{ createOidc }",
+        "dist/entra-id.js": "{ entraId }"
       },
       "limit": "9 kB",
       "gzip": true

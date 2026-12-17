@@ -2,7 +2,7 @@
 name: tarol-oidc
 description: >-
   Use when adding login, logout, token refresh or the signed-in user's tenant and roles to a browser app on a Tarol
-  backend, especially one secured with Zitadel, also offline (PWA). Covers createOidc, handleRedirect, restore, lastSession, login, logout, revoke, session,
+  backend, especially one secured with Zitadel (Entra ID: the tarol-oidc-entra-id skill), also offline (PWA). Covers createOidc, handleRedirect, restore, lastSession, login, logout, revoke, session,
   subscribe, provider (a TokenProvider for createClient and connectPush) and the zitadel preset with zitadelTenant and
   zitadelRoles from @clorat/tarol-oidc. Do not install oidc-client-ts, store tokens in localStorage, or derive the tenant
   by hand.
@@ -15,7 +15,8 @@ description: >-
 1. One `createOidc(...)` per app. Pass `oidc.provider` as `tokens` to `createClient` and `connectPush`; the client then
    sends the bearer token, keys its cache by `provider.tenant()`, and calls `provider.refresh()` once after a 401.
 2. For a Zitadel-secured backend always use the preset: `createOidc(zitadel({ issuer, clientId, projectId, redirectUri }))`.
-   It adds the scope `urn:zitadel:iam:org:project:id:<projectId>:aud`; without it **every backend call is 401**.
+   It adds the scope `urn:zitadel:iam:org:project:id:<projectId>:aud`; without it **every backend call is 401**. For
+   Microsoft Entra ID use `entraId` from `@clorat/tarol-oidc/entra-id` (skill `tarol-oidc-entra-id`).
 3. Call `await oidc.handleRedirect()` once at start-up, before the first backend call. Its result:
    `{ kind: 'none' }` (not a callback), `{ kind: 'signed-in', returnTo }`, `{ kind: 'signed-out', returnTo, error }`.
    Route to `returnTo` yourself if the router does not read `location` again.
@@ -83,4 +84,4 @@ oidc.subscribe((session) => console.log(session?.subject ?? 'signed out', sessio
 ## Notes
 
 Browser only (WebCrypto, `sessionStorage`, `location`); tests inject `fetch`, `storage`, `navigate` and `replaceUrl`.
-Size: 7.8 KB gzip with oauth4webapi, 8.2 KB with the Zitadel preset (budget 9 KB).
+Size: 8.4 KB gzip with oauth4webapi, 8.8 KB with the Zitadel preset, 9.0 KB with the Entra ID preset (budget 9 KB).

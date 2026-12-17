@@ -2,6 +2,7 @@ export {
   createOidc,
   type Oidc,
   type OidcClaimsMapping,
+  type OidcIssuers,
   type OidcOptions,
   type OidcSession,
   type LastSession,
