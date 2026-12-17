@@ -30,9 +30,10 @@ refresh, logout, `oidc.provider` for `createClient`) is the `tarol-oidc` skill.
 7. Roles come from the ID token's `roles` (app roles) plus `groupRoles`, the same group-to-role map as the backend's
    `GroupRoles`. The ID token carries `roles` only when the app roles are assigned on the SPA's registration too (or SPA and
    API share one registration); otherwise `roles` is empty and the UI must ask the API. The backend checks roles again.
-8. Entra's `sub` is pairwise per app registration. With separate SPA and API registrations, `session.subject` (the ID
-   token's `sub`) is **not** the `sub` the backend records as the actor; compare actors with the `sub` from the backend
-   (`GET /me`), or use one registration for SPA and API. `oid` is the same in every app but is not the actor.
+8. `session.subject` is the ID token's `oid`, the backend's actor (`Actor.User(oid)`, `SubjectClaim = "oid"`). Never use
+   `session.claims.sub`: Entra's `sub` is pairwise per app registration, so the SPA's `sub` is not the API's. The preset
+   asks for `profile` because Entra puts `oid` into the ID token only with it. UI push: the backend app sets
+   `UiPushOptions.SubjectClaim = "oid"`.
 9. `instance` changes the login host: a national cloud (`https://login.microsoftonline.us/`) or a local test provider
    (with `allowHttp: true`). Tokens stay in memory; never put them in `localStorage`.
 
@@ -74,13 +75,14 @@ For one directory: `tenantId: '<tid>'` and no `allowedTenants`.
 | `organizations` without `allowedTenants` | `RangeError: tarol-oidc: organizations needs allowedTenants` |
 | A user of a directory not in `allowedTenants` | `signed-out` with `invalid_response`; the backend would answer 401 |
 | `allowedTenants` differs from the backend's `AllowedTenants` | the UI signs someone in whose every call is 401, or refuses someone the backend accepts |
-| Reading `claims.tenant` or `claims.oid` for the tenant or the user | `tenant` is absent; the actor is the access token's `sub`, not `oid` |
-| `record.seller === session.subject` with separate SPA and API registrations | never true: the two `sub` values differ (pairwise); use `GET /me` |
+| Reading `claims.tenant` for the tenant | absent: `tenant` is `null`; use `oidc.provider.tenant()` |
+| `record.seller === session.claims.sub` | never true with separate SPA and API registrations (pairwise `sub`); compare `session.subject` (`oid`) |
+| Own `scopes` replacing the preset's (generic `createOidc`) without `profile` | no `oid` in the ID token: `session.subject` is `''` |
 | Roles empty although assigned | the app roles are assigned on the API registration only; assign them on the SPA, or ask the API |
 | `@azure/msal-browser` next to the preset | two token caches; the client's `TokenProvider` does not see MSAL's tokens |
 
 ## Notes
 
 The `organizations` endpoint's discovery document names its issuer `…/{tenantid}/v2.0`; the preset sets
-`OidcOptions.issuers` so that each ID token is checked against its own directory's issuer. Size: 8.96 KB gzip with
+`OidcOptions.issuers` so that each ID token is checked against its own directory's issuer. Size: 8.98 KB gzip with
 `createOidc` (budget 9 KB).

@@ -21,7 +21,7 @@ const base = { clientId: 'spa', redirectUri: 'https://app.example.com/callback',
 
 describe('entraIdScopes', () => {
   it("asks for the API's scope and a refresh token", () => {
-    expect(entraIdScopes(apiScope)).toEqual(['openid', 'offline_access', apiScope]);
+    expect(entraIdScopes(apiScope)).toEqual(['openid', 'profile', 'offline_access', apiScope]);
   });
 
   it('refuses a scope without a resource (that is Microsoft Graph)', () => {
@@ -64,9 +64,15 @@ describe('entraIdRoles', () => {
 describe('entraIdClaims', () => {
   it('maps tid to the tenant and roles to the roles; a tenant claim does not count', () => {
     expect(entraIdClaims({ tid: contoso, tenant: 'other', roles: ['seller'] })).toEqual({
+      subject: '',
       tenant: contoso,
       roles: ['seller'],
     });
+  });
+
+  it("takes the subject from oid, never from the pairwise sub (the backend's Actor.User(oid))", () => {
+    expect(entraIdClaims({ sub: 'pairwise-spa', oid: 'o-alice', tid: contoso }).subject).toBe('o-alice');
+    expect(entraIdClaims({ sub: 'pairwise-spa', tid: contoso }).subject).toBe('');
   });
 });
 
@@ -100,7 +106,7 @@ describe('entraId preset', () => {
     const options = entraId({ ...base, tenantId: contoso.toUpperCase() });
     expect(options.issuer).toBe(`https://login.microsoftonline.com/${contoso}/v2.0`);
     expect(options.issuers).toBeUndefined();
-    expect(options.scopes).toEqual(['openid', 'offline_access', apiScope]);
+    expect(options.scopes).toEqual(['openid', 'profile', 'offline_access', apiScope]);
     expect(options.clientId).toBe('spa');
   });
 
@@ -126,7 +132,11 @@ describe('entraId preset', () => {
     });
     expect(options.issuer).toBe(`http://localhost:8080/${contoso}/v2.0`);
     expect(options.scopes).toContain(`api://${api}/admin`);
-    expect(await options.claims?.({ tid: contoso, groups: [bidders] })).toEqual({ tenant: contoso, roles: ['bidder'] });
+    expect(await options.claims?.({ tid: contoso, groups: [bidders] })).toEqual({
+      subject: '',
+      tenant: contoso,
+      roles: ['bidder'],
+    });
   });
 });
 

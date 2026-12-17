@@ -4,8 +4,12 @@ import * as oauth from 'oauth4webapi';
 /** The part of `Storage` the login needs between the redirect and its callback; `sessionStorage` by default. */
 export type OidcStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** What the app reads from the ID token's claims: the tenant and the roles. The Zitadel preset supplies one. */
+/** What the app reads from the ID token's claims: the tenant and the roles. The presets supply one. */
 export interface OidcClaimsMapping {
+  /**
+   * The user's id as the backend records the actor, when it is not the `sub` claim (Entra ID: `oid`). Default: `sub`.
+   */
+  readonly subject?: string | undefined;
   /** The tenant the backend derives from the same token; part of the client's cache keys. */
   readonly tenant: string | null;
   /** The roles the backend grants, for role-dependent actions in the UI. */
@@ -66,7 +70,7 @@ export interface OidcOptions {
 
 /** The person who signed in last on this device ({@link OidcOptions.lastSession}); no tokens. */
 export interface LastSession {
-  /** The `sub` claim. */
+  /** The user's id: the `sub` claim, or what the claims mapping gives (Entra ID: `oid`). */
   readonly subject: string;
   /** The tenant, as the backend derives it. */
   readonly tenant: string | null;
@@ -85,7 +89,7 @@ export type RestoreResult =
 
 /** The signed-in user, from the ID token (philosophy P5: auth is handled once). */
 export interface OidcSession {
-  /** The `sub` claim. */
+  /** The user's id: the `sub` claim, or what the claims mapping gives (Entra ID: `oid`). */
   readonly subject: string;
   /** The tenant, as the backend derives it. */
   readonly tenant: string | null;
@@ -283,7 +287,7 @@ export function createOidc(options: OidcOptions): Oidc {
       refresh: r.refresh_token ?? previous?.refresh,
       idToken: r.id_token ?? previous?.idToken,
       session: {
-        subject: typeof claims['sub'] === 'string' ? claims['sub'] : '',
+        subject: mapped.subject ?? (typeof claims['sub'] === 'string' ? claims['sub'] : ''),
         tenant: mapped.tenant,
         roles: mapped.roles,
         claims,

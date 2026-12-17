@@ -35,6 +35,7 @@ export function entraIdTenant(tid: unknown): string | null;
 // @public
 export interface OidcClaimsMapping {
     readonly roles: readonly string[];
+    readonly subject?: string | undefined;
     readonly tenant: string | null;
 }
 

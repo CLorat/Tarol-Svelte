@@ -64,9 +64,10 @@ const oidc = createOidc(
 ```
 
 `entraId(…)` signs in at the v2.0 endpoint `https://login.microsoftonline.com/<tenant>/v2.0` (`instance` changes the host:
-a national cloud, a test provider) and asks for `openid`, `offline_access` and the API's scope (without it the access
+a national cloud, a test provider) and asks for `openid`, `profile`, `offline_access` and the API's scope (without it the access
 token is for Microsoft Graph and every backend call is 401). The tenant is the ID token's `tid` in lowercase, which is
-the backend's `EntraIdTenants.Of(tid)`: Entra issues no `tenant` claim. The roles are the ID token's `roles` (app roles,
+the backend's `EntraIdTenants.Of(tid)`: Entra issues no `tenant` claim. `session.subject` is the ID token's `oid`, the backend's actor
+(`Actor.User(oid)`); Entra's `sub` is pairwise per app registration, and `profile` is what puts `oid` into the ID token. The roles are the ID token's `roles` (app roles,
 present when they are assigned on the SPA's registration too) plus the roles of the groups in `groupRoles`, the same map
 as the backend's `GroupRoles`.
 

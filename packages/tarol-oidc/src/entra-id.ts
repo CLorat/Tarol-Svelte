@@ -38,11 +38,12 @@ const hostOf = (instance: string | undefined): string =>
   (instance ?? 'https://login.microsoftonline.com/').replace(/\/+$/, '') + '/';
 
 /**
- * The scopes Tarol's Entra ID backend needs: the API's scope (its access token, not Microsoft Graph's) and a refresh token.
+ * The scopes Tarol's Entra ID backend needs: the API's scope (its access token, not Microsoft Graph's), `profile` (Entra puts
+ * `oid` into the ID token only with it) and a refresh token.
  */
 export function entraIdScopes(apiScope: string): readonly string[] {
   if (!apiScope.includes('/')) throw new RangeError(`tarol-oidc: apiScope '${apiScope}' is not '<App ID URI>/<scope>'`);
-  return ['openid', 'offline_access', apiScope];
+  return ['openid', 'profile', 'offline_access', apiScope];
 }
 
 /**
@@ -71,12 +72,20 @@ export function entraIdRoles(
   return [...new Set([...strings(claims['roles']), ...fromGroups].filter((r) => r !== ''))];
 }
 
-/** Maps the claims of an Entra ID token to the backend's tenant (from `tid`) and roles. */
+/**
+ * Maps the claims of an Entra ID token as the backend reads them: the subject is `oid` (the backend's actor is
+ * `Actor.User(oid)`; `sub` is pairwise per app registration), the tenant comes from `tid`, plus the roles.
+ */
 export function entraIdClaims(
   claims: Readonly<Record<string, unknown>>,
   groupRoles?: Readonly<Record<string, string>>,
 ): OidcClaimsMapping {
-  return { tenant: entraIdTenant(claims['tid']), roles: entraIdRoles(claims, groupRoles) };
+  const oid = claims['oid'];
+  return {
+    subject: typeof oid === 'string' ? oid : '',
+    tenant: entraIdTenant(claims['tid']),
+    roles: entraIdRoles(claims, groupRoles),
+  };
 }
 
 /**

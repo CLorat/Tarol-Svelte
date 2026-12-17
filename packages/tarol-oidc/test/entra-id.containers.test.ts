@@ -141,9 +141,11 @@ describe.runIf(run)('entraId against an Entra-shaped provider (Testcontainers)',
   it('organizations: signs a user of an allowed directory in, with the tenant from tid and the app roles', async () => {
     const { oidc, result, authorize } = await signIn('alice', anyDirectory);
     expect(authorize.pathname).toBe('/organizations/v2.0/authorize');
-    expect(authorize.searchParams.get('scope')).toBe(`openid offline_access ${apiScope}`);
+    expect(authorize.searchParams.get('scope')).toBe(`openid profile offline_access ${apiScope}`);
     expect(result).toEqual({ kind: 'signed-in', returnTo: '/auctions' });
-    expect(oidc.session()).toMatchObject({ subject: 'pairwise-o-alice', tenant: contoso, roles: ['seller'] });
+    // the subject is oid, the backend's actor (Actor.User(oid)), not the pairwise sub
+    expect(oidc.session()).toMatchObject({ subject: 'o-alice', tenant: contoso, roles: ['seller'] });
+    expect(oidc.session()?.claims['sub']).toBe('pairwise-o-alice');
     expect(oidc.provider.tenant()).toBe(contoso);
     expect(await oidc.provider.token()).toMatch(/^ey/);
     // the refreshed ID token passes the same issuer check
