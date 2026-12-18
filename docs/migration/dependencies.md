@@ -17,7 +17,7 @@ Runtime dependencies are rare and enforced by `eng/check-deps.mjs`; dev dependen
 | `axe-core` | 4.14.1 | MPL-2.0 | accessibility rules in every component test (P6); test-only, never bundled into a package |
 | `@sveltejs/package` | 3.0.3 | MIT | builds the Svelte component packages (`svelte-package`); keeps `.svelte` sources for the app's compiler |
 | `@size-limit/file` | 14.3.0 | MIT | measures the compiled bundles that `eng/bundle-svelte.mjs` writes |
-| `@playwright/test` | 1.65.1 | Apache-2.0 | the e2e runner of `apps/docs` (SV-12); always the same version as `playwright` (one Dependabot group) |
+| `@playwright/test` | 1.66.0 | Apache-2.0 | the e2e runner of `apps/docs` (SV-12); always the same version as `playwright` (one Dependabot group) |
 | `web-vitals` | 6.2.3 | Apache-2.0 | INP and CLS in the e2e suite (P1); injected into the test page only, never a dependency of a package or the app |
 | `testcontainers` | 12.2.2 | MIT | starts the Entra ID-shaped identity provider (navikt/mock-oauth2-server 2.1.10) for `tarol-oidc`'s container test, as Tarol-Net's integration tests do; test-only. Its optional `ssh2`/`cpu-features` install scripts do not run (SV-13): not needed for a local Docker socket [verified, the test passes without them] |
 

@@ -33,7 +33,7 @@ catalogue needs no backend):
   table of `Combobox` against its types and the `MenuButton` example driven by the keys of its table. **58 tests**, 3 runs
   in a row green, 26.6–27.5 s [verified].
 * `visual` (SV-12): one screenshot per component × theme × density (**84**), `animations: 'disabled'`. It is skipped unless
-  `TAROL_VISUAL=1`; the CI job `visual` runs it in `mcr.microsoft.com/playwright:v1.65.1-noble` in Playwright's default
+  `TAROL_VISUAL=1`; the CI job `visual` runs it in `mcr.microsoft.com/playwright:v1.66.0-noble` in Playwright's default
   snapshot mode (a missing baseline is written and its test fails) and uploads new baselines and differences as the artifact `visual`. **No baselines are
   committed yet**: they must come from that container, and no job of this repository gets a runner (foundation.md). The
   spec was proven locally with throw-away images: unchanged 84 passed, with `--t-color-accent` changed 10 failed; the
@@ -63,7 +63,7 @@ committed now.
 
 A new component page adds 4 screenshots (light/dark × comfortable/compact). The CI job `visual` runs in Playwright's
 default snapshot mode, which writes a missing baseline and **fails its test**, so the first CI run of a pull request with a new component is red until its 4 images
-are committed. They must come from the CI container (`mcr.microsoft.com/playwright:v1.65.1-noble`): images rendered
+are committed. They must come from the CI container (`mcr.microsoft.com/playwright:v1.66.0-noble`): images rendered
 anywhere else differ in font rasterisation. The owner chose to keep this a manual step (SV-22: no workflow that writes to
 the repository).
 
