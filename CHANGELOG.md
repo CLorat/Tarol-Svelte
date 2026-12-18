@@ -4,16 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
-
-* `@clorat/tarol-oidc/entra-id`: a Microsoft Entra ID preset for backends secured by `Tarol.Security.EntraId`
-  (CLorat/Tarol-Net#199, Tarol-Net 0.1.0-preview.31): `entraId`, `organizations`, `entraIdScopes`, `entraIdTenant`, `entraIdRoles`, `entraIdClaims`,
-  `entraIdIssuers`, `EntraIdOptions`; skill `tarol-oidc-entra-id`.
-* `@clorat/tarol-oidc`: `OidcOptions.issuers` (`OidcIssuers`), for a server whose ID tokens each name another issuer than
-  its discovery document (Entra ID's `organizations`).
-* `@clorat/tarol-oidc`: `OidcClaimsMapping.subject`, the user's id when it is not `sub`; the Entra ID preset maps it
-  from `oid`, the backend's actor.
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -47,7 +37,20 @@ hierarchy and facet counts, CLorat/Tarol-Net#185, #186): a screen's icon from th
 is built against Tarol-Net `0.1.0-preview.28` (the store before the host starts, every aggregate audited, matched rollups,
 CLorat/Tarol-Net#188 … #190): a figure's enum values by their texts. `0.1.0-preview.29` is built against Tarol-Net
 `0.1.0-preview.29` (the seed runner, CLorat/Tarol-Net#192), cut so that all three parts share the version; no change in the
-packages.
+packages. There is no tarol-svelte `0.1.0-preview.30` (Tarol-Net `0.1.0-preview.30` capped the projection batches running at once,
+CLorat/Tarol-Net#197, with no change for the client). `0.1.0-preview.31` is built against Tarol-Net `0.1.0-preview.31`
+(Microsoft Entra ID as an identity provider, CLorat/Tarol-Net#199): the Entra ID preset of `@clorat/tarol-oidc`.
+
+### Added in 0.1.0-preview.31 (Entra ID; docs/migration/oidc.md §7)
+
+* `@clorat/tarol-oidc/entra-id`: a Microsoft Entra ID preset for backends secured by `Tarol.Security.EntraId`
+  (CLorat/Tarol-Net#199, Tarol-Net 0.1.0-preview.31): `entraId`, `organizations`, `entraIdScopes`, `entraIdTenant`, `entraIdRoles`, `entraIdClaims`,
+  `entraIdIssuers`, `EntraIdOptions`; skill `tarol-oidc-entra-id`.
+* `@clorat/tarol-oidc`: `OidcOptions.issuers` (`OidcIssuers`), for a server whose ID tokens each name another issuer than
+  its discovery document (Entra ID's `organizations`).
+* `@clorat/tarol-oidc`: `OidcClaimsMapping.subject`, the user's id when it is not `sub`; the Entra ID preset maps it
+  from `oid`, the backend's actor.
+
 
 ### Fixed in 0.1.0-preview.28 (Tarol Atlas 56; docs/migration/figures.md §4a)
 
