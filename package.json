@@ -22,7 +22,7 @@
     "verify": "pnpm format:check && pnpm build && pnpm lint && pnpm typecheck && pnpm test && pnpm size && pnpm check:packages && pnpm api:check && pnpm eng:test"
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "0.18.5",
+    "@arethetypeswrong/cli": "0.18.6",
     "@eslint/js": "10.0.1",
     "@microsoft/api-extractor": "7.61.0",
     "@size-limit/preset-small-lib": "14.3.0",
