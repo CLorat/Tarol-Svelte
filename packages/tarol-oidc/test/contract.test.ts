@@ -69,61 +69,73 @@ async function accessToken(user: string): Promise<string> {
 const payload = (jwt: string): Record<string, unknown> =>
   JSON.parse(Buffer.from(jwt.split('.')[1] ?? '', 'base64url').toString('utf8')) as Record<string, unknown>;
 
-describe.runIf(run)('contract with Zitadel and samples/Sagas', () => {
-  it('signs a human user in with code + PKCE, calls the backend with the token and refreshes it', async () => {
-    const navigations: string[] = [];
-    const oidc = createOidc(
-      zitadel({
-        issuer,
-        clientId: webClient(),
-        projectId: project(),
-        redirectUri: 'http://localhost:5173/',
-        allowHttp: true,
-        storage: memoryStorage(),
-        navigate: (u) => navigations.push(u),
-        replaceUrl: () => undefined,
-      }),
-    );
-    await oidc.login('/#/auctions');
-    const callback = await browserLogin(navigations[0] ?? '', 'ada');
-    expect(await oidc.handleRedirect(callback)).toEqual({ kind: 'signed-in', returnTo: '/#/auctions' });
-    const session = oidc.session();
-    expect(session?.roles).toEqual(expect.arrayContaining(['seller', 'tarol-admin']));
-    const call = async (path: string): Promise<number> =>
-      (await fetch(`${api}${path}`, { headers: { authorization: `Bearer ${(await oidc.provider.token()) ?? ''}` } }))
-        .status;
-    expect(await call('/auctions?limit=1')).toBe(200);
-    expect(await call('/tarol/admin/projections')).toBe(200); // ada is tarol-admin
-    const first = await oidc.provider.token();
-    expect(await oidc.provider.refresh?.()).toBe(true); // offline_access gave a refresh token
-    expect(await oidc.provider.token()).not.toBe(first);
-    expect(await call('/auctions?limit=1')).toBe(200);
-  });
+// A test that launches Chromium and signs in on Zitadel's login page: a cold browser start took 1.1 … 4.4 s in the last 12
+// green CI runs and once passed Vitest's 5 s default (release run 50189100228); 30 s fits a cold start with room to spare.
+const browserLoginTimeout = 30_000;
 
-  it('gives a bidder no admin rights', async () => {
-    const navigations: string[] = [];
-    const oidc = createOidc(
-      zitadel({
-        issuer,
-        clientId: webClient(),
-        projectId: project(),
-        redirectUri: 'http://localhost:5173/',
-        allowHttp: true,
-        storage: memoryStorage(),
-        navigate: (u) => navigations.push(u),
-        replaceUrl: () => undefined,
-      }),
-    );
-    await oidc.login('/');
-    expect((await oidc.handleRedirect(await browserLogin(navigations[0] ?? '', 'ben'))).kind).toBe('signed-in');
-    expect(oidc.session()?.roles).toEqual(['bidder']);
-    const status = (
-      await fetch(`${api}/tarol/admin/projections`, {
-        headers: { authorization: `Bearer ${(await oidc.provider.token()) ?? ''}` },
-      })
-    ).status;
-    expect(status).toBe(403);
-  });
+describe.runIf(run)('contract with Zitadel and samples/Sagas', () => {
+  it(
+    'signs a human user in with code + PKCE, calls the backend with the token and refreshes it',
+    async () => {
+      const navigations: string[] = [];
+      const oidc = createOidc(
+        zitadel({
+          issuer,
+          clientId: webClient(),
+          projectId: project(),
+          redirectUri: 'http://localhost:5173/',
+          allowHttp: true,
+          storage: memoryStorage(),
+          navigate: (u) => navigations.push(u),
+          replaceUrl: () => undefined,
+        }),
+      );
+      await oidc.login('/#/auctions');
+      const callback = await browserLogin(navigations[0] ?? '', 'ada');
+      expect(await oidc.handleRedirect(callback)).toEqual({ kind: 'signed-in', returnTo: '/#/auctions' });
+      const session = oidc.session();
+      expect(session?.roles).toEqual(expect.arrayContaining(['seller', 'tarol-admin']));
+      const call = async (path: string): Promise<number> =>
+        (await fetch(`${api}${path}`, { headers: { authorization: `Bearer ${(await oidc.provider.token()) ?? ''}` } }))
+          .status;
+      expect(await call('/auctions?limit=1')).toBe(200);
+      expect(await call('/tarol/admin/projections')).toBe(200); // ada is tarol-admin
+      const first = await oidc.provider.token();
+      expect(await oidc.provider.refresh?.()).toBe(true); // offline_access gave a refresh token
+      expect(await oidc.provider.token()).not.toBe(first);
+      expect(await call('/auctions?limit=1')).toBe(200);
+    },
+    browserLoginTimeout,
+  );
+
+  it(
+    'gives a bidder no admin rights',
+    async () => {
+      const navigations: string[] = [];
+      const oidc = createOidc(
+        zitadel({
+          issuer,
+          clientId: webClient(),
+          projectId: project(),
+          redirectUri: 'http://localhost:5173/',
+          allowHttp: true,
+          storage: memoryStorage(),
+          navigate: (u) => navigations.push(u),
+          replaceUrl: () => undefined,
+        }),
+      );
+      await oidc.login('/');
+      expect((await oidc.handleRedirect(await browserLogin(navigations[0] ?? '', 'ben'))).kind).toBe('signed-in');
+      expect(oidc.session()?.roles).toEqual(['bidder']);
+      const status = (
+        await fetch(`${api}/tarol/admin/projections`, {
+          headers: { authorization: `Bearer ${(await oidc.provider.token()) ?? ''}` },
+        })
+      ).status;
+      expect(status).toBe(403);
+    },
+    browserLoginTimeout,
+  );
 
   it('discovers the real Zitadel and sends the authorization request to its login page', async () => {
     const navigations: string[] = [];
