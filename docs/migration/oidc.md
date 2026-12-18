@@ -217,3 +217,11 @@ against the template, which no token names: `signed-out` / `invalid_response`; o
 | "US government cloud" | `instance: 'https://login.microsoftonline.us/'` | hard-coding another issuer |
 
 An agent passes when it uses only these names and its code type-checks against the package.
+
+### Contract test timeout (2026-12-18)
+
+The two contract tests that launch Chromium and sign in on Zitadel's login page (`signs a human user in …`,
+`gives a bidder no admin rights`) get an explicit timeout of 30 s (`browserLoginTimeout`). Vitest's 5 s default failed the
+first one once on a cold browser start (5,003 ms, release run 50189100228's first attempt); in the 12 green CI runs before
+it the two took 1.5 … 4.4 s and 1.1 … 1.7 s [verified, CI logs]. A test-only change: no assertion is changed, no package
+code, no public API or behaviour.
