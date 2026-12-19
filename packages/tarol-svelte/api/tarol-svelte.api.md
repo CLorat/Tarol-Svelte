@@ -292,8 +292,9 @@ export interface Rule {
     readonly max?: number;
     readonly min?: number;
     readonly pattern?: string;
-    readonly rule: 'Required' | 'NotEmpty' | 'Range' | 'Length' | 'Pattern' | 'Email' | 'Count' | 'Scale';
+    readonly rule: 'Required' | 'NotEmpty' | 'Range' | 'Length' | 'Pattern' | 'Email' | 'Count' | 'Scale' | 'FileSize' | 'FileType';
     readonly step?: number;
+    readonly types?: readonly string[];
 }
 
 // @public

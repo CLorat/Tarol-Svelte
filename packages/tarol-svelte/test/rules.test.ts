@@ -72,6 +72,26 @@ describe('rules', () => {
     expect(check(0.75, [{ rule: 'Scale', code: 'Scale', step: 0.25 }])).toBeNull();
   });
 
+  it('checks a file before it is sent: empty, too large, a type not allowed; an unknown type is left to the backend', () => {
+    const photo = [
+      { rule: 'Required', code: 'Required' },
+      { rule: 'FileSize', code: 'File.Empty', min: 1 },
+      { rule: 'FileSize', code: 'File.TooLarge', max: 4 },
+      { rule: 'FileType', code: 'File.TypeNotAllowed', types: ['image/jpeg', 'image/png'] },
+    ] as const;
+    const blob = (size: number, type: string) => new Blob([new Uint8Array(size)], { type });
+    expect([
+      check(blob(4, 'image/jpeg'), photo),
+      check(blob(3, ''), photo),
+      check(null, photo),
+      check(blob(0, 'image/jpeg'), photo),
+      check(blob(5, 'image/png'), photo),
+      check(blob(2, 'image/heic'), photo),
+      check('photo.jpg', photo),
+    ]).toEqual([null, null, 'Required', 'File.Empty', 'File.TooLarge', 'File.TypeNotAllowed', 'File.Empty']);
+    expect(check(null, photo.slice(1))).toBeNull();
+  });
+
   it('maps concrete paths to rule keys', () => {
     expect(rulePath('lines[12].quantity')).toBe('lines[].quantity');
     expect(rulePath('customer')).toBe('customer');

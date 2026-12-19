@@ -194,7 +194,7 @@ export function changeForm<I extends object, T = undefined>(
     const saved = attempt((s) => s.getItem(draftKey));
     if (saved) Object.assign(values, JSON.parse(saved) as Partial<I>);
     $effect(() => {
-      const text = JSON.stringify(values);
+      const text = JSON.stringify(values, withoutFiles); // a chosen photo is not kept in a draft
       attempt((s) => {
         if (text === JSON.stringify(initial)) s.removeItem(draftKey);
         else s.setItem(draftKey, text);
@@ -311,8 +311,10 @@ export function changeForm<I extends object, T = undefined>(
         return undefined;
       }
       // the input as JSON is what the backend gets and fingerprints with the key, so compare and send exactly that
-      const body = JSON.stringify(values);
+      // a file (a photo) is no JSON: the text names it by its identity, so another photo is another intent and key
+      const body = inputText(values);
       const input = JSON.parse(body) as I;
+      for (const [k, v] of Object.entries(values)) if (v instanceof Blob) (input as Record<string, unknown>)[k] = v;
       if (sent?.body !== body) sent = { body, key: globalThis.crypto.randomUUID(), confirmed: [] };
       pending = true;
       formError = undefined;
@@ -372,8 +374,7 @@ export function changeForm<I extends object, T = undefined>(
       const warning = formError?.kind === 'error' ? formError.confirm : undefined;
       if (!warning || pending) return undefined;
       // confirmed for the input as it was sent: an edit since then is a new intent (submit gives it a new key)
-      if (sent?.body === JSON.stringify(values) && !sent.confirmed.includes(warning.code))
-        sent.confirmed.push(warning.code);
+      if (sent?.body === inputText(values) && !sent.confirmed.includes(warning.code)) sent.confirmed.push(warning.code);
       return this.submit();
     },
     conflict: (path) => conflicts[path],
@@ -398,4 +399,20 @@ export function changeForm<I extends object, T = undefined>(
       sent = undefined;
     },
   };
+}
+
+const withoutFiles = (_: string, v: unknown): unknown => (v instanceof Blob ? undefined : v);
+
+/** Ids of the files a form sent, by identity (a file's content is not read to compare two intents). */
+const fileIds = new WeakMap<Blob, number>();
+let nextFileId = 0;
+
+/** The input as the text that identifies the intent: its JSON, a file (a top-level member) as `file:<n>`. */
+function inputText(values: object): string {
+  return JSON.stringify(values, (_: string, v: unknown) => {
+    if (!(v instanceof Blob)) return v;
+    let id = fileIds.get(v);
+    if (id === undefined) fileIds.set(v, (id = ++nextFileId));
+    return `file:${String(id)}`;
+  });
 }

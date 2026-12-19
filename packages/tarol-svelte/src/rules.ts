@@ -4,10 +4,14 @@
  */
 export interface Rule {
   /** The rule kind. */
-  readonly rule: 'Required' | 'NotEmpty' | 'Range' | 'Length' | 'Pattern' | 'Email' | 'Count' | 'Scale';
-  /** The backend's error code for it (`Range`, `Length`, `Pattern`, `Email`, `Count`, `Required`, `Scale`). */
+  readonly rule:
+    'Required' | 'NotEmpty' | 'Range' | 'Length' | 'Pattern' | 'Email' | 'Count' | 'Scale' | 'FileSize' | 'FileType';
+  /**
+   * The backend's error code for it (`Range`, `Length`, `Pattern`, `Email`, `Count`, `Required`, `Scale`; a file's
+   * `File.Empty`, `File.TooLarge`, `File.TypeNotAllowed`).
+   */
   readonly code: string;
-  /** Lower bound: the value (`Range`), the length (`Length`) or the item count (`Count`). */
+  /** Lower bound: the value (`Range`), the length (`Length`), the item count (`Count`) or a file's bytes (`FileSize`). */
   readonly min?: number;
   /** Upper bound, as `min`. */
   readonly max?: number;
@@ -17,6 +21,11 @@ export interface Rule {
   readonly flags?: string;
   /** `Scale`: the value must be a multiple of it (JSON Schema `multipleOf`; `0.01` for a backend `[Scale(2)]`). */
   readonly step?: number;
+  /**
+   * `FileType`: the content types a file may have (`image/jpeg`). A file whose type the browser does not know (`''`)
+   * passes: the backend sniffs the content and decides.
+   */
+  readonly types?: readonly string[];
 }
 
 /** Rules per field path (`reserve`, `lines[1].quantity` uses the rules of `lines[].quantity`). */
@@ -59,6 +68,10 @@ function passes(r: Rule, v: unknown): boolean {
       return typeof v === 'string' && isEmail(v);
     case 'Scale':
       return typeof v === 'number' && multipleOf(v, r.step ?? 1);
+    case 'FileSize':
+      return v instanceof Blob && within(v.size, r);
+    case 'FileType':
+      return v instanceof Blob && (v.type === '' || (r.types ?? []).includes(v.type));
     default:
       return true;
   }

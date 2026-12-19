@@ -334,6 +334,104 @@ describe('changeForm', () => {
 
 // Tarol-Net TN-37: a warning is a 409 with `confirm: { code, args }`; the same request again with `Tarol-Confirm: <code>`
 // (all confirmed codes, comma-separated) passes it. A refusal stores no idempotency key, so the key can stay.
+describe('a change with a photo (Tarol-Net FI-B)', () => {
+  interface Register {
+    name: string;
+    photo: Blob;
+  }
+  const registerBike = ({ photo, ...body }: Register): ChangeRequest => ({
+    method: 'POST',
+    path: '/bikes',
+    body,
+    files: { photo },
+  });
+  const photoRules: Rules = {
+    photo: [
+      { rule: 'Required', code: 'Required' },
+      { rule: 'FileSize', code: 'File.TooLarge', max: 4 },
+      { rule: 'FileType', code: 'File.TypeNotAllowed', types: ['image/jpeg'] },
+    ],
+  };
+
+  it('keeps the chosen file as it is and sends it as a file', async () => {
+    const f = fakeClient(() => okResult(1));
+    const form = root(() =>
+      changeForm(allowNull(registerBike), { name: 'Bolt', photo: null }, { client: f.client, rules: photoRules }),
+    );
+    expect(await form.submit()).toBeUndefined();
+    expect(form.error('photo')).toBe('Required');
+    const photo = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' });
+    form.values.photo = photo;
+    form.touch('photo');
+    expect(form.error('photo')).toBeUndefined();
+    await form.submit();
+    const sent = f.changes[0]?.request;
+    expect(sent?.body).toEqual({ name: 'Bolt' });
+    const file = sent?.files?.['photo'];
+    expect(file).toBeInstanceOf(Blob);
+    expect(new Uint8Array(await (file ?? new Blob()).arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it('keeps the key for the same photo and takes a new one for another photo (the backend: KeyReused)', async () => {
+    const f = fakeClient(() => okResult(1));
+    f.answerChanges(() => ({ ok: false, status: 0, violation: { kind: 'error', code: 'Network' } }));
+    const photo = new Blob([new Uint8Array([1])], { type: 'image/jpeg' });
+    const form = root(() =>
+      changeForm(allowNull(registerBike), { name: 'Bolt', photo }, { client: f.client, rules: photoRules }),
+    );
+    await form.submit();
+    await form.submit();
+    form.values.photo = new Blob([new Uint8Array([1])], { type: 'image/jpeg' });
+    await form.submit();
+    const keys = f.changes.map((c) => c.options?.key);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it('leaves a chosen photo out of the draft', () => {
+    const items = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+      removeItem: (k: string) => void items.delete(k),
+    };
+    const f = fakeClient(() => okResult(1));
+    const form = root(() =>
+      changeForm(
+        allowNull(registerBike),
+        { name: '', photo: null },
+        { client: f.client, draft: { key: 'bike', storage } },
+      ),
+    );
+    form.values.name = 'Bolt';
+    form.values.photo = new Blob([new Uint8Array([1])], { type: 'image/jpeg' });
+    flushSync();
+    expect(JSON.parse(items.get('tarol.draft.bike') ?? '{}')).toEqual({ name: 'Bolt' });
+  });
+
+  it('refuses a photo too large or of another type before sending, and shows the server refusal at the field', async () => {
+    const f = fakeClient(() => okResult(1));
+    const form = root(() =>
+      changeForm(allowNull(registerBike), { name: 'Bolt', photo: null }, { client: f.client, rules: photoRules }),
+    );
+    form.values.photo = new Blob([new Uint8Array(5)], { type: 'image/jpeg' });
+    expect(await form.submit()).toBeUndefined();
+    expect(form.error('photo')).toBe('File.TooLarge');
+    form.values.photo = new Blob([new Uint8Array(2)], { type: 'image/heic' });
+    expect(await form.submit()).toBeUndefined();
+    expect(form.error('photo')).toBe('File.TypeNotAllowed');
+    expect(f.changes).toHaveLength(0);
+    f.answerChanges(() => ({
+      ok: false,
+      status: 400,
+      violation: { kind: 'invalid', errors: { photo: ['File.TypeMismatch'] }, details: {} },
+    }));
+    form.values.photo = new Blob([new Uint8Array(2)], { type: 'image/jpeg' });
+    await form.submit();
+    expect(form.error('photo')).toBe('File.TypeMismatch');
+  });
+});
+
 describe('a warning to confirm (TS-33)', () => {
   const warn = (code: string, args: Record<string, string> = {}) => ({
     ok: false as const,
