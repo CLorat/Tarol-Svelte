@@ -4,18 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
-
-- A field typed or scanned (step 28, S-21, Tarol-Language `scan`, D-68): `ScanInput` (`@clorat/tarol-design`) is a text
-  input whose Enter moves on, as a keyboard scanner (Zebra DataWedge) needs, and with "Scan" (the camera through
-  `BarcodeDetector`) where the browser has it on a touch device. `ScanField` (`@clorat/tarol-components`) binds it to a
-  change form, `CommandForm` renders it for a `scan` hint with the formats of `ScreenAppModel.scans`, and `FieldKind` adds
-  `'scan'`. Skill `tarol-scan`.
-
-### Changed
-
-- Budgets (SV-48): `ScanInput` 5.5 kB, tarol-design everything 17 kB, `ScreenApp` 33 / 27.5 kB with the scan field.
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -54,6 +42,20 @@ CLorat/Tarol-Net#197, with no change for the client). `0.1.0-preview.31` is buil
 (Microsoft Entra ID as an identity provider, CLorat/Tarol-Net#199): the Entra ID preset of `@clorat/tarol-oidc`. There are no
 tarol-svelte `0.1.0-preview.32` and `0.1.0-preview.33` (Tarol-Net's were a version for `@clorat/tarol` and maintenance).
 `0.1.0-preview.34` is built against Tarol-Net `0.1.0-preview.34` (files, CLorat/Tarol-Net#206 … #209): photos in change forms and a detail's photos.
+`0.1.0-preview.35` is built against Tarol-Net `0.1.0-preview.35` (the same code as preview.34, cut so that all three parts share
+the version of `@clorat/tarol` `0.1.0-preview.35`, which adds `scan` and `Photo`): a field typed or scanned.
+
+### Added in 0.1.0-preview.35 (scan, step 28; docs/migration/scan.md)
+
+- A field typed or scanned (step 28, S-21, Tarol-Language `scan`, D-68): `ScanInput` (`@clorat/tarol-design`) is a text
+  input whose Enter moves on, as a keyboard scanner (Zebra DataWedge) needs, and with "Scan" (the camera through
+  `BarcodeDetector`) where the browser has it on a touch device. `ScanField` (`@clorat/tarol-components`) binds it to a
+  change form, `CommandForm` renders it for a `scan` hint with the formats of `ScreenAppModel.scans`, and `FieldKind` adds
+  `'scan'`. Skill `tarol-scan`.
+
+### Changed in 0.1.0-preview.35 (scan)
+
+- Budgets (SV-48): `ScanInput` 5.5 kB, tarol-design everything 17 kB, `ScreenApp` 33 / 27.5 kB with the scan field.
 
 ### Added in 0.1.0-preview.34 (photos, steps 26 and 27; docs/migration/photos.md, detail-photos.md)
 
