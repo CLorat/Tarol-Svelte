@@ -39,6 +39,18 @@ export interface ChangeShape {
   readonly params: Readonly<Record<string, FieldShape>>;
   /** The body's fields. */
   readonly fields: Readonly<Record<string, FieldShape>>;
+  /** The files the change takes (Tarol-Net `[File] FileRef` members), sent as parts beside the body. */
+  readonly files?: Readonly<Record<string, FileShape>>;
+}
+
+/** A file of a change in `shapes.changes` (`x-tarol-files`). */
+export interface FileShape {
+  /** The content types the backend takes (`image/jpeg`). */
+  readonly types: readonly string[];
+  /** The largest file in bytes. */
+  readonly maxBytes: number;
+  /** The member is a `FileRef?`. */
+  readonly optional?: true;
 }
 
 /** A read in `shapes.reads`: a view, row or list; its path values, its fields, a list's filters and sort members. */
@@ -337,6 +349,8 @@ export function initialInput(
     if (v !== undefined) out[name] = JSON.parse(JSON.stringify(v)) as unknown;
     else if (!shape.optional || shape.type === 'list') out[name] = emptyValue(shape);
   }
+  // a file starts unchosen; the view never holds one (it names a stored file, which is not sent back)
+  for (const name of Object.keys(change.files ?? {})) out[name] = null;
   return out;
 }
 

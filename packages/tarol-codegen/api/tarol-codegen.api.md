@@ -24,6 +24,14 @@ export interface FieldShape {
 }
 
 // @public
+export interface FileDescription {
+    readonly maxBytes: number;
+    readonly name: string;
+    readonly optional?: boolean;
+    readonly types: readonly string[];
+}
+
+// @public
 export function generate(document: OpenApiDocument, options?: GenerateOptions): string;
 
 // @public
@@ -65,6 +73,7 @@ export interface OpenApiDocument {
 // @public
 export interface Operation {
     readonly 'x-tarol-errors'?: readonly string[];
+    readonly 'x-tarol-files'?: readonly FileDescription[];
     readonly 'x-tarol-kind'?: string;
     readonly description?: string;
     readonly operationId?: string;

@@ -10,10 +10,12 @@ import type { ChangeHistory as ChangeHistory_2 } from '@clorat/tarol-svelte';
 import { Component } from 'svelte';
 import { ComponentConstructorOptions } from 'svelte';
 import type { Created } from '@clorat/tarol-client';
+import type { FileLink } from '@clorat/tarol-client';
 import { Form } from '@clorat/tarol-svelte';
 import type { List } from '@clorat/tarol-svelte';
 import { LiveTopic } from '@clorat/tarol-svelte';
 import type { Query } from '@clorat/tarol-svelte';
+import type { Result } from '@clorat/tarol-client';
 import { Rule } from '@clorat/tarol-svelte';
 import type { Rules } from '@clorat/tarol-svelte';
 import { Snippet } from 'svelte';
@@ -115,6 +117,8 @@ export function changeOwner(change: Pick<Change, 'event' | 'streamType'>): strin
 // @public
 export interface ChangeShape {
     readonly fields: Readonly<Record<string, FieldShape>>;
+    // Warning: (ae-forgotten-export) The symbol "FileShape" needs to be exported by the entry point index.d.ts
+    readonly files?: Readonly<Record<string, FileShape>>;
     readonly kind: string;
     readonly params: Readonly<Record<string, FieldShape>>;
 }
@@ -164,10 +168,10 @@ export interface Column<T = unknown> {
     readonly wrap?: boolean;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_13" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const CommandForm: Component<Props_13, {}, "">;
+export const CommandForm: Component<Props_14, {}, "">;
 
 // @public
 export type CommandForm = ReturnType<typeof CommandForm>;
@@ -274,10 +278,10 @@ export interface FigureModel {
 // @public
 export function figureQuery(figure: FigureModel): Record<string, unknown>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_7" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_8" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Figures: Component<Props_7, {}, "">;
+export const Figures: Component<Props_8, {}, "">;
 
 // @public
 export type Figures = ReturnType<typeof Figures>;
@@ -300,10 +304,10 @@ export interface Finding {
     readonly values: Readonly<Record<string, string>>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_6" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_7" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Findings: Component<Props_6, {}, "">;
+export const Findings: Component<Props_7, {}, "">;
 
 // @public
 export type Findings = ReturnType<typeof Findings>;
@@ -552,6 +556,14 @@ export interface ParsedQuery {
 // @public
 export function parseQuery(text: string, filters: readonly QueryFilter[]): ParsedQuery;
 
+// Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const PhotoField: Component<Props_4, {}, "">;
+
+// @public
+export type PhotoField = ReturnType<typeof PhotoField>;
+
 // @public
 export interface QueryFilter {
     readonly choices: readonly {
@@ -569,10 +581,10 @@ export interface QueryProblem {
     readonly term: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_4" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_5" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const QueryState: Component<Props_4, {}, "">;
+export const QueryState: Component<Props_5, {}, "">;
 
 // @public
 export type QueryState = ReturnType<typeof QueryState>;
@@ -621,26 +633,26 @@ export interface ReadShape {
     readonly sort?: readonly string[];
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_8" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_9" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const RecordFields: Component<Props_8, {}, "">;
+export const RecordFields: Component<Props_9, {}, "">;
 
 // @public
 export type RecordFields = ReturnType<typeof RecordFields>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_9" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_10" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const RecordTable: Component<Props_9, {}, "">;
+export const RecordTable: Component<Props_10, {}, "">;
 
 // @public
 export type RecordTable = ReturnType<typeof RecordTable>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_15" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ReferenceField: Component<Props_14, {}, "">;
+export const ReferenceField: Component<Props_15, {}, "">;
 
 // @public
 export type ReferenceField = ReturnType<typeof ReferenceField>;
@@ -705,10 +717,10 @@ export interface ScreenActionPreset {
     readonly fixed?: Readonly<Record<string, unknown>>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_10" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_11" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ScreenActions: Component<Props_10, {
+export const ScreenActions: Component<Props_11, {
 start: (request: string, values?: ScreenActionPreset) => void;
 }, "">;
 
@@ -784,18 +796,18 @@ export interface ScreenContext {
     readonly wantUsers?: ((ids: readonly string[]) => void) | undefined;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_12" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_13" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ScreenDetail: Component<Props_12, {}, "">;
+export const ScreenDetail: Component<Props_13, {}, "">;
 
 // @public
 export type ScreenDetail = ReturnType<typeof ScreenDetail>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_11" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_12" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ScreenList: Component<Props_11, {}, "">;
+export const ScreenList: Component<Props_12, {}, "">;
 
 // @public
 export type ScreenList = ReturnType<typeof ScreenList>;
@@ -834,10 +846,10 @@ export interface ScreenReadModel {
     readonly tabs?: readonly ListTabModel[];
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_5" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_6" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const SearchBox: Component<Props_5, {}, "">;
+export const SearchBox: Component<Props_6, {}, "">;
 
 // @public
 export type SearchBox = ReturnType<typeof SearchBox>;

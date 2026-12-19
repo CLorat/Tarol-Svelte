@@ -18,6 +18,7 @@
   import type { Snippet } from 'svelte';
   import ChangeForm from './ChangeForm.svelte';
   import FormField from './FormField.svelte';
+  import PhotoField from './PhotoField.svelte';
   import RecordFields from './RecordFields.svelte';
   import ReferenceField from './ReferenceField.svelte';
   import { overrideOf, getScreenContext } from './screen-context.js';
@@ -102,6 +103,8 @@
     }));
   const picker = (s: FieldShape): boolean => ctx.app.pickers[s.id ?? s.of?.id ?? ''] !== undefined;
   const fields = Object.entries(shape.fields).filter(([name]) => !(name in fixed));
+  // a change's files: a photo field for images; another file (a PDF) has no input yet
+  const files = Object.entries(shape.files ?? {});
   // a radio button's value is the choice's position: the values themselves may be dates or ids
   const chosen = (name: string): string | null => {
     const i = (choices[name] ?? []).findIndex((o) => o.value === at(form.values, name));
@@ -200,6 +203,16 @@
         rules={rules[name]}
         required={required(name)}
       />
+    {/if}
+  {/each}
+  {#each files as [name, f] (name)}
+    {@const custom = overrideOf(ctx.overrides.inputs, command, name)}
+    {#if custom}
+      {@render custom(form, name, label(name))}
+    {:else if f.types.every((type) => type.startsWith('image/'))}
+      <PhotoField form={anyForm} path={name} label={label(name)} rules={rules[name]} required={!f.optional} />
+    {:else}
+      <p class="t-unsupported" role="note">{t('ui.inputMissing', { name: label(name) })}</p>
     {/if}
   {/each}
 </ChangeForm>

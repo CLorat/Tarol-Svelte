@@ -590,6 +590,140 @@ void requests.sites({ facets: ['owner'] });
   });
 });
 
+describe('files: a change with photos and a file view (Tarol-Net FI-B, FI-D)', () => {
+  // the document Tarol-Net writes for RegisterBike (input + photo + manual), ChangeBikePhoto (only a photo) and BikePhoto
+  const bike = {
+    name: 'bike',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+    'x-tarol-id': 'Bike',
+  };
+  const multipart = (properties: Record<string, Schema>, required: string[]) => ({
+    content: { 'multipart/form-data': { schema: { type: 'object', properties, required } } },
+  });
+  const files = doc(
+    {
+      RegisterBike: { type: 'object', required: ['name'], properties: { name: { type: 'string', minLength: 1 } } },
+    },
+    {
+      '/bikes': {
+        post: {
+          operationId: 'RegisterBike',
+          'x-tarol-kind': 'creation',
+          'x-tarol-errors': ['Auth.Forbidden', 'File.TooLarge', 'File.TypeNotAllowed'],
+          requestBody: multipart(
+            {
+              input: { $ref: '#/components/schemas/RegisterBike' },
+              photo: { type: 'string', format: 'binary' },
+              manual: { type: 'string', format: 'binary' },
+            },
+            ['photo'],
+          ),
+          'x-tarol-files': [
+            { name: 'photo', types: ['image/jpeg', 'image/png'], maxBytes: 4096 },
+            { name: 'manual', types: ['application/pdf'], maxBytes: 10485760, optional: true },
+          ],
+          responses: {
+            '201': {
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: { id: { type: 'string', format: 'uuid', 'x-tarol-id': 'Bike' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/bikes/{bike}/photo': {
+        put: {
+          operationId: 'ChangeBikePhoto',
+          'x-tarol-kind': 'change',
+          parameters: [bike],
+          requestBody: multipart({ photo: { type: 'string', format: 'binary' } }, ['photo']),
+          'x-tarol-files': [{ name: 'photo', types: ['image/jpeg'], maxBytes: 4096 }],
+          responses: { '204': {} },
+        },
+        get: {
+          operationId: 'BikePhoto',
+          'x-tarol-kind': 'file',
+          'x-tarol-errors': ['Auth.Forbidden', 'Bike.NotFound', 'File.NotFound'],
+          'x-tarol-file-link': { parameter: 'link' },
+          parameters: [bike, { name: 'link', in: 'query', schema: { type: 'string' } }],
+          responses: { '200': { content: { '*/*': { schema: { type: 'string', format: 'binary' } } } } },
+        },
+      },
+    },
+  );
+  const code = generate(files);
+
+  it('types the files as Blobs next to the input members and sends them as files', () => {
+    expect(code).toContain(
+      'export type RegisterBikeInput = RegisterBike & { readonly photo: Blob; readonly manual?: Blob | null | undefined };',
+    );
+    expect(code).toContain(
+      "registerBike: ({ photo, manual, ...body }: RegisterBikeInput): ChangeRequest<Created<BikeId>> => ({ method: 'POST', path: `/bikes`, body, files: { photo, manual } }),",
+    );
+    expect(code).toContain(
+      "changeBikePhoto: ({ bike, photo }: ChangeBikePhotoInput): ChangeRequest => ({ method: 'PUT', path: `/bikes/${enc(bike)}/photo`, files: { photo } }),",
+    );
+  });
+
+  it('checks a file before it is sent: required, empty, too large, a type not allowed', () => {
+    expect(code).toContain(
+      '"photo": [{"rule":"Required","code":"Required"}, {"rule":"FileSize","code":"File.Empty","min":1}, {"rule":"FileSize","code":"File.TooLarge","max":4096}, {"rule":"FileType","code":"File.TypeNotAllowed","types":["image/jpeg","image/png"]}],',
+    );
+    expect(code).toContain(
+      '"manual": [{"rule":"FileSize","code":"File.Empty","min":1}, {"rule":"FileSize","code":"File.TooLarge","max":10485760}, {"rule":"FileType","code":"File.TypeNotAllowed","types":["application/pdf"]}],',
+    );
+  });
+
+  it('asks a file view for a signed link, and describes files and file views in shapes', () => {
+    expect(code).toContain(
+      'bikePhoto: ({ bike }: { readonly bike: BikeId }): ReadRequest => ({ path: `/bikes/${enc(bike)}/photo` }),',
+    );
+    expect(code).toContain(
+      "bikePhoto: (p: { readonly bike: BikeId }, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<FileLink, BikePhotoCode>> =>",
+    );
+    expect(code).toContain('import { fileLink, type ');
+    expect(code).toContain('type FileLink');
+    const flat = code.replace(/\s+/g, '');
+    expect(flat).toContain(
+      'files:{photo:{types:["image/jpeg","image/png"],maxBytes:4096,},manual:{types:["application/pdf"],maxBytes:10485760,optional:true,},},',
+    );
+    expect(flat).toContain('bikePhoto:{kind:"file",params:{bike:{type:"id",id:"Bike",},},},');
+  });
+
+  it('refuses a file with the name of another member, a file without types, and files on a read', () => {
+    const clash = structuredClone(files) as { paths: Record<string, Record<string, Record<string, unknown>>> };
+    (clash.paths['/bikes/{bike}/photo']!['put']!['x-tarol-files'] as { name: string }[])[0]!.name = 'bike';
+    expect(() => generate(clash as OpenApiDocument)).toThrow(/the file bike has the name of another member/);
+    const untyped = structuredClone(files) as typeof clash;
+    untyped.paths['/bikes']!['post']!['x-tarol-files'] = [{ name: 'photo', types: [], maxBytes: 1 }];
+    expect(() => generate(untyped as OpenApiDocument)).toThrow(/a file needs its content types/);
+    const read = structuredClone(files) as typeof clash;
+    read.paths['/bikes/{bike}/photo']!['get']!['x-tarol-files'] = [];
+    expect(() => generate(read as OpenApiDocument)).toThrow(/files on a read/);
+  });
+
+  it('compiles, and the generated calls fit the client and changeForm', () => {
+    const app = [
+      "import { createClient } from '@clorat/tarol-client';",
+      "import { changeForm } from '@clorat/tarol-svelte';",
+      "import { requests, rules, tarol, type BikeId } from './api.js';",
+      "const api = tarol(createClient({ baseUrl: '/api' }));",
+      "const photo = new Blob([], { type: 'image/jpeg' });",
+      "export const created = api.changes.registerBike({ name: 'Bolt', photo });",
+      'export const link = (bike: BikeId) => api.files.bikePhoto({ bike }).then((r) => (r.ok ? r.value.url : null));',
+      "export const form = () => changeForm(requests.registerBike, { name: '', photo, manual: null }, { rules: rules.registerBike });",
+    ].join('\n');
+    expect(typecheck({ 'api.ts': code, 'app.ts': app })).toEqual([]);
+  });
+});
+
 describe('errors instead of any', () => {
   const fails = (d: OpenApiDocument, pointer: string) => {
     expect(() => generate(d)).toThrow(GenerateError);

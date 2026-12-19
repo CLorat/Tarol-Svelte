@@ -43,6 +43,12 @@ export interface ChangeRequest<T = undefined> {
   readonly path: string;
   /** The JSON body; omitted for a change without one. */
   readonly body?: unknown;
+  /**
+   * The files of a change that takes files (Tarol-Net `[File] FileRef` members), by their member's JSON name. With it the
+   * change is sent as `multipart/form-data`: the part `input` holds `body` as JSON, every file that is not `null` or
+   * `undefined` its own part. Set it (even to `{}`) for every change that takes files: the backend answers 415 to JSON.
+   */
+  readonly files?: Readonly<Record<string, Blob | null | undefined>>;
 }
 
 /** Per-call settings of a change. */
@@ -275,7 +281,14 @@ export function createClient(options: ClientOptions): TarolClient {
       headers['idempotency-key'] = o.key ?? globalThis.crypto.randomUUID();
       if (o.expectedVersion !== undefined) headers['if-match'] = `"${String(o.expectedVersion)}"`;
       const init: RequestInit = { method: request.method };
-      if (request.body !== undefined) {
+      if (request.files !== undefined) {
+        // built once: a retry sends the same parts; the backend's key fingerprint is the JSON and the files' hashes, so
+        // the new boundary fetch writes each time does not matter. No content type: fetch writes it with the boundary.
+        const form = new FormData();
+        if (request.body !== undefined) form.append('input', new Blob([JSON.stringify(request.body)], { type: json }));
+        for (const [name, file] of Object.entries(request.files)) if (file) form.append(name, file);
+        init.body = form;
+      } else if (request.body !== undefined) {
         headers['content-type'] = json;
         init.body = JSON.stringify(request.body); // serialized once: a retry sends the same bytes (the key's fingerprint)
       }

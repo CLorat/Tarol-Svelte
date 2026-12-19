@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asId, comparePositions, createClient, isId, toViolation, type TokenProvider } from '../src/index.js';
+import { asId, comparePositions, createClient, fileLink, isId, toViolation, type TokenProvider } from '../src/index.js';
 
 interface Call {
   url: string;
   method: string;
   headers: Record<string, string>;
   body: string | undefined;
+  form: FormData | undefined;
 }
 
 type Reply = Response | Error;
@@ -19,6 +20,7 @@ function backend(...replies: Reply[]) {
       method: init?.method ?? 'GET',
       headers: { ...(init?.headers as Record<string, string>) },
       body: init?.body as string | undefined,
+      form: init?.body instanceof FormData ? init.body : undefined,
     });
     const r = replies.shift();
     if (!r) throw new Error('no reply queued');
@@ -525,5 +527,89 @@ describe('helpers', () => {
     expect(isId(`{${id}}`)).toBe(false);
     expect(asId<'Auction'>(id)).toBe(id);
     expect(() => asId('nope')).toThrow(TypeError);
+  });
+});
+
+describe('files', () => {
+  const photo = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' });
+
+  it('sends a change with files as multipart: the input part as JSON and one part per file, no content type', async () => {
+    const b = backend(ok(201, { id, version: 1 }));
+    const r = await client(b).change({
+      method: 'POST',
+      path: '/bikes',
+      body: { name: 'Bolt' },
+      files: { photo, manual: null, other: undefined },
+    });
+    expect(r.ok).toBe(true);
+    const call = b.calls[0];
+    expect(call?.headers['content-type']).toBeUndefined();
+    expect(call?.headers['idempotency-key']).toMatch(uuid);
+    const form = call?.form;
+    expect([...(form?.keys() ?? [])]).toEqual(['input', 'photo']);
+    const input = form?.get('input') as Blob;
+    expect(input.type).toBe('application/json');
+    expect(await input.text()).toBe('{"name":"Bolt"}');
+    const sent = form?.get('photo') as Blob;
+    expect(sent.type).toBe('image/jpeg');
+    expect(new Uint8Array(await sent.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]));
+  });
+
+  it('leaves the input part out of a change with only files and still sends multipart with no file', async () => {
+    const b = backend(ok(204, undefined), ok(204, undefined));
+    await client(b).change({ method: 'PUT', path: `/bikes/${id}/photo`, files: { photo } });
+    await client(b).change({ method: 'PUT', path: `/bikes/${id}/manual`, files: { manual: null } });
+    expect([...(b.calls[0]?.form?.keys() ?? [])]).toEqual(['photo']);
+    expect(b.calls[1]?.form).toBeInstanceOf(FormData);
+    expect([...(b.calls[1]?.form?.keys() ?? [])]).toEqual([]);
+  });
+
+  it('repeats a network failure with the same key and the same parts', async () => {
+    const b = backend(new TypeError('fetch failed'), ok(201, { id, version: 1 }));
+    await client(b).change({ method: 'POST', path: '/bikes', body: { name: 'Bolt' }, files: { photo } });
+    expect(b.calls).toHaveLength(2);
+    expect(b.calls[0]?.headers['idempotency-key']).toBe(b.calls[1]?.headers['idempotency-key']);
+    expect(b.calls[0]?.form).toBe(b.calls[1]?.form);
+  });
+
+  it('maps a refused file to a field error at its member', async () => {
+    const b = backend(problem(400, { status: 400, errors: { photo: ['File.TooLarge'] } }));
+    const r = await client(b).change({ method: 'POST', path: '/bikes', body: { name: 'Bolt' }, files: { photo } });
+    expect(r).toMatchObject({
+      ok: false,
+      status: 400,
+      violation: { kind: 'invalid', errors: { photo: ['File.TooLarge'] } },
+    });
+  });
+
+  it('asks a file view for a signed link and resolves it against an absolute base URL', async () => {
+    const link = {
+      url: `/tarol/files/t/${id}?t=image%2Fjpeg&n=4&h=ab&exp=1&sig=x`,
+      expiresAt: '2026-12-19T10:05:00+00:00',
+    };
+    const b = backend(ok(200, link, { 'cache-control': 'no-store' }));
+    const r = await fileLink(client(b), `/bikes/${id}/photo`);
+    expect(b.calls[0]?.url).toBe(`http://api/bikes/${id}/photo?link=`);
+    expect(b.calls[0]?.headers['authorization']).toBe('Bearer tok');
+    expect(r).toMatchObject({ ok: true, value: { url: `http://api${link.url}`, expiresAt: link.expiresAt } });
+  });
+
+  it('keeps the link a path on the page origin when the base URL is a path, and signs a new link per call', async () => {
+    const link = { url: `/tarol/files/t/${id}?sig=x`, expiresAt: '2026-12-19T10:05:00+00:00' };
+    const b = backend(ok(200, link), ok(200, link));
+    const c = createClient({ baseUrl: '/api', fetch: b.fetch, sleep: noSleep });
+    expect(await fileLink(c, `/bikes/${id}/photo`)).toMatchObject({ ok: true, value: { url: link.url } });
+    await fileLink(c, `/bikes/${id}/photo`);
+    expect(b.calls.map((x) => x.url)).toEqual([`/api/bikes/${id}/photo?link=`, `/api/bikes/${id}/photo?link=`]);
+    expect(b.calls[1]?.headers['if-none-match']).toBeUndefined();
+  });
+
+  it("returns the view's refusal, e.g. no photo yet", async () => {
+    const b = backend(problem(404, { status: 404, code: 'File.NotFound' }));
+    expect(await fileLink(client(b), `/bikes/${id}/photo`)).toMatchObject({
+      ok: false,
+      status: 404,
+      violation: { code: 'File.NotFound' },
+    });
   });
 });

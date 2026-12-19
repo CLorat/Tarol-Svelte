@@ -58,10 +58,27 @@ export interface Operation {
   readonly responses?: Readonly<
     Record<string, { readonly content?: Readonly<Record<string, { readonly schema?: Schema }>> }>
   >;
-  /** The entry's kind: `creation`, `change`, `view`, `row` (one projection row, Tarol-Net TN-54), `list`, `search`, `admin` or `me`. Required. */
+  /**
+   * The entry's kind: `creation`, `change`, `view`, `row` (one projection row, Tarol-Net TN-54), `list`, `search`, `admin`,
+   * `me` or `file` (a file view, Tarol-Net step FI-B). Required.
+   */
   readonly 'x-tarol-kind'?: string;
   /** The codes the operation can answer with, where the backend knows them statically. */
   readonly 'x-tarol-errors'?: readonly string[];
+  /** The files a change takes (Tarol-Net step FI-B): its body is `multipart/form-data` with an `input` part. */
+  readonly 'x-tarol-files'?: readonly FileDescription[];
+}
+
+/** One file of a change (`x-tarol-files`): the part named by the member's JSON name. */
+export interface FileDescription {
+  /** The part's name: the member's JSON name (`photo`). */
+  readonly name: string;
+  /** The content types the backend takes (`image/jpeg`); it sniffs the content, the part's type is a hint. */
+  readonly types: readonly string[];
+  /** The largest file in bytes. */
+  readonly maxBytes: number;
+  /** The member is a `FileRef?`: the part may be left out. */
+  readonly optional?: boolean;
 }
 
 /** A path, query or header parameter. */
@@ -174,7 +191,7 @@ export class GenerateError extends Error {
   }
 }
 
-type Kind = 'creation' | 'change' | 'view' | 'row' | 'list' | 'search' | 'admin' | 'me';
+type Kind = 'creation' | 'change' | 'view' | 'row' | 'list' | 'search' | 'admin' | 'me' | 'file';
 
 /** The e-mail check `@clorat/tarol-svelte`'s `isEmail` implements (Tarol.Validations `Rules.Email`), as the backend states it. */
 export const emailRule =
@@ -182,6 +199,9 @@ export const emailRule =
 
 /** The rule kinds `@clorat/tarol-svelte`'s `check` knows; another one cannot be checked in the browser. */
 const knownRules = new Set(['Required', 'NotEmpty', 'Range', 'Length', 'Pattern', 'Email', 'Count', 'Scale']);
+
+/** The codes of a refused file (Tarol-Net `FileErrors`) the client checks before sending. */
+const fileCodes = { tooLarge: 'File.TooLarge', empty: 'File.Empty', type: 'File.TypeNotAllowed' } as const;
 
 /** The schema of every problem answer: the client reads it as its `Violation`, so no type is generated for it. */
 const problemSchema = 'TarolProblem';
@@ -345,6 +365,8 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       if (!op.operationId)
         throw new GenerateError(pointer, 'operationId is required (Tarol names it after the C# type)');
       const kind = kindOf(op, pointer);
+      if (op['x-tarol-files'] !== undefined && kind !== 'creation' && kind !== 'change')
+        throw new GenerateError(`${pointer}/x-tarol-files`, 'files on a read');
       const errors = op['x-tarol-errors'] ?? [];
       if (!Array.isArray(errors) || errors.some((e) => typeof e !== 'string'))
         throw new GenerateError(`${pointer}/x-tarol-errors`, 'not a list of codes');
@@ -355,6 +377,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         path,
         kind,
         read:
+          kind === 'file' ||
           kind === 'view' ||
           kind === 'row' ||
           kind === 'list' ||
@@ -434,6 +457,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
   const requests: string[] = [];
   const changes: string[] = [];
   const queries: string[] = [];
+  const files: string[] = [];
   const rules: string[] = [];
   const errorLists: string[] = [];
   const limits: string[] = [];
@@ -515,6 +539,21 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
 
     const queryRequired = queryParams.some((p) => p.required === true);
     const queryType = `${o.type}Query`;
+    if (o.kind === 'file') {
+      // a file view (Tarol-Net FI-B): its content is no JSON; the client asks it for a signed link (FI-D) for <img src>
+      if (queryParams.some((p) => p.name !== 'link'))
+        throw new GenerateError(`${o.pointer}/parameters`, 'a file view with query values is not supported');
+      const args = pathParams.length ? `${destructure}: ${pathType}` : '';
+      requests.push(`${summary}  ${o.name}: (${args}): ReadRequest => ({ path: ${url} }),`);
+      const callArgs = [pathParams.length ? `p: ${pathType}` : '', "options: Omit<ReadOptions, 'query'> = {}"]
+        .filter(Boolean)
+        .join(', ');
+      files.push(
+        `${doc(`${o.op.summary ?? o.op.description ?? `${o.method} ${o.path}`} A signed link to the file (\`<img src>\`).`, '      ')}      ${o.name}: (${callArgs}): Promise<Result<FileLink${codeArg}>> =>
+        fileLink(client, requests.${o.name}(${pathParams.length ? 'p' : ''}).path, options)${code ? ` as Promise<Result<FileLink${codeArg}>>` : ''},`,
+      );
+      continue;
+    }
     if (o.read) {
       if (queryParams.length)
         out.push(
@@ -593,23 +632,40 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       );
     } else {
       const body = bodySchema(o);
-      const bodyType = body ? ts(body, `${o.pointer}/requestBody/content/application~1json/schema`) : '';
+      const bodyType = body ? ts(body, bodyPointer(o)) : '';
       if (body && pathParams.length) {
         const bodyProps = Object.keys(resolve(body).properties ?? {});
         for (const p of pathParams)
           if (bodyProps.includes(p.name))
             throw new GenerateError(o.pointer, `path parameter ${p.name} has the name of a body member`);
       }
+      // the files of a change (Tarol-Net FI-B): a Blob per file member, sent as its own part of a multipart body
+      const fileList = filesOf(o);
+      const taken = new Set([
+        ...params.map((p) => p.name),
+        ...Object.keys(body ? (resolve(body).properties ?? {}) : {}),
+      ]);
+      for (const f of fileList)
+        if (taken.has(f.name))
+          throw new GenerateError(`${o.pointer}/x-tarol-files`, `the file ${f.name} has the name of another member`);
+      const filesType = fileList.length
+        ? `{ ${fileList.map((f) => `readonly ${key(f.name)}${f.optional ? '?: Blob | null | undefined' : ': Blob'}`).join('; ')} }`
+        : '';
+      const multipart = o.op['x-tarol-files'] !== undefined;
       // a change's query values (the admin entry's `tenant`) are part of its input, next to the path values
       const queryInput = queryParams.length
         ? `{ ${queryParams.map((p) => `readonly ${key(p.name)}${p.required === true ? '' : '?'}: ${queryTs(p)}${p.required === true ? '' : ' | undefined'}`).join('; ')} }`
         : '';
       if (queryParams.length && body)
         throw new GenerateError(o.pointer, 'a change with both a body and query values is not supported');
-      const inputType = [pathType, queryInput, bodyType].filter(Boolean).join(' & ') || 'object';
-      const names = [...pathParams, ...queryParams].map((p) => p.name);
+      const inputType = [pathType, queryInput, bodyType, filesType].filter(Boolean).join(' & ') || 'object';
+      const names = [...pathParams, ...queryParams, ...fileList].map((p) => p.name);
       const input = names.length ? `{ ${names.map(bind).join(', ')}${body ? ', ...body' : ''} }` : body ? 'body' : '_';
-      const bodyField = body ? ', body' : '';
+      const bodyField =
+        (body ? ', body' : '') +
+        (multipart
+          ? `, files: { ${fileList.map((f) => (ident.test(f.name) && local(f.name) === f.name ? f.name : `${key(f.name)}: ${local(f.name)}`)).join(', ')} }`
+          : '');
       const queryField = queryParams.length ? `, query: { ${queryParams.map((p) => bind(p.name)).join(', ')} }` : '';
       const id = createdId(o);
       const created = id === 'string' ? 'Created' : `Created<${id}>`;
@@ -633,7 +689,19 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       changes.push(
         `${doc(o.op.summary ?? o.op.description ?? `${o.method} ${o.path}`, '      ')}      ${o.name}: (input: ${o.type}Input, options?: ChangeOptions): Promise<Result<${result}${codeArg}>> =>\n        client.change${typeArg}(requests.${o.name}(input), options)${code ? ` as Promise<Result<${result}${codeArg}>>` : ''},`,
       );
-      const r = body ? rulesOf(resolve(body), `${o.pointer}/requestBody`, '', new Set()) : [];
+      const r = [
+        ...(body ? rulesOf(resolve(body), `${o.pointer}/requestBody`, '', new Set()) : []),
+        ...fileList.map((f) => {
+          // what the backend refuses with a 400 at the member, checked before the bytes are sent (its sniffing still decides)
+          const list = [
+            ...(f.optional ? [] : [{ rule: 'Required', code: 'Required' }]),
+            { rule: 'FileSize', code: fileCodes.empty, min: 1 },
+            { rule: 'FileSize', code: fileCodes.tooLarge, max: f.maxBytes },
+            { rule: 'FileType', code: fileCodes.type, types: f.types },
+          ];
+          return `    ${JSON.stringify(f.name)}: [${list.map((x) => JSON.stringify(x)).join(', ')}],`;
+        }),
+      ];
       if (r.length) rules.push(`  ${o.name}: {\n${r.join('\n')}\n  },`);
     }
   }
@@ -720,11 +788,25 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
   for (const o of ops) {
     if (o.kind === 'creation' || o.kind === 'change') {
       const body = bodySchema(o);
+      const fileList = filesOf(o);
       shapeChanges[o.name] = {
         kind: o.kind,
         params: paramsOf(o),
         fields: body ? fieldsOf(resolve(body)) : {},
+        // a change's files (FI-B): what a photo field accepts
+        ...(fileList.length
+          ? {
+              files: Object.fromEntries(
+                fileList.map((f) => [
+                  f.name,
+                  { types: f.types, maxBytes: f.maxBytes, ...(f.optional ? { optional: true } : {}) },
+                ]),
+              ),
+            }
+          : {}),
       };
+    } else if (o.kind === 'file') {
+      shapeReads[o.name] = { kind: o.kind, params: paramsOf(o) };
     } else if (o.kind === 'view' || o.kind === 'row' || o.kind === 'list') {
       const s = resolve(success(o) ?? {});
       const row = o.kind === 'list' ? resolve(s.properties?.['items']?.items ?? {}) : s;
@@ -811,6 +893,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     '  return {',
     `    changes: {\n${changes.join('\n')}\n    },`,
     `    queries: {\n${queries.join('\n')}\n    },`,
+    ...(files.length ? [`    files: {\n${files.join('\n')}\n    },`] : []),
     '  };',
     '}',
     '',
@@ -849,7 +932,11 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     'Result',
     'TarolClient',
   ].filter((n) => new RegExp(`\\b${n}\\b`).test(text.replace('%IMPORTS%', '')));
-  text = text.replace('%IMPORTS%', [...used, ...(ids.size ? ['Id'] : [])].join(', '));
+  const imported = [...used, ...(files.length ? ['FileLink'] : []), ...(ids.size ? ['Id'] : [])];
+  // a file view's call asks the client for a signed link: the module's one value import
+  text = files.length
+    ? text.replace('import type { %IMPORTS% }', `import { fileLink, ${imported.map((n) => `type ${n}`).join(', ')} }`)
+    : text.replace('%IMPORTS%', imported.join(', '));
   if (topicDoc.length)
     text = text.replace(
       "from '@clorat/tarol-client';",
@@ -873,8 +960,34 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     return schemas[name] ?? s;
   }
 
+  /** The JSON body of a change; of a change with files the schema of its `input` part (none when it takes only files). */
   function bodySchema(o: Op): Schema | undefined {
-    return o.op.requestBody?.content?.['application/json']?.schema;
+    const content = o.op.requestBody?.content;
+    if (o.op['x-tarol-files'] !== undefined) return content?.['multipart/form-data']?.schema?.properties?.['input'];
+    return content?.['application/json']?.schema;
+  }
+
+  function bodyPointer(o: Op): string {
+    return o.op['x-tarol-files'] !== undefined
+      ? `${o.pointer}/requestBody/content/multipart~1form-data/schema/properties/input`
+      : `${o.pointer}/requestBody/content/application~1json/schema`;
+  }
+
+  /** The files of a change (`x-tarol-files`), checked: a name, content types and a positive size each. */
+  function filesOf(o: Op): readonly FileDescription[] {
+    const list: unknown = o.op['x-tarol-files'];
+    if (list === undefined) return [];
+    const pointer = `${o.pointer}/x-tarol-files`;
+    if (!Array.isArray(list)) throw new GenerateError(pointer, 'not a list of files');
+    return list.map((raw: unknown, i) => {
+      const f = raw as Partial<FileDescription> | null;
+      const at = `${pointer}/${String(i)}`;
+      if (typeof f?.name !== 'string' || !ident.test(f.name)) throw new GenerateError(at, 'a file needs a name');
+      if (!Array.isArray(f.types) || !f.types.length || f.types.some((t) => typeof t !== 'string'))
+        throw new GenerateError(at, 'a file needs its content types');
+      if (typeof f.maxBytes !== 'number' || !(f.maxBytes > 0)) throw new GenerateError(at, 'a file needs maxBytes');
+      return { name: f.name, types: f.types, maxBytes: f.maxBytes, ...(f.optional === true ? { optional: true } : {}) };
+    });
   }
 
   function success(o: Op): Schema | undefined {
@@ -982,7 +1095,7 @@ function kindOf(op: Operation, pointer: string): Kind {
       `${pointer}/x-tarol-kind`,
       'x-tarol-kind is required (a Tarol backend emits it on every entry)',
     );
-  const kinds: readonly string[] = ['creation', 'change', 'view', 'row', 'list', 'search', 'admin', 'me'];
+  const kinds: readonly string[] = ['creation', 'change', 'view', 'row', 'list', 'search', 'admin', 'me', 'file'];
   if (!kinds.includes(declared)) throw new GenerateError(`${pointer}/x-tarol-kind`, `unknown kind ${declared}`);
   return declared as Kind;
 }

@@ -8,6 +8,7 @@ export { default as ChangeForm } from './ChangeForm.svelte';
 export { default as DataTable } from './DataTable.svelte';
 export { default as DetailLayout } from './DetailLayout.svelte';
 export { default as FormField } from './FormField.svelte';
+export { default as PhotoField } from './PhotoField.svelte';
 export { default as Graph } from './Graph.svelte';
 export type { GraphProps } from './Graph.svelte';
 export { graphEdgePath, graphLayout } from './graph-layout.js';
