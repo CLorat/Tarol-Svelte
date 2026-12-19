@@ -58,6 +58,11 @@ tarol-svelte `0.1.0-preview.32` and `0.1.0-preview.33` (Tarol-Net's were a versi
   another intent with a new idempotency key, and a draft leaves files out.
 - Budgets (SV-46, proposed): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB.
 
+### Fixed in 0.1.0-preview.34 (docs/migration/admin.md)
+
+- `@clorat/tarol-admin`: the data-subject tab no longer offers the previous export after an erasure or while a new export
+  loads; that export still held the personal data the erasure removed.
+
 ### Added in 0.1.0-preview.31 (Entra ID; docs/migration/oidc.md §7)
 
 * `@clorat/tarol-oidc/entra-id`: a Microsoft Entra ID preset for backends secured by `Tarol.Security.EntraId`
