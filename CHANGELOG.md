@@ -4,18 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
-
-- The stored photo on edit forms (step 29, Tarol-Language D-70): a change opened on a detail shows the view's photo for its
-  photo input of the same name (`CommandForm.photos`, `ScreenActions.photos`, filled by `ScreenDetail` with the signed
-  links it shows), and an optional input says that the photo is kept unless another is chosen (`PhotoInput`,
-  `ui.photoKept`); no file part is sent then. "Remove" takes back a photo chosen in the form; the stored one is removed by
-  a command of its own.
-
-### Changed
-
-- Budget (SV-50, proposed): `ThemeRoot` 4 kB with the new text.
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -56,6 +44,20 @@ tarol-svelte `0.1.0-preview.32` and `0.1.0-preview.33` (Tarol-Net's were a versi
 `0.1.0-preview.34` is built against Tarol-Net `0.1.0-preview.34` (files, CLorat/Tarol-Net#206 … #209): photos in change forms and a detail's photos.
 `0.1.0-preview.35` is built against Tarol-Net `0.1.0-preview.35` (the same code as preview.34, cut so that all three parts share
 the version of `@clorat/tarol` `0.1.0-preview.35`, which adds `scan` and `Photo`): a field typed or scanned.
+`0.1.0-preview.36` is built against Tarol-Net `0.1.0-preview.36` (the same code as preview.35, cut so that all three parts share
+the version of `@clorat/tarol` `0.1.0-preview.36`, whose edits keep a stored photo they leave out): the stored photo on edit forms.
+
+### Added in 0.1.0-preview.36 (the stored photo on edit forms, step 29; docs/migration/edit-photos.md)
+
+- The stored photo on edit forms (step 29, Tarol-Language D-70): a change opened on a detail shows the view's photo for its
+  photo input of the same name (`CommandForm.photos`, `ScreenActions.photos`, filled by `ScreenDetail` with the signed
+  links it shows), and an optional input says that the photo is kept unless another is chosen (`PhotoInput`,
+  `ui.photoKept`); no file part is sent then. "Remove" takes back a photo chosen in the form; the stored one is removed by
+  a command of its own.
+
+### Changed in 0.1.0-preview.36 (edit photos)
+
+- Budget (SV-50, accepted): `ThemeRoot` 4 kB with the new text.
 
 ### Added in 0.1.0-preview.35 (scan, step 28; docs/migration/scan.md)
 
