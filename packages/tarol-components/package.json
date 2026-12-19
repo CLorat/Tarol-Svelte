@@ -148,19 +148,19 @@
     {
       "name": "ScreenApp (router, default list, detail and forms; tarol-design external)",
       "path": ".size/screenapp.js",
-      "limit": "31.5 kB",
+      "limit": "32 kB",
       "gzip": true
     },
     {
       "name": "ScreenApp (brotli)",
       "path": ".size/screenapp.js",
-      "limit": "26.5 kB",
+      "limit": "27 kB",
       "brotli": true
     },
     {
       "name": "CommandForm (with ReferenceField; tarol-design external)",
       "path": ".size/commandform.js",
-      "limit": "7.5 kB",
+      "limit": "8.5 kB",
       "gzip": true
     }
   ]

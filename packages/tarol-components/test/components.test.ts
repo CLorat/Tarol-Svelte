@@ -4,12 +4,13 @@ import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
 import { fakeClient, type Row } from './fake.js';
-import type { Result } from '@clorat/tarol-client';
+import type { ChangeRequest, FileLink, Result } from '@clorat/tarol-client';
 import BidForm from './fixtures/BidForm.svelte';
 import ChoiceForm from './fixtures/ChoiceForm.svelte';
 import ConsentForm from './fixtures/ConsentForm.svelte';
 import Failing from './fixtures/Failing.svelte';
 import OrphanForm from './fixtures/OrphanForm.svelte';
+import PhotoForm from './fixtures/PhotoForm.svelte';
 import ShellActions from './fixtures/ShellActions.svelte';
 import Table from './fixtures/Table.svelte';
 
@@ -382,5 +383,113 @@ describe('ChangeForm and FormField', () => {
     await page.getByRole('button', { name: 'Create' }).click();
     await expect.element(page.getByRole('alert')).toHaveTextContent('Dazu fehlt Ihnen die Berechtigung.');
     await expectAccessible();
+  });
+});
+
+describe('PhotoField (Tarol-Net FI-B, FI-D)', () => {
+  /** A real PNG of w × h pixels, as a camera or the picker would hand it over. */
+  async function png(w: number, h: number): Promise<File> {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#c33';
+    ctx.fillRect(0, 0, w, h);
+    const blob = await new Promise<Blob>((r) => {
+      canvas.toBlob((b) => {
+        r(b!);
+      }, 'image/png');
+    });
+    return new File([blob], 'bike.png', { type: 'image/png' });
+  }
+  function choose(file: File, camera = false): void {
+    const inputs = document.querySelectorAll<HTMLInputElement>('input[type=file]');
+    const input = [...inputs].find((i) => i.hasAttribute('capture') === camera)!;
+    const list = new DataTransfer();
+    list.items.add(file);
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  it('picks a photo, shows it, and sends it as a file part with the form', async () => {
+    const sent: ChangeRequest[] = [];
+    const f = fakeClient(0, (r) => {
+      sent.push(r);
+      return { ok: true, value: undefined, status: 204, replayed: false, stale: false, notModified: false };
+    });
+    render(PhotoForm, { client: f.client, camera: false });
+    await expect.element(page.getByRole('group', { name: /Photo of the bike/ })).toBeInTheDocument();
+    await expect.element(page.getByText('No photo yet.')).toBeInTheDocument();
+    expect(page.getByRole('button', { name: 'Take photo' }).query()).toBeNull();
+    await expectAccessible();
+    await page.getByRole('button', { name: 'Register' }).click();
+    const choosePhoto = page.getByRole('button', { name: 'Choose photo' });
+    await expect.element(choosePhoto).toHaveAccessibleDescription('This field is required.');
+    expect(sent).toHaveLength(0);
+    const file = await png(8, 6);
+    choose(file);
+    await expect
+      .poll(() => page.getByRole('img', { name: 'Photo of the bike' }).query()?.getAttribute('src'))
+      .toMatch(/^blob:/);
+    await expect.element(choosePhoto).not.toHaveAttribute('aria-invalid');
+    await page.getByRole('button', { name: 'Register' }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.body).toEqual({ name: 'Bolt' });
+    expect(sent[0]?.files?.['photo']).toBe(file);
+    await expectAccessible();
+  });
+
+  it('refuses a photo too large before sending, with the bound in words, and a type not allowed', async () => {
+    const f = fakeClient(0);
+    render(PhotoForm, { client: f.client, camera: true });
+    choose(new File([new Uint8Array(5000)], 'big.jpg', { type: 'image/jpeg' }), true);
+    const take = page.getByRole('button', { name: 'Take photo' });
+    await expect.element(take).toHaveAccessibleDescription('The file is too large (at most 4 KB).');
+    choose(new File([new Uint8Array(10)], 'bike.heic', { type: 'image/heic' }));
+    await expect.element(take).toHaveAccessibleDescription('This kind of file is not allowed here.');
+    expect(document.querySelector('input[type=file]')?.getAttribute('accept')).toBe('image/jpeg,image/png');
+  });
+
+  it('scales a large photo down to maxSide as a JPEG', async () => {
+    const sent: ChangeRequest[] = [];
+    const f = fakeClient(0, (r) => {
+      sent.push(r);
+      return { ok: true, value: undefined, status: 204, replayed: false, stale: false, notModified: false };
+    });
+    render(PhotoForm, { client: f.client, camera: false, maxSide: 40 });
+    choose(await png(400, 200));
+    await expect.element(page.getByRole('img', { name: 'Photo of the bike' })).toBeInTheDocument();
+    await page.getByRole('button', { name: 'Register' }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    const photo = sent[0]?.files?.['photo'];
+    if (!photo) throw new Error('no photo sent');
+    expect(photo.type).toBe('image/jpeg');
+    const bitmap = await createImageBitmap(photo);
+    expect([bitmap.width, bitmap.height]).toEqual([40, 20]);
+  });
+
+  it('shows the stored photo through a signed link, and none when the view has no photo', async () => {
+    const stored = URL.createObjectURL(await png(4, 3));
+    const link = (): Promise<Result<FileLink>> =>
+      Promise.resolve({
+        ok: true,
+        value: { url: stored, expiresAt: '2026-12-19T10:05:00Z' },
+        status: 200,
+        replayed: false,
+        stale: false,
+        notModified: false,
+      });
+    render(PhotoForm, { client: fakeClient(0).client, current: link, camera: false });
+    await expect.element(page.getByRole('img', { name: 'Photo of the bike' })).toHaveAttribute('src', stored);
+    choose(await png(2, 2));
+    await expect
+      .poll(() => page.getByRole('img', { name: 'Photo of the bike' }).query()?.getAttribute('src'))
+      .not.toBe(stored);
+    await unmount(app!);
+    app = undefined;
+    const none = (): Promise<Result<FileLink>> =>
+      Promise.resolve({ ok: false, status: 404, violation: { kind: 'error', code: 'File.NotFound' } });
+    render(PhotoForm, { client: fakeClient(0).client, current: none, camera: false });
+    await expect.element(page.getByText('No photo yet.')).toBeInTheDocument();
   });
 });

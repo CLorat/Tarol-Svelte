@@ -27,6 +27,10 @@ import Button from './examples/Button.svelte';
 import Calendar from './examples/Calendar.svelte';
 import CalendarSource from './examples/Calendar.svelte?raw';
 import Checkbox from './examples/Checkbox.svelte';
+import PhotoField from './examples/PhotoField.svelte';
+import PhotoFieldSource from './examples/PhotoField.svelte?raw';
+import PhotoInput from './examples/PhotoInput.svelte';
+import PhotoInputSource from './examples/PhotoInput.svelte?raw';
 import CheckboxSource from './examples/Checkbox.svelte?raw';
 import RadioGroup from './examples/RadioGroup.svelte';
 import RadioGroupSource from './examples/RadioGroup.svelte?raw';
@@ -113,6 +117,12 @@ export const pages: readonly CataloguePage[] = [
     example: Checkbox,
     source: CheckboxSource,
     keys: [tab, ['Space', 'checks or unchecks (native)']],
+  },
+  {
+    name: 'PhotoInput',
+    example: PhotoInput,
+    source: PhotoInputSource,
+    keys: [tab, ['Enter, Space', 'opens the camera or the file picker']],
   },
   {
     name: 'Select',
@@ -261,6 +271,7 @@ export const pages: readonly CataloguePage[] = [
   },
   { name: 'ChangeForm', example: ChangeForm, source: ChangeFormSource, keys: [['Enter', 'submits from any field']] },
   { name: 'FormField', example: ChangeForm, source: ChangeFormSource, keys: [tab] },
+  { name: 'PhotoField', example: PhotoField, source: PhotoFieldSource, keys: [tab] },
   { name: 'DetailLayout', example: DetailLayout, source: DetailLayoutSource, keys: [] },
   {
     name: 'SearchBox',

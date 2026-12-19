@@ -92,9 +92,19 @@ function rentalsClient() {
   };
 }
 
-function render(client: TarolClient, roles: readonly string[], hash = '', overrides = false, base?: string): void {
+function render(
+  client: TarolClient,
+  roles: readonly string[],
+  hash = '',
+  overrides = false,
+  base?: string,
+  photo = false,
+): void {
   location.hash = hash;
-  app = mount(Screens, { target: document.body, props: { client, roles, overrides, ...(base ? { base } : {}) } });
+  app = mount(Screens, {
+    target: document.body,
+    props: { client, roles, overrides, ...(base ? { base } : {}), ...(photo ? { photo } : {}) },
+  });
   flushSync();
 }
 
@@ -226,6 +236,33 @@ describe('the default list', () => {
       .toEqual([['POST', '/rentals', { bike: 'B-9', note: null }]]);
     await expect.poll(() => location.hash).toBe('#/rentals/r9');
     await expect.element(page.getByRole('heading', { level: 1, name: 'B-9' })).toBeInTheDocument();
+  });
+
+  it('asks for a photo the change takes (x-tarol-files) and sends it as a file part', async () => {
+    const c = rentalsClient();
+    c.answerWith(() => ok({ id: 'r1', version: 1 }, 201));
+    render(c.client, ['rider'], '#/rentals', false, undefined, true);
+    await page.getByRole('button', { name: 'Start rental' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Start rental' });
+    await dialog.getByRole('textbox', { name: /^Bike/ }).fill('B-9');
+    await expect.element(dialog.getByRole('group', { name: /^Photo/ })).toBeInTheDocument();
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect
+      .element(dialog.getByRole('button', { name: 'Choose photo' }))
+      .toHaveAccessibleDescription('This field is required.');
+    expect(c.changes).toHaveLength(0);
+    const input = document.querySelector<HTMLInputElement>('dialog input[type=file]:not([capture])')!;
+    const list = new DataTransfer();
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'bike.jpg', { type: 'image/jpeg' });
+    list.items.add(photo);
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await expect.element(dialog.getByRole('button', { name: 'Choose photo' })).not.toHaveAttribute('aria-invalid');
+    await expectAccessible();
+    await dialog.getByRole('button', { name: 'Start rental' }).click();
+    await expect
+      .poll(() => c.changes.map((x) => [x.path, x.body, x.files?.['photo']]))
+      .toEqual([['/rentals', { bike: 'B-9', note: null }, photo]]);
   });
 
   it('lives below a base in a page with a router of its own: routes, links and the new record', async () => {

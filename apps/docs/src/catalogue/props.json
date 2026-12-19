@@ -439,6 +439,102 @@
       }
     ]
   },
+  "PhotoInput": {
+    "package": "@clorat/tarol-design",
+    "name": "PhotoInput",
+    "doc": "Takes or picks one photo: a preview, \"Take photo\" (the camera, on a touch device), \"Choose photo\" (the file picker), and \"Remove\" for a photo chosen here. `value` is the chosen file (`null` until one is chosen); `current` is the URL of the photo stored already (a signed link), shown while nothing new is chosen. With `maxSide` a larger image is scaled down in the browser and sent as a JPEG, so a 12-megapixel camera photo does not hit the server's size limit.",
+    "extends": "",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The visible label (the app's own, already translated text); also the preview's alternative text."
+      },
+      {
+        "name": "hint",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Help text under the buttons."
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The error text (already translated); shown and announced when set."
+      },
+      {
+        "name": "required",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Marks the field as required; a required photo has no \"Remove\"."
+      },
+      {
+        "name": "value",
+        "type": "Blob | null",
+        "optional": true,
+        "bindable": true,
+        "default": "null",
+        "doc": "The chosen photo, `null` while none is chosen."
+      },
+      {
+        "name": "current",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The URL of the photo stored already, shown until another one is chosen."
+      },
+      {
+        "name": "accept",
+        "type": "readonly string[]",
+        "optional": true,
+        "bindable": false,
+        "default": "['image/jpeg', 'image/png', 'image/webp']",
+        "doc": "The content types the picker offers. Default JPEG, PNG and WebP."
+      },
+      {
+        "name": "camera",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Shows \"Take photo\". Default: on a touch device (`pointer: coarse`), where the camera opens directly."
+      },
+      {
+        "name": "maxSide",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Scales an image larger than this many pixels on its longer side down to it, as a JPEG (quality 0.85)."
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Disables the buttons."
+      },
+      {
+        "name": "onchange",
+        "type": "((value: Blob | null) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Called after a photo was chosen or removed, with the new value (e.g. to touch the form field)."
+      }
+    ]
+  },
   "RadioGroup": {
     "package": "@clorat/tarol-design",
     "name": "RadioGroup",
@@ -1834,6 +1930,86 @@
         "bindable": false,
         "default": null,
         "doc": "The list from `list(...)`: its query reads `chosen` and `sort`."
+      }
+    ]
+  },
+  "PhotoField": {
+    "package": "@clorat/tarol-components",
+    "name": "PhotoField",
+    "doc": "A photo member of a `changeForm(...)` (Tarol-Net `[File] FileRef`), bound by its field path (`photo`): take a picture with the camera or pick one, see it before sending, and see the stored photo through a signed link (`current`, e.g. `() => api.files.bikePhoto({ bike })`). The generated rules check the file before it is sent (`File.TooLarge` with the size in words, `File.TypeNotAllowed`, `File.Empty`); the server's refusals land here by the same path.",
+    "extends": "",
+    "props": [
+      {
+        "name": "form",
+        "type": "Form<object, unknown>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The form from `changeForm(...)`."
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The file member's field path (its JSON name)."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The visible label (the app's own text)."
+      },
+      {
+        "name": "rules",
+        "type": "readonly Rule[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The member's generated rules (`rules.registerBike.photo`): the accepted types and the size bound come from them."
+      },
+      {
+        "name": "hint",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Help text."
+      },
+      {
+        "name": "required",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Marks the field as required (the generated `Required` rule marks it too)."
+      },
+      {
+        "name": "current",
+        "type": "string | (() => Promise<Result<FileLink>>)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The photo stored already: a URL, or a call that signs a link to it (a generated `api.files.<view>(…)`). A view without a photo (404 `File.NotFound`) shows none."
+      },
+      {
+        "name": "maxSide",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Scales a larger image down to this many pixels on its longer side before sending, as a JPEG."
+      },
+      {
+        "name": "camera",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Shows \"Take photo\"; default on a touch device."
       }
     ]
   },

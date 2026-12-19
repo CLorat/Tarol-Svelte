@@ -9,7 +9,13 @@
   import { app } from '../../../../apps/screens/src/rentals/screens.js';
   import { ScreenApp } from '../../src/lib/index.js';
 
-  const props: { client: TarolClient; roles: readonly string[]; overrides?: boolean; base?: string } = $props();
+  const props: {
+    client: TarolClient;
+    roles: readonly string[];
+    overrides?: boolean;
+    base?: string;
+    photo?: boolean;
+  } = $props();
   // the model names the invoices' icon (Tarol-Language D-60), as a newer generator writes it into screens[].icon
   const withIcon = <S extends { readonly name: string }>(s: S): S =>
     s.name === 'InvoicesScreen' ? { ...s, icon: 'invoice' } : s;
@@ -19,7 +25,34 @@
     navigation: (roles: readonly string[]) => app.navigation(roles).map(withIcon),
   };
   setTarol(untrack(() => props.client));
-  const api = { requests, rules, shapes };
+  // with `photo`: startRental takes a photo of the bike, as tarol-codegen writes a change with `x-tarol-files`
+  const photoFile = { types: ['image/jpeg', 'image/png'], maxBytes: 4096 } as const;
+  const api = untrack(() => props.photo)
+    ? {
+        requests: {
+          ...requests,
+          startRental: ({ photo, ...input }: Parameters<typeof requests.startRental>[0] & { photo: Blob }) => ({
+            ...requests.startRental(input),
+            files: { photo },
+          }),
+        },
+        rules: {
+          ...rules,
+          startRental: {
+            ...rules.startRental,
+            photo: [
+              { rule: 'Required', code: 'Required' },
+              { rule: 'FileSize', code: 'File.TooLarge', max: 4096 },
+              { rule: 'FileType', code: 'File.TypeNotAllowed', types: photoFile.types },
+            ] as const,
+          },
+        },
+        shapes: {
+          ...shapes,
+          changes: { ...shapes.changes, startRental: { ...shapes.changes.startRental, files: { photo: photoFile } } },
+        },
+      }
+    : { requests, rules, shapes };
 </script>
 
 {#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>{/snippet}
