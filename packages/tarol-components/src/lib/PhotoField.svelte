@@ -26,7 +26,7 @@
     required?: boolean | undefined;
     /**
      * The photo stored already: a URL, or a call that signs a link to it (a generated `api.files.<view>(…)`). A view
-     * without a photo (404 `File.NotFound`) shows none.
+     * without a photo (404 `File.NotFound`) shows the empty preview.
      */
     current?: string | (() => Promise<Result<FileLink>>) | undefined;
     /** Scales a larger image down to this many pixels on its longer side before sending, as a JPEG. */

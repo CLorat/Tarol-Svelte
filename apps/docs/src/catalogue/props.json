@@ -1993,7 +1993,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "The photo stored already: a URL, or a call that signs a link to it (a generated `api.files.<view>(…)`). A view without a photo (404 `File.NotFound`) shows none."
+        "doc": "The photo stored already: a URL, or a call that signs a link to it (a generated `api.files.<view>(…)`). A view without a photo (404 `File.NotFound`) shows the empty preview."
       },
       {
         "name": "maxSide",
