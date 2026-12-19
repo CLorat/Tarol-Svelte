@@ -108,6 +108,7 @@ function render(
   photo = false,
   detailPhoto = false,
   scan = false,
+  editPhoto = false,
 ): void {
   location.hash = hash;
   app = mount(Screens, {
@@ -120,6 +121,7 @@ function render(
       ...(photo ? { photo } : {}),
       ...(detailPhoto ? { detailPhoto } : {}),
       ...(scan ? { scan } : {}),
+      ...(editPhoto ? { editPhoto } : {}),
     },
   });
   flushSync();
@@ -272,6 +274,51 @@ describe('the default list', () => {
     render(c.client, ['rider'], '#/rentals/r1', false, undefined, false, true);
     await expect.element(page.getByRole('heading', { level: 1, name: 'B-1' })).toBeInTheDocument();
     expect(page.getByText('Photo of the bike').elements()).toHaveLength(0);
+    expect(c.reads.some((r) => r.path.endsWith('/photo'))).toBe(false);
+  });
+
+  it('shows the stored photo in an edit form, keeps it when none is chosen, and Remove takes back a new one', async () => {
+    const c = rentalsClient();
+    c.answerWith(() => ok(undefined, 204));
+    render(c.client, ['staff'], '#/rentals/r1', false, undefined, false, true, false, true);
+    await expect
+      .element(page.getByRole('img', { name: 'Photo of the bike' }))
+      .toHaveAttribute('src', '/tarol/files/t/f1?sig=s');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Return bike' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Return bike' });
+    const stored = dialog.getByRole('img');
+    await expect.element(stored).toHaveAttribute('src', '/tarol/files/t/f1?sig=s');
+    await expect
+      .element(dialog.getByRole('button', { name: 'Choose photo' }))
+      .toHaveAccessibleDescription('Kept unless you choose another.');
+    // nothing to remove: the stored photo is removed by a command of its own
+    expect(dialog.getByRole('button', { name: 'Remove photo' }).elements()).toHaveLength(0);
+    await expectAccessible();
+    const input = document.querySelector<HTMLInputElement>('dialog input[type=file]:not([capture])')!;
+    const list = new DataTransfer();
+    list.items.add(new File([new Uint8Array([0xff, 0xd8, 0xff])], 'new.jpg', { type: 'image/jpeg' }));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await expect.poll(() => stored.element().getAttribute('src')).toMatch(/^blob:/);
+    expect(dialog.getByText('Kept unless you choose another.').elements()).toHaveLength(0);
+    await dialog.getByRole('button', { name: 'Remove photo' }).click();
+    await expect.element(stored).toHaveAttribute('src', '/tarol/files/t/f1?sig=s');
+    await dialog.getByRole('button', { name: 'Return bike' }).click();
+    await expect
+      .poll(() => c.changes.map((x) => [x.path, x.files?.['photo'] ?? null]))
+      .toEqual([['/rentals/r1/return-bike', null]]);
+    expect(c.changes[0]?.body).toEqual({});
+  });
+
+  it('shows no stored photo in a form whose roles may not read it', async () => {
+    const c = rentalsClient();
+    render(c.client, ['rider'], '#/rentals/r1', false, undefined, false, true, false, true);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Return bike' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Return bike' });
+    await expect.element(dialog.getByText('No photo yet.')).toBeInTheDocument();
+    expect(dialog.getByText('Kept unless you choose another.').elements()).toHaveLength(0);
     expect(c.reads.some((r) => r.path.endsWith('/photo'))).toBe(false);
   });
 

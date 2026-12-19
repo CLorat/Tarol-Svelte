@@ -41,9 +41,11 @@
     id?: string | undefined;
     /** The view (a `query`): a change's form starts from its value and sends its version. */
     view?: { readonly value: unknown; readonly version: number | undefined } | undefined;
+    /** The view's stored photos by field (signed links): a change's photo input of the same name shows its photo. */
+    photos?: Readonly<Record<string, string | undefined>> | undefined;
   }
 
-  let { read, screen, id, view }: Props = $props();
+  let { read, screen, id, view, photos }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
   const own = $derived(screen ?? ctx.app.screens.find((s) => s.reads.some((r) => r.request === read)));
@@ -118,6 +120,7 @@
         version={view ? () => view.version : undefined}
         fixed={preset.fixed}
         choices={preset.choices}
+        photos={view && !given ? photos : undefined}
         onsuccess={(c: Created | undefined) => {
           done(a, c);
         }}

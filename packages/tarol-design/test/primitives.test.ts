@@ -301,6 +301,25 @@ describe('PhotoInput', () => {
     expect(page.getByRole('button', { name: 'Remove photo' }).query()).toBeNull();
     expect(page.getByRole('button', { name: 'Take photo' }).query()).toBeNull();
   });
+  it('says an optional stored photo is kept until another is chosen; a required one is sent anew', async () => {
+    const stored = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    render(Photo, { camera: false, current: stored });
+    const choose1 = page.getByRole('button', { name: 'Choose photo' });
+    await expect.element(choose1).toHaveAccessibleDescription('Kept unless you choose another. A side view');
+    await expect.element(page.getByRole('img', { name: 'Photo' })).toHaveAttribute('src', stored);
+    expect(page.getByRole('button', { name: 'Remove photo' }).query()).toBeNull();
+    choose(false, new File([new Uint8Array(3)], 'p.jpg', { type: 'image/jpeg' }));
+    await expect.poll(state).toBe('3 1');
+    await expect.element(choose1).toHaveAccessibleDescription('A side view');
+    await page.getByRole('button', { name: 'Remove photo' }).click();
+    await expect.element(page.getByRole('img', { name: 'Photo' })).toHaveAttribute('src', stored);
+    await expect.element(choose1).toHaveAccessibleDescription('Kept unless you choose another. A side view');
+  });
+
+  it('does not say a required stored photo is kept', async () => {
+    render(Photo, { camera: false, required: true, current: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' });
+    await expect.element(page.getByRole('button', { name: 'Choose photo' })).toHaveAccessibleDescription('A side view');
+  });
 });
 
 describe('ScanInput', () => {

@@ -24,6 +24,7 @@ export const de: Catalogue = {
   'ui.choosePhoto': 'Foto auswählen',
   'ui.removePhoto': 'Foto entfernen',
   'ui.photoNone': 'Noch kein Foto.',
+  'ui.photoKept': 'Bleibt, außer Sie wählen ein anderes.',
   'ui.scan': 'Scannen',
   'ui.scanning': 'Halten Sie die Kamera über den Code.',
   'ui.scanFailed': 'Die Kamera ließ sich nicht öffnen. Geben Sie den Code stattdessen ein.',

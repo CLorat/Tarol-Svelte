@@ -25,7 +25,7 @@
   import { overrideOf, getScreenContext } from './screen-context.js';
   import { setAt } from './paths.js';
   import { cleanInput, enumValues, fieldKind, humanize, initialInput, text, type FieldShape } from './screens.js';
-  import type { ChangeRequest } from '@clorat/tarol-client';
+  import type { ChangeRequest, FileLink } from '@clorat/tarol-client';
 
   interface Props {
     /** The command's request name (`startRental`), as tarol-codegen's `requests`. */
@@ -44,9 +44,14 @@
     fixed?: Readonly<Record<string, unknown>> | undefined;
     /** Inputs whose only values are these (a row's values): a radio button each. */
     choices?: Readonly<Record<string, readonly { readonly value: unknown; readonly label: string }[]>> | undefined;
+    /**
+     * The photos stored already, by the name of the photo input that edits them (a change on a detail: the view's photo
+     * of the same name): shown until another is chosen, and kept when the input is optional and none is.
+     */
+    photos?: Readonly<Record<string, string | (() => Promise<Result<FileLink>>) | undefined>> | undefined;
   }
 
-  let { command, ids = {}, from, version, onsuccess, actions, fixed = {}, choices = {} }: Props = $props();
+  let { command, ids = {}, from, version, onsuccess, actions, fixed = {}, choices = {}, photos = {} }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
   const Name = $derived(command.charAt(0).toUpperCase() + command.slice(1));
@@ -220,7 +225,14 @@
     {#if custom}
       {@render custom(form, name, label(name))}
     {:else if f.types.every((type) => type.startsWith('image/'))}
-      <PhotoField form={anyForm} path={name} label={label(name)} rules={rules[name]} required={!f.optional} />
+      <PhotoField
+        form={anyForm}
+        path={name}
+        label={label(name)}
+        rules={rules[name]}
+        required={!f.optional}
+        current={photos[name]}
+      />
     {:else}
       <p class="t-unsupported" role="note">{t('ui.inputMissing', { name: label(name) })}</p>
     {/if}

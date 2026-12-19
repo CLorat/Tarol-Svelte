@@ -16,6 +16,7 @@
     base?: string;
     photo?: boolean;
     detailPhoto?: boolean;
+    editPhoto?: boolean;
     scan?: boolean;
   } = $props();
   // the model names the invoices' icon (Tarol-Language D-60), as a newer generator writes it into screens[].icon
@@ -87,6 +88,36 @@
         },
       }
     : { app: model, api };
+  // with `editPhoto` (and `detailPhoto`): returnBike takes an optional photo named like the view's (Tarol-Language D-70:
+  // left out, the stored one is kept)
+  const edited = untrack(() => props.editPhoto)
+    ? {
+        app: shown.app,
+        api: {
+          ...shown.api,
+          requests: {
+            ...shown.api.requests,
+            returnBike: ({ photo, ...input }: Parameters<typeof requests.returnBike>[0] & { photo?: Blob | null }) => ({
+              ...requests.returnBike(input),
+              files: { photo },
+            }),
+          },
+          rules: {
+            ...shown.api.rules,
+            returnBike: {
+              photo: [{ rule: 'FileType', code: 'File.TypeNotAllowed', types: photoFile.types }] as const,
+            },
+          },
+          shapes: {
+            ...shown.api.shapes,
+            changes: {
+              ...shown.api.shapes.changes,
+              returnBike: { ...shapes.changes.returnBike, files: { photo: { ...photoFile, optional: true as const } } },
+            },
+          },
+        },
+      }
+    : shown;
 </script>
 
 {#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>{/snippet}
@@ -122,8 +153,8 @@
     />
   {:else}
     <ScreenApp
-      app={shown.app}
-      api={shown.api}
+      app={edited.app}
+      api={edited.api}
       roles={props.roles}
       texts={{ ...en, 'field.Rental.photo': 'Photo of the bike' }}
       title="Rentals"

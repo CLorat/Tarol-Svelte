@@ -64,6 +64,12 @@ into the view's entry of `app.reads` (a `Photo` field is left out of the view's 
 for a signed link when the roles may read it (`app.may`), shows an `<img>` labelled like the field, and `ui.photoNone` for a
 record without one (404 `File.NotFound`). Nothing to write for that.
 
+An edit form opened on that detail shows the same photo for a photo input of the same name (the rule that fills the other
+inputs from the view), "Kept unless you choose another." under an optional one, and sends no file part when nothing new
+is chosen: the model keeps the stored photo then (Tarol-Language D-70). "Remove" only takes back a photo chosen in the
+form; removing the stored photo is a command of its own (`photo <- null`). A hand-written `CommandForm` gets them as
+`photos={{ photo: url }}`.
+
 `PhotoInput` (`@clorat/tarol-design`) is the same control without a form: `bind:value` (a `Blob | null`), `current`
 (a URL), `accept`, `camera`, `maxSide`, `onchange`.
 
@@ -72,6 +78,7 @@ record without one (404 `File.NotFound`). Nothing to write for that.
 | Mistake | What happens |
 |---|---|
 | Building `FormData` and calling `fetch` | no idempotency key, no problem mapping; use the generated change |
+| Sending the stored photo again to keep it (fetching the link and uploading it) | a second stored file; leave the input empty instead |
 | Putting the photo into the JSON body (`JSON.stringify` of a `Blob` is `{}`) | the backend never reads a file from JSON: 400 `Required` at the member |
 | Sending a file change without `files` (hand-written request) | 415 |
 | `<img src={client.url('/bikes/1/photo')}>` | the browser sends no bearer token: 401; ask for a signed link |
