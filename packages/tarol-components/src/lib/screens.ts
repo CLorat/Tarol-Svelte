@@ -224,8 +224,13 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
   readonly pickers: Readonly<
     Record<string, { readonly list: string; readonly label: string; readonly labelRef?: string | undefined }>
   >;
-  /** Input hints per command and field (`multiline`). */
+  /** Input hints per command and field (`multiline`; `scan`: typed or scanned). */
   readonly hints: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /**
+   * Per command and scanned input: the barcode formats the camera looks for, `[]` for every format (Tarol-Language D-68;
+   * absent when the model scans nothing).
+   */
+  readonly scans?: Readonly<Record<string, Readonly<Record<string, { readonly formats: readonly string[] }>>>>;
   /** Per command: the field a coded refusal belongs to. */
   readonly errorFields: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The screens the roles may open. */
@@ -253,6 +258,7 @@ export interface ScreenApi {
 export type FieldKind =
   | 'text'
   | 'textarea'
+  | 'scan'
   | 'number'
   | 'date'
   | 'datetime'
@@ -280,7 +286,7 @@ export function fieldKind(shape: FieldShape, hint?: string, picker = true): Fiel
     case 'uuid':
     case 'duration':
     case 'user':
-      return hint === 'multiline' ? 'textarea' : 'text';
+      return hint === 'multiline' ? 'textarea' : hint === 'scan' ? 'scan' : 'text';
     case 'number':
     case 'integer':
       return 'number';

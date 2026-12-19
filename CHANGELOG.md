@@ -4,6 +4,18 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- A field typed or scanned (step 28, S-21, Tarol-Language `scan`, D-68): `ScanInput` (`@clorat/tarol-design`) is a text
+  input whose Enter moves on, as a keyboard scanner (Zebra DataWedge) needs, and with "Scan" (the camera through
+  `BarcodeDetector`) where the browser has it on a touch device. `ScanField` (`@clorat/tarol-components`) binds it to a
+  change form, `CommandForm` renders it for a `scan` hint with the formats of `ScreenAppModel.scans`, and `FieldKind` adds
+  `'scan'`. Skill `tarol-scan`.
+
+### Changed
+
+- Budgets (SV-48): `ScanInput` 5.5 kB, tarol-design everything 17 kB, `ScreenApp` 33 / 27.5 kB with the scan field.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

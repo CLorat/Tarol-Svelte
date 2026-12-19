@@ -151,6 +151,14 @@ export interface RadioGroupProps<V extends string> {
     value?: V | null | undefined;
 }
 
+// Warning: (ae-forgotten-export) The symbol "Props_10" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const ScanInput: Component<Props_10, {}, "value">;
+
+// @public
+export type ScanInput = ReturnType<typeof ScanInput>;
+
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_2" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -180,18 +188,18 @@ export function setMessages(t: Translate): Translate;
 // @public
 export function setToasts(toasts: Toasts): Toasts;
 
-// Warning: (ae-forgotten-export) The symbol "Props_10" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_11" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Skeleton: Component<Props_10, {}, "">;
+export const Skeleton: Component<Props_11, {}, "">;
 
 // @public
 export type Skeleton = ReturnType<typeof Skeleton>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_11" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_12" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Spinner: Component<Props_11, {}, "">;
+export const Spinner: Component<Props_12, {}, "">;
 
 // @public
 export type Spinner = ReturnType<typeof Spinner>;
@@ -202,26 +210,26 @@ export interface TabItem {
     label: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_12" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_13" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Tabs: Component<Props_12, {}, "selected">;
+export const Tabs: Component<Props_13, {}, "selected">;
 
 // @public
 export type Tabs = ReturnType<typeof Tabs>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_13" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const TextField: Component<Props_13, {}, "value">;
+export const TextField: Component<Props_14, {}, "value">;
 
 // @public
 export type TextField = ReturnType<typeof TextField>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_15" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ThemeRoot: Component<Props_14, {}, "">;
+export const ThemeRoot: Component<Props_15, {}, "">;
 
 // @public
 export type ThemeRoot = ReturnType<typeof ThemeRoot>;

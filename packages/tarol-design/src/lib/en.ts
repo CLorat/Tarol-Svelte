@@ -21,6 +21,9 @@ export const en: Catalogue = {
   'ui.choosePhoto': 'Choose photo',
   'ui.removePhoto': 'Remove photo',
   'ui.photoNone': 'No photo yet.',
+  'ui.scan': 'Scan',
+  'ui.scanning': 'Hold the camera over the code.',
+  'ui.scanFailed': 'The camera could not be opened. Type the code instead.',
   // the list screen's texts (tarol-components ListScreen), here for the same reason
   'ui.search': 'Search',
   'ui.any': 'All',

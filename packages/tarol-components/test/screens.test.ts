@@ -37,6 +37,7 @@ describe('fieldKind', () => {
   it('chooses the input from the request body schema', () => {
     expect(fieldKind(field('startRental', 'bike'))).toBe('text');
     expect(fieldKind(field('startRental', 'note'), 'multiline')).toBe('textarea');
+    expect(fieldKind(field('startRental', 'bike'), 'scan')).toBe('scan');
     expect(fieldKind(field('issueInvoice', 'amount'))).toBe('number');
     expect(fieldKind(field('countRide', 'day'))).toBe('date');
     expect(fieldKind(field('reportDamage', 'kind'))).toBe('select');

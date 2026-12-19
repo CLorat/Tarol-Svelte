@@ -38,6 +38,7 @@ export { default as Findings } from './Findings.svelte';
 export { default as Figures } from './Figures.svelte';
 export { default as RecordFields } from './RecordFields.svelte';
 export { default as RecordTable } from './RecordTable.svelte';
+export { default as ScanField } from './ScanField.svelte';
 export { default as ScreenActions } from './ScreenActions.svelte';
 export type { ScreenActionPreset } from './ScreenActions.svelte';
 export { default as ScreenList } from './ScreenList.svelte';

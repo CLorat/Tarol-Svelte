@@ -2,7 +2,7 @@
   @component
   The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and
   `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum
-  selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a
+  selects with the model's labels, boxes, a field typed or scanned for an input the model scans (`ScanField`), a reference picker (`Combobox` over the aggregate's picker list), several for a
   list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a
   record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field
   the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match
@@ -20,6 +20,7 @@
   import FormField from './FormField.svelte';
   import PhotoField from './PhotoField.svelte';
   import RecordFields from './RecordFields.svelte';
+  import ScanField from './ScanField.svelte';
   import ReferenceField from './ReferenceField.svelte';
   import { overrideOf, getScreenContext } from './screen-context.js';
   import { setAt } from './paths.js';
@@ -186,6 +187,15 @@
         onblur={() => {
           form.touch(name);
         }}
+      />
+    {:else if kind === 'scan'}
+      <ScanField
+        form={anyForm}
+        path={name}
+        label={label(name)}
+        formats={ctx.app.scans?.[command]?.[name]?.formats}
+        rules={rules[name]}
+        required={required(name)}
       />
     {:else if kind === 'unsupported'}
       <p class="t-unsupported" role="note">

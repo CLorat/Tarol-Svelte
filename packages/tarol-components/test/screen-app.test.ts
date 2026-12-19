@@ -2,7 +2,7 @@
 // double that keeps the rentals in memory. Each default renders from the model alone and passes axe.
 import type { ChangeRequest, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
@@ -107,6 +107,7 @@ function render(
   base?: string,
   photo = false,
   detailPhoto = false,
+  scan = false,
 ): void {
   location.hash = hash;
   app = mount(Screens, {
@@ -118,6 +119,7 @@ function render(
       ...(base ? { base } : {}),
       ...(photo ? { photo } : {}),
       ...(detailPhoto ? { detailPhoto } : {}),
+      ...(scan ? { scan } : {}),
     },
   });
   flushSync();
@@ -298,6 +300,51 @@ describe('the default list', () => {
     await expect
       .poll(() => c.changes.map((x) => [x.path, x.body, x.files?.['photo']]))
       .toEqual([['/rentals', { bike: 'B-9', note: null }, photo]]);
+  });
+
+  it('types or scans an input the model scans: a keyboard scanner, or the camera with the formats of `scans`', async () => {
+    const c = rentalsClient();
+    c.answerWith(() => ok({ id: 'r1', version: 1 }, 201));
+    // a touch device with a camera and BarcodeDetector (Android Chrome); restored after the test
+    const g = globalThis as { BarcodeDetector?: unknown };
+    const asked: unknown[] = [];
+    g.BarcodeDetector = class {
+      constructor(o: unknown) {
+        asked.push(o);
+      }
+      static getSupportedFormats = () => Promise.resolve(['qr_code', 'code_128', 'ean_13']);
+      detect = () => Promise.resolve([{ rawValue: 'B-5' }]);
+    };
+    const media = navigator.mediaDevices as { getUserMedia: unknown };
+    const original = media.getUserMedia;
+    Object.defineProperty(media, 'getUserMedia', {
+      value: () => Promise.resolve(document.createElement('canvas').captureStream()),
+      configurable: true,
+    });
+    const coarse = vi
+      .spyOn(window, 'matchMedia')
+      .mockImplementation((q: string) => ({ matches: q === '(pointer: coarse)', media: q }) as MediaQueryList);
+    try {
+      render(c.client, ['rider'], '#/rentals', false, undefined, false, false, true);
+      await page.getByRole('button', { name: 'Start rental' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Start rental' });
+      const bike = dialog.getByRole('textbox', { name: /^Bike/ });
+      // DataWedge types the code and Enter: the focus goes on, nothing is sent
+      await bike.click();
+      await userEvent.keyboard('B-9{Enter}');
+      expect(document.activeElement).not.toBe(bike.element());
+      expect(c.changes).toHaveLength(0);
+      await expectAccessible();
+      await dialog.getByRole('button', { name: 'Scan' }).click();
+      await expect.element(bike).toHaveValue('B-5');
+      expect(asked).toEqual([{ formats: ['code_128', 'qr_code'] }]);
+      await dialog.getByRole('button', { name: 'Start rental' }).click();
+      await expect.poll(() => c.changes.map((x) => x.body)).toEqual([{ bike: 'B-5', note: null }]);
+    } finally {
+      coarse.mockRestore();
+      delete g.BarcodeDetector;
+      Object.defineProperty(media, 'getUserMedia', { value: original, configurable: true });
+    }
   });
 
   it('lives below a base in a page with a router of its own: routes, links and the new record', async () => {

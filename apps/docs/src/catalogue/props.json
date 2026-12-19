@@ -591,6 +591,78 @@
       }
     ]
   },
+  "ScanInput": {
+    "package": "@clorat/tarol-design",
+    "name": "ScanInput",
+    "doc": "A text input for a code that is typed or scanned. Typing always works, and so does a hardware scanner in keyboard mode (Zebra DataWedge, a USB or Bluetooth scanner): it types the code and ends it with Enter, which here moves to the next field instead of sending the form half filled. \"Scan\" opens the camera in a dialog and fills the field with the first code it sees. The button is offered only where the browser has `BarcodeDetector` for one of `formats` and a camera, and by default only on a touch device (`camera` overrides that), so on Windows and Linux desktops the field is typed only.",
+    "extends": "Omit<HTMLInputAttributes, 'value' | 'type'>",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The visible label (the app's own, already translated text); also names the camera dialog."
+      },
+      {
+        "name": "value",
+        "type": "string | null",
+        "optional": true,
+        "bindable": true,
+        "default": "''",
+        "doc": "The code (bindable)."
+      },
+      {
+        "name": "formats",
+        "type": "readonly string[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The barcode formats the camera looks for (`qr_code`, `ean_13`, the Barcode Detection API's names); empty: every one."
+      },
+      {
+        "name": "hint",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Help text under the input."
+      },
+      {
+        "name": "error",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The error text, already translated."
+      },
+      {
+        "name": "required",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Marks the field as required."
+      },
+      {
+        "name": "camera",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Offers \"Scan\" where the browser can scan. Default: on a touch device (`pointer: coarse`)."
+      },
+      {
+        "name": "onscan",
+        "type": "((code: string) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Called with the code after the camera read it (the field is filled already)."
+      }
+    ]
+  },
   "Select": {
     "package": "@clorat/tarol-design",
     "name": "Select",
@@ -1216,7 +1288,7 @@
   "CommandForm": {
     "package": "@clorat/tarol-components",
     "name": "CommandForm",
-    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and offers the row's values as an input's only choice (`choices`, radio buttons; one is chosen already when it is the only one). After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
+    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a field typed or scanned for an input the model scans (`ScanField`), a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and offers the row's values as an input's only choice (`choices`, radio buttons; one is chosen already when it is the only one). After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -2226,6 +2298,78 @@
         "bindable": false,
         "default": "[]",
         "doc": "The field's client rules (their bounds fill the message)."
+      }
+    ]
+  },
+  "ScanField": {
+    "package": "@clorat/tarol-components",
+    "name": "ScanField",
+    "doc": "A text member of a `changeForm(...)` that is typed or scanned (Tarol-Language `scan`, D-68), bound by its field path: `ScanInput` with the form's value, rules and errors. A scanner in keyboard mode (Zebra DataWedge) types into it and its Enter moves on to the next field; \"Scan\" reads the code with the camera where the browser can (Android Chrome and Edge), only the formats the model names (`formats`). The value is checked like a text field's, here and on the server.",
+    "extends": "",
+    "props": [
+      {
+        "name": "form",
+        "type": "Form<object, unknown>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The form from `changeForm(...)`."
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The member's field path (its JSON name)."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The visible label (the app's own text)."
+      },
+      {
+        "name": "formats",
+        "type": "readonly string[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The barcode formats the camera looks for (the manifest's `scans`); empty: every format."
+      },
+      {
+        "name": "rules",
+        "type": "readonly Rule[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The member's generated rules: their bounds fill the message."
+      },
+      {
+        "name": "hint",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Help text."
+      },
+      {
+        "name": "required",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Marks the field as required (the generated `Required` rule marks it too)."
+      },
+      {
+        "name": "camera",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Offers \"Scan\" where the browser can scan; default on a touch device."
       }
     ]
   },
