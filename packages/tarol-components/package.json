@@ -148,7 +148,7 @@
     {
       "name": "ScreenApp (router, default list, detail and forms; tarol-design external)",
       "path": ".size/screenapp.js",
-      "limit": "32 kB",
+      "limit": "32.5 kB",
       "gzip": true
     },
     {

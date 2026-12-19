@@ -565,6 +565,12 @@ export const PhotoField: Component<Props_4, {}, "">;
 export type PhotoField = ReturnType<typeof PhotoField>;
 
 // @public
+export interface PhotoModel {
+    readonly field: string;
+    readonly request: string;
+}
+
+// @public
 export interface QueryFilter {
     readonly choices: readonly {
         readonly value: string;
@@ -612,6 +618,7 @@ export interface ReadModel {
     readonly columns?: readonly string[];
     readonly copies?: Readonly<Record<string, string>>;
     readonly kind: 'view' | 'list';
+    readonly photos?: readonly PhotoModel[];
     readonly references?: Readonly<Record<string, string>>;
     readonly related?: readonly {
         readonly request: string;

@@ -76,6 +76,7 @@ export type {
   Finding,
   ListTabModel,
   Notation,
+  PhotoModel,
   ReadModel,
   ReadShape,
   RowActionModel,

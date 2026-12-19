@@ -59,6 +59,11 @@ description: >-
 </ChangeForm>
 ```
 
+A detail page shows a view's photo by itself: Tarol-Language writes `photos: [{ field: 'photo', request: 'rentalDetailsPhoto' }]`
+into the view's entry of `app.reads` (a `Photo` field is left out of the view's JSON), and `ScreenDetail` asks the file view
+for a signed link when the roles may read it (`app.may`), shows an `<img>` labelled like the field, and `ui.photoNone` for a
+record without one (404 `File.NotFound`). Nothing to write for that.
+
 `PhotoInput` (`@clorat/tarol-design`) is the same control without a form: `bind:value` (a `Blob | null`), `current`
 (a URL), `accept`, `camera`, `maxSide`, `onchange`.
 

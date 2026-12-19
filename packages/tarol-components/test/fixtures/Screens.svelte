@@ -15,6 +15,7 @@
     overrides?: boolean;
     base?: string;
     photo?: boolean;
+    detailPhoto?: boolean;
   } = $props();
   // the model names the invoices' icon (Tarol-Language D-60), as a newer generator writes it into screens[].icon
   const withIcon = <S extends { readonly name: string }>(s: S): S =>
@@ -53,6 +54,30 @@
         },
       }
     : { requests, rules, shapes };
+  // with `detailPhoto`: the rental's view shows its photo through the file view rentalDetailsPhoto (Tarol-Language D-69),
+  // which only staff may read
+  const shown = untrack(() => props.detailPhoto)
+    ? {
+        app: {
+          ...app,
+          reads: {
+            ...app.reads,
+            rentalDetails: { ...app.reads.rentalDetails, photos: [{ field: 'photo', request: 'rentalDetailsPhoto' }] },
+          },
+          may: (request: string, roles: readonly string[]) =>
+            request !== 'rentalDetailsPhoto' || roles.includes('staff'),
+        },
+        api: {
+          ...api,
+          requests: {
+            ...api.requests,
+            rentalDetailsPhoto: ({ rental }: { readonly rental: string }) => ({
+              path: `/rentals/${encodeURIComponent(rental)}/photo`,
+            }),
+          },
+        },
+      }
+    : { app, api };
 </script>
 
 {#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>{/snippet}
@@ -87,6 +112,14 @@
       {icon}
     />
   {:else}
-    <ScreenApp {app} {api} roles={props.roles} texts={en} title="Rentals" navLabel="Screens" base={props.base} />
+    <ScreenApp
+      app={shown.app}
+      api={shown.api}
+      roles={props.roles}
+      texts={{ ...en, 'field.Rental.photo': 'Photo of the bike' }}
+      title="Rentals"
+      navLabel="Screens"
+      base={props.base}
+    />
   {/if}
 </ThemeRoot>

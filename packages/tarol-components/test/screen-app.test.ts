@@ -56,6 +56,13 @@ function rentalsClient() {
         return Promise.resolve(
           ok({ id: 's', overdueAfter: '1.00:00:00', damageWindow: '00:30:00' }, 200, 3) as Result<T>,
         );
+      // the rental's photo (a file view, read with ?link): r1 has one, r2 none
+      if (path.endsWith('/photo'))
+        return Promise.resolve(
+          (path === '/rentals/r1/photo' && 'link' in query
+            ? ok({ url: '/tarol/files/t/f1?sig=s', expiresAt: '2026-12-19T12:05:00Z' })
+            : { ok: false, status: 404, violation: { kind: 'error', code: 'File.NotFound' } }) as Result<T>,
+        );
       const [, kind, id] = path.split('/');
       const found = (kind === 'rentals' ? rentals : invoices).find((x) => x['id'] === id);
       return Promise.resolve(
@@ -99,11 +106,19 @@ function render(
   overrides = false,
   base?: string,
   photo = false,
+  detailPhoto = false,
 ): void {
   location.hash = hash;
   app = mount(Screens, {
     target: document.body,
-    props: { client, roles, overrides, ...(base ? { base } : {}), ...(photo ? { photo } : {}) },
+    props: {
+      client,
+      roles,
+      overrides,
+      ...(base ? { base } : {}),
+      ...(photo ? { photo } : {}),
+      ...(detailPhoto ? { detailPhoto } : {}),
+    },
   });
   flushSync();
 }
@@ -236,6 +251,26 @@ describe('the default list', () => {
       .toEqual([['POST', '/rentals', { bike: 'B-9', note: null }]]);
     await expect.poll(() => location.hash).toBe('#/rentals/r9');
     await expect.element(page.getByRole('heading', { level: 1, name: 'B-9' })).toBeInTheDocument();
+  });
+
+  it("shows a view's photo through a signed link to its file view, and says when there is none", async () => {
+    const c = rentalsClient();
+    render(c.client, ['staff'], '#/rentals/r1', false, undefined, false, true);
+    const photo = page.getByRole('img', { name: 'Photo of the bike' });
+    await expect.element(photo).toHaveAttribute('src', '/tarol/files/t/f1?sig=s');
+    expect(c.reads).toContainEqual({ path: '/rentals/r1/photo', query: { link: '' } });
+    await expectAccessible();
+    location.hash = '#/rentals/r2';
+    await expect.element(page.getByText('No photo yet.')).toBeInTheDocument();
+    expect(page.getByRole('img', { name: 'Photo of the bike' }).elements()).toHaveLength(0);
+  });
+
+  it('hides a photo the roles may not read and never asks for its link', async () => {
+    const c = rentalsClient();
+    render(c.client, ['rider'], '#/rentals/r1', false, undefined, false, true);
+    await expect.element(page.getByRole('heading', { level: 1, name: 'B-1' })).toBeInTheDocument();
+    expect(page.getByText('Photo of the bike').elements()).toHaveLength(0);
+    expect(c.reads.some((r) => r.path.endsWith('/photo'))).toBe(false);
   });
 
   it('asks for a photo the change takes (x-tarol-files) and sends it as a file part', async () => {
