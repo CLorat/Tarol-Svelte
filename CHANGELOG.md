@@ -41,9 +41,9 @@ packages. There is no tarol-svelte `0.1.0-preview.30` (Tarol-Net `0.1.0-preview.
 CLorat/Tarol-Net#197, with no change for the client). `0.1.0-preview.31` is built against Tarol-Net `0.1.0-preview.31`
 (Microsoft Entra ID as an identity provider, CLorat/Tarol-Net#199): the Entra ID preset of `@clorat/tarol-oidc`. There are no
 tarol-svelte `0.1.0-preview.32` and `0.1.0-preview.33` (Tarol-Net's were a version for `@clorat/tarol` and maintenance).
-`0.1.0-preview.34` is built against Tarol-Net `0.1.0-preview.34` (files, CLorat/Tarol-Net#206 … #209): photos in change forms.
+`0.1.0-preview.34` is built against Tarol-Net `0.1.0-preview.34` (files, CLorat/Tarol-Net#206 … #209): photos in change forms and a detail's photos.
 
-### Added in 0.1.0-preview.34 (photos, step 26; docs/migration/photos.md)
+### Added in 0.1.0-preview.34 (photos, steps 26 and 27; docs/migration/photos.md, detail-photos.md)
 
 - Photos (step 26, Tarol-Net files): `ChangeRequest.files` sends a change as `multipart/form-data` (an `input` part with the
   body as JSON, a part per file) and `fileLink(client, path)` asks a file view for a signed link (`@clorat/tarol-client`);
@@ -51,12 +51,16 @@ tarol-svelte `0.1.0-preview.32` and `0.1.0-preview.33` (Tarol-Net's were a versi
   (`x-tarol-kind: file`) as `tarol(client).files.<op>(p)`; `PhotoInput` (`@clorat/tarol-design`) takes or picks a photo with a
   preview and optional scaling, `PhotoField` (`@clorat/tarol-components`) binds it to a change form, and `CommandForm`
   renders it for image files. Skill `tarol-photos`.
+- A detail's photos (step 27, Tarol-Language `Photo`, D-69): `ReadModel.photos` (`{ field, request }`, new type
+  `PhotoModel`) and `ScreenDetail` showing each photo the roles may read through a signed link to its file view, "No photo
+  yet." for a record without one.
 
 ### Changed in 0.1.0-preview.34 (photos)
 
 - `changeForm` keeps a `Blob` member as it is (it was turned into `{}` by the input's JSON round trip); another file is
   another intent with a new idempotency key, and a draft leaves files out.
-- Budgets (SV-46, proposed): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB.
+- Budgets (SV-46, accepted): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB;
+  (SV-47) `ScreenApp` 32.5 kB gzip with the detail's photos.
 
 ### Fixed in 0.1.0-preview.34 (docs/migration/admin.md)
 
