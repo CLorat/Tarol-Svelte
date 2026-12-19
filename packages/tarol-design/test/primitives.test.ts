@@ -11,6 +11,7 @@ import Form from './fixtures/Form.svelte';
 import LocaleHost from './fixtures/LocaleHost.svelte';
 import Locale from './fixtures/Locale.svelte';
 import Photo from './fixtures/Photo.svelte';
+import Scan from './fixtures/Scan.svelte';
 import ToastHost from './fixtures/ToastHost.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -299,5 +300,97 @@ describe('PhotoInput', () => {
     await expect.poll(state).toBe('3 1');
     expect(page.getByRole('button', { name: 'Remove photo' }).query()).toBeNull();
     expect(page.getByRole('button', { name: 'Take photo' }).query()).toBeNull();
+  });
+});
+
+describe('ScanInput', () => {
+  const state = () => document.querySelector('[data-testid=state]')?.textContent;
+  const g = globalThis as { BarcodeDetector?: unknown };
+  const media = navigator.mediaDevices as { getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream> };
+  const original = media.getUserMedia.bind(media);
+  afterEach(() => {
+    delete g.BarcodeDetector;
+    Object.defineProperty(media, 'getUserMedia', { value: original, configurable: true });
+  });
+
+  /** A BarcodeDetector that knows `supported` and sees `codes` one frame after another; a camera that is a canvas. */
+  function fakeScanner(supported: string[], codes: string[][]) {
+    const asked: { formats?: string[] }[] = [];
+    const streams: MediaStream[] = [];
+    g.BarcodeDetector = class {
+      constructor(o?: { formats?: string[] }) {
+        asked.push(o ?? {});
+      }
+      static getSupportedFormats = () => Promise.resolve(supported);
+      detect = () => Promise.resolve((codes.shift() ?? []).map((rawValue) => ({ rawValue })));
+    };
+    const getUserMedia = vi.fn((constraints: MediaStreamConstraints) => {
+      expect(constraints.audio).toBe(false);
+      const canvas = document.createElement('canvas');
+      canvas.getContext('2d')?.fillRect(0, 0, 10, 10);
+      const stream = canvas.captureStream();
+      streams.push(stream);
+      return Promise.resolve(stream);
+    });
+    Object.defineProperty(media, 'getUserMedia', { value: getUserMedia, configurable: true });
+    return { asked, streams, getUserMedia };
+  }
+
+  it('is a labelled text field; without BarcodeDetector there is no "Scan", and passes axe', async () => {
+    render(Scan, { camera: true });
+    await expect
+      .element(page.getByRole('textbox', { name: 'Bike' }))
+      .toHaveAccessibleDescription('The code on the sticker');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(page.getByRole('button', { name: 'Scan' }).query()).toBeNull();
+    await expectAccessible();
+  });
+
+  it("takes a scanner's keyboard entry: Enter moves to the next field and does not send the form", async () => {
+    render(Scan);
+    await page.getByRole('textbox', { name: 'Bike' }).click();
+    await userEvent.keyboard('B-42{Enter}');
+    await expect.poll(state).toBe('B-42||0');
+    expect(document.activeElement).toBe(page.getByRole('textbox', { name: 'Note' }).element());
+  });
+
+  it('scans with the back camera: the first code fills the field, the dialog closes, the camera stops', async () => {
+    const s = fakeScanner(['qr_code', 'code_128', 'ean_13'], [[], ['B-7']]);
+    render(Scan, { camera: true, formats: ['code_128', 'qr_code'] });
+    await page.getByRole('button', { name: 'Scan' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Bike' });
+    await expect.element(dialog.getByRole('status')).toHaveTextContent('Hold the camera over the code.');
+    await expectAccessible();
+    await expect.poll(state).toBe('B-7|B-7|0');
+    expect(dialog.query()).toBeNull();
+    expect(s.getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    expect(s.asked).toEqual([{ formats: ['code_128', 'qr_code'] }]);
+    expect(s.streams[0]?.getTracks().map((t) => t.readyState)).toEqual(['ended']);
+  });
+
+  it('stops the camera when cancelled, and says so when it cannot open', async () => {
+    const s = fakeScanner(['qr_code'], []);
+    render(Scan, { camera: true });
+    await page.getByRole('button', { name: 'Scan' }).click();
+    await expect.poll(() => s.streams.length).toBe(1);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect.poll(() => s.streams[0]?.getTracks().map((t) => t.readyState)).toEqual(['ended']);
+    s.getUserMedia.mockImplementationOnce(() => Promise.reject(new DOMException('denied', 'NotAllowedError')));
+    await page.getByRole('button', { name: 'Scan' }).click();
+    await expect
+      .element(page.getByRole('dialog').getByRole('status'))
+      .toHaveTextContent('The camera could not be opened. Type the code instead.');
+  });
+
+  it('offers no "Scan" for formats the browser cannot read, or on a desktop unless asked', async () => {
+    fakeScanner(['qr_code'], []);
+    render(Scan, { camera: true, formats: ['ean_13'] });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(page.getByRole('button', { name: 'Scan' }).query()).toBeNull();
+    await unmount(app!);
+    app = undefined;
+    render(Scan, { formats: ['qr_code'] }); // the test browser has a fine pointer
+    await new Promise((r) => setTimeout(r, 50));
+    expect(page.getByRole('button', { name: 'Scan' }).query()).toBeNull();
   });
 });

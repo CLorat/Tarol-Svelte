@@ -15,13 +15,19 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - A detail's photos (step 27, Tarol-Language `Photo`, D-69): `ReadModel.photos` (`{ field, request }`, new type
   `PhotoModel`) and `ScreenDetail` showing each photo the roles may read through a signed link to its file view, "No photo
   yet." for a record without one.
+- A field typed or scanned (step 28, S-21, Tarol-Language `scan`, D-68): `ScanInput` (`@clorat/tarol-design`) is a text
+  input whose Enter moves on, as a keyboard scanner (Zebra DataWedge) needs, and with "Scan" (the camera through
+  `BarcodeDetector`) where the browser has it on a touch device. `ScanField` (`@clorat/tarol-components`) binds it to a
+  change form, `CommandForm` renders it for a `scan` hint with the formats of `ScreenAppModel.scans`, and `FieldKind` adds
+  `'scan'`. Skill `tarol-scan`.
 
 ### Changed
 
 - `changeForm` keeps a `Blob` member as it is (it was turned into `{}` by the input's JSON round trip); another file is
   another intent with a new idempotency key, and a draft leaves files out.
 - Budgets (SV-46, accepted): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB;
-  (SV-47) `ScreenApp` 32.5 kB gzip with the detail's photos.
+  (SV-47) `ScreenApp` 32.5 kB gzip with the detail's photos; (SV-48) `ScanInput` 5.5 kB, tarol-design everything 17 kB,
+  `ScreenApp` 33 / 27.5 kB with the scan field.
 
 ## [0.1.0]
 

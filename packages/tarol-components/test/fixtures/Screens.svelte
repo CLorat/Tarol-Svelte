@@ -16,6 +16,7 @@
     base?: string;
     photo?: boolean;
     detailPhoto?: boolean;
+    scan?: boolean;
   } = $props();
   // the model names the invoices' icon (Tarol-Language D-60), as a newer generator writes it into screens[].icon
   const withIcon = <S extends { readonly name: string }>(s: S): S =>
@@ -54,14 +55,22 @@
         },
       }
     : { requests, rules, shapes };
+  // with `scan`: startRental's bike is typed or scanned (Tarol-Language D-68: `hints` says `scan`, `scans` the formats)
+  const model = untrack(() => props.scan)
+    ? {
+        ...app,
+        hints: { ...app.hints, startRental: { ...app.hints.startRental, bike: 'scan' } },
+        scans: { startRental: { bike: { formats: ['code_128', 'qr_code'] } } },
+      }
+    : app;
   // with `detailPhoto`: the rental's view shows its photo through the file view rentalDetailsPhoto (Tarol-Language D-69),
   // which only staff may read
   const shown = untrack(() => props.detailPhoto)
     ? {
         app: {
-          ...app,
+          ...model,
           reads: {
-            ...app.reads,
+            ...model.reads,
             rentalDetails: { ...app.reads.rentalDetails, photos: [{ field: 'photo', request: 'rentalDetailsPhoto' }] },
           },
           may: (request: string, roles: readonly string[]) =>
@@ -77,7 +86,7 @@
           },
         },
       }
-    : { app, api };
+    : { app: model, api };
 </script>
 
 {#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>{/snippet}

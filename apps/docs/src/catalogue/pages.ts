@@ -31,6 +31,10 @@ import PhotoField from './examples/PhotoField.svelte';
 import PhotoFieldSource from './examples/PhotoField.svelte?raw';
 import PhotoInput from './examples/PhotoInput.svelte';
 import PhotoInputSource from './examples/PhotoInput.svelte?raw';
+import ScanField from './examples/ScanField.svelte';
+import ScanFieldSource from './examples/ScanField.svelte?raw';
+import ScanInput from './examples/ScanInput.svelte';
+import ScanInputSource from './examples/ScanInput.svelte?raw';
 import CheckboxSource from './examples/Checkbox.svelte?raw';
 import RadioGroup from './examples/RadioGroup.svelte';
 import RadioGroupSource from './examples/RadioGroup.svelte?raw';
@@ -123,6 +127,12 @@ export const pages: readonly CataloguePage[] = [
     example: PhotoInput,
     source: PhotoInputSource,
     keys: [tab, ['Enter, Space', 'opens the camera or the file picker']],
+  },
+  {
+    name: 'ScanInput',
+    example: ScanInput,
+    source: ScanInputSource,
+    keys: [tab, ['Enter', 'moves to the next field (a scanner ends its code with it)']],
   },
   {
     name: 'Select',
@@ -272,6 +282,12 @@ export const pages: readonly CataloguePage[] = [
   { name: 'ChangeForm', example: ChangeForm, source: ChangeFormSource, keys: [['Enter', 'submits from any field']] },
   { name: 'FormField', example: ChangeForm, source: ChangeFormSource, keys: [tab] },
   { name: 'PhotoField', example: PhotoField, source: PhotoFieldSource, keys: [tab] },
+  {
+    name: 'ScanField',
+    example: ScanField,
+    source: ScanFieldSource,
+    keys: [tab, ['Enter', 'moves to the next field (a scanner ends its code with it)']],
+  },
   { name: 'DetailLayout', example: DetailLayout, source: DetailLayoutSource, keys: [] },
   {
     name: 'SearchBox',
