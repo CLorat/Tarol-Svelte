@@ -50,7 +50,10 @@ description: >-
 9. Types and constants no operation uses come from the backend's document root: `x-tarol-types` (schema names; each is
    exported as a type, an unknown name is a `GenerateError`) and `x-tarol-constants` (`export const Name = <literal> as
    const;`). Import them from the generated file; never copy a backend enum or constant by hand.
-10. Results carry the operation's codes: `Result<undefined, PlaceBidCode>`; `r.violation.code === 'Bid.TooLow'` is checked
+10. A change with files (`x-tarol-files`) takes a `Blob` per file member and checks it with `FileSize`/`FileType` rules;
+   a file view (`x-tarol-kind: file`) is `tarol(client).files.<op>(p)` → `Result<FileLink>` (a signed link), and
+   `shapes.changes.<op>.files` describes the files (`types`, `maxBytes`, `optional`). See the `tarol-photos` skill.
+11. Results carry the operation's codes: `Result<undefined, PlaceBidCode>`; `r.violation.code === 'Bid.TooLow'` is checked
    by TypeScript. `errors.placeBid` lists them at run time.
 
 ## Example
