@@ -54,8 +54,8 @@ None. `photos` is optional, and the new rows appear only when the manifest names
 
 ## 5. Follow-ups
 
-- `CommandForm` could pass the stored photo to a `PhotoField` (`current`) on an edit form. The manifest doesn't say which view
-  photo a command input edits, so this needs a Tarol-Language hint first.
+- The stored photo on edit forms: built in step 29 ([edit-photos.md](edit-photos.md)), by the input's name, the rule that
+  fills the other inputs from the view.
 - Refresh `apps/screens/src/rentals` from Tarol-Language's example.
 
 ## 6. Skill evaluation checklist (tarol-photos)

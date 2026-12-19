@@ -2,7 +2,8 @@
   @component
   Takes or picks one photo: a preview, "Take photo" (the camera, on a touch device), "Choose photo" (the file picker),
   and "Remove" for a photo chosen here. `value` is the chosen file (`null` until one is chosen); `current` is the URL of
-  the photo stored already (a signed link), shown while nothing new is chosen. With `maxSide` a larger image is scaled
+  the photo stored already (a signed link), shown while nothing new is chosen. An optional field with a stored photo says
+  that it is kept (an edit sends no file then); "Remove" takes back a photo chosen here and shows the stored one again. With `maxSide` a larger image is scaled
   down in the browser and sent as a JPEG, so a 12-megapixel camera photo does not hit the server's size limit.
 -->
 <script lang="ts">
@@ -20,7 +21,7 @@
     required?: boolean | undefined;
     /** The chosen photo, `null` while none is chosen. */
     value?: Blob | null;
-    /** The URL of the photo stored already, shown until another one is chosen. */
+    /** The URL of the photo stored already, shown until another one is chosen; an optional field keeps it then. */
     current?: string | undefined;
     /** The content types the picker offers. Default JPEG, PNG and WebP. */
     accept?: readonly string[] | undefined;
@@ -55,8 +56,11 @@
   // the camera only where it opens directly; a desktop browser ignores `capture` and would show the picker twice
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   const withCamera = $derived(camera ?? touch);
+  // an optional photo stored already stays when nothing new is chosen (the edit sends no file); a required one is sent anew
+  const kept = $derived(current !== undefined && !value && !required);
   const describedBy = $derived(
-    [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined,
+    [kept ? `${id}-kept` : '', hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') ||
+      undefined,
   );
   // the chosen photo's preview: an object URL, released when the value changes or the field goes away
   const preview = $derived(value ? URL.createObjectURL(value) : undefined);
@@ -167,6 +171,7 @@
     aria-hidden="true"
     onchange={() => chosen(pick)}
   />
+  {#if kept}<p id="{id}-kept" class="t-hint">{t('ui.photoKept')}</p>{/if}
   {#if hint}<p id="{id}-hint" class="t-hint">{hint}</p>{/if}
   {#if error}<p id="{id}-error" class="t-error">{error}</p>{/if}
 </fieldset>

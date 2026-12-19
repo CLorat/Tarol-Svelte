@@ -21,6 +21,7 @@ export const en: Catalogue = {
   'ui.choosePhoto': 'Choose photo',
   'ui.removePhoto': 'Remove photo',
   'ui.photoNone': 'No photo yet.',
+  'ui.photoKept': 'Kept unless you choose another.',
   'ui.scan': 'Scan',
   'ui.scanning': 'Hold the camera over the code.',
   'ui.scanFailed': 'The camera could not be opened. Type the code instead.',

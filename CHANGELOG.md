@@ -4,6 +4,18 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- The stored photo on edit forms (step 29, Tarol-Language D-70): a change opened on a detail shows the view's photo for its
+  photo input of the same name (`CommandForm.photos`, `ScreenActions.photos`, filled by `ScreenDetail` with the signed
+  links it shows), and an optional input says that the photo is kept unless another is chosen (`PhotoInput`,
+  `ui.photoKept`); no file part is sent then. "Remove" takes back a photo chosen in the form; the stored one is removed by
+  a command of its own.
+
+### Changed
+
+- Budget (SV-50, proposed): `ThemeRoot` 4 kB with the new text.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

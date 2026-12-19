@@ -8,6 +8,7 @@
   of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values
   (filled, or offered as the only choice). A photo of the view (`photos`)
   is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so.
+  A change's photo input named like it shows it in the form, kept unless another is chosen.
   Below the fields, each related list (`related`) the roles may read: the rows of
   another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.
 -->
@@ -148,6 +149,10 @@
       live = false;
     };
   });
+  // the links a change's photo input of the same name shows (the photo it keeps unless another is chosen)
+  const stored = $derived(
+    Object.fromEntries(Object.entries(links).flatMap(([f, url]) => (typeof url === 'string' ? [[f, url]] : []))),
+  );
   const relatedTitle = (r: { request: string; label: string }): string =>
     text(ctx.texts, [r.label, `read.${r.request.charAt(0).toUpperCase()}${r.request.slice(1)}`], humanize(r.request));
 </script>
@@ -232,7 +237,7 @@
     {/each}
   {/snippet}
   {#snippet actions()}
-    <ScreenActions bind:this={commands} {screen} read={read.request} {id} {view} />
+    <ScreenActions bind:this={commands} {screen} read={read.request} {id} {view} photos={stored} />
   {/snippet}
 </DetailLayout>
 {#snippet asideOf(v: View)}{@render aside?.(v)}{/snippet}
