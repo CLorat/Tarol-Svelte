@@ -1,3 +1,4 @@
+import type { Result } from '@clorat/tarol-client';
 import { en } from '@clorat/tarol-design';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -166,6 +167,39 @@ describe('data subject', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect.element(page.getByRole('status').getByText('Erased (1 streams).')).toBeInTheDocument();
     await expectAccessible();
+  });
+
+  it('drops the download of an export once the subject is erased or exported again', async () => {
+    // the old export holds the personal data the erasure removed: it must not stay offered (and the e2e must not download it)
+    let erased = false;
+    let releaseExport: (() => void) | undefined;
+    const f = fakeAdmin((c) => {
+      if (c.path.endsWith('/erase')) erased = true;
+      if (!c.path.endsWith('/export') || !erased) return undefined;
+      // the export after the erasure answers only when the test lets it
+      return new Promise<Result<unknown>>((resolve) => {
+        releaseExport = () => {
+          resolve({ ok: true, value: { events: [] }, status: 200, replayed: false, stale: false, notModified: false });
+        };
+      });
+    });
+    render(Host, { client: f.client, section: 'subject' });
+    await userEvent.type(page.getByLabelText(/Subject id/), id);
+    await page.getByRole('button', { name: 'Export' }).click();
+    const link = page.getByRole('link', { name: /^Download the export/ });
+    await expect.element(link).toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'Erase personal data' }).click();
+    const dialog = page.getByRole('dialog');
+    await userEvent.type(dialog.getByLabelText(/Type the subject id/), id);
+    await dialog.getByRole('button', { name: 'Erase personal data' }).click();
+    await expect.element(page.getByRole('status').getByText('Erased (1 streams).')).toBeInTheDocument();
+    await expect.element(link).not.toBeInTheDocument();
+
+    await page.getByRole('button', { name: 'Export' }).click();
+    await expect.element(link).not.toBeInTheDocument(); // the new export is still on its way
+    releaseExport?.();
+    await expect.element(link).toBeInTheDocument();
   });
 
   it('speaks German with adminDe', async () => {

@@ -29,11 +29,16 @@
   let download = $state<{ url: string; name: string; count: number }>();
   let outcome = $state<{ text: string; alert: boolean; retry?: boolean }>();
 
-  $effect(() => () => {
+  /** Drops the offered export: it shows the data as it was, which an erasure or a newer export replaces. */
+  function forget(): void {
     if (download) URL.revokeObjectURL(download.url);
-  });
+    download = undefined;
+  }
+
+  $effect(() => forget);
 
   async function exportData(): Promise<void> {
+    forget();
     busy = true;
     outcome = undefined;
     const req = under(prefix, requests.tarolAdminExportSubject({ id: subject.trim() }, { tenant: tenant.trim() }));
@@ -43,7 +48,6 @@
       outcome = { text: refusal(t, r), alert: true };
       return;
     }
-    if (download) URL.revokeObjectURL(download.url);
     const blob = new Blob([JSON.stringify(r.value, null, 2)], { type: 'application/json' });
     download = {
       url: URL.createObjectURL(blob),
@@ -53,6 +57,7 @@
   }
 
   async function erase(): Promise<void> {
+    forget();
     confirming = false;
     typed = '';
     busy = true;
