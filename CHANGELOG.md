@@ -4,21 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
-
-- Photos (step 26, Tarol-Net files): `ChangeRequest.files` sends a change as `multipart/form-data` (an `input` part with the
-  body as JSON, a part per file) and `fileLink(client, path)` asks a file view for a signed link (`@clorat/tarol-client`);
-  tarol-codegen types a change's `x-tarol-files` as `Blob` members with `FileSize`/`FileType` rules and a file view
-  (`x-tarol-kind: file`) as `tarol(client).files.<op>(p)`; `PhotoInput` (`@clorat/tarol-design`) takes or picks a photo with a
-  preview and optional scaling, `PhotoField` (`@clorat/tarol-components`) binds it to a change form, and `CommandForm`
-  renders it for image files. Skill `tarol-photos`.
-
-### Changed
-
-- `changeForm` keeps a `Blob` member as it is (it was turned into `{}` by the input's JSON round trip); another file is
-  another intent with a new idempotency key, and a draft leaves files out.
-- Budgets (SV-46, proposed): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB.
-
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is
@@ -54,7 +39,24 @@ CLorat/Tarol-Net#188 … #190): a figure's enum values by their texts. `0.1.0-pr
 `0.1.0-preview.29` (the seed runner, CLorat/Tarol-Net#192), cut so that all three parts share the version; no change in the
 packages. There is no tarol-svelte `0.1.0-preview.30` (Tarol-Net `0.1.0-preview.30` capped the projection batches running at once,
 CLorat/Tarol-Net#197, with no change for the client). `0.1.0-preview.31` is built against Tarol-Net `0.1.0-preview.31`
-(Microsoft Entra ID as an identity provider, CLorat/Tarol-Net#199): the Entra ID preset of `@clorat/tarol-oidc`.
+(Microsoft Entra ID as an identity provider, CLorat/Tarol-Net#199): the Entra ID preset of `@clorat/tarol-oidc`. There are no
+tarol-svelte `0.1.0-preview.32` and `0.1.0-preview.33` (Tarol-Net's were a version for `@clorat/tarol` and maintenance).
+`0.1.0-preview.34` is built against Tarol-Net `0.1.0-preview.34` (files, CLorat/Tarol-Net#206 … #209): photos in change forms.
+
+### Added in 0.1.0-preview.34 (photos, step 26; docs/migration/photos.md)
+
+- Photos (step 26, Tarol-Net files): `ChangeRequest.files` sends a change as `multipart/form-data` (an `input` part with the
+  body as JSON, a part per file) and `fileLink(client, path)` asks a file view for a signed link (`@clorat/tarol-client`);
+  tarol-codegen types a change's `x-tarol-files` as `Blob` members with `FileSize`/`FileType` rules and a file view
+  (`x-tarol-kind: file`) as `tarol(client).files.<op>(p)`; `PhotoInput` (`@clorat/tarol-design`) takes or picks a photo with a
+  preview and optional scaling, `PhotoField` (`@clorat/tarol-components`) binds it to a change form, and `CommandForm`
+  renders it for image files. Skill `tarol-photos`.
+
+### Changed in 0.1.0-preview.34 (photos)
+
+- `changeForm` keeps a `Blob` member as it is (it was turned into `{}` by the input's JSON round trip); another file is
+  another intent with a new idempotency key, and a draft leaves files out.
+- Budgets (SV-46, proposed): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB.
 
 ### Added in 0.1.0-preview.31 (Entra ID; docs/migration/oidc.md §7)
 
