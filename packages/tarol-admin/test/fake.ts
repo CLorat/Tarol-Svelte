@@ -7,7 +7,8 @@ export interface Call {
   readonly query?: Readonly<Record<string, unknown>>;
 }
 
-type Answer = (call: Call) => Result<unknown> | undefined;
+/** An answer of a test, or `undefined` for the standard one; a promise holds the answer back until the test settles it. */
+type Answer = (call: Call) => Result<unknown> | PromiseLike<Result<unknown>> | undefined;
 
 const ok = (value: unknown, status = 200): Result<unknown> => ({
   ok: true,
@@ -51,13 +52,13 @@ export function fakeAdmin(answer: Answer = () => undefined) {
     read<T>(path: string, o?: { query?: Readonly<Record<string, unknown>> }) {
       const call: Call = { method: 'GET', path, ...(o?.query ? { query: o.query } : {}) };
       calls.push(call);
-      return Promise.resolve((answer(call) ?? standard(call)) as Result<T>);
+      return Promise.resolve((answer(call) ?? standard(call)) as Result<T> | PromiseLike<Result<T>>);
     },
     change<T>(r: ChangeRequest) {
       const [path = '', qs = ''] = r.path.split('?');
       const call: Call = { method: r.method, path, query: Object.fromEntries(new URLSearchParams(qs)) };
       calls.push(call);
-      return Promise.resolve((answer(call) ?? standard(call)) as Result<T>);
+      return Promise.resolve((answer(call) ?? standard(call)) as Result<T> | PromiseLike<Result<T>>);
     },
     url: (p) => p,
     invalidate: () => undefined,

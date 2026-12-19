@@ -102,3 +102,14 @@ step 8 is gone) and `the admin UI: ada sees the dead-letter kinds and the projec
 | "Erase a person's data" | the data-subject tab: id, tenant (empty GUID for none), type the id to confirm | leaving out the tenant (400 `Admin.Tenant`) |
 | "An erasure answered 409" | read the participants, "Try again" (idempotent) | treating it as final, or showing `detail` |
 
+
+## Fixed (2026-12-19): no stale export after an erasure
+
+The data-subject tab kept the download link of the last export while a new export was loading and after an erasure, so it
+still offered the export from before the erasure, with the personal data the erasure had removed. The e2e test
+`the admin UI: ada exports a data subject, erases it, …` caught it on CLorat/Tarol-Svelte#122: its second export clicked the
+old link before the new export arrived, and the downloaded file still held `bob@artflow.example`. `DataSubject` now drops
+(and revokes) the offered export when an export or an erasure starts; the link comes back with the next export only.
+Behaviour change for users: after "Erase personal data" there is no download link until "Export" is pressed again.
+Component test **8**: `drops the download of an export once the subject is erased or exported again` (an erasure removes
+the link; a new export shows none until its answer arrives); it failed before the fix **[verified]**.

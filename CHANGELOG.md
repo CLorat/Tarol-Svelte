@@ -6,15 +6,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Added
 
-- Photos (step 26, Tarol-Net files): `ChangeRequest.files` sends a change as `multipart/form-data` (an `input` part with the
-  body as JSON, a part per file) and `fileLink(client, path)` asks a file view for a signed link (`@clorat/tarol-client`);
-  tarol-codegen types a change's `x-tarol-files` as `Blob` members with `FileSize`/`FileType` rules and a file view
-  (`x-tarol-kind: file`) as `tarol(client).files.<op>(p)`; `PhotoInput` (`@clorat/tarol-design`) takes or picks a photo with a
-  preview and optional scaling, `PhotoField` (`@clorat/tarol-components`) binds it to a change form, and `CommandForm`
-  renders it for image files. Skill `tarol-photos`.
-- A detail's photos (step 27, Tarol-Language `Photo`, D-69): `ReadModel.photos` (`{ field, request }`, new type
-  `PhotoModel`) and `ScreenDetail` showing each photo the roles may read through a signed link to its file view, "No photo
-  yet." for a record without one.
 - A field typed or scanned (step 28, S-21, Tarol-Language `scan`, D-68): `ScanInput` (`@clorat/tarol-design`) is a text
   input whose Enter moves on, as a keyboard scanner (Zebra DataWedge) needs, and with "Scan" (the camera through
   `BarcodeDetector`) where the browser has it on a touch device. `ScanField` (`@clorat/tarol-components`) binds it to a
@@ -23,11 +14,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Changed
 
-- `changeForm` keeps a `Blob` member as it is (it was turned into `{}` by the input's JSON round trip); another file is
-  another intent with a new idempotency key, and a draft leaves files out.
-- Budgets (SV-46, accepted): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB;
-  (SV-47) `ScreenApp` 32.5 kB gzip with the detail's photos; (SV-48) `ScanInput` 5.5 kB, tarol-design everything 17 kB,
-  `ScreenApp` 33 / 27.5 kB with the scan field.
+- Budgets (SV-48): `ScanInput` 5.5 kB, tarol-design everything 17 kB, `ScreenApp` 33 / 27.5 kB with the scan field.
 
 ## [0.1.0]
 
@@ -64,7 +51,33 @@ CLorat/Tarol-Net#188 … #190): a figure's enum values by their texts. `0.1.0-pr
 `0.1.0-preview.29` (the seed runner, CLorat/Tarol-Net#192), cut so that all three parts share the version; no change in the
 packages. There is no tarol-svelte `0.1.0-preview.30` (Tarol-Net `0.1.0-preview.30` capped the projection batches running at once,
 CLorat/Tarol-Net#197, with no change for the client). `0.1.0-preview.31` is built against Tarol-Net `0.1.0-preview.31`
-(Microsoft Entra ID as an identity provider, CLorat/Tarol-Net#199): the Entra ID preset of `@clorat/tarol-oidc`.
+(Microsoft Entra ID as an identity provider, CLorat/Tarol-Net#199): the Entra ID preset of `@clorat/tarol-oidc`. There are no
+tarol-svelte `0.1.0-preview.32` and `0.1.0-preview.33` (Tarol-Net's were a version for `@clorat/tarol` and maintenance).
+`0.1.0-preview.34` is built against Tarol-Net `0.1.0-preview.34` (files, CLorat/Tarol-Net#206 … #209): photos in change forms and a detail's photos.
+
+### Added in 0.1.0-preview.34 (photos, steps 26 and 27; docs/migration/photos.md, detail-photos.md)
+
+- Photos (step 26, Tarol-Net files): `ChangeRequest.files` sends a change as `multipart/form-data` (an `input` part with the
+  body as JSON, a part per file) and `fileLink(client, path)` asks a file view for a signed link (`@clorat/tarol-client`);
+  tarol-codegen types a change's `x-tarol-files` as `Blob` members with `FileSize`/`FileType` rules and a file view
+  (`x-tarol-kind: file`) as `tarol(client).files.<op>(p)`; `PhotoInput` (`@clorat/tarol-design`) takes or picks a photo with a
+  preview and optional scaling, `PhotoField` (`@clorat/tarol-components`) binds it to a change form, and `CommandForm`
+  renders it for image files. Skill `tarol-photos`.
+- A detail's photos (step 27, Tarol-Language `Photo`, D-69): `ReadModel.photos` (`{ field, request }`, new type
+  `PhotoModel`) and `ScreenDetail` showing each photo the roles may read through a signed link to its file view, "No photo
+  yet." for a record without one.
+
+### Changed in 0.1.0-preview.34 (photos)
+
+- `changeForm` keeps a `Blob` member as it is (it was turned into `{}` by the input's JSON round trip); another file is
+  another intent with a new idempotency key, and a draft leaves files out.
+- Budgets (SV-46, accepted): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB;
+  (SV-47) `ScreenApp` 32.5 kB gzip with the detail's photos.
+
+### Fixed in 0.1.0-preview.34 (docs/migration/admin.md)
+
+- `@clorat/tarol-admin`: the data-subject tab no longer offers the previous export after an erasure or while a new export
+  loads; that export still held the personal data the erasure removed.
 
 ### Added in 0.1.0-preview.31 (Entra ID; docs/migration/oidc.md §7)
 
