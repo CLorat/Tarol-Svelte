@@ -9,6 +9,7 @@ export type { FieldControl } from './Field.svelte';
 export { default as MenuButton } from './MenuButton.svelte';
 export type { MenuItem } from './MenuButton.svelte';
 export { default as NumberField } from './NumberField.svelte';
+export { default as PhotoInput } from './PhotoInput.svelte';
 export { default as RadioGroup } from './RadioGroup.svelte';
 export type { RadioGroupProps } from './RadioGroup.svelte';
 export { default as Select } from './Select.svelte';

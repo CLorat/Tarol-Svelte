@@ -10,6 +10,7 @@ import DialogHost from './fixtures/DialogHost.svelte';
 import Form from './fixtures/Form.svelte';
 import LocaleHost from './fixtures/LocaleHost.svelte';
 import Locale from './fixtures/Locale.svelte';
+import Photo from './fixtures/Photo.svelte';
 import ToastHost from './fixtures/ToastHost.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -244,5 +245,59 @@ describe('toasts', () => {
       vi.useRealTimers();
     }
     await expectAccessible();
+  });
+});
+
+describe('PhotoInput', () => {
+  function choose(capture: boolean, file: File): void {
+    const input = [...document.querySelectorAll<HTMLInputElement>('input[type=file]')].find(
+      (i) => i.hasAttribute('capture') === capture,
+    )!;
+    const list = new DataTransfer();
+    list.items.add(file);
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  const state = () => document.querySelector('[data-testid=state]')?.textContent;
+
+  it('is a group named by its label, its file inputs out of the tab order, and passes axe', async () => {
+    render(Photo, { camera: true });
+    await expect.element(page.getByRole('group', { name: 'Photo' })).toBeInTheDocument();
+    const take = page.getByRole('button', { name: 'Take photo' });
+    await expect.element(take).toHaveAccessibleDescription('A side view');
+    page.getByRole('button', { name: 'Choose photo' }).element(); // both buttons, the camera's first
+    expect([...document.querySelectorAll('input[type=file]')].map((i) => i.getAttribute('tabindex'))).toEqual([
+      '-1',
+      '-1',
+    ]);
+    expect(document.querySelector('input[capture]')?.getAttribute('capture')).toBe('environment');
+    await userEvent.tab();
+    expect(document.activeElement).toBe(take.element());
+    await expectAccessible();
+  });
+
+  it('opens the camera input from "Take photo", sets the value from it, and removes an optional photo', async () => {
+    render(Photo, { camera: true });
+    const opened = vi.fn();
+    document.querySelector('input[capture]')!.addEventListener('click', (e) => {
+      e.preventDefault();
+      opened();
+    });
+    await page.getByRole('button', { name: 'Take photo' }).click();
+    expect(opened).toHaveBeenCalledOnce();
+    choose(true, new File([new Uint8Array(3)], 'p.jpg', { type: 'image/jpeg' }));
+    await expect.poll(state).toBe('3 1');
+    await expect.element(page.getByRole('img', { name: 'Photo' })).toBeInTheDocument();
+    await page.getByRole('button', { name: 'Remove photo' }).click();
+    await expect.poll(state).toBe('none 2');
+    await expect.element(page.getByText('No photo yet.')).toBeInTheDocument();
+  });
+
+  it('has no "Remove" for a required photo and no camera button when asked not to', async () => {
+    render(Photo, { camera: false, required: true });
+    choose(false, new File([new Uint8Array(3)], 'p.jpg', { type: 'image/jpeg' }));
+    await expect.poll(state).toBe('3 1');
+    expect(page.getByRole('button', { name: 'Remove photo' }).query()).toBeNull();
+    expect(page.getByRole('button', { name: 'Take photo' }).query()).toBeNull();
   });
 });

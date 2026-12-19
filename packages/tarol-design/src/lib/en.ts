@@ -16,6 +16,11 @@ export const en: Catalogue = {
   'ui.entries': ', entries: {count}',
   'ui.noEntries': 'No entries.',
   'ui.confirm': 'Confirm',
+  // PhotoInput's texts, here for the same reason
+  'ui.takePhoto': 'Take photo',
+  'ui.choosePhoto': 'Choose photo',
+  'ui.removePhoto': 'Remove photo',
+  'ui.photoNone': 'No photo yet.',
   // the list screen's texts (tarol-components ListScreen), here for the same reason
   'ui.search': 'Search',
   'ui.any': 'All',
@@ -107,6 +112,12 @@ export const en: Catalogue = {
   'Idempotency.KeyReused': 'This request was already sent with different content.',
   'Projection.Building': 'The list is being rebuilt. Try again in a moment.',
   'DataProtection.SubjectErased': 'This person’s data has been erased.',
+  'File.TooLarge': 'The file is too large (at most {max}).',
+  'File.TypeNotAllowed': 'This kind of file is not allowed here.',
+  'File.Empty': 'The file is empty.',
+  'File.TypeMismatch': 'The file’s content does not match its type.',
+  'File.NotFound': 'The file does not exist (any more).',
+  'File.TenantErased': 'The files of this organisation have been erased.',
   Network: 'The server cannot be reached. Check your connection.',
   'error.generic': 'Something went wrong.',
 };
