@@ -12,12 +12,16 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   (`x-tarol-kind: file`) as `tarol(client).files.<op>(p)`; `PhotoInput` (`@clorat/tarol-design`) takes or picks a photo with a
   preview and optional scaling, `PhotoField` (`@clorat/tarol-components`) binds it to a change form, and `CommandForm`
   renders it for image files. Skill `tarol-photos`.
+- A detail's photos (step 27, Tarol-Language `Photo`, D-69): `ReadModel.photos` (`{ field, request }`, new type
+  `PhotoModel`) and `ScreenDetail` showing each photo the roles may read through a signed link to its file view, "No photo
+  yet." for a record without one.
 
 ### Changed
 
 - `changeForm` keeps a `Blob` member as it is (it was turned into `{}` by the input's JSON round trip); another file is
   another intent with a new idempotency key, and a draft leaves files out.
-- Budgets (SV-46, proposed): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB.
+- Budgets (SV-46, accepted): `ThemeRoot` 3.9 kB, tarol-design everything 16 kB, `ScreenApp` 32 / 27 kB, `CommandForm` 8.5 kB;
+  (SV-47) `ScreenApp` 32.5 kB gzip with the detail's photos.
 
 ## [0.1.0]
 

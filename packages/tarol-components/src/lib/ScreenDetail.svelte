@@ -6,12 +6,15 @@
   The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog,
   with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list
   of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values
-  (filled, or offered as the only choice). Below the fields, each related list (`related`) the roles may read: the rows of
+  (filled, or offered as the only choice). A photo of the view (`photos`)
+  is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so.
+  Below the fields, each related list (`related`) the roles may read: the rows of
   another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.
 -->
 <script lang="ts">
+  import { fileLink } from '@clorat/tarol-client';
   import { Button, getMessages } from '@clorat/tarol-design';
-  import { query, type ReadRequest } from '@clorat/tarol-svelte';
+  import { getTarol, query, type ReadRequest } from '@clorat/tarol-svelte';
   import DetailLayout from './DetailLayout.svelte';
   import RecordTable from './RecordTable.svelte';
   import ScreenActions, { type ScreenActionPreset } from './ScreenActions.svelte';
@@ -60,7 +63,9 @@
   // svelte-ignore state_referenced_locally
   const param = idParam(shape, read.aggregate);
   const references = model?.references ?? {};
-  const view = query<View>(() => build?.(param && id !== undefined ? { [param]: id } : {}) ?? null);
+  // svelte-ignore state_referenced_locally
+  const params = param && id !== undefined ? { [param]: id } : {};
+  const view = query<View>(() => build?.(params) ?? null);
   const names = referenceNames(ctx, referencedAggregates(shape.fields, references));
   // svelte-ignore state_referenced_locally
   const Agg = read.aggregate;
@@ -120,6 +125,29 @@
   // svelte-ignore state_referenced_locally
   const aside = ctx.overrides.asides?.[read.request];
   const related = (model?.related ?? []).filter((r) => ctx.app.may?.(r.request, ctx.roles) ?? true);
+  // the view's photos: a signed link per photo the roles may read, asked for again when the view is read again (after an
+  // edit that may have changed it); `null` when the record has none (404 File.NotFound), absent while loading or on error
+  const { client } = getTarol();
+  const builds = ctx.api.requests as Readonly<Record<string, ((p: object) => ReadRequest) | undefined>>;
+  const photos = (model?.photos ?? []).filter((p) => ctx.app.may?.(p.request, ctx.roles) ?? true);
+  let links = $state<Record<string, string | null | undefined>>({});
+  $effect(() => {
+    if (!view.value || photos.length === 0) return;
+    let live = true;
+    for (const p of photos) {
+      const path = builds[p.request]?.(params).path;
+      if (path === undefined) continue;
+      void fileLink(client, path).then((r) => {
+        if (!live) return;
+        if (r.ok) links[p.field] = r.value.url;
+        else if (r.violation.kind === 'error' && r.violation.code === 'File.NotFound') links[p.field] = null;
+        else links[p.field] = undefined;
+      });
+    }
+    return () => {
+      live = false;
+    };
+  });
   const relatedTitle = (r: { request: string; label: string }): string =>
     text(ctx.texts, [r.label, `read.${r.request.charAt(0).toUpperCase()}${r.request.slice(1)}`], humanize(r.request));
 </script>
@@ -176,6 +204,19 @@
           </dd>
         </div>
       {/each}
+      {#each photos as p (p.field)}
+        {@const url = links[p.field]}
+        <div class="t-field-row">
+          <dt>{label(p.field)}</dt>
+          <dd>
+            {#if url}
+              <img class="t-photo" src={url} alt={label(p.field)} />
+            {:else if url === null}
+              <span class="t-none">{t('ui.photoNone')}</span>
+            {/if}
+          </dd>
+        </div>
+      {/each}
     </dl>
     <!-- one list may be related twice, by two columns (Tarol Atlas 15) -->
     {#each related as r (`${r.request}/${r.column}`)}
@@ -215,6 +256,16 @@
   dd {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  .t-photo {
+    display: block;
+    max-inline-size: min(100%, 24rem);
+    max-block-size: 18rem;
+    border-radius: var(--t-radius-2);
+    object-fit: contain;
+  }
+  .t-none {
+    color: var(--t-color-fg-muted);
   }
   .t-refs {
     margin: 0;

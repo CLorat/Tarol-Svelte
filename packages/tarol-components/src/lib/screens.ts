@@ -175,6 +175,19 @@ export interface ReadModel {
   readonly users?: readonly string[];
   /** A view's member that names its record (`title` in the model): the detail's heading (S-16). */
   readonly title?: string;
+  /**
+   * A view's photos (Tarol-Language `Photo` fields, D-69): left out of the view's JSON, each is read through its file view
+   * (`request`, a tarol-codegen read of kind `file`) that signs a link to it.
+   */
+  readonly photos?: readonly PhotoModel[];
+}
+
+/** A photo of a view: its field and the file view's request (`{ field: 'photo', request: 'rentalDetailsPhoto' }`). */
+export interface PhotoModel {
+  /** The view's field (its JSON name), labelled like the view's other fields. */
+  readonly field: string;
+  /** The file view's request name; its path with `?link` answers a signed link (`fileLink`). */
+  readonly request: string;
 }
 
 /**
