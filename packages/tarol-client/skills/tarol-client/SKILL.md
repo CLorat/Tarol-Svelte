@@ -55,6 +55,8 @@ description: >-
    `createClient({ fetch: reads.fetch })`; show `reads.savedAt(path)` ("as of …"). At sign-out call `outbox.clear()` and
    `reads.clear()`: the stores are unencrypted. With `device` set the outbox sends `Tarol-Device` and
    `Tarol-Captured-At` (Tarol-Net 0.1.0-preview.6, TN-60); `captureHeaders: false` turns them off for an older backend.
+9. Files (photos): a change's `files: { photo: blob }` sends it as `multipart/form-data`; `fileLink(client, path)` asks a
+   file view for a signed link (`{ url, expiresAt }`) for `<img src>`. See the `tarol-photos` skill.
 
 ## Example
 

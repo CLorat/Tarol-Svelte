@@ -13,6 +13,8 @@ export type {
   TarolClient,
   TokenProvider,
 } from './client.js';
+export { fileLink } from './files.js';
+export type { FileLink } from './files.js';
 export { asId, isId } from './id.js';
 export type { Id } from './id.js';
 export { comparePositions } from './position.js';

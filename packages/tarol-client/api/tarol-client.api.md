@@ -25,6 +25,7 @@ export interface ChangeOptions {
 // @public
 export interface ChangeRequest<T = undefined> {
     readonly body?: unknown;
+    readonly files?: Readonly<Record<string, Blob | null | undefined>>;
     readonly method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     readonly path: string;
 }
@@ -85,6 +86,15 @@ export interface FieldError {
     readonly code: string;
     readonly detail?: string;
 }
+
+// @public
+export interface FileLink {
+    readonly expiresAt: string;
+    readonly url: string;
+}
+
+// @public
+export function fileLink(client: TarolClient, path: string, options?: Omit<ReadOptions, 'query'>): Promise<Result<FileLink>>;
 
 // @public
 export type Id<Of extends string> = string & {
