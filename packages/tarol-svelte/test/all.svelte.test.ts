@@ -147,6 +147,26 @@ describe('all (SVC-2)', () => {
     expect(hosts.items).toEqual(before);
   });
 
+  it('shows the rows of a changed request even when every page of it was a 304', async () => {
+    // the pages of the other request can be in the client's cache from an earlier read: a 304 is then not "the same rows"
+    let seen = false;
+    const state = $state({ site: 'a' });
+    const f = fakeClient((path, o) =>
+      pages(
+        () => (o?.query?.['site'] === 'a' ? 250 : 3),
+        () => seen,
+      )(path, o),
+    );
+    const hosts = root(() =>
+      all<number>(() => ({ path: '/hosts', query: { site: state.site } }), { tarol: { client: f.client } }),
+    );
+    await expect.poll(() => hosts.items).toHaveLength(250);
+    seen = true;
+    state.site = 'b';
+    flushSync();
+    await expect.poll(() => hosts.items).toHaveLength(3);
+  });
+
   it('reads nothing while the request is null', () => {
     const f = fakeClient(pages(() => 3));
     const hosts = root(() => all<number>(() => null, { tarol: { client: f.client } }));

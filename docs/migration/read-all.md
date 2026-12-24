@@ -64,7 +64,7 @@ It uses the backend's keyset paging as it is; the backend does not change.
 ## 3. Tests and proof that each check fails when broken
 
 `packages/tarol-client/test/all.test.ts` (12 tests, a real `createClient` over a fake list endpoint with keyset cursors and
-ETags) and `packages/tarol-svelte/test/all.svelte.test.ts` (8 tests, Chromium). Broken on purpose, one change at a time in
+ETags) and `packages/tarol-svelte/test/all.svelte.test.ts` (9 tests, Chromium). Broken on purpose, one change at a time in
 `all.ts` / `query.svelte.ts`, then put back: **[verified]**
 
 | Broken on purpose | Result |
@@ -80,11 +80,12 @@ ETags) and `packages/tarol-svelte/test/all.svelte.test.ts` (8 tests, Chromium). 
 | `stale` of a later page dropped | 1 failed |
 | `notModified` taken from the last page only | passed at first; the test now changes the first page only, then 1 failed |
 | rune: `items` replaced on a revalidation of 304s | 1 failed |
+| rune: `items` kept on 304s of a changed request (the `shown === last` guard dropped) | 1 failed (test added in review) |
 | rune: `truncated` before the first answer | 2 failed |
 | rune: `max` not passed on | 2 failed |
 | rune: `complete` not taken from the answer | 3 failed |
 
-`pnpm verify` passed: 49 test files (4 skipped), 593 tests passed, 23 skipped (the Docker ones) **[verified]**. The component
+`pnpm verify` passed: 49 test files (4 skipped), 593 tests passed, 23 skipped (the Docker ones) **[verified]**, before the ninth rune test was added in review (594 with it). The component
 tests ran with Chromium at `/opt/pw-browsers/chromium_headless_shell` through a local, uncommitted `launchOptions`.
 
 Not tested against a running Tarol-Net host: the paging contract (`limit`, `after`, `next`, `count`, `facets`) is the one
