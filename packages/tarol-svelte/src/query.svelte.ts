@@ -106,7 +106,7 @@ export interface List<T> {
   readonly violation: Violation | undefined;
   /** The request id of the last failed read (`Tarol-Request-Id`), for "Reference: …" next to the error. */
   readonly requestId: string | undefined;
-  /** `true` when the first page answered before catching up with this client's own write. */
+  /** `true` when a page read answered before catching up with this client's own write. */
   readonly stale: boolean;
   /** Loads the next page (keyset: the previous page's `next` as `after`). */
   more(): Promise<void>;
