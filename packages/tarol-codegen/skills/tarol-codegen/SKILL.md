@@ -53,7 +53,10 @@ description: >-
 10. A change with files (`x-tarol-files`) takes a `Blob` per file member and checks it with `FileSize`/`FileType` rules;
    a file view (`x-tarol-kind: file`) is `tarol(client).files.<op>(p)` → `Result<FileLink>` (a signed link), and
    `shapes.changes.<op>.files` describes the files (`types`, `maxBytes`, `optional`). See the `tarol-photos` skill.
-11. Results carry the operation's codes: `Result<undefined, PlaceBidCode>`; `r.violation.code === 'Bid.TooLow'` is checked
+11. An operation (`x-tarol-kind: operation`: it calls another system or makes a document) is
+   `tarol(client).operations.<op>(input, { signal })`; one read with GET that answers JSON is in `queries`. A file answers a
+   `FileAnswer`: `const r = await api.operations.runPdf({ run }); if (r.ok) saveFile(r.value);`. `rules.<op>` checks its body.
+12. Results carry the operation's codes: `Result<undefined, PlaceBidCode>`; `r.violation.code === 'Bid.TooLow'` is checked
    by TypeScript. `errors.placeBid` lists them at run time.
 
 ## Example

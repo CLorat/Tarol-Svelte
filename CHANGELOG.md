@@ -9,6 +9,12 @@ Tarol Workbook's requests ([docs/migration/workbook-requests.md](docs/migration/
 ### Added
 
 - tarol-components: `ScreenApp` takes `navPosition="bottom"`, AppShell's bar at the bottom of a phone.
+- tarol-client: `TarolClient.run(request)` for operations (Tarol-Net N-47: calling another system, making a document), with
+  `OperationRequest`, `OperationOptions`, `FileAnswer` and `saveFile`
+  ([docs/migration/operations.md](docs/migration/operations.md)). An implementation of `TarolClient` of your own (a test's
+  fake) needs `run`.
+- tarol-codegen: `x-tarol-kind: operation`: `tarol(client).operations.<op>(…)`, a file answer as `FileAnswer`; read with GET
+  and answering JSON it is a read in `queries`.
 - tarol-design: `ScanInput` `labelHidden` (the label stays the input's name), `PhotoInput` `compact` (no empty preview box).
 
 ### Changed

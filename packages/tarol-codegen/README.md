@@ -33,7 +33,7 @@ The backend opts in with `AddOpenApi(o => o.AddTarolEndpoints())` and `MapOpenAp
 | Backend | Generated |
 |---|---|
 | operation (`operationId` = C# type) | `requests.<name>`, `tarol(client).changes.<name>` or `.queries.<name>` |
-| `x-tarol-kind` (`creation`, `change`, `view`, `list`, `search`, `admin`, `me`, `file`) | the call's shape; nothing is guessed from the responses. An operation without it is not a Tarol entry: skipped with a warning and named in the header (`--strict` / `{ strict: true }`: an error) |
+| `x-tarol-kind` (`creation`, `change`, `view`, `list`, `search`, `admin`, `me`, `file`, `operation`) | the call's shape; nothing is guessed from the responses. An operation without it is not a Tarol entry: skipped with a warning and named in the header (`--strict` / `{ strict: true }`: an error) |
 | creation (201) / change (204) | `Result<Created>` / `Result<undefined>`; input = path members & body |
 | view by one `x-tarol-id` path parameter | its request also carries `subject: <id>` and `stream: '<Aggregate>'`, the stream a live query filters messages by (SV-24) |
 | `x-tarol-topics` (Tarol-Net BC-25) | `topics.<name>: Topic<Payload, '<Stream>'>` with the payload's schema as its type, imported from `@clorat/tarol-client/push`; nothing without the extension |
@@ -41,6 +41,7 @@ The backend opts in with `AddOpenApi(o => o.AddTarolEndpoints())` and `MapOpenAp
 | admin (`TarolAdmin…`) | GETs are reads, the others changes with their 200 type; query values such as `tenant` are part of the input; the subject export has no schema (BC-20) and is `unknown` |
 | `x-tarol-files` on a change (Tarol-Net FI-B: `multipart/form-data` with an `input` part) | a `Blob` per file member in the input (`photo?: Blob \| null` when optional), `files: { … }` in the request, `FileSize`/`FileType` rules (`File.Empty`, `File.TooLarge`, `File.TypeNotAllowed`) and `shapes.changes.<op>.files` |
 | a file view (`x-tarol-kind: file`, FI-B/FI-D) | `requests.<op>(p)` and `tarol(client).files.<op>(p)` → `Result<FileLink>` (a signed link for `<img src>`); `shapes.reads.<op>` with `kind: 'file'` |
+| an operation (`x-tarol-kind: operation`, Tarol-Net N-47) | `requests.<op>(input)` (`OperationRequest`) and `tarol(client).operations.<op>(input, { signal })` → its answer, or `Result<FileAnswer>` for binary content; read with GET and answering JSON: a read in `queries`, like a view; `rules.<op>` for its body |
 | `minItems` / `maxItems` / `minimum` / `maximum` on a read's query parameter (Tarol-Net #164: the audit's `target`, `limit`) | `limits.<read>.<param>` as numbers, e.g. `limits.tarolAudit.target.maxItems`; no `limits` export when no read has bounds |
 | `x-tarol-errors` | `<Op>Code` (a union of the declared codes) in `Result<T, <Op>Code>`, and `errors.<op>` (the list, e.g. to check a message catalogue); a code the backend builds at run time is not declared |
 | `TarolProblem` | no type: the client reads problems as its `Violation` |
