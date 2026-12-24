@@ -65,8 +65,10 @@ Report: `packages/tarol-svelte/api/tarol-svelte.api.md` (generated). `setTarol`,
   `ChangeRequest`. The generator (step 5) emits exactly these, so generated code is usable with and without Svelte.
 * **Rules live here, not in `tarol-client`**: `check` is the client-side form check (SV-5). It is framework-free and can move
   to the core if a non-Svelte consumer needs it; that would be a listed API move.
-* `list.refresh()` (and every revalidation) reads the first page and drops the pages after it: re-reading N keyset pages
-  would cost N requests, and the first page is what changed after a push or an own change.
+* `list.refresh()` (and every revalidation) read the first page and dropped the pages after it: re-reading N keyset pages
+  would cost N requests, and the first page is what changed after a push or an own change. Changed in step 35
+  ([list-revalidation.md](list-revalidation.md), review finding SVC-4): a tab that got the focus back lost the loaded pages;
+  the loaded pages are read again, at most 20.
 * A form's input is sent as `JSON.parse(JSON.stringify(values))`: the bytes compared for the idempotency key are the bytes
   sent.
 * `changeForm` puts server paths that no field of the input has (and `''`) into `formError` as `invalid`, so no server error

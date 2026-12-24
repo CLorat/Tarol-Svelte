@@ -351,4 +351,160 @@ describe('list', () => {
     flushSync();
     await expect.poll(() => l.items).toEqual([9]);
   });
+
+  describe('a revalidation after more() (SVC-4)', () => {
+    /** A list of numbers in pages of two; `after` is the index the page starts at. `rows` can change between reads. */
+    function paged(rows: () => readonly number[]) {
+      const sent = new Map<string, string>();
+      return fakeClient((_, o) => {
+        const at = Number(o?.query?.['after'] ?? 0);
+        const all = rows();
+        const page: Page<number> = { items: all.slice(at, at + 2), next: at + 2 < all.length ? String(at + 2) : null };
+        const body = JSON.stringify(page);
+        const notModified = sent.get(String(at)) === body; // as the client answers a 304: the cached value
+        sent.set(String(at), body);
+        return { ...okResult(page), notModified };
+      });
+    }
+    const afters = (f: ReturnType<typeof fakeClient>, from: number) =>
+      f.reads.slice(from).map((r) => r.options?.query?.['after']);
+
+    it('keeps the loaded pages on window focus when nothing changed', async () => {
+      const f = paged(() => [1, 2, 3, 4, 5, 6, 7]);
+      const l = root(() => list<number>(() => ({ path: '/n' }), { tarol: { client: f.client } }));
+      await expect.poll(() => l.items).toEqual([1, 2]);
+      await l.more();
+      await l.more();
+      expect(l.items).toEqual([1, 2, 3, 4, 5, 6]);
+      window.dispatchEvent(new FocusEvent('focus'));
+      await expect.poll(() => f.reads.length).toBe(6);
+      await expect.poll(() => l.loading).toBe(false);
+      expect(l.items).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(l.hasMore).toBe(true);
+      expect(afters(f, 3)).toEqual([undefined, '2', '4']); // the three pages shown, not the fourth
+      await l.more();
+      expect(l.items).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(l.hasMore).toBe(false);
+    });
+
+    it('shows a row that changed on a later page after an own change, although the first page is a 304', async () => {
+      let rows = [1, 2, 3, 4, 5];
+      const f = paged(() => rows);
+      const l = root(() =>
+        list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false }),
+      );
+      await expect.poll(() => l.items).toEqual([1, 2]);
+      await l.more();
+      rows = [1, 2, 3, 40, 5];
+      await f.client.change({ method: 'POST', path: '/n/4/change' });
+      await expect.poll(() => l.items).toEqual([1, 2, 3, 40]);
+      expect(l.hasMore).toBe(true);
+    });
+
+    it('ends where the list ends when it got shorter, and reads one page again afterwards', async () => {
+      let rows = [1, 2, 3, 4, 5, 6];
+      const f = paged(() => rows);
+      const l = root(() =>
+        list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false }),
+      );
+      await expect.poll(() => l.items).toEqual([1, 2]);
+      await l.more();
+      await l.more();
+      rows = [1, 2];
+      await l.refresh();
+      expect(l.items).toEqual([1, 2]);
+      expect(l.hasMore).toBe(false);
+      expect(f.reads).toHaveLength(4);
+      rows = [1, 2, 3, 4, 5, 6];
+      await l.refresh();
+      expect(l.items).toEqual([1, 2]); // one page was shown: one page is read
+      expect(l.hasMore).toBe(true);
+      expect(f.reads).toHaveLength(5);
+    });
+
+    it('reads only the first page of another request after a filter change', async () => {
+      const filter = $state({ odd: false });
+      const f = paged(() => (filter.odd ? [1, 3, 5, 7] : [2, 4, 6, 8]));
+      const l = root(() =>
+        list<number>(() => ({ path: '/n', query: { odd: filter.odd } }), {
+          tarol: { client: f.client },
+          revalidateOnFocus: false,
+        }),
+      );
+      await expect.poll(() => l.items).toEqual([2, 4]);
+      await l.more();
+      filter.odd = true;
+      flushSync();
+      await expect.poll(() => l.items).toEqual([1, 3]);
+      await l.refresh();
+      expect(l.items).toEqual([1, 3]);
+      expect(afters(f, 2)).toEqual([undefined, undefined]);
+    });
+
+    it('keeps the rows and shows the violation when a later page fails', async () => {
+      let down = false;
+      const f = fakeClient((_, o) =>
+        down && o?.query?.['after']
+          ? { ok: false, status: 503, violation: { kind: 'error', code: 'Unavailable' } }
+          : okResult(pages[(o?.query?.['after'] as string | undefined) ?? 'first']),
+      );
+      const l = root(() =>
+        list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false }),
+      );
+      await expect.poll(() => l.items).toEqual([1, 2]);
+      await l.more();
+      down = true;
+      await l.refresh();
+      expect(l.items).toEqual([1, 2, 3]); // never the first page alone as if it were what was shown
+      expect(l.violation).toEqual({ kind: 'error', code: 'Unavailable' });
+      down = false;
+      await l.refresh();
+      expect(l.items).toEqual([1, 2, 3]);
+      expect(l.violation).toBeUndefined();
+    });
+
+    it('reads at most 20 pages again and says there is more', async () => {
+      const f = paged(() => Array.from({ length: 50 }, (_, i) => i));
+      const l = root(() =>
+        list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false }),
+      );
+      await expect.poll(() => l.items).toHaveLength(2);
+      for (let i = 0; i < 21; i++) await l.more();
+      expect(l.items).toHaveLength(44);
+      await l.refresh();
+      expect(f.reads).toHaveLength(22 + 20);
+      expect(l.items).toHaveLength(40);
+      expect(l.hasMore).toBe(true);
+      await l.more();
+      expect(l.items).toHaveLength(42);
+      expect(f.reads.at(-1)?.options?.query?.['after']).toBe('40');
+    });
+
+    it('drops the answer of a more() whose cursor a revalidation replaced meanwhile', async () => {
+      let rows = [1, 2, 3, 4, 5];
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      let hold = false;
+      const inner = paged(() => rows);
+      const f = fakeClient(async (path, o) => {
+        const answer = inner.client.read(path, o);
+        if (hold && o?.query?.['after'] === '4') await gate;
+        return answer;
+      });
+      const l = root(() =>
+        list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false }),
+      );
+      await expect.poll(() => l.items).toEqual([1, 2]);
+      await l.more();
+      hold = true;
+      const more = l.more(); // page "4" of the old list: [5]
+      rows = [1, 2, 3]; // two rows left the list
+      await l.refresh();
+      expect(l.items).toEqual([1, 2, 3]);
+      release();
+      await more;
+      expect(l.items).toEqual([1, 2, 3]); // not [1, 2, 3, 5]
+      expect(l.hasMore).toBe(false);
+    });
+  });
 });

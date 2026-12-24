@@ -24,6 +24,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Fixed
 
+- tarol-svelte: a revalidation of a `list` (window focus, an own change, a pushed message, `refresh()`) no longer drops the
+  pages loaded with `more()` (review finding SVC-4; [docs/migration/list-revalidation.md](docs/migration/list-revalidation.md)).
+  It reads the loaded pages again, each by the cursor before it (one that did not change is a 304), at most 20; it read the
+  first page only before. `refresh()` therefore keeps the pages too. The answer of a `more()` whose cursor a revalidation
+  replaced meanwhile is dropped instead of appended.
 - tarol-client: a token provider that throws or rejects (tarol-oidc's does when its access token has expired and the identity
   provider can't be reached) no longer makes `read`, `change` and `run` throw (review finding SVC-1;
   [docs/migration/token-failure.md](docs/migration/token-failure.md)). Nothing is sent without the token and the call answers `Network`, after
