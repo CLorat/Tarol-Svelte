@@ -1,3 +1,5 @@
+export { readAll } from './all.js';
+export type { ReadAllOptions, Rows } from './all.js';
 export { createClient } from './client.js';
 export type {
   ChangeEvent,
