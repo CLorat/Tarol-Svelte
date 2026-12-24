@@ -322,6 +322,19 @@ describe('PhotoInput', () => {
   });
 });
 
+describe('PhotoInput, compact', () => {
+  it('has no empty box, and shows the photo once there is one', async () => {
+    render(Photo, { camera: false, compact: true });
+    await expect.element(page.getByRole('button', { name: 'Choose photo' })).toBeInTheDocument();
+    expect(document.querySelector('.t-photo-preview')).toBeNull();
+    expect(page.getByText('No photo yet.').query()).toBeNull();
+    await expectAccessible();
+    await unmount(app!);
+    render(Photo, { camera: false, compact: true, current: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' });
+    await expect.element(page.getByRole('img', { name: 'Photo' })).toBeInTheDocument();
+  });
+});
+
 describe('ScanInput', () => {
   const state = () => document.querySelector('[data-testid=state]')?.textContent;
   const g = globalThis as { BarcodeDetector?: unknown };
@@ -365,11 +378,26 @@ describe('ScanInput', () => {
     await expectAccessible();
   });
 
+  it('hides its label visually on request; it stays the name', async () => {
+    render(Scan, { labelHidden: true });
+    await expect.element(page.getByRole('textbox', { name: 'Bike' })).toBeInTheDocument();
+    const label = document.querySelector('.t-field label')!.getBoundingClientRect();
+    expect([label.width, label.height]).toEqual([1, 1]);
+    await expectAccessible();
+  });
+
+  it('reports no entry for an Enter in the empty field', async () => {
+    render(Scan);
+    await page.getByRole('textbox', { name: 'Bike' }).click();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(state).toBe('||0|0');
+  });
+
   it("takes a scanner's keyboard entry: Enter moves to the next field and does not send the form", async () => {
     render(Scan);
     await page.getByRole('textbox', { name: 'Bike' }).click();
     await userEvent.keyboard('B-42{Enter}');
-    await expect.poll(state).toBe('B-42||0');
+    await expect.poll(state).toBe('B-42|B-42|0|1');
     expect(document.activeElement).toBe(page.getByRole('textbox', { name: 'Note' }).element());
   });
 
@@ -380,7 +408,7 @@ describe('ScanInput', () => {
     const dialog = page.getByRole('dialog', { name: 'Bike' });
     await expect.element(dialog.getByRole('status')).toHaveTextContent('Hold the camera over the code.');
     await expectAccessible();
-    await expect.poll(state).toBe('B-7|B-7|0');
+    await expect.poll(state).toBe('B-7|B-7|0|1');
     expect(dialog.query()).toBeNull();
     expect(s.getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: 'environment' } }, audio: false });
     expect(s.asked).toEqual([{ formats: ['code_128', 'qr_code'] }]);

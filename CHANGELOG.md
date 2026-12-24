@@ -4,6 +4,23 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+Tarol Workbook's requests ([docs/migration/workbook-requests.md](docs/migration/workbook-requests.md)).
+
+### Added
+
+- tarol-components: `ScreenApp` takes `navPosition="bottom"`, AppShell's bar at the bottom of a phone.
+- tarol-design: `ScanInput` `labelHidden` (the label stays the input's name), `PhotoInput` `compact` (no empty preview box).
+
+### Changed
+
+- tarol-design: `ScanInput` calls `onscan` when Enter ends an entry too, a keyboard scanner's or a typed one; it was called for
+  the camera only.
+
+### Fixed
+
+- tarol-codegen: a file view's shape has `fields: {}`, so `ScreenApp` takes the generated `shapes` of a model with a photo.
+  Regenerate a client with a file view.
+
 ## [0.1.0]
 
 The first release of tarol-svelte: 7 packages under `@clorat/` on GitHub Packages. Its first pre-release is

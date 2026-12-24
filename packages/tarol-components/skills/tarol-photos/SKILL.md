@@ -71,7 +71,7 @@ form; removing the stored photo is a command of its own (`photo <- null`). A han
 `photos={{ photo: url }}`.
 
 `PhotoInput` (`@clorat/tarol-design`) is the same control without a form: `bind:value` (a `Blob | null`), `current`
-(a URL), `accept`, `camera`, `maxSide`, `onchange`.
+(a URL), `accept`, `camera`, `maxSide`, `compact` (no empty preview box, for several photos on a phone), `onchange`.
 
 ## Common mistakes
 

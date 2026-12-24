@@ -694,7 +694,8 @@ describe('files: a change with photos and a file view (Tarol-Net FI-B, FI-D)', (
     expect(flat).toContain(
       'files:{photo:{types:["image/jpeg","image/png"],maxBytes:4096,},manual:{types:["application/pdf"],maxBytes:10485760,optional:true,},},',
     );
-    expect(flat).toContain('bikePhoto:{kind:"file",params:{bike:{type:"id",id:"Bike",},},},');
+    // `fields` as on every read: ScreenApp's `api` takes the shapes as they are (Tarol Workbook WS-18)
+    expect(flat).toContain('bikePhoto:{kind:"file",params:{bike:{type:"id",id:"Bike",},},fields:{},},');
   });
 
   it('refuses a file with the name of another member, a file without types, and files on a read', () => {

@@ -2,7 +2,7 @@
   import PhotoInput from '../../src/lib/PhotoInput.svelte';
   import ThemeRoot from '../../src/lib/ThemeRoot.svelte';
 
-  const props: { camera?: boolean; required?: boolean; current?: string } = $props();
+  const props: { camera?: boolean; required?: boolean; current?: string; compact?: boolean } = $props();
   let value: Blob | null = $state(null);
   let changes = $state(0);
 </script>
@@ -15,6 +15,7 @@
       camera={props.camera}
       required={props.required}
       current={props.current}
+      compact={props.compact}
       bind:value
       onchange={() => changes++}
     />

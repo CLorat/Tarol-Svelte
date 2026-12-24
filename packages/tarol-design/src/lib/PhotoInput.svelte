@@ -29,6 +29,8 @@
     camera?: boolean | undefined;
     /** Scales an image larger than this many pixels on its longer side down to it, as a JPEG (quality 0.85). */
     maxSide?: number | undefined;
+    /** Shows the preview only once there is a photo, without the empty box (a list of photos on a phone). */
+    compact?: boolean | undefined;
     /** Disables the buttons. */
     disabled?: boolean | undefined;
     /** Called after a photo was chosen or removed, with the new value (e.g. to touch the form field). */
@@ -45,6 +47,7 @@
     accept = ['image/jpeg', 'image/png', 'image/webp'],
     camera,
     maxSide,
+    compact = false,
     disabled = false,
     onchange,
   }: Props = $props();
@@ -119,13 +122,15 @@
   <legend>
     {label}{#if required}<span class="t-required">&nbsp;({t('ui.required')})</span>{/if}
   </legend>
-  <div class="t-photo-preview">
-    {#if src}
-      <img {src} alt={label} />
-    {:else}
-      <span>{t('ui.photoNone')}</span>
-    {/if}
-  </div>
+  {#if !compact || src}
+    <div class="t-photo-preview">
+      {#if src}
+        <img {src} alt={label} />
+      {:else}
+        <span>{t('ui.photoNone')}</span>
+      {/if}
+    </div>
+  {/if}
   <div class="t-photo-actions">
     {#if withCamera}
       <Button
