@@ -3,7 +3,7 @@ name: tarol-client
 description: >-
   Use when calling a Tarol backend from TypeScript without Svelte: changes (POST/PUT/PATCH/DELETE), views and keyset
   lists, field errors, version conflicts, idempotent retries, the UI push hub /tarol/messages, or offline capture and
-  reads. Covers createClient, change, read, Result/Violation, Id, Page, TokenProvider, connectPush, createOutbox,
+  reads. Covers createClient, change, read, readAll, Result/Violation, Id, Page, TokenProvider, connectPush, createOutbox,
   offlineReads and idbStore from @clorat/tarol-client. Do not hand-write fetch calls, parse problem JSON yourself, build
   your own IndexedDB queue, or install @microsoft/signalr.
 ---
@@ -28,6 +28,8 @@ description: >-
 4. Optimistic concurrency: pass `expectedVersion` (sends `If-Match`); the new version is `r.version`. A stale version is
    409 `Stream.VersionConflict`: reload, then let the user decide.
 5. Lists are keyset-paged: pass `next` from the previous `Page` as `after`. There is no offset paging in this client.
+   Every row (an export, a join): `readAll<Row>(tarol, path, { query, max })` follows `next` for you, at most `max` rows
+   (default 5000); `value.complete` is `false` when the list was cut there. Never use `items` as the whole list unchecked.
    To count, ask the backend: `count: true` answers `total`; `facets: ['state']` answers `page.facets.state` (each
    `{ value, count }` over every row of the filters, most frequent first; `facetsCapped` names facets cut at 500). Never
    page through a list to count it.
