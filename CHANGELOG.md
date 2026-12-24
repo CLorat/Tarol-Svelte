@@ -4,6 +4,20 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Fixed (Tarol Workbook WS-32 (a); docs/migration/outbox-wakeup.md)
+
+- tarol-client: the outbox sends a change stored while a send is running ([docs/migration/outbox-wakeup.md](docs/migration/outbox-wakeup.md)).
+  `submit` during a send stored the entry, joined that send, which worked on the entries it had started with, and answered
+  `queued`; nothing sent the entry until the next `submit`, `flush()` or `online` event. A send now takes the oldest pending
+  entry until none is left, so it also takes an entry that `retry(key)` or `confirm(key)` set pending again meanwhile. A
+  `flush()` called just as a send ended joined it and sent nothing; it starts a new send now.
+
+### Changed (the same step)
+
+- tarol-client: `outbox.submit` resolves when its own entry was attempted, not at the end of the send it joined, and gives
+  that attempt's answer (`sent` or `failed` where it answered `queued` before). After `dispose()` a send that is still
+  running sets no retry timer.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

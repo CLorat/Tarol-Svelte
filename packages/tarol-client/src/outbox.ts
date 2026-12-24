@@ -134,9 +134,13 @@ export interface Outbox {
   ready(): Promise<void>;
   /** Loads the entries of the current scope again (after a sign-in or a change of person). */
   load(): Promise<void>;
-  /** Stores the change, then sends it when online; resolves with the first attempt's outcome. */
+  /**
+   * Stores the change, then sends it when online; resolves with the first attempt's outcome. While a send is running, that
+   * send takes the change too, after the older ones; `queued` without a `result` means it was not attempted yet (offline,
+   * or an older entry stopped the send) and goes with the next attempt.
+   */
   submit<T>(request: ChangeRequest<T>, options?: { readonly label?: string }): Promise<Submitted<T>>;
-  /** Sends the pending entries in order (one run at a time). */
+  /** Sends the pending entries in order, also those stored or set pending again meanwhile (one run at a time). */
   flush(): Promise<void>;
   /** Sends a refused entry again (same key: the server applies it at most once). */
   retry(key: string): Promise<void>;
@@ -151,7 +155,7 @@ export interface Outbox {
   clear(): Promise<void>;
   /** Called after every change of the entries or the state. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
-  /** Stops the timers and the `online` listener. */
+  /** Stops the timers and the `online` listener; a send that is running ends without setting a new timer. */
   dispose(): void;
 }
 
@@ -179,8 +183,9 @@ export function createOutbox(options: OutboxOptions): Outbox {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let retries = 0;
   let running: Promise<void> | null = null;
-  /** The answer of each key's latest attempt, for `submit` to hand to the caller. */
-  const answers = new Map<string, Result<unknown>>();
+  let disposed = false;
+  /** The submits that wait for the answer of their entry's first attempt, by key. */
+  const waiting = new Map<string, (answer: Result<unknown>) => void>();
 
   const notify = (): void => {
     for (const l of listeners) l();
@@ -209,75 +214,73 @@ export function createOutbox(options: OutboxOptions): Outbox {
   let loaded = load();
 
   function schedule(): void {
-    if (needsSignIn || entries.every((e) => e.state !== 'pending')) return;
+    if (disposed || needsSignIn || entries.every((e) => e.state !== 'pending')) return;
     const delay = delays[Math.min(retries, delays.length - 1)] ?? 60_000;
     retries++;
     timer = setTimeout(() => void flush(), delay);
   }
 
   async function run(): Promise<void> {
-    await loaded;
-    clearTimeout(timer);
-    const scope = options.scope();
-    if (!scope || !online()) {
-      if (scope) schedule();
-      return;
-    }
-    syncing = true;
-    needsSignIn = false; // a flush is the signal that the person signed in again; a new 401 sets it again
-    notify();
-    let interrupted = false;
+    let started = false;
     try {
-      for (const entry of [...entries]) {
-        if (entry.state !== 'pending') continue;
-        const headers: Record<string, string> = {};
-        if (options.captureHeaders ?? options.device !== undefined) {
-          headers['tarol-captured-at'] = entry.capturedAt;
-          if (options.device !== undefined) headers['tarol-device'] = options.device;
-        }
-        if (entry.confirmed?.length) headers['tarol-confirm'] = entry.confirmed.join(', ');
-        const r = await client.change(entry.request, { key: entry.key, headers });
-        answers.set(entry.key, r);
-        if (r.ok) {
-          await drop(entry.key);
-          continue;
-        }
-        if (r.status === 401) {
-          needsSignIn = true;
-          interrupted = true;
-          break;
-        }
-        if (transient(r.status)) {
-          await replace(entry.key, (e) => ({ ...e, attempts: e.attempts + 1 }));
-          interrupted = true;
-          break;
-        }
-        await replace(entry.key, (e) => ({
-          ...e,
-          state: 'failed',
-          violation: r.violation,
-          status: r.status,
-          ...(r.requestId === undefined ? {} : { requestId: r.requestId }),
-          attempts: e.attempts + 1,
-        }));
+      await loaded;
+      clearTimeout(timer);
+      const scope = options.scope();
+      if (!scope || !online()) {
+        if (scope) schedule();
+        return;
       }
-    } finally {
-      syncing = false;
-    }
-    if (interrupted) {
+      started = syncing = true;
+      needsSignIn = false; // a flush is the signal that the person signed in again; a new 401 sets it again
       notify();
-      schedule();
-      return;
+      let interrupted = false;
+      try {
+        // The oldest pending entry, looked up again after every answer: an entry stored, retried or confirmed while
+        // this run sends is sent by it (Workbook WS-32). Every round ends the run or takes its entry out of `pending`.
+        for (let entry; !interrupted && (entry = entries.find((e) => e.state === 'pending'));) {
+          const { key } = entry;
+          const headers: Record<string, string> = {};
+          if (options.captureHeaders ?? options.device !== undefined) {
+            headers['tarol-captured-at'] = entry.capturedAt;
+            if (options.device !== undefined) headers['tarol-device'] = options.device;
+          }
+          if (entry.confirmed?.length) headers['tarol-confirm'] = entry.confirmed.join(', ');
+          const r = await client.change(entry.request, { key, headers });
+          if (r.ok) await drop(key);
+          else if (r.status === 401) needsSignIn = interrupted = true;
+          else if (transient(r.status)) {
+            await replace(key, (e) => ({ ...e, attempts: e.attempts + 1 }));
+            interrupted = true;
+          } else
+            await replace(key, (e) => ({
+              ...e,
+              state: 'failed',
+              violation: r.violation,
+              status: r.status,
+              ...(r.requestId === undefined ? {} : { requestId: r.requestId }),
+              attempts: e.attempts + 1,
+            }));
+          waiting.get(key)?.(r); // after the entry is updated: `submit` reads its state
+        }
+      } finally {
+        syncing = false;
+      }
+      if (interrupted) {
+        schedule();
+        return;
+      }
+      retries = 0;
+      lastSync = now().toISOString();
+    } finally {
+      // Before the listeners hear of the end, and in the same turn as the last look at the entries: a `flush()` from
+      // here on starts a new run instead of joining one that takes nothing more.
+      running = null;
+      if (started) notify();
     }
-    retries = 0;
-    lastSync = now().toISOString();
-    notify();
   }
 
   function flush(): Promise<void> {
-    running ??= run().finally(() => {
-      running = null;
-    });
+    running ??= run();
     return running;
   }
 
@@ -328,10 +331,14 @@ export function createOutbox(options: OutboxOptions): Outbox {
       };
       await store.put('outbox', entry);
       set([...entries, entry]);
-      // one flush sends older pending entries first (capture order), then this one
-      await flush();
-      const answer = answers.get(entry.key) as Result<T> | undefined;
-      answers.delete(entry.key);
+      // one flush sends older pending entries first (capture order), then this one; a running one takes it as well
+      const attempted = new Promise<Result<unknown>>((resolve) => waiting.set(entry.key, resolve));
+      let answer: Result<T> | undefined;
+      try {
+        answer = (await Promise.race([flush(), attempted])) as Result<T> | undefined;
+      } finally {
+        waiting.delete(entry.key);
+      }
       if (answer?.ok) return { state: 'sent', result: answer };
       const after = entries.find((e) => e.key === entry.key);
       if (after?.state === 'failed') return { state: 'failed', result: answer ?? failedOf(after) };
@@ -360,6 +367,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
       return () => listeners.delete(listener);
     },
     dispose() {
+      disposed = true;
       clearTimeout(timer);
       if (listen) window.removeEventListener('online', onOnline);
       listeners.clear();
