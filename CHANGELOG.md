@@ -4,6 +4,26 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Fixed (Tarol Workbook WS-32 (a); docs/migration/outbox-wakeup.md)
+
+- tarol-client: the outbox sends a change stored while a send is running ([docs/migration/outbox-wakeup.md](docs/migration/outbox-wakeup.md)).
+  `submit` during a send stored the entry, joined that send, which worked on the entries it had started with, and answered
+  `queued`; nothing sent the entry until the next `submit`, `flush()` or `online` event. A send now takes the oldest pending
+  entry until none is left, so it also takes an entry that `retry(key)` or `confirm(key)` set pending again meanwhile. A
+  `flush()` called just as a send ended joined it and sent nothing; it starts a new send now.
+- tarol-client: two `outbox.submit` calls in one turn got the same `sequence`; each gets its own now.
+- tarol-client: an outbox entry updated (`retry`, `confirm`, a refusal) while it was removed (sent, `discard`, `clear`) stayed
+  in the store and came back with the next `load()`; it is removed from the store now.
+
+### Changed (the same step)
+
+- tarol-client: `outbox.submit` resolves when its own entry was attempted, not at the end of the send it joined, and gives
+  that attempt's answer (`sent` or `failed` where it answered `queued` before). `flush()`, `retry(key)` and `confirm(key)`
+  resolve when the send ends, which now includes what was stored meanwhile.
+- tarol-client: after `outbox.dispose()` no send sets a retry timer (a running one, a `flush()` by hand, a `submit` offline).
+- tarol-client: the outbox's listeners hear of a send's end after the retry timer is set, and also when the send rejects
+  (the store failed). A `flush()` called from a listener joins the send that runs or ends, as before.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

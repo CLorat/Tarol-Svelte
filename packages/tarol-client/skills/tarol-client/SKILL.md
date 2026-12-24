@@ -54,6 +54,7 @@ description: >-
    stores first, then sends; `state` is `sent` (with `result`), `queued` (offline, 5xx, 429: sent later with the **same**
    key) or `failed` (a refusal; `outbox.failed[i].violation` keeps `code`, `detail`, `reasons` and `confirm` until
    `retry(key)`, `confirm(key)` (a warning: resends with `Tarol-Confirm`) or `discard(key)`). A 401 sets `needsSignIn`: `flush()` after the sign-in. `subscribe(listener)` for a UI.
+   Submits may overlap: a running send takes what is stored meanwhile, in capture order; no `flush()` after `submit`.
    Offline reads: `const reads = offlineReads({ store, scope, keep: (path) => path.startsWith('/children/') })`,
    `createClient({ fetch: reads.fetch })`; show `reads.savedAt(path)` ("as of …"). At sign-out call `outbox.clear()` and
    `reads.clear()`: the stores are unencrypted. With `device` set the outbox sends `Tarol-Device` and
