@@ -16,7 +16,8 @@ description: >-
    initialisation (top level of `<script>`), not in event handlers.
 2. Pass a **function** that returns the request: `list(() => ({ path: '/auctions', query: { settled, sort } }))`. It may
    read `$state`; when that changes the rune reads again (a list restarts at page 1). Return `null` to read nothing.
-3. Lists are keyset-paged: `items`, `hasMore`, `more()`. Never compute offsets.
+3. Lists are keyset-paged: `items`, `hasMore`, `more()`. Never compute offsets. A revalidation (focus, own change, push,
+   `refresh()`) reads the loaded pages again (at most 20) and keeps them; don't reload them yourself.
 3a. Every row (a graph, a join or a sum in the browser): `const hosts = all<HostRow>(() => requests.hosts())`. It follows
    the pages to the end, at most `max` rows (default 5000). Compute on `hosts.items` once `hosts.complete`; when
    `hosts.truncated` the list is longer than `max`: say so on the page. A table uses `list`.
