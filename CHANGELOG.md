@@ -4,6 +4,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+## [0.8.0]
+
+Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
+built and tested against Tarol-Net `0.8.0-beta.1` (SV-20) and in lockstep with `@clorat/tarol`. To upgrade from
+`0.1.0-preview.36`: an implementation of `TarolClient` of your own needs `run`; regenerate a client with a file view.
+
 Tarol Workbook's requests ([docs/migration/workbook-requests.md](docs/migration/workbook-requests.md)).
 
 ### Added
