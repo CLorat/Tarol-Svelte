@@ -12,7 +12,7 @@ interface Call {
 /** A fake backend with a switchable network: answers the queued replies in order and records every request. */
 function backend() {
   const calls: Call[] = [];
-  const replies: Response[] = [];
+  const replies: (Response | Promise<Response>)[] = [];
   let offline = false;
   const fetch = vi.fn((url: string | URL | Request, init?: RequestInit) => {
     // as `fetch` does: a request whose signal is already aborted is never sent
@@ -31,6 +31,12 @@ function backend() {
     calls,
     fetch: fetch as unknown as typeof globalThis.fetch,
     reply: (...r: Response[]) => replies.push(...r),
+    /** Queues an answer that is on its way until the returned function is called with it. */
+    hold: (): ((r: Response) => void) => {
+      let release: (r: Response) => void = () => undefined;
+      replies.push(new Promise<Response>((resolve) => (release = resolve)));
+      return release;
+    },
     set offline(value: boolean) {
       offline = value;
     },
@@ -227,6 +233,266 @@ describe('outbox (TS-26, Tatalu FB-F17.3-1, FB-F05.1-3)', () => {
     b.reply(json(204, undefined));
     await client.change(note, { key: 'k1', headers: { 'Idempotency-Key': 'evil', 'X-Trace': 'a' } });
     expect(b.calls[0]?.headers).toMatchObject({ 'idempotency-key': 'k1', 'x-trace': 'a' });
+  });
+});
+
+describe('a change stored while a send runs (Workbook WS-32)', () => {
+  const text = (t: string): ChangeRequest<{ id: string }> => ({ ...note, body: { text: t } });
+  const texts = (b: ReturnType<typeof backend>) =>
+    b.calls.map((c) => (JSON.parse(c.body ?? '{}') as { text: string }).text);
+  const keys = (b: ReturnType<typeof backend>) => b.calls.map((c) => c.headers['idempotency-key']);
+
+  it('is sent by that send, with nothing else asking for it, and submit gives its answer', async () => {
+    const { b, outbox } = setup();
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await expect.poll(() => b.calls.length).toBe(1);
+    const second = outbox.submit(text('b'));
+    await expect.poll(() => outbox.entries.length).toBe(2);
+    b.reply(json(201, { id: 'n2' }));
+    answerFirst(json(201, { id: 'n1' }));
+    const [r1, r2] = await Promise.all([first, second]);
+    expect([r1.state, r1.result?.ok && r1.result.value]).toEqual(['sent', { id: 'n1' }]);
+    expect([r2.state, r2.result?.ok && r2.result.value]).toEqual(['sent', { id: 'n2' }]);
+    expect(texts(b)).toEqual(['a', 'b']);
+    expect([outbox.pending, outbox.syncing, outbox.lastSync]).toEqual([0, false, '2026-12-01T07:42:00.000Z']);
+  });
+
+  it('sends several of them in capture order, each once with its own key', async () => {
+    const { b, store, outbox } = setup();
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await expect.poll(() => b.calls.length).toBe(1);
+    const later = ['b', 'c', 'd'].map((t) => outbox.submit(text(t)));
+    void outbox.flush(); // a flush that joins changes nothing
+    await expect.poll(() => outbox.entries.length).toBe(4);
+    const stored = outbox.entries.map((e) => e.key);
+    b.reply(json(204, undefined), json(204, undefined), json(204, undefined));
+    answerFirst(json(204, undefined));
+    expect((await Promise.all([first, ...later])).map((r) => r.state)).toEqual(['sent', 'sent', 'sent', 'sent']);
+    expect(texts(b)).toEqual(['a', 'b', 'c', 'd']);
+    expect(keys(b)).toEqual(stored);
+    expect(await store.list('outbox', 't1/anna')).toEqual([]);
+  });
+
+  it('resolves each submit with its own answer, not at the end of the whole send', async () => {
+    const { b, outbox } = setup();
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await expect.poll(() => b.calls.length).toBe(1);
+    const second = outbox.submit(text('b'));
+    await expect.poll(() => outbox.entries.length).toBe(2);
+    const answerSecond = b.hold();
+    answerFirst(json(204, undefined));
+    expect((await first).state).toBe('sent'); // while b is still on its way
+    expect([b.calls.length, outbox.pending, outbox.syncing]).toEqual([2, 1, true]);
+    answerSecond(problem(422, { status: 422, code: 'Note.Empty' }));
+    const r2 = await second;
+    expect(r2).toMatchObject({ state: 'failed', result: { violation: { code: 'Note.Empty' } } });
+  });
+
+  it('waits for the next attempt when the send fails, without trying again at once', async () => {
+    vi.useFakeTimers();
+    const { b, outbox } = setup();
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await vi.waitFor(() => {
+      expect(b.calls).toHaveLength(1);
+    });
+    const second = outbox.submit(text('b'));
+    await vi.waitFor(() => {
+      expect(outbox.entries).toHaveLength(2);
+    });
+    answerFirst(json(503, undefined));
+    const [r1, r2] = await Promise.all([first, second]);
+    expect([r1.state, r1.result?.status, r2.state, r2.result]).toEqual(['queued', 503, 'queued', undefined]);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(b.calls).toHaveLength(1); // b is not tried before a, and a not before its delay
+    expect(outbox.entries.map((e) => e.attempts)).toEqual([1, 0]);
+    b.offline = true; // the network is gone at the next attempt: again one request, then the delay
+    await vi.advanceTimersByTimeAsync(1);
+    expect(b.calls).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(b.calls).toHaveLength(2);
+    b.offline = false;
+    b.reply(json(204, undefined), json(204, undefined));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(texts(b)).toEqual(['a', 'a', 'a', 'b']);
+    expect(new Set(keys(b)).size).toBe(2);
+    expect(outbox.pending).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('is not sent after a 401 until the flush after the sign-in', async () => {
+    vi.useFakeTimers();
+    const { b, outbox } = setup();
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await vi.waitFor(() => {
+      expect(b.calls).toHaveLength(1);
+    });
+    const second = outbox.submit(text('b'));
+    await vi.waitFor(() => {
+      expect(outbox.entries).toHaveLength(2);
+    });
+    answerFirst(json(401, undefined));
+    expect([(await first).state, (await second).state]).toEqual(['queued', 'queued']);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect([b.calls.length, outbox.needsSignIn, outbox.pending]).toEqual([1, true, 2]);
+    b.reply(json(204, undefined), json(204, undefined));
+    await outbox.flush();
+    expect(texts(b)).toEqual(['a', 'a', 'b']);
+  });
+
+  it('sends an entry retried while a later one is on its way', async () => {
+    const { b, outbox } = setup();
+    b.reply(problem(422, { status: 422, code: 'Note.Empty' }));
+    expect((await outbox.submit(text('a'))).state).toBe('failed');
+    const refused = outbox.failed[0]?.key ?? '';
+    const answerSecond = b.hold();
+    const second = outbox.submit(text('b'));
+    await expect.poll(() => b.calls.length).toBe(2);
+    b.reply(json(204, undefined));
+    const retried = outbox.retry(refused);
+    await expect.poll(() => outbox.pending).toBe(2);
+    answerSecond(json(204, undefined));
+    await Promise.all([second, retried]);
+    expect(texts(b)).toEqual(['a', 'b', 'a']);
+    expect(keys(b)[2]).toBe(refused);
+    expect(outbox.entries).toEqual([]);
+  });
+
+  it('does not send an entry discarded while it waits behind the one on its way', async () => {
+    const { b, outbox } = setup();
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await expect.poll(() => b.calls.length).toBe(1);
+    const second = outbox.submit(text('b'));
+    await expect.poll(() => outbox.entries.length).toBe(2);
+    await outbox.discard(outbox.entries[1]?.key ?? '');
+    answerFirst(json(204, undefined));
+    expect([(await first).state, (await second).state]).toEqual(['sent', 'queued']);
+    expect(texts(b)).toEqual(['a']);
+    expect(outbox.entries).toEqual([]);
+  });
+
+  it('sends a change stored at the very end of a send', async () => {
+    // the store finishes writing the second change when the send has decided that nothing is left, before its promise settled
+    const inner = memoryStore();
+    let stored: (() => void) | undefined;
+    let puts = 0;
+    const store: OfflineStore = {
+      ...inner,
+      put: (t, record) =>
+        ++puts === 2
+          ? new Promise<void>((resolve) => {
+              stored = () => {
+                void inner.put(t, record); // the memory store writes at once
+                resolve();
+              };
+            })
+          : inner.put(t, record),
+    };
+    const { b, outbox } = setup({ store });
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await expect.poll(() => b.calls.length).toBe(1);
+    const second = outbox.submit(text('b'));
+    await expect.poll(() => stored !== undefined).toBe(true);
+    outbox.subscribe(() => {
+      if (outbox.lastSync !== null && stored) {
+        const release = stored;
+        stored = undefined;
+        release();
+      }
+    });
+    b.reply(json(204, undefined));
+    answerFirst(json(204, undefined));
+    expect([(await first).state, (await second).state]).toEqual(['sent', 'sent']);
+    expect(texts(b)).toEqual(['a', 'b']);
+  });
+
+  it('sets no timer after dispose', async () => {
+    vi.useFakeTimers();
+    const { b, outbox } = setup();
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await vi.waitFor(() => {
+      expect(b.calls).toHaveLength(1);
+    });
+    outbox.dispose();
+    answerFirst(json(503, undefined));
+    expect((await first).state).toBe('queued');
+    expect(vi.getTimerCount()).toBe(0);
+    await outbox.flush(); // by hand it still sends; this one fails too (no reply queued) and sets no timer either
+    expect([b.calls.length, outbox.pending, vi.getTimerCount()]).toEqual([2, 1, 0]);
+  });
+
+  it.each([
+    ['a failing server', 503, false],
+    ['a 401', 401, true],
+  ])('keeps its delay when a listener flushes at every notification (%s)', async (_, status, needsSignIn) => {
+    vi.useFakeTimers();
+    const { b, outbox } = setup();
+    // "flush whenever something changed": at the end of a failed send this joins the send instead of starting the next
+    let flushes = 0;
+    outbox.subscribe(() => {
+      if (flushes++ < 50) void outbox.flush(); // bounded, so that a loop fails the test instead of hanging it
+    });
+    b.reply(json(status, undefined));
+    expect((await outbox.submit(text('a'))).state).toBe('queued');
+    await vi.advanceTimersByTimeAsync(999);
+    expect([b.calls.length, outbox.needsSignIn, outbox.syncing]).toEqual([1, needsSignIn, false]);
+    expect(vi.getTimerCount()).toBe(needsSignIn ? 0 : 1);
+    b.reply(json(204, undefined));
+    await (needsSignIn ? outbox.flush() : vi.advanceTimersByTimeAsync(1));
+    expect([b.calls.length, outbox.pending]).toEqual([2, 0]);
+    await vi.advanceTimersByTimeAsync(60_000); // and no loop after a send that sent everything
+    expect([b.calls.length, vi.getTimerCount()]).toEqual([2, 0]);
+    expect(flushes).toBeLessThan(50);
+  });
+
+  it('gives two changes captured in the same turn their own sequence', async () => {
+    const { outbox } = setup({ online: () => false });
+    await outbox.ready();
+    await Promise.all([outbox.submit(text('a')), outbox.submit(text('b'))]);
+    expect(outbox.entries.map((e) => [(e.request.body as { text: string }).text, e.sequence])).toEqual([
+      ['a', 1],
+      ['b', 2],
+    ]);
+  });
+
+  it('does not bring back in the store an entry retried while its answer is applied', async () => {
+    // a store that writes one after the other, each a turn later (as IndexedDB): the retry's put lands after the delete
+    const inner = memoryStore();
+    let queue = Promise.resolve();
+    let onDelete: (() => void) | undefined;
+    const later = (write: () => Promise<void>): Promise<void> =>
+      (queue = queue.then(() => new Promise<void>((resolve) => setTimeout(resolve, 1))).then(write));
+    const store: OfflineStore = {
+      ...inner,
+      put: (t, record) => later(() => inner.put(t, record)),
+      delete: (t, key) => {
+        const written = later(() => inner.delete(t, key));
+        onDelete?.();
+        return written;
+      },
+    };
+    const { b, outbox } = setup({ store });
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await expect.poll(() => b.calls.length).toBe(1);
+    const key = outbox.entries[0]?.key ?? '';
+    let retried: Promise<void> | undefined;
+    onDelete = () => {
+      onDelete = undefined;
+      retried = outbox.retry(key); // the server took the change, the entry is still in memory
+    };
+    answerFirst(json(204, undefined));
+    expect((await first).state).toBe('sent');
+    await retried;
+    expect(retried).toBeDefined();
+    expect([b.calls.length, outbox.entries, await store.list('outbox', 't1/anna')]).toEqual([1, [], []]);
   });
 });
 
