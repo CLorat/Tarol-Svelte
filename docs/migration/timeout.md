@@ -50,6 +50,7 @@ files put back to `main` with the new tests in place. **[verified]**
 | requests with files wait 5 minutes, `fileTimeout` changes it | failed |
 | a body that stalls after the headers is a network failure | failed |
 | the caller's abort still throws with its reason, is not repeated, no timer is left | passed (it guards what must not change) |
+| a body that fails for another reason than the timeout still throws, not repeated | passed; fails with the `response && !limit.signal.aborted` clause removed |
 | push: a stalled negotiate is given up after 30 s and tried again | failed |
 | push: an unanswered handshake drops the socket after 30 s | failed |
 | push: negotiate is called with a signal | failed |

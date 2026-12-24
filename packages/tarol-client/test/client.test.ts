@@ -173,6 +173,20 @@ describe('request timeout (SVC-14)', () => {
     }
   });
 
+  it('still throws when the body fails for another reason than the timeout, and does not repeat', async () => {
+    const fetch = vi.fn(() => {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.error(new TypeError('connection lost'));
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }));
+    });
+    const b = { calls: [], fetch: fetch as unknown as typeof globalThis.fetch };
+    await expect(client(b).read('/auctions/1')).rejects.toThrow('connection lost');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("still throws when the caller aborts, with the caller's reason, and no timer is left behind", async () => {
     vi.useFakeTimers();
     try {
