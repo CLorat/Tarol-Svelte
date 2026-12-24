@@ -57,6 +57,142 @@ function client(b: ReturnType<typeof backend>, extra: Partial<Parameters<typeof 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const id = '01a1f52a-ea03-7f82-b768-389f780fed06';
 
+/** A connection that accepts and then stalls: the request never answers by itself, only its signal ends it. */
+const stalled = (_url: string | URL | Request, init?: RequestInit) =>
+  new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => {
+      reject(init.signal?.reason as Error);
+    });
+  });
+
+describe('request timeout (SVC-14)', () => {
+  const answers = (...replies: (Response | 'stall')[]) => {
+    const fetch = vi.fn((url: string | URL | Request, init?: RequestInit) => {
+      const r = replies.shift();
+      return r instanceof Response ? Promise.resolve(r) : stalled(url, init);
+    });
+    return { calls: [], fetch: fetch as unknown as typeof globalThis.fetch, mock: fetch };
+  };
+  const key = (mock: ReturnType<typeof answers>['mock'], call: number) =>
+    (mock.mock.calls[call]![1]!.headers as Record<string, string>)['idempotency-key'];
+
+  it('ends a stalled read after 30 s by default and reports Network once the repeats are used up', async () => {
+    vi.useFakeTimers();
+    try {
+      const b = answers();
+      const r = client(b).read('/auctions/1');
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(b.mock).toHaveBeenCalledTimes(1); // still waiting for the first attempt
+      await vi.advanceTimersByTimeAsync(1);
+      expect(b.mock).toHaveBeenCalledTimes(2); // timed out, repeated like a network failure
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(await r).toMatchObject({ ok: false, status: 0, violation: { kind: 'error', code: 'Network' } });
+      expect(b.mock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('repeats a change that timed out with the same idempotency key', async () => {
+    vi.useFakeTimers();
+    try {
+      const b = answers('stall', ok(200, undefined));
+      const r = client(b, { timeout: 500 }).change({ method: 'POST', path: '/auctions/1/bids', body: { amount: 5 } });
+      await vi.advanceTimersByTimeAsync(500);
+      expect((await r).ok).toBe(true);
+      expect(b.mock).toHaveBeenCalledTimes(2);
+      expect(key(b.mock, 1)).toBe(key(b.mock, 0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes the call's timeout over the client's, and 0 for none", async () => {
+    vi.useFakeTimers();
+    try {
+      const b = answers();
+      const c = client(b, { timeout: 500, retries: 0 });
+      const short = c.read('/a', { timeout: 100 });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await short).toMatchObject({ ok: false, violation: { code: 'Network' } });
+      const run = c.run({ method: 'POST', path: '/op' }, { timeout: 100 });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await run).toMatchObject({ ok: false, violation: { code: 'Network' } });
+      let settled = false;
+      void c.read('/b', { timeout: 0 }).then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect(settled).toBe(false);
+      expect(b.mock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives requests with files the longer file timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const b = answers();
+      const c = client(b, { retries: 0 });
+      const upload = c.change({ method: 'POST', path: '/photos', files: { photo: new Blob(['x']) } });
+      const download = c.run<FileAnswer>({ method: 'GET', path: '/runs/1/pdf', file: true });
+      let settled = 0;
+      void upload.then(() => settled++);
+      void download.then(() => settled++);
+      await vi.advanceTimersByTimeAsync(299_999);
+      expect(settled).toBe(0); // well past the 30 s of other requests
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await upload).toMatchObject({ ok: false, violation: { code: 'Network' } });
+      expect(await download).toMatchObject({ ok: false, violation: { code: 'Network' } });
+      const short = client(b, { retries: 0, fileTimeout: 50 }).change({ method: 'POST', path: '/photos', files: {} });
+      await vi.advanceTimersByTimeAsync(50);
+      expect((await short).ok).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("covers the answer's body: one that stalls after the headers is a network failure too", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch = vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            init?.signal?.addEventListener('abort', () => {
+              controller.error(init.signal?.reason);
+            });
+          },
+        });
+        return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }));
+      });
+      const b = { calls: [], fetch: fetch as unknown as typeof globalThis.fetch };
+      const r = client(b, { timeout: 200, retries: 0 }).read('/auctions/1');
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await r).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still throws when the caller aborts, with the caller's reason, and no timer is left behind", async () => {
+    vi.useFakeTimers();
+    try {
+      const b = answers('stall', ok(200, { id: 1 }));
+      const c = client(b);
+      const abort = new AbortController();
+      const r = c.read('/auctions/1', { signal: abort.signal });
+      const thrown = r.catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(10);
+      abort.abort(new Error('left the page'));
+      expect(await thrown).toEqual(new Error('left the page'));
+      expect(b.mock).toHaveBeenCalledTimes(1); // an abort is not repeated
+      expect((await c.read('/auctions/1')).ok).toBe(true);
+      expect(vi.getTimerCount()).toBe(0); // an answered request clears its timer
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('operations (Tarol-Net N-47)', () => {
   it('sends the input as JSON without an idempotency key, answers the value and tells no change listener', async () => {
     const b = backend(ok(200, { text: 'Hello' }, { 'tarol-request-id': 'r1' }));
