@@ -1,3 +1,4 @@
+import { noToken } from './client.js';
 import type { OfflineRecord, OfflineStore } from './outbox.js';
 
 /** A read kept for offline use. */
@@ -70,7 +71,8 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
     try {
       response = await base(input, init);
     } catch (error) {
-      if (init?.signal?.aborted) throw error;
+      // an aborted request throws, except the one the client could not get a token for: that one was never sent
+      if (init?.signal?.aborted && init.signal.reason !== noToken) throw error;
       const saved = await options.store.get<SavedRead>('reads', key);
       if (!saved) throw error;
       served.set(path, saved.savedAt);

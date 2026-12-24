@@ -34,7 +34,7 @@ if (result.kind === 'none' && !oidc.session()) await oidc.restore(); // after a 
 | Login | `login(returnTo?)`: a top-level redirect with `code_challenge` (S256), `state` and `nonce`. They wait in `sessionStorage` until the callback, which removes them before anything else (single use). |
 | Callback | `handleRedirect()` → `{ kind: 'none' }` (not a callback), `'signed-in'` or `'signed-out'` with the OAuth error (`login_required`, `access_denied`, `invalid_grant`, `state_mismatch`, `invalid_response`). It replaces the URL with `returnTo`. |
 | Tokens | in memory; a reload forgets them. `restore()` asks the server with `prompt=none`; its session cookie answers without user interaction, or the result is `login_required`, never a loop. |
-| Refresh | with `offline_access`: at 80 % of the access token's lifetime, on a 401 (`provider.refresh()`, used by the client) and when an expired token is asked for. Concurrent refreshes share one request; a refused refresh ends the session. |
+| Refresh | with `offline_access`: at 80 % of the access token's lifetime, on a 401 (`provider.refresh()`, used by the client) and when an expired token is asked for. Concurrent refreshes share one request; a refused refresh ends the session. A refresh that fails for the network does not: `provider.token()` and `provider.refresh()` reject, and the client answers `Network` for that call. |
 | Logout | `logout()`: the memory is cleared, `onSignOut` runs, then the end-session endpoint with `id_token_hint` and `post_logout_redirect_uri`. |
 | Session | `session()` and `subscribe(listener)`: `subject`, `tenant`, `roles`, `claims`, `expiresAt`. |
 

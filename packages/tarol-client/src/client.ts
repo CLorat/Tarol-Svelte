@@ -7,11 +7,17 @@ import { fallbackCode, toViolation, type Failed, type Ok, type Result } from './
  * implements it; tests pass a fixed token.
  */
 export interface TokenProvider {
-  /** The current access token, or `null` when signed out. Called for every request. */
+  /**
+   * The current access token, or `null` when signed out. Called for every request. When it throws or rejects (it could not
+   * reach the identity provider), nothing is sent and the client answers `Network`; `offlineReads` still answers a kept read.
+   */
   token(): Promise<string | null> | string | null;
   /** The tenant the token belongs to; part of every cache key so two tenants never share an entry. */
   tenant(): string | null;
-  /** Tries to get a new token after a 401; `true` when the request should be repeated once. */
+  /**
+   * Tries to get a new token after a 401; `true` when the request should be repeated once, `false` when the session is
+   * over (the 401 is the answer). When it throws or rejects, the client answers `Network`.
+   */
   refresh?(): Promise<boolean>;
 }
 
@@ -210,6 +216,13 @@ interface Answer {
 }
 
 const json = 'application/json';
+/**
+ * The abort reason of the signal `fetch` gets for a GET whose token could not be fetched: the request must not be sent, and
+ * `offlineReads` answers a kept path from its store. Not part of the public API.
+ */
+export const noToken = 'Tarol.NoToken';
+/** No answer: reported as status 0, `Network`. */
+const none: Answer = { response: null, body: undefined };
 /** Headers the client sets itself; {@link ChangeOptions.headers} cannot replace them. */
 const reserved = new Set([
   'idempotency-key',
@@ -254,14 +267,28 @@ export function createClient(options: ClientOptions): TarolClient {
     const caller = init.signal;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
-      const token = await options.tokens?.token();
-      const h: Record<string, string> = { accept: json, traceparent: traceparent(), ...headers };
-      if (token) h['authorization'] = `Bearer ${token}`;
       // one attempt has `ms` from sending to the end of the body: a connection that accepts and then stalls never rejects
       const limit = new AbortController();
       const stop = (): void => {
         limit.abort(caller?.reason);
       };
+      // a provider that throws (its refresh found no network) is a network failure, never an exception (SVC-1)
+      let token: string | null | undefined;
+      try {
+        token = await options.tokens?.token();
+      } catch {
+        // nothing is sent without the token: a change is not tried at all, and a GET only reaches `fetch` with a signal
+        // that is already aborted, so `offlineReads` can answer a kept path and a network `fetch` rejects at once
+        if (caller?.aborted) throw caller.reason;
+        if (init.method !== 'GET') {
+          if (attempt >= repeat) return none;
+          await sleep(250 * 2 ** attempt);
+          continue;
+        }
+        limit.abort(noToken);
+      }
+      const h: Record<string, string> = { accept: json, traceparent: traceparent(), ...headers };
+      if (token) h['authorization'] = `Bearer ${token}`;
       caller?.addEventListener('abort', stop);
       // setTimeout takes at most 2^31-1 ms; anything else (0, negative, NaN, Infinity) is no timeout
       const timer = ms > 0 && ms < 2 ** 31 ? setTimeout(stop, ms) : undefined;
@@ -278,16 +305,20 @@ export function createClient(options: ClientOptions): TarolClient {
           await sleep(250 * 2 ** attempt);
           continue;
         }
-        return { response: null, body: undefined };
+        return none;
       } finally {
         clearTimeout(timer);
         caller?.removeEventListener('abort', stop);
       }
       if (response.status === 401 && !refreshed && options.tokens?.refresh) {
         refreshed = true;
-        if (await options.tokens.refresh()) {
-          attempt--;
-          continue;
+        try {
+          if (await options.tokens.refresh()) {
+            attempt--;
+            continue;
+          }
+        } catch {
+          return none;
         }
       }
       if (response.status === 503 && attempt < 3 && isBuilding(body)) {

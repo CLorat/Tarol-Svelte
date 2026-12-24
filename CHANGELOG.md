@@ -17,6 +17,14 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   before. `fetch` always gets a signal. The push connection gives up a negotiate or a handshake without an answer after
   30 s and tries again.
 
+### Fixed
+
+- tarol-client: a token provider that throws or rejects (tarol-oidc's does when its access token has expired and the identity
+  provider can't be reached) no longer makes `read`, `change` and `run` throw (review finding SVC-1;
+  [docs/migration/token-failure.md](docs/migration/token-failure.md)). Nothing is sent without the token and the call answers `Network`, after
+  asking again like for a network failure; a kept offline read is answered from the store. A `refresh()` that throws after
+  a 401 is `Network` instead of an exception. The outbox keeps such an entry pending and tries again instead of rejecting `submit`.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
