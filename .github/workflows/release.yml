@@ -42,6 +42,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          package-manager-cache: false # a release never reads a cache another run wrote
           node-version-file: .nvmrc
 
       # a tag publishes only what is on main (a tag on another branch or a fork's commit is refused)
@@ -128,6 +129,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          package-manager-cache: false # a release never reads a cache another run wrote
           node-version: 22
           registry-url: https://npm.pkg.github.com
           scope: '@clorat'
@@ -173,6 +175,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          package-manager-cache: false # a release never reads a cache another run wrote
           node-version-file: .nvmrc
 
       # the repository's Playwright renders the consumer's page; the consumer itself installs with npm, like an app
