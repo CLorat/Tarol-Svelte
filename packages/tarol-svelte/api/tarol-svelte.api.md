@@ -37,6 +37,28 @@ export interface ActionOptions<T> {
 }
 
 // @public
+export interface All<T> {
+    readonly complete: boolean;
+    readonly items: readonly T[];
+    readonly loading: boolean;
+    readonly ready: boolean;
+    refresh(): Promise<void>;
+    readonly requestId: string | undefined;
+    readonly stale: boolean;
+    readonly total: number | undefined;
+    readonly truncated: boolean;
+    readonly violation: Violation | undefined;
+}
+
+// @public
+export function all<T>(request: () => ReadRequest | null, options?: AllOptions): All<T>;
+
+// @public
+export interface AllOptions extends QueryOptions {
+    readonly max?: number;
+}
+
+// @public
 export function allowNull<I, T>(change: (input: I) => ChangeRequest<T>): (input: FormInput<I>) => ChangeRequest<T>;
 
 // @public

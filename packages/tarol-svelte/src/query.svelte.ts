@@ -1,8 +1,10 @@
 import {
   comparePositions,
+  readAll,
   type Page,
   type QueryValue,
   type Result,
+  type Rows,
   type TarolClient,
   type Violation,
 } from '@clorat/tarol-client';
@@ -111,6 +113,39 @@ export interface List<T> {
   /** Shows `update(items)` at once (an optimistic change); returns the rollback, as {@link Query.patch}. */
   patch(update: (items: readonly T[]) => readonly T[]): () => void;
   /** Reads the first page again and drops the pages after it. */
+  refresh(): Promise<void>;
+}
+
+/** Settings of {@link all}. */
+export interface AllOptions extends QueryOptions {
+  /** The most rows to read, default 5000 (`readAll` of `@clorat/tarol-client`). A longer list is {@link All.truncated}. */
+  readonly max?: number;
+}
+
+/** The reactive state of a list read whole: every page, followed to the end. */
+export interface All<T> {
+  /** The rows read: every row of the list once {@link All.complete}, the first `max` when {@link All.truncated}. */
+  readonly items: readonly T[];
+  /** The number of all matching rows, when the request asked for it (`count: true`). */
+  readonly total: number | undefined;
+  /** `true` once every row of the list is in `items`. `false` before the first answer and when the list was cut. */
+  readonly complete: boolean;
+  /**
+   * `true` when the list has more rows than `max`: `items` is only its beginning. Say so on the page; a sum, a graph or
+   * a join over `items` is then not the whole answer.
+   */
+  readonly truncated: boolean;
+  /** `true` while the pages are being read, also each revalidation. */
+  readonly loading: boolean;
+  /** `true` once a first answer arrived; it never turns back to `false`. */
+  readonly ready: boolean;
+  /** The violation of the last read, if a page of it failed. The rows of the last good read stay. */
+  readonly violation: Violation | undefined;
+  /** The request id of the last failed read (`Tarol-Request-Id`), for "Reference: …" next to the error. */
+  readonly requestId: string | undefined;
+  /** `true` when a page answered before catching up with this client's own write. */
+  readonly stale: boolean;
+  /** Reads every page again now (a page that did not change is a 304). */
   refresh(): Promise<void>;
 }
 
@@ -445,5 +480,95 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
         loading = false;
       }
     },
+  };
+}
+
+/**
+ * A reactive read of a whole list, for what needs every row (a graph, a join or a sum in the browser): it follows the
+ * pages to the end, at most `max` rows, and says with `complete` / `truncated` whether that was all. `request` may read
+ * `$state`; a change reads again from the first page. A table a person scrolls uses {@link list}.
+ */
+export function all<T>(request: () => ReadRequest | null, options: AllOptions = {}): All<T> {
+  const tarol = options.tarol ?? getTarol();
+  let items = $state.raw<readonly T[]>([]);
+  let total = $state<number | undefined>();
+  let complete = $state(false);
+  let loading = $state(false);
+  let ready = $state(false);
+  let violation = $state<Violation | undefined>();
+  let requestId = $state<string | undefined>();
+  let stale = $state(false);
+  let shown: ReadRequest | null = null;
+  let last: ReadRequest | null = null;
+
+  const refresh = track<Rows<T>>(
+    tarol,
+    () => {
+      const r = request();
+      return r
+        ? {
+            subject: r.subject,
+            load: async (signal, readAfter) => {
+              const rows = await readAll<T>(tarol.client, r.path, {
+                ...(r.query ? { query: r.query } : {}),
+                ...(options.max === undefined ? {} : { max: options.max }),
+                signal,
+                readAfter,
+              });
+              last = r;
+              return rows;
+            },
+          }
+        : null;
+    },
+    options,
+    (r) => {
+      if (r.ok) {
+        // every page a 304 of the request shown: the same rows, keep the array so nothing derived from it runs again
+        if (!(r.notModified && shown === last)) items = r.value.items;
+        shown = last;
+        total = r.value.total;
+        complete = r.value.complete;
+        ready = true;
+        stale = r.stale;
+        violation = undefined;
+        requestId = undefined;
+      } else {
+        violation = r.violation;
+        requestId = r.requestId;
+      }
+    },
+    (v) => (loading = v),
+  );
+
+  return {
+    get items() {
+      return items;
+    },
+    get total() {
+      return total;
+    },
+    get complete() {
+      return complete;
+    },
+    get truncated() {
+      return ready && !complete;
+    },
+    get loading() {
+      return loading;
+    },
+    get ready() {
+      return ready;
+    },
+    get violation() {
+      return violation;
+    },
+    get requestId() {
+      return requestId;
+    },
+    get stale() {
+      return stale;
+    },
+    refresh,
   };
 }
