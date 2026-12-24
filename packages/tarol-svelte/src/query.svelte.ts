@@ -112,7 +112,11 @@ export interface List<T> {
   more(): Promise<void>;
   /** Shows `update(items)` at once (an optimistic change); returns the rollback, as {@link Query.patch}. */
   patch(update: (items: readonly T[]) => readonly T[]): () => void;
-  /** Reads the first page again and drops the pages after it. */
+  /**
+   * Reads the pages loaded so far again, as every revalidation does: the first page, then each page `more()` added by
+   * the cursor before it (a page that did not change is a 304). At most 20 pages; a longer list is cut there and
+   * `hasMore` says so.
+   */
   refresh(): Promise<void>;
 }
 
@@ -378,9 +382,13 @@ export function query<T>(request: () => ReadRequest | null, options: QueryOption
   };
 }
 
+/** The most pages a revalidation of a {@link list} reads again; the pages after them are dropped. */
+const revalidatedPages = 20;
+
 /**
  * A reactive keyset-paged list. `request` may read `$state` (filters, sort); a change reads the first page again.
- * `more()` appends the next page.
+ * `more()` appends the next page. A revalidation (focus, an own change, a pushed message, `refresh()`) reads the pages
+ * loaded so far again, so the rows a person loaded stay.
  */
 export function list<T>(request: () => ReadRequest | null, options: QueryOptions = {}): List<T> {
   const tarol = options.tarol ?? getTarol();
@@ -393,6 +401,9 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
   let requestId = $state<string | undefined>();
   let stale = $state(false);
   let last: ReadRequest | null = null;
+  // the pages in `items` (the first and one per more()), and the pages the last revalidation read
+  let pages = 1;
+  let got = 1;
 
   const read = (r: ReadRequest, signal: AbortSignal, after?: string, readAfter?: string) =>
     tarol.client.read<Page<T>>(r.path, {
@@ -405,12 +416,38 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
     tarol,
     () => {
       const r = (last = request());
-      return r ? { subject: r.subject, load: (signal, readAfter) => read(r, signal, undefined, readAfter) } : null;
+      pages = 1; // another request (a filter, a sort): its first page only
+      if (!r) return null;
+      return {
+        subject: r.subject,
+        load: async (signal, readAfter) => {
+          const first = await read(r, signal, undefined, readAfter);
+          if (!first.ok) return first;
+          let { items: rows, next: cursor } = first.value;
+          let { stale: anyStale, notModified } = first;
+          // the pages more() added too (SVC-4): a page's ETag covers only its own rows, so each is asked, and one that
+          // did not change is a 304. `pages` is read each time: a more() that answered meanwhile counts
+          let n = 1;
+          for (; n < Math.min(pages, revalidatedPages) && cursor !== null; n++) {
+            const page = await read(r, signal, cursor, readAfter);
+            if (!page.ok) return page;
+            rows = [...rows, ...page.value.items];
+            cursor = page.value.next;
+            anyStale ||= page.stale;
+            notModified &&= page.notModified;
+          }
+          if (!signal.aborted) got = n; // a read given up must not count for the one that replaced it
+          return n === 1
+            ? first
+            : { ...first, value: { ...first.value, items: rows, next: cursor }, stale: anyStale, notModified };
+        },
+      };
     },
     options,
     (r) => {
       if (r.ok) {
         items = r.value.items;
+        pages = got;
         ready = true;
         next = r.value.next;
         total = r.value.total;
@@ -466,8 +503,10 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
       loading = true;
       try {
         const page = await read(r, new AbortController().signal, after);
-        if (r !== last) return; // the filters changed meanwhile
+        // the filters changed meanwhile, or a revalidation found another page after the ones shown
+        if (r !== last || next !== after) return;
         if (page.ok) {
+          pages++;
           items = [...items, ...page.value.items];
           next = page.value.next;
           violation = undefined;
