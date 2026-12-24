@@ -110,10 +110,48 @@ describe('push', () => {
     expect(negotiate).toHaveBeenCalledWith('http://api/tarol/messages/negotiate?negotiateVersion=1', {
       method: 'POST',
       headers: { authorization: 'Bearer tok' },
+      signal: expect.any(AbortSignal) as AbortSignal,
     });
     expect(last().url).toBe('ws://api/tarol/messages?id=ct&access_token=tok');
     expect(last().sent[0]).toEqual({ protocol: 'json', version: 1 });
     expect(p.state).toBe('connecting');
+    last().push({});
+    expect(p.state).toBe('connected');
+    p.close();
+  });
+
+  it('gives up a negotiate that stalls after 30 s and tries again (SVC-14)', async () => {
+    // a connection that accepts and then stalls: the request never answers by itself, only its signal ends it
+    negotiate.mockImplementationOnce(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        }),
+    );
+    const p = connect({ delays: [0, 1000] });
+    await settle(29_999);
+    expect(negotiate).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.all).toHaveLength(0);
+    await settle(1); // the 30 s are over
+    await settle(1000); // the next attempt, after the delay
+    expect(negotiate).toHaveBeenCalledTimes(2);
+    last().push({});
+    expect(p.state).toBe('connected');
+    p.close();
+  });
+
+  it('drops a socket whose handshake is not answered within 30 s and tries again (SVC-14)', async () => {
+    const p = connect({ delays: [0, 1000] });
+    await settle();
+    const first = last(); // opened, the handshake sent, no answer
+    await settle(29_999);
+    expect(first.closed).toBe(false);
+    await settle(1);
+    expect(first.closed).toBe(true);
+    await settle(1000);
+    expect(FakeSocket.all).toHaveLength(2);
     last().push({});
     expect(p.state).toBe('connected');
     p.close();

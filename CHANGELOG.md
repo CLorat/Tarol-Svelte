@@ -4,6 +4,19 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- tarol-client: a request timeout (review finding SVC-14; [docs/migration/timeout.md](docs/migration/timeout.md)):
+  `ClientOptions.timeout` (default 30 s) and `fileTimeout` (default 5 min, for a change with `files` and an operation with
+  `file`), and `timeout` per call on `ChangeOptions`, `ReadOptions` and `OperationOptions`; `0` for none.
+
+### Changed
+
+- tarol-client: an attempt that takes longer than its timeout, from sending to the end of the answer's body, is aborted and
+  counts as a network failure (repeated with the same idempotency key, then `Network`); it waited as long as the browser
+  before. `fetch` always gets a signal. The push connection gives up a negotiate or a handshake without an answer after
+  30 s and tries again.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

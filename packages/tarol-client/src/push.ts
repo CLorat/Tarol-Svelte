@@ -254,12 +254,23 @@ export function connectPush(options: PushOptions): PushClient {
       const doFetch = options.fetch ?? globalThis.fetch;
       // `location` is absent outside a browser; the DOM types claim it always exists
       const base = new URL(options.url, (globalThis as { location?: Location }).location?.href);
-      const n = await doFetch(`${base.href}/negotiate?negotiateVersion=1`, {
-        method: 'POST',
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-      });
-      if (!n.ok) throw new Error(`negotiate ${String(n.status)}`);
-      const { connectionToken } = (await n.json()) as { connectionToken: string };
+      // a negotiate that stalls would end the restart loop without an error: it gets the idle time too
+      const limit = new AbortController();
+      const stalled = setTimeout(() => {
+        limit.abort();
+      }, 30_000);
+      let connectionToken: string;
+      try {
+        const n = await doFetch(`${base.href}/negotiate?negotiateVersion=1`, {
+          method: 'POST',
+          headers: token ? { authorization: `Bearer ${token}` } : {},
+          signal: limit.signal,
+        });
+        if (!n.ok) throw new Error(`negotiate ${String(n.status)}`);
+        ({ connectionToken } = (await n.json()) as { connectionToken: string });
+      } finally {
+        clearTimeout(stalled);
+      }
       if (closed()) return;
       const ws = new URL(base.href);
       ws.protocol = ws.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -268,6 +279,7 @@ export function connectPush(options: PushOptions): PushClient {
       const Ws = options.WebSocket ?? globalThis.WebSocket;
       const s = new Ws(ws.href);
       socket = s;
+      alive(); // the handshake's answer is the first frame: a socket that never opens or never answers is dropped too
       let shaken = false;
       s.onopen = () => {
         s.send(JSON.stringify({ protocol: 'json', version: 1 }) + RS);

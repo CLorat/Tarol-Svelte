@@ -29,6 +29,17 @@ export interface ClientOptions {
   readonly retries?: number;
   /** Waits between repeats; tests inject a fake. Defaults to `setTimeout`. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /**
+   * The longest one attempt of a request may take, in milliseconds, from sending it to the end of its answer's body. After
+   * that the attempt is aborted and counts as a network failure: repeated like one (a change with the same idempotency
+   * key), then `Network`. `0` waits as long as the browser does. Default 30000.
+   */
+  readonly timeout?: number;
+  /**
+   * {@link ClientOptions.timeout} of the requests that carry or answer files (a change with `files`, an operation with
+   * `file`): they take longer on a slow connection. Default 300000 (5 minutes).
+   */
+  readonly fileTimeout?: number;
 }
 
 /**
@@ -60,6 +71,8 @@ export interface ChangeOptions {
   readonly expectedVersion?: number;
   /** Aborts the request; an aborted call throws, as `fetch` does. */
   readonly signal?: AbortSignal;
+  /** This call's {@link ClientOptions.timeout} in milliseconds; `0` for none. */
+  readonly timeout?: number;
   /**
    * Extra request headers, e.g. the outbox's `tarol-device`. They never replace the client's own (`idempotency-key`,
    * `if-match`, `content-type`, `accept`, `authorization`, `traceparent`, `tarol-read-after`): those are dropped.
@@ -79,6 +92,8 @@ export interface ReadOptions {
   readonly query?: Readonly<Record<string, QueryValue>>;
   /** Aborts the request; an aborted call throws, as `fetch` does. */
   readonly signal?: AbortSignal;
+  /** This call's {@link ClientOptions.timeout} in milliseconds; `0` for none. */
+  readonly timeout?: number;
   /**
    * Read after this `Tarol-Position` too (a pushed message's `position`), not only after this client's own changes: the
    * later of the two is sent as `Tarol-Read-After`. A value that is not a position is ignored.
@@ -109,6 +124,8 @@ export interface OperationRequest<T = undefined> {
 export interface OperationOptions {
   /** Aborts the request; an aborted call throws, as `fetch` does. */
   readonly signal?: AbortSignal;
+  /** This call's {@link ClientOptions.timeout} in milliseconds; `0` for none. */
+  readonly timeout?: number;
 }
 
 /** What a creation returns: the new aggregate's id and version 1. */
@@ -210,6 +227,8 @@ export function createClient(options: ClientOptions): TarolClient {
   const limit = options.cacheSize ?? 200;
   const retries = options.retries ?? 2;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const timeout = options.timeout ?? 30_000;
+  const fileTimeout = options.fileTimeout ?? 300_000;
   const cache = new Map<string, Entry>();
   const listeners = new Set<(e: ChangeEvent) => void>();
   let position: string | null = null;
@@ -227,25 +246,42 @@ export function createClient(options: ClientOptions): TarolClient {
     target: string,
     init: RequestInit,
     headers: Record<string, string>,
+    ms: number,
     repeat = retries,
     read = decode,
   ): Promise<Answer> {
     const doFetch = options.fetch ?? globalThis.fetch;
+    const caller = init.signal;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
       const token = await options.tokens?.token();
       const h: Record<string, string> = { accept: json, traceparent: traceparent(), ...headers };
       if (token) h['authorization'] = `Bearer ${token}`;
-      let response: Response;
+      // one attempt has `ms` from sending to the end of the body: a connection that accepts and then stalls never rejects
+      const limit = new AbortController();
+      const stop = (): void => {
+        limit.abort(caller?.reason);
+      };
+      caller?.addEventListener('abort', stop);
+      // setTimeout takes at most 2^31-1 ms; anything else (0, negative, NaN, Infinity) is no timeout
+      const timer = ms > 0 && ms < 2 ** 31 ? setTimeout(stop, ms) : undefined;
+      let response: Response | undefined;
+      let body: unknown;
       try {
-        response = await doFetch(target, { ...init, headers: h });
+        if (caller?.aborted) stop();
+        response = await doFetch(target, { ...init, headers: h, signal: limit.signal });
+        body = await (response.status === 503 && attempt < 3 ? decode : read)(response);
       } catch (error) {
-        if (init.signal?.aborted) throw error;
+        // the caller's abort throws; so does a body that failed for another reason than the timeout (as before)
+        if (caller?.aborted || (response && !limit.signal.aborted)) throw error;
         if (attempt < repeat) {
           await sleep(250 * 2 ** attempt);
           continue;
         }
         return { response: null, body: undefined };
+      } finally {
+        clearTimeout(timer);
+        caller?.removeEventListener('abort', stop);
       }
       if (response.status === 401 && !refreshed && options.tokens?.refresh) {
         refreshed = true;
@@ -254,16 +290,12 @@ export function createClient(options: ClientOptions): TarolClient {
           continue;
         }
       }
-      if (response.status === 503 && attempt < 3) {
+      if (response.status === 503 && attempt < 3 && isBuilding(body)) {
         const after = Number(response.headers.get('retry-after'));
-        const body = await decode(response);
-        if (isBuilding(body)) {
-          await sleep((Number.isFinite(after) && after > 0 ? after : 1) * 1000);
-          continue;
-        }
-        return { response, body };
+        await sleep((Number.isFinite(after) && after > 0 ? after : 1) * 1000);
+        continue;
       }
-      return { response, body: await read(response) };
+      return { response, body };
     }
   }
 
@@ -330,7 +362,12 @@ export function createClient(options: ClientOptions): TarolClient {
         init.body = JSON.stringify(request.body); // serialized once: a retry sends the same bytes (the key's fingerprint)
       }
       if (o.signal) init.signal = o.signal;
-      const answer = await send(url(request.path), init, headers);
+      const answer = await send(
+        url(request.path),
+        init,
+        headers,
+        o.timeout ?? (request.files === undefined ? timeout : fileTimeout),
+      );
       const r = answer.response;
       if (!r?.ok) return failed(answer);
       const p = r.headers.get('tarol-position');
@@ -353,6 +390,7 @@ export function createClient(options: ClientOptions): TarolClient {
         url(request.path, request.query),
         init,
         headers,
+        o.timeout ?? (request.file ? fileTimeout : timeout),
         request.method === 'GET' ? retries : 0,
         request.file ? fileOr(decode) : decode,
       );
@@ -374,7 +412,7 @@ export function createClient(options: ClientOptions): TarolClient {
       if (after) headers['tarol-read-after'] = after;
       const init: RequestInit = { method: 'GET' };
       if (o.signal) init.signal = o.signal;
-      const answer = await send(target, init, headers);
+      const answer = await send(target, init, headers, o.timeout ?? timeout);
       const r = answer.response;
       if (r?.status === 304 && cached) {
         cache.delete(key);

@@ -20,6 +20,7 @@ export interface ChangeOptions {
     readonly headers?: Readonly<Record<string, string>>;
     readonly key?: string;
     readonly signal?: AbortSignal;
+    readonly timeout?: number;
 }
 
 // @public
@@ -38,8 +39,10 @@ export interface ClientOptions {
     readonly baseUrl: string;
     readonly cacheSize?: number;
     readonly fetch?: typeof fetch;
+    readonly fileTimeout?: number;
     readonly retries?: number;
     readonly sleep?: (ms: number) => Promise<void>;
+    readonly timeout?: number;
     readonly tokens?: TokenProvider;
 }
 
@@ -133,6 +136,7 @@ export interface Ok<T> {
 // @public
 export interface OperationOptions {
     readonly signal?: AbortSignal;
+    readonly timeout?: number;
 }
 
 // @public
@@ -172,6 +176,7 @@ export interface ReadOptions {
     readonly query?: Readonly<Record<string, QueryValue>>;
     readonly readAfter?: string | undefined;
     readonly signal?: AbortSignal;
+    readonly timeout?: number;
 }
 
 // @public
