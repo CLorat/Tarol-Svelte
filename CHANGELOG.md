@@ -4,7 +4,16 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
+## [0.8.0]
+
+Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
+built and tested against Tarol-Net `0.8.0-beta.1` (SV-20) and in lockstep with `@clorat/tarol`. To upgrade from
+`0.1.0-preview.36`: an implementation of `TarolClient` of your own needs `run`; regenerate a client with a file view.
+`0.8.0-beta.2` is built against Tarol-Net `0.8.0-beta.2` (a seed that is recorded, the in-memory store refused outside
+Development, the reaction worker's heartbeat, the grant checked before the input is read; CLorat/Tarol-Net#214 … #217) and
+in lockstep with `@clorat/tarol` `0.8.0-beta.2`: reading a whole list, a request timeout, and fixes from the review.
+
+### Added in 0.8.0-beta.2 (review findings; docs/migration/read-all.md, timeout.md)
 
 - tarol-client: `readAll(client, path, { query, max })` reads a whole list (review findings SVC-2, VIS-2, ATL-1, DATA-3;
   [docs/migration/read-all.md](docs/migration/read-all.md)): it follows `next` to the last page, at most `max` rows (default
@@ -15,14 +24,14 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   `ClientOptions.timeout` (default 30 s) and `fileTimeout` (default 5 min, for a change with `files` and an operation with
   `file`), and `timeout` per call on `ChangeOptions`, `ReadOptions` and `OperationOptions`; `0` for none.
 
-### Changed
+### Changed in 0.8.0-beta.2 (the request timeout)
 
 - tarol-client: an attempt that takes longer than its timeout, from sending to the end of the answer's body, is aborted and
   counts as a network failure (repeated with the same idempotency key, then `Network`); it waited as long as the browser
   before. `fetch` always gets a signal. The push connection gives up a negotiate or a handshake without an answer after
   30 s and tries again.
 
-### Fixed
+### Fixed in 0.8.0-beta.2 (review findings; docs/migration/list-revalidation.md, token-failure.md)
 
 - tarol-svelte: a revalidation of a `list` (window focus, an own change, a pushed message, `refresh()`) no longer drops the
   pages loaded with `more()` (review finding SVC-4; [docs/migration/list-revalidation.md](docs/migration/list-revalidation.md)).
@@ -35,15 +44,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   asking again like for a network failure; a kept offline read is answered from the store. A `refresh()` that throws after
   a 401 is `Network` instead of an exception. The outbox keeps such an entry pending and tries again instead of rejecting `submit`.
 
-## [0.8.0]
-
-Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
-built and tested against Tarol-Net `0.8.0-beta.1` (SV-20) and in lockstep with `@clorat/tarol`. To upgrade from
-`0.1.0-preview.36`: an implementation of `TarolClient` of your own needs `run`; regenerate a client with a file view.
-
-Tarol Workbook's requests ([docs/migration/workbook-requests.md](docs/migration/workbook-requests.md)).
-
-### Added
+### Added in 0.8.0-beta.1 (Tarol Workbook's requests; docs/migration/workbook-requests.md)
 
 - tarol-components: `ScreenApp` takes `navPosition="bottom"`, AppShell's bar at the bottom of a phone.
 - tarol-client: `TarolClient.run(request)` for operations (Tarol-Net N-47: calling another system, making a document), with
@@ -54,12 +55,12 @@ Tarol Workbook's requests ([docs/migration/workbook-requests.md](docs/migration/
   and answering JSON it is a read in `queries`.
 - tarol-design: `ScanInput` `labelHidden` (the label stays the input's name), `PhotoInput` `compact` (no empty preview box).
 
-### Changed
+### Changed in 0.8.0-beta.1
 
 - tarol-design: `ScanInput` calls `onscan` when Enter ends an entry too, a keyboard scanner's or a typed one; it was called for
   the camera only.
 
-### Fixed
+### Fixed in 0.8.0-beta.1
 
 - tarol-codegen: a file view's shape has `fields: {}`, so `ScreenApp` takes the generated `shapes` of a model with a photo.
   Regenerate a client with a file view.
