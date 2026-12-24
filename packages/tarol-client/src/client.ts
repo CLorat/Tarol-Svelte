@@ -7,11 +7,17 @@ import { fallbackCode, toViolation, type Failed, type Ok, type Result } from './
  * implements it; tests pass a fixed token.
  */
 export interface TokenProvider {
-  /** The current access token, or `null` when signed out. Called for every request. */
+  /**
+   * The current access token, or `null` when signed out. Called for every request. When it throws or rejects (it could not
+   * reach the identity provider), the client answers `Network`: a GET is sent without a token, anything else is not sent.
+   */
   token(): Promise<string | null> | string | null;
   /** The tenant the token belongs to; part of every cache key so two tenants never share an entry. */
   tenant(): string | null;
-  /** Tries to get a new token after a 401; `true` when the request should be repeated once. */
+  /**
+   * Tries to get a new token after a 401; `true` when the request should be repeated once, `false` when the session is
+   * over (the 401 is the answer). When it throws or rejects, the client answers `Network`.
+   */
   refresh?(): Promise<boolean>;
 }
 
@@ -210,6 +216,8 @@ interface Answer {
 }
 
 const json = 'application/json';
+/** No answer: reported as status 0, `Network`. */
+const none: Answer = { response: null, body: undefined };
 /** Headers the client sets itself; {@link ChangeOptions.headers} cannot replace them. */
 const reserved = new Set([
   'idempotency-key',
@@ -254,7 +262,20 @@ export function createClient(options: ClientOptions): TarolClient {
     const caller = init.signal;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
-      const token = await options.tokens?.token();
+      // a provider that throws (its refresh found no network) is a network failure, never an exception (SVC-1)
+      let token: string | null | undefined;
+      let anonymous = false;
+      try {
+        token = await options.tokens?.token();
+      } catch {
+        // a GET goes out without a token, so a kept offline read is still answered; nothing else is sent without one
+        if (init.method !== 'GET') {
+          if (attempt >= repeat) return none;
+          await sleep(250 * 2 ** attempt);
+          continue;
+        }
+        anonymous = true;
+      }
       const h: Record<string, string> = { accept: json, traceparent: traceparent(), ...headers };
       if (token) h['authorization'] = `Bearer ${token}`;
       // one attempt has `ms` from sending to the end of the body: a connection that accepts and then stalls never rejects
@@ -278,16 +299,24 @@ export function createClient(options: ClientOptions): TarolClient {
           await sleep(250 * 2 ** attempt);
           continue;
         }
-        return { response: null, body: undefined };
+        return none;
       } finally {
         clearTimeout(timer);
         caller?.removeEventListener('abort', stop);
       }
-      if (response.status === 401 && !refreshed && options.tokens?.refresh) {
-        refreshed = true;
-        if (await options.tokens.refresh()) {
-          attempt--;
-          continue;
+      if (response.status === 401) {
+        // refused only because the token could not be fetched: the session is not over
+        if (anonymous) return none;
+        if (!refreshed && options.tokens?.refresh) {
+          refreshed = true;
+          try {
+            if (await options.tokens.refresh()) {
+              attempt--;
+              continue;
+            }
+          } catch {
+            return none;
+          }
         }
       }
       if (response.status === 503 && attempt < 3 && isBuilding(body)) {

@@ -207,6 +207,76 @@ describe('request timeout (SVC-14)', () => {
   });
 });
 
+describe('a token provider that throws (SVC-1)', () => {
+  const down = (): never => {
+    throw new TypeError('Failed to fetch'); // the identity provider can't be reached
+  };
+  const failing = (extra: Partial<TokenProvider> = {}): TokenProvider => ({
+    token: down,
+    tenant: () => 't1',
+    ...extra,
+  });
+
+  it('sends a read without a token, so a network failure is Network and not an exception', async () => {
+    const b = backend(new TypeError('Failed to fetch'));
+    const r = await client(b, { tokens: failing(), retries: 0 }).read('/auctions/1');
+    expect(r).toMatchObject({ ok: false, status: 0, violation: { kind: 'error', code: 'Network' } });
+    expect(b.calls).toHaveLength(1);
+    expect(b.calls[0]?.headers['authorization']).toBeUndefined();
+  });
+
+  it('answers Network, not Auth.Required, when the read without a token is refused; refresh is not asked', async () => {
+    const refresh = vi.fn(() => Promise.resolve(true));
+    const b = backend(problem(401, { title: 'Unauthorized', status: 401 }));
+    const r = await client(b, { tokens: failing({ refresh }) }).read('/auctions/1');
+    expect(r).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(b.calls).toHaveLength(1);
+  });
+
+  it('does not send a change or a POST operation without its token: repeated like a network failure, then Network', async () => {
+    const token = vi.fn(down);
+    const b = backend();
+    const c = client(b, { tokens: failing({ token }), retries: 2 });
+    const r = await c.change({ method: 'POST', path: '/auctions/1/bids', body: { amount: 5 } });
+    expect(r).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
+    expect(token).toHaveBeenCalledTimes(3);
+    const op = await c.run({ method: 'POST', path: '/op' });
+    expect(op).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
+    expect(token).toHaveBeenCalledTimes(4); // a POST operation is not repeated
+    expect(b.calls).toEqual([]);
+  });
+
+  it('sends the change once the provider answers again, with the same idempotency key', async () => {
+    let calls = 0;
+    const token = (): string => (calls++ === 0 ? down() : 'tok');
+    const b = backend(ok(204, undefined));
+    const r = await client(b, { tokens: failing({ token }) }).change(
+      { method: 'POST', path: '/auctions/1/bids', body: { amount: 5 } },
+      { key: 'k1' },
+    );
+    expect(r.ok).toBe(true);
+    expect(b.calls[0]?.headers).toMatchObject({ authorization: 'Bearer tok', 'idempotency-key': 'k1' });
+  });
+
+  it('answers Network when refresh throws after a 401: the session is not reported as over', async () => {
+    const refresh = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    const b = backend(problem(401, { title: 'Unauthorized', status: 401 }));
+    const r = await client(b, { tokens: { ...tokens(), refresh } }).change({ method: 'POST', path: '/notes' });
+    expect(r).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(b.calls).toHaveLength(1);
+  });
+
+  it('still answers 401 when refresh says no, and throws nothing for a rejected async token()', async () => {
+    const b = backend(problem(401, { title: 'Unauthorized', status: 401 }), new TypeError('Failed to fetch'));
+    const refused = { ...tokens(), refresh: () => Promise.resolve(false) };
+    expect((await client(b, { tokens: refused }).read('/a')).status).toBe(401);
+    const rejecting = failing({ token: () => Promise.reject(new Error('provider down')) });
+    expect((await client(b, { tokens: rejecting, retries: 0 }).read('/a')).status).toBe(0);
+  });
+});
+
 describe('operations (Tarol-Net N-47)', () => {
   it('sends the input as JSON without an idempotency key, answers the value and tells no change listener', async () => {
     const b = backend(ok(200, { text: 'Hello' }, { 'tarol-request-id': 'r1' }));

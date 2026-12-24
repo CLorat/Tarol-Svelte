@@ -228,6 +228,60 @@ describe('outbox (TS-26, Tatalu FB-F17.3-1, FB-F05.1-3)', () => {
   });
 });
 
+describe('a token provider that throws (SVC-1)', () => {
+  // an open tab whose access token expired while the identity provider can't be reached: `token()` throws
+  const provider = (state: { down: boolean }) => ({
+    token: () => {
+      if (state.down) throw new TypeError('Failed to fetch');
+      return 'tok';
+    },
+    tenant: () => 't1',
+  });
+
+  it('keeps the entry pending, resolves submit as queued and sends it at the next attempt', async () => {
+    vi.useFakeTimers();
+    const state = { down: true };
+    const b = backend();
+    const client = createClient({ baseUrl: 'http://api', fetch: b.fetch, retries: 0, tokens: provider(state) });
+    const outbox = createOutbox({ client, store: memoryStore(), scope: () => 't1/anna', now: clock, delays: [1000] });
+    disposers.push(() => {
+      outbox.dispose();
+    });
+    const r = await outbox.submit(note, { label: 'outbox.note' });
+    expect(r.state).toBe('queued');
+    expect(r.result).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
+    expect(b.calls).toEqual([]); // a change is never sent without its token
+    expect([outbox.pending, outbox.entries[0]?.attempts, outbox.needsSignIn]).toEqual([1, 1, false]);
+
+    state.down = false;
+    b.reply(json(204, undefined));
+    await vi.advanceTimersByTimeAsync(1000); // the scheduled attempt, not a flush of the test's
+    expect(outbox.pending).toBe(0);
+    expect(b.calls[0]?.headers).toMatchObject({ authorization: 'Bearer tok' });
+  });
+
+  it('answers a kept read from the store', async () => {
+    const state = { down: false };
+    const b = backend();
+    const reads = offlineReads({
+      store: memoryStore(),
+      scope: () => 't1/anna',
+      keep: () => true,
+      fetch: b.fetch,
+      now: clock,
+    });
+    const options = { baseUrl: 'http://api', fetch: reads.fetch, retries: 0, tokens: provider(state) };
+    b.reply(json(200, { name: 'Mia' }));
+    expect((await createClient(options).read('/children/c1/card')).ok).toBe(true);
+
+    state.down = true;
+    b.offline = true;
+    const r = await createClient(options).read<{ name: string }>('/children/c1/card');
+    expect(r.ok && r.value).toEqual({ name: 'Mia' });
+    expect(reads.savedAt('/children/c1/card')).toBe('2026-12-01T07:42:00.000Z');
+  });
+});
+
 describe('offline reads (TS-27, Tatalu FB-F17.3-5)', () => {
   it('keeps chosen paths and answers from them offline with savedAt; other paths are not kept', async () => {
     const b = backend();
