@@ -9,7 +9,7 @@ import { fallbackCode, toViolation, type Failed, type Ok, type Result } from './
 export interface TokenProvider {
   /**
    * The current access token, or `null` when signed out. Called for every request. When it throws or rejects (it could not
-   * reach the identity provider), the client answers `Network`: a GET is sent without a token, anything else is not sent.
+   * reach the identity provider), nothing is sent and the client answers `Network`; `offlineReads` still answers a kept read.
    */
   token(): Promise<string | null> | string | null;
   /** The tenant the token belongs to; part of every cache key so two tenants never share an entry. */
@@ -216,6 +216,11 @@ interface Answer {
 }
 
 const json = 'application/json';
+/**
+ * The abort reason of the signal `fetch` gets for a GET whose token could not be fetched: the request must not be sent, and
+ * `offlineReads` answers a kept path from its store. Not part of the public API.
+ */
+export const noToken = 'Tarol.NoToken';
 /** No answer: reported as status 0, `Network`. */
 const none: Answer = { response: null, body: undefined };
 /** Headers the client sets itself; {@link ChangeOptions.headers} cannot replace them. */
@@ -262,27 +267,28 @@ export function createClient(options: ClientOptions): TarolClient {
     const caller = init.signal;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
-      // a provider that throws (its refresh found no network) is a network failure, never an exception (SVC-1)
-      let token: string | null | undefined;
-      let anonymous = false;
-      try {
-        token = await options.tokens?.token();
-      } catch {
-        // a GET goes out without a token, so a kept offline read is still answered; nothing else is sent without one
-        if (init.method !== 'GET') {
-          if (attempt >= repeat) return none;
-          await sleep(250 * 2 ** attempt);
-          continue;
-        }
-        anonymous = true;
-      }
-      const h: Record<string, string> = { accept: json, traceparent: traceparent(), ...headers };
-      if (token) h['authorization'] = `Bearer ${token}`;
       // one attempt has `ms` from sending to the end of the body: a connection that accepts and then stalls never rejects
       const limit = new AbortController();
       const stop = (): void => {
         limit.abort(caller?.reason);
       };
+      // a provider that throws (its refresh found no network) is a network failure, never an exception (SVC-1)
+      let token: string | null | undefined;
+      try {
+        token = await options.tokens?.token();
+      } catch {
+        // nothing is sent without the token: a change is not tried at all, and a GET only reaches `fetch` with a signal
+        // that is already aborted, so `offlineReads` can answer a kept path and a network `fetch` rejects at once
+        if (caller?.aborted) throw caller.reason;
+        if (init.method !== 'GET') {
+          if (attempt >= repeat) return none;
+          await sleep(250 * 2 ** attempt);
+          continue;
+        }
+        limit.abort(noToken);
+      }
+      const h: Record<string, string> = { accept: json, traceparent: traceparent(), ...headers };
+      if (token) h['authorization'] = `Bearer ${token}`;
       caller?.addEventListener('abort', stop);
       // setTimeout takes at most 2^31-1 ms; anything else (0, negative, NaN, Infinity) is no timeout
       const timer = ms > 0 && ms < 2 ** 31 ? setTimeout(stop, ms) : undefined;
@@ -304,19 +310,15 @@ export function createClient(options: ClientOptions): TarolClient {
         clearTimeout(timer);
         caller?.removeEventListener('abort', stop);
       }
-      if (response.status === 401) {
-        // refused only because the token could not be fetched: the session is not over
-        if (anonymous) return none;
-        if (!refreshed && options.tokens?.refresh) {
-          refreshed = true;
-          try {
-            if (await options.tokens.refresh()) {
-              attempt--;
-              continue;
-            }
-          } catch {
-            return none;
+      if (response.status === 401 && !refreshed && options.tokens?.refresh) {
+        refreshed = true;
+        try {
+          if (await options.tokens.refresh()) {
+            attempt--;
+            continue;
           }
+        } catch {
+          return none;
         }
       }
       if (response.status === 503 && attempt < 3 && isBuilding(body)) {

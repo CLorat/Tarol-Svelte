@@ -15,6 +15,8 @@ function backend() {
   const replies: Response[] = [];
   let offline = false;
   const fetch = vi.fn((url: string | URL | Request, init?: RequestInit) => {
+    // as `fetch` does: a request whose signal is already aborted is never sent
+    if (init?.signal?.aborted) return Promise.reject(new DOMException(String(init.signal.reason), 'AbortError'));
     calls.push({
       url: typeof url === 'string' ? url : url instanceof URL ? url.href : url.url,
       method: init?.method ?? 'GET',
@@ -279,6 +281,38 @@ describe('a token provider that throws (SVC-1)', () => {
     const r = await createClient(options).read<{ name: string }>('/children/c1/card');
     expect(r.ok && r.value).toEqual({ name: 'Mia' });
     expect(reads.savedAt('/children/c1/card')).toBe('2026-12-01T07:42:00.000Z');
+    // a path that is not kept has no answer: Network
+    expect(await createClient(options).read('/children/c1/other')).toMatchObject({ ok: false, status: 0 });
+  });
+
+  it('answers a kept read from the store while the backend can be reached, and does not replace it', async () => {
+    // only the identity provider is down; the endpoint would answer a caller without a token with its public view
+    const state = { down: false };
+    const b = backend();
+    const store = memoryStore();
+    const reads = offlineReads({ store, scope: () => 't1/anna', keep: () => true, fetch: b.fetch, now: clock });
+    const options = { baseUrl: 'http://api', fetch: reads.fetch, retries: 0, tokens: provider(state) };
+    b.reply(json(200, { name: 'Mia' }), json(200, { name: 'public' }));
+    expect((await createClient(options).read('/children/c1/card')).ok).toBe(true);
+
+    state.down = true;
+    const r = await createClient(options).read<{ name: string }>('/children/c1/card');
+    expect(r.ok && r.value).toEqual({ name: 'Mia' });
+    expect(b.calls).toHaveLength(1); // the second read was not sent
+    expect(reads.savedAt('/children/c1/card')).toBe('2026-12-01T07:42:00.000Z');
+    const kept = await store.get<{ key: string; scope: string; body: string }>('reads', 't1/anna /children/c1/card');
+    expect(kept?.body).toBe('{"name":"Mia"}');
+  });
+
+  it('still throws for an aborted kept read instead of answering from the store', async () => {
+    const b = backend();
+    const reads = offlineReads({ store: memoryStore(), scope: () => 't1/anna', keep: () => true, fetch: b.fetch });
+    const client = createClient({ baseUrl: 'http://api', fetch: reads.fetch, retries: 0 });
+    b.reply(json(200, { name: 'Mia' }));
+    expect((await client.read('/children/c1/card')).ok).toBe(true);
+    await expect(client.read('/children/c1/card', { signal: AbortSignal.abort() })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
   });
 });
 

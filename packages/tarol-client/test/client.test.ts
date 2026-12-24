@@ -211,32 +211,62 @@ describe('a token provider that throws (SVC-1)', () => {
   const down = (): never => {
     throw new TypeError('Failed to fetch'); // the identity provider can't be reached
   };
+  /** As `fetch` does: a request whose signal is already aborted is never sent. */
+  const network = (...replies: Reply[]): ReturnType<typeof backend> => {
+    const b = backend(...replies);
+    const fetch = ((url: string | URL | Request, init?: RequestInit) =>
+      init?.signal?.aborted
+        ? Promise.reject(new DOMException(String(init.signal.reason), 'AbortError'))
+        : b.fetch(url, init)) as typeof globalThis.fetch;
+    return { calls: b.calls, fetch };
+  };
   const failing = (extra: Partial<TokenProvider> = {}): TokenProvider => ({
     token: down,
     tenant: () => 't1',
     ...extra,
   });
 
-  it('sends a read without a token, so a network failure is Network and not an exception', async () => {
-    const b = backend(new TypeError('Failed to fetch'));
-    const r = await client(b, { tokens: failing(), retries: 0 }).read('/auctions/1');
+  it('does not send a read without its token: asked again like a network failure, then Network and not an exception', async () => {
+    const token = vi.fn(down);
+    const refresh = vi.fn(() => Promise.resolve(true));
+    // an endpoint that also answers a signed-out caller: its answer must not be taken for the signed-in one
+    const b = network(ok(200, { title: 'public' }), ok(200, { title: 'public' }), ok(200, { title: 'public' }));
+    const r = await client(b, { tokens: failing({ token, refresh }), retries: 2 }).read('/auctions/1');
     expect(r).toMatchObject({ ok: false, status: 0, violation: { kind: 'error', code: 'Network' } });
-    expect(b.calls).toHaveLength(1);
-    expect(b.calls[0]?.headers['authorization']).toBeUndefined();
+    expect(token).toHaveBeenCalledTimes(3);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(b.calls).toEqual([]);
   });
 
-  it('answers Network, not Auth.Required, when the read without a token is refused; refresh is not asked', async () => {
-    const refresh = vi.fn(() => Promise.resolve(true));
-    const b = backend(problem(401, { title: 'Unauthorized', status: 401 }));
-    const r = await client(b, { tokens: failing({ refresh }) }).read('/auctions/1');
-    expect(r).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
-    expect(refresh).not.toHaveBeenCalled();
-    expect(b.calls).toHaveLength(1);
+  it('hands fetch the read with a signal aborted for the missing token, so nothing leaves and a wrapper can answer', async () => {
+    const seen: { aborted: boolean; reason: unknown; authorization: string | undefined }[] = [];
+    const fetch = ((_: unknown, init?: RequestInit) => {
+      seen.push({
+        aborted: init?.signal?.aborted ?? false,
+        reason: init?.signal?.reason,
+        authorization: (init?.headers as Record<string, string>)['authorization'],
+      });
+      return Promise.resolve(ok(200, { title: 'kept' }));
+    }) as typeof globalThis.fetch;
+    const c = createClient({ baseUrl: 'http://api', fetch, tokens: failing(), retries: 0 });
+    expect(await c.read('/auctions/1')).toMatchObject({ ok: true, value: { title: 'kept' } });
+    expect(seen).toEqual([{ aborted: true, reason: 'Tarol.NoToken', authorization: undefined }]);
+  });
+
+  it('still throws for an aborted call when the provider throws', async () => {
+    const b = network();
+    const c = client(b, { tokens: failing() });
+    const signal = AbortSignal.abort();
+    await expect(c.read('/auctions/1', { signal })).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(c.change({ method: 'POST', path: '/notes' }, { signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(b.calls).toEqual([]);
   });
 
   it('does not send a change or a POST operation without its token: repeated like a network failure, then Network', async () => {
     const token = vi.fn(down);
-    const b = backend();
+    const b = network();
     const c = client(b, { tokens: failing({ token }), retries: 2 });
     const r = await c.change({ method: 'POST', path: '/auctions/1/bids', body: { amount: 5 } });
     expect(r).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
@@ -250,7 +280,7 @@ describe('a token provider that throws (SVC-1)', () => {
   it('sends the change once the provider answers again, with the same idempotency key', async () => {
     let calls = 0;
     const token = (): string => (calls++ === 0 ? down() : 'tok');
-    const b = backend(ok(204, undefined));
+    const b = network(ok(204, undefined));
     const r = await client(b, { tokens: failing({ token }) }).change(
       { method: 'POST', path: '/auctions/1/bids', body: { amount: 5 } },
       { key: 'k1' },
@@ -261,7 +291,7 @@ describe('a token provider that throws (SVC-1)', () => {
 
   it('answers Network when refresh throws after a 401: the session is not reported as over', async () => {
     const refresh = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
-    const b = backend(problem(401, { title: 'Unauthorized', status: 401 }));
+    const b = network(problem(401, { title: 'Unauthorized', status: 401 }));
     const r = await client(b, { tokens: { ...tokens(), refresh } }).change({ method: 'POST', path: '/notes' });
     expect(r).toMatchObject({ ok: false, status: 0, violation: { code: 'Network' } });
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -269,7 +299,7 @@ describe('a token provider that throws (SVC-1)', () => {
   });
 
   it('still answers 401 when refresh says no, and throws nothing for a rejected async token()', async () => {
-    const b = backend(problem(401, { title: 'Unauthorized', status: 401 }), new TypeError('Failed to fetch'));
+    const b = network(problem(401, { title: 'Unauthorized', status: 401 }), new TypeError('Failed to fetch'));
     const refused = { ...tokens(), refresh: () => Promise.resolve(false) };
     expect((await client(b, { tokens: refused }).read('/a')).status).toBe(401);
     const rejecting = failing({ token: () => Promise.reject(new Error('provider down')) });
