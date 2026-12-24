@@ -424,6 +424,75 @@ describe('a change stored while a send runs (Workbook WS-32)', () => {
     answerFirst(json(503, undefined));
     expect((await first).state).toBe('queued');
     expect(vi.getTimerCount()).toBe(0);
+    await outbox.flush(); // by hand it still sends; this one fails too (no reply queued) and sets no timer either
+    expect([b.calls.length, outbox.pending, vi.getTimerCount()]).toEqual([2, 1, 0]);
+  });
+
+  it.each([
+    ['a failing server', 503, false],
+    ['a 401', 401, true],
+  ])('keeps its delay when a listener flushes at every notification (%s)', async (_, status, needsSignIn) => {
+    vi.useFakeTimers();
+    const { b, outbox } = setup();
+    // "flush whenever something changed": at the end of a failed send this joins the send instead of starting the next
+    let flushes = 0;
+    outbox.subscribe(() => {
+      if (flushes++ < 50) void outbox.flush(); // bounded, so that a loop fails the test instead of hanging it
+    });
+    b.reply(json(status, undefined));
+    expect((await outbox.submit(text('a'))).state).toBe('queued');
+    await vi.advanceTimersByTimeAsync(999);
+    expect([b.calls.length, outbox.needsSignIn, outbox.syncing]).toEqual([1, needsSignIn, false]);
+    expect(vi.getTimerCount()).toBe(needsSignIn ? 0 : 1);
+    b.reply(json(204, undefined));
+    await (needsSignIn ? outbox.flush() : vi.advanceTimersByTimeAsync(1));
+    expect([b.calls.length, outbox.pending]).toEqual([2, 0]);
+    await vi.advanceTimersByTimeAsync(60_000); // and no loop after a send that sent everything
+    expect([b.calls.length, vi.getTimerCount()]).toEqual([2, 0]);
+    expect(flushes).toBeLessThan(50);
+  });
+
+  it('gives two changes captured in the same turn their own sequence', async () => {
+    const { outbox } = setup({ online: () => false });
+    await outbox.ready();
+    await Promise.all([outbox.submit(text('a')), outbox.submit(text('b'))]);
+    expect(outbox.entries.map((e) => [(e.request.body as { text: string }).text, e.sequence])).toEqual([
+      ['a', 1],
+      ['b', 2],
+    ]);
+  });
+
+  it('does not bring back in the store an entry retried while its answer is applied', async () => {
+    // a store that writes one after the other, each a turn later (as IndexedDB): the retry's put lands after the delete
+    const inner = memoryStore();
+    let queue = Promise.resolve();
+    let onDelete: (() => void) | undefined;
+    const later = (write: () => Promise<void>): Promise<void> =>
+      (queue = queue.then(() => new Promise<void>((resolve) => setTimeout(resolve, 1))).then(write));
+    const store: OfflineStore = {
+      ...inner,
+      put: (t, record) => later(() => inner.put(t, record)),
+      delete: (t, key) => {
+        const written = later(() => inner.delete(t, key));
+        onDelete?.();
+        return written;
+      },
+    };
+    const { b, outbox } = setup({ store });
+    const answerFirst = b.hold();
+    const first = outbox.submit(text('a'));
+    await expect.poll(() => b.calls.length).toBe(1);
+    const key = outbox.entries[0]?.key ?? '';
+    let retried: Promise<void> | undefined;
+    onDelete = () => {
+      onDelete = undefined;
+      retried = outbox.retry(key); // the server took the change, the entry is still in memory
+    };
+    answerFirst(json(204, undefined));
+    expect((await first).state).toBe('sent');
+    await retried;
+    expect(retried).toBeDefined();
+    expect([b.calls.length, outbox.entries, await store.list('outbox', 't1/anna')]).toEqual([1, [], []]);
   });
 });
 

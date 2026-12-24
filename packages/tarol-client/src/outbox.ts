@@ -140,7 +140,10 @@ export interface Outbox {
    * or an older entry stopped the send) and goes with the next attempt.
    */
   submit<T>(request: ChangeRequest<T>, options?: { readonly label?: string }): Promise<Submitted<T>>;
-  /** Sends the pending entries in order, also those stored or set pending again meanwhile (one run at a time). */
+  /**
+   * Sends the pending entries in order, also those stored or set pending again meanwhile (one run at a time); resolves
+   * when that send ends. Called from a `subscribe` listener while a send runs or ends, it joins that send.
+   */
   flush(): Promise<void>;
   /** Sends a refused entry again (same key: the server applies it at most once). */
   retry(key: string): Promise<void>;
@@ -155,7 +158,7 @@ export interface Outbox {
   clear(): Promise<void>;
   /** Called after every change of the entries or the state. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
-  /** Stops the timers and the `online` listener; a send that is running ends without setting a new timer. */
+  /** Stops the timers and the `online` listener; no send sets a retry timer from here on (`flush()` by hand still sends). */
   dispose(): void;
 }
 
@@ -184,6 +187,8 @@ export function createOutbox(options: OutboxOptions): Outbox {
   let retries = 0;
   let running: Promise<void> | null = null;
   let disposed = false;
+  /** The last sequence given: two submits in one turn don't see each other's entry yet. */
+  let sequence = 0;
   /** The submits that wait for the answer of their entry's first attempt, by key. */
   const waiting = new Map<string, (answer: Result<unknown>) => void>();
 
@@ -199,7 +204,9 @@ export function createOutbox(options: OutboxOptions): Outbox {
     if (!current) return;
     const next = update(current);
     await store.put('outbox', next);
-    set(entries.map((e) => (e.key === key ? next : e)));
+    // sent, discarded or cleared while the store wrote: it must not come back with the next `load()`
+    if (entries.some((e) => e.key === key)) set(entries.map((e) => (e.key === key ? next : e)));
+    else await store.delete('outbox', key);
   }
   async function drop(key: string): Promise<void> {
     await store.delete('outbox', key);
@@ -272,10 +279,14 @@ export function createOutbox(options: OutboxOptions): Outbox {
       retries = 0;
       lastSync = now().toISOString();
     } finally {
-      // Before the listeners hear of the end, and in the same turn as the last look at the entries: a `flush()` from
-      // here on starts a new run instead of joining one that takes nothing more.
-      running = null;
-      if (started) notify();
+      // In the same turn as the last look at the entries: a `flush()` after it starts a new run instead of joining one
+      // that takes nothing more. The listeners hear of the end first: a `flush()` of theirs joins this run, as it did
+      // before, and so can't send again at once what has just failed and waits for its delay.
+      try {
+        if (started) notify();
+      } finally {
+        running = null;
+      }
     }
   }
 
@@ -325,7 +336,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
         label: o.label ?? '',
         request,
         capturedAt: now().toISOString(),
-        sequence: Math.max(0, ...entries.map((e) => e.sequence)) + 1,
+        sequence: (sequence = Math.max(sequence, ...entries.map((e) => e.sequence)) + 1),
         state: 'pending',
         attempts: 0,
       };
