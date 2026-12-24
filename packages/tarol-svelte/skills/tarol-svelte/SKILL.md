@@ -3,7 +3,7 @@ name: tarol-svelte
 description: >-
   Use when building Svelte 5 screens on a Tarol backend: lists with keyset paging and filters, detail views, forms that
   send a change and show the server's field errors, buttons that run a change, or live updates from push topics. Covers
-  setTarol, query, list, changeForm, action, live and Rule from @clorat/tarol-svelte. Do not write fetch/$effect loading code by hand, use Svelte 4
+  setTarol, query, list, all, changeForm, action, live and Rule from @clorat/tarol-svelte. Do not write fetch/$effect loading code by hand, use Svelte 4
   stores or $: statements, or poll with setInterval.
 ---
 
@@ -17,6 +17,9 @@ description: >-
 2. Pass a **function** that returns the request: `list(() => ({ path: '/auctions', query: { settled, sort } }))`. It may
    read `$state`; when that changes the rune reads again (a list restarts at page 1). Return `null` to read nothing.
 3. Lists are keyset-paged: `items`, `hasMore`, `more()`. Never compute offsets.
+3a. Every row (a graph, a join or a sum in the browser): `const hosts = all<HostRow>(() => requests.hosts())`. It follows
+   the pages to the end, at most `max` rows (default 5000). Compute on `hosts.items` once `hosts.complete`; when
+   `hosts.truncated` the list is longer than `max`: say so on the page. A table uses `list`.
 4. A read failure does not throw: check `violation` (`{ kind: 'error', code }` or `{ kind: 'invalid', errors }`). The last
    good `value`/`items` stay visible while revalidating. `loading` is `true` on every revalidation (focus, own change,
    push); `ready` turns `true` with the first value and stays so: gate "create the edit form once" on `ready`.
@@ -91,6 +94,7 @@ description: >-
 | changing `view.value` by hand for an optimistic UI | `value` is read-only; use `view.patch(update)` and return its rollback from `optimistic` |
 | an edit form with `expectedVersion: () => view.version` but no `from` under a live view | the version is read at submit, after the live view moved on: an edit made on old values **overwrites** another user's change silently |
 | `from` with nested fields (`lines[1].quantity`) | only top-level fields are compared; a nested object counts as one value |
+| `query(() => requests.hosts({ limit: 200 }))` to get "all" rows | one page: past 200 rows the result is wrong and nothing says so; use `all` |
 | `optimistic` without `expectedVersion` | a concurrent change is not detected (no 409), so the patch may show a value that never existed |
 
 ## Notes

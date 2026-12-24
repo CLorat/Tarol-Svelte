@@ -42,6 +42,7 @@ views and keyset lists, forms bound to backend changes with field errors on the 
 |---|---|
 | `query(() => request, options)` | a view: `value`, `version`, `loading`, `violation`, `stale`, `refresh()` |
 | `list(() => request, options)` | a keyset list: `items`, `total`, `hasMore`, `more()`, `refresh()`; a filter change starts at page 1 |
+| `all(() => request, { max })` | a whole list, for what computes on every row (a graph, a join, a sum): the pages followed to the end, at most `max` rows (default 5000); `items`, `total`, `complete`, `truncated` (the list is longer than `max`: say so on the page), `refresh()` |
 | `changeHistory(requests.tarolAudit, () => ids, options)` | the change history of any number of objects over Tarol.Audit's `MapAudit`: ids sent as arrays of at most `maxTargets`, pages merged newest first, `more()`, one change per event; `Read`/`Denied` only with `access` |
 | `changeForm(change, initial, options)` | `values` (bindable), `errors` by backend field path, `formError`, `pending`, `touch()`, `submit()`; `optimistic: (input) => view.patch(…)` shows the result at once and rolls back on a failure (409 included) |
 | `changeForm(…, { from: () => view.value })` | an edit form over a live view: untouched fields follow the server, an edited field keeps the input and reports `conflict(path)` / `resolve(path, 'mine' \| 'theirs')`; the submit sends the version the edit started from (SV-26) |

@@ -6,6 +6,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Added
 
+- tarol-client: `readAll(client, path, { query, max })` reads a whole list (review findings SVC-2, VIS-2, ATL-1, DATA-3;
+  [docs/migration/read-all.md](docs/migration/read-all.md)): it follows `next` to the last page, at most `max` rows (default
+  5000), and answers `Rows` with `complete: false` when the list was cut there. A page that fails fails the read.
+- tarol-svelte: `all(() => request, { max })`, the rune over it for a page that computes on every row (a graph, a join, a
+  sum): `items`, `complete`, `truncated`, and the states and revalidation of `list`.
 - tarol-client: a request timeout (review finding SVC-14; [docs/migration/timeout.md](docs/migration/timeout.md)):
   `ClientOptions.timeout` (default 30 s) and `fileTimeout` (default 5 min, for a change with `files` and an operation with
   `file`), and `timeout` per call on `ChangeOptions`, `ReadOptions` and `OperationOptions`; `0` for none.

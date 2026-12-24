@@ -172,6 +172,14 @@ export interface Problem<C extends string = string> {
 export type QueryValue = string | number | boolean | readonly (string | number | boolean)[] | null | undefined;
 
 // @public
+export function readAll<T, F extends object = Facets>(client: Pick<TarolClient, 'read'>, path: string, options?: ReadAllOptions): Promise<Result<Rows<T, F>>>;
+
+// @public
+export interface ReadAllOptions extends ReadOptions {
+    readonly max?: number;
+}
+
+// @public
 export interface ReadOptions {
     readonly query?: Readonly<Record<string, QueryValue>>;
     readonly readAfter?: string | undefined;
@@ -181,6 +189,11 @@ export interface ReadOptions {
 
 // @public
 export type Result<T, C extends string = string> = Ok<T> | Failed<C>;
+
+// @public
+export interface Rows<T, F extends object = Facets> extends Omit<Page<T, F>, 'next'> {
+    readonly complete: boolean;
+}
 
 // @public
 export function saveFile(file: FileAnswer, name?: string): void;
