@@ -48,7 +48,9 @@ A hand-written form (outside `ScreenApp`) with the generated rules:
 ```
 
 `ScanInput` (`@clorat/tarol-design`) is the same control without a form. Its props: `bind:value`, `formats`, `camera`,
-`onscan(code)`, plus every attribute of an `<input>`.
+`labelHidden` (where a heading says the question already), `onscan(code)`, plus every attribute of an `<input>`. `onscan` is
+called when an entry is complete: the camera read a code, or Enter ended one (a scanner's or a typed one). A card with one
+field saves there: `<ScanInput label={question} labelHidden bind:value onscan={save} />`.
 
 On a Zebra device, DataWedge in keystroke mode with an Enter suffix types into the field like a keyboard. The field
 needs no code for that.
@@ -62,6 +64,7 @@ needs no code for that.
 | Expecting "Scan" on a Windows or Linux desktop | not offered: no `BarcodeDetector` there; type or use a wedge scanner |
 | Expecting "Scan" over plain HTTP on a phone | not offered: `getUserMedia` needs a secure context |
 | Formats the browser lacks (`formats={['aztec']}`) | not offered; the field is typed only |
+| `onkeydown` on `ScanInput` to catch a scanner's Enter | never called: the field's own handler replaces it; use `onscan` |
 | Keeping a `MediaStream` open yourself | the camera light stays on; let `ScanInput` own the stream |
 
 ## Notes

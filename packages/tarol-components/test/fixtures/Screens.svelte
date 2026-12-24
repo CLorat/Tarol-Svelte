@@ -18,6 +18,7 @@
     detailPhoto?: boolean;
     editPhoto?: boolean;
     scan?: boolean;
+    navPosition?: 'side' | 'bottom';
   } = $props();
   // the model names the invoices' icon (Tarol-Language D-60), as a newer generator writes it into screens[].icon
   const withIcon = <S extends { readonly name: string }>(s: S): S =>
@@ -149,6 +150,7 @@
       inputs={{ 'issueInvoice.amount': amount }}
       asides={{ rentalDetails: history }}
       icons={{ MyRentalsScreen: bike }}
+      navPosition={props.navPosition}
       {icon}
     />
   {:else}

@@ -518,6 +518,14 @@
         "doc": "Scales an image larger than this many pixels on its longer side down to it, as a JPEG (quality 0.85)."
       },
       {
+        "name": "compact",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Shows the preview only once there is a photo, without the empty box (a list of photos on a phone)."
+      },
+      {
         "name": "disabled",
         "type": "boolean",
         "optional": true,
@@ -606,6 +614,14 @@
         "doc": "The visible label (the app's own, already translated text); also names the camera dialog."
       },
       {
+        "name": "labelHidden",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Hides the label visually (a card whose heading is the question); it stays the input's and the dialog's name."
+      },
+      {
         "name": "value",
         "type": "string | null",
         "optional": true,
@@ -659,7 +675,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "Called with the code after the camera read it (the field is filled already)."
+        "doc": "Called with the code when an entry is complete (the field is filled already): the camera read it, or Enter ended it, a keyboard scanner's or a typed one. After Enter moved the focus, so the callback may move it elsewhere."
       }
     ]
   },
@@ -2602,6 +2618,14 @@
         "bindable": true,
         "default": "",
         "doc": "The menu closed to its icons (bindable; AppShell's `navClosed`): set it, `true` or `false`, to offer the closed state and its toggle. Default: none, the menu is always open."
+      },
+      {
+        "name": "navPosition",
+        "type": "'side' | 'bottom'",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Where the menu is on a screen narrower than 40rem (AppShell's `navPosition`): `side` above the page (default), `bottom` as a one-row bar at the thumb, for an app used on phones."
       }
     ]
   },

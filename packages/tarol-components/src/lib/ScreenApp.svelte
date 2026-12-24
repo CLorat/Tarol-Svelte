@@ -113,6 +113,11 @@
      * state and its toggle. Default: none, the menu is always open.
      */
     navClosed?: boolean | undefined;
+    /**
+     * Where the menu is on a screen narrower than 40rem (AppShell's `navPosition`): `side` above the page (default),
+     * `bottom` as a one-row bar at the thumb, for an app used on phones.
+     */
+    navPosition?: 'side' | 'bottom' | undefined;
   }
 
   export type { ScreenModel };
@@ -154,6 +159,7 @@
     navHead,
     navFoot,
     navClosed = $bindable(),
+    navPosition,
     screens,
     pages,
     cells,
@@ -291,7 +297,7 @@
   </a>
 {/snippet}
 
-<AppShell {title} {navLabel} {actions} {navHead} {navFoot} bind:navClosed>
+<AppShell {title} {navLabel} {actions} {navHead} {navFoot} {navPosition} bind:navClosed>
   {#snippet nav()}
     <ul class="t-screen-nav">
       {@render navExtra?.()}

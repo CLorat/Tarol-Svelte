@@ -214,6 +214,26 @@ describe('ScreenApp', () => {
   });
 });
 
+describe('ScreenApp on a phone (Tarol Workbook WS-6)', () => {
+  it('navPosition="bottom" puts the menu in a bar at the bottom of the viewport, the page above it', async () => {
+    await page.viewport(360, 740);
+    location.hash = '#/rentals';
+    const c = rentalsClient();
+    app = mount(Screens, {
+      target: document.body,
+      props: { client: c.client, roles: ['staff'], overrides: true, navPosition: 'bottom' },
+    });
+    flushSync();
+    const nav = page.getByRole('navigation', { name: 'Screens' });
+    await expect.element(nav.getByRole('link', { name: 'My rentals' })).toBeInTheDocument();
+    const bar = nav.element().getBoundingClientRect();
+    expect(bar.bottom).toBe(window.innerHeight);
+    expect(document.querySelector('main')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.top + 0.5);
+    await expectAccessible();
+    await page.viewport(1024, 768);
+  });
+});
+
 describe('the default list', () => {
   it('has the model’s columns and labels, enum labels, a filter, and links to the detail', async () => {
     const c = rentalsClient();

@@ -80,7 +80,8 @@ What the defaults do:
   rows the figure is wrong. Standalone: `<Figures figures={…} />` inside a ScreenApp.
 * **Navigation**: the screens the roles may open, grouped by the model's groups; a group's heading is `nav.<group>`.
   `navHead` and `navFoot` (snippets taking `closed`) are the menu's head and foot; `bind:navClosed` (start it `false`)
-  adds a toggle that closes the menu to its `icons` (a drawer on phones). A screen's model `icon "server"` (`screens[].icon`)
+  adds a toggle that closes the menu to its `icons` (a drawer on phones); `navPosition="bottom"` makes it a bar at the
+  bottom of a phone. A screen's model `icon "server"` (`screens[].icon`)
   renders through one `icon` snippet that takes the name; an `icons` entry for the screen wins.
 * **Values**: numbers, dates, instants and durations (a `TimeSpan`: "1 hr 10 min") in ThemeRoot's `locale`, or
   ScreenApp's `locale` (`en-GB`); `notation={{ date: { dateStyle: 'long' }, dateTime: { dateStyle: 'long', timeStyle:
