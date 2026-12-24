@@ -806,7 +806,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
           : {}),
       };
     } else if (o.kind === 'file') {
-      shapeReads[o.name] = { kind: o.kind, params: paramsOf(o) };
+      shapeReads[o.name] = { kind: o.kind, params: paramsOf(o), fields: {} }; // a file has none; a read's shape says so
     } else if (o.kind === 'view' || o.kind === 'row' || o.kind === 'list') {
       const s = resolve(success(o) ?? {});
       const row = o.kind === 'list' ? resolve(s.properties?.['items']?.items ?? {}) : s;
