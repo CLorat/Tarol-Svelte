@@ -210,6 +210,7 @@ export function demoClient(): TarolClient {
     },
     url: (p) => p,
     invalidate: () => undefined,
+    run: () => Promise.reject(new Error('no operation')),
     onChange: (l) => {
       listeners.add(l);
       return () => listeners.delete(l);

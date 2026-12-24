@@ -88,6 +88,12 @@ export interface FieldError {
 }
 
 // @public
+export interface FileAnswer {
+    readonly blob: Blob;
+    readonly name?: string;
+}
+
+// @public
 export interface FileLink {
     readonly expiresAt: string;
     readonly url: string;
@@ -125,6 +131,21 @@ export interface Ok<T> {
 }
 
 // @public
+export interface OperationOptions {
+    readonly signal?: AbortSignal;
+}
+
+// @public
+export interface OperationRequest<T = undefined> {
+    readonly answers?: T;
+    readonly body?: unknown;
+    readonly file?: true;
+    readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    readonly path: string;
+    readonly query?: Readonly<Record<string, QueryValue>>;
+}
+
+// @public
 export interface Page<T, F extends object = Facets> {
     readonly facets?: Partial<F>;
     readonly facetsCapped?: readonly (keyof F & string)[];
@@ -157,12 +178,16 @@ export interface ReadOptions {
 export type Result<T, C extends string = string> = Ok<T> | Failed<C>;
 
 // @public
+export function saveFile(file: FileAnswer, name?: string): void;
+
+// @public
 export interface TarolClient {
     change<T = undefined>(request: ChangeRequest<T>, options?: ChangeOptions): Promise<Result<T>>;
     invalidate(prefix?: string): void;
     onChange(listener: (event: ChangeEvent) => void): () => void;
     readonly position: string | null;
     read<T>(path: string, options?: ReadOptions): Promise<Result<T>>;
+    run<T = undefined>(request: OperationRequest<T>, options?: OperationOptions): Promise<Result<T>>;
     url(path: string, query?: Readonly<Record<string, QueryValue>>): string;
 }
 

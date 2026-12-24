@@ -68,6 +68,7 @@ function detailClient() {
     },
     url: (p) => p,
     invalidate: () => undefined,
+    run: () => Promise.reject(new Error('no operation')),
     onChange: (l) => {
       const f = () => {
         l({ method: 'POST', path: '/auctions/a/bids' });

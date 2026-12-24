@@ -84,6 +84,7 @@ function client() {
     change: () => Promise.reject(new Error('no changes here')),
     url: (p) => p,
     invalidate: () => undefined,
+    run: () => Promise.reject(new Error('no operation')),
     onChange: () => () => undefined,
     position: null,
   };

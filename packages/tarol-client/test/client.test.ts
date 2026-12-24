@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { asId, comparePositions, createClient, fileLink, isId, toViolation, type TokenProvider } from '../src/index.js';
+import {
+  asId,
+  comparePositions,
+  createClient,
+  fileLink,
+  isId,
+  saveFile,
+  toViolation,
+  type FileAnswer,
+  type TokenProvider,
+} from '../src/index.js';
 
 interface Call {
   url: string;
@@ -46,6 +56,94 @@ function client(b: ReturnType<typeof backend>, extra: Partial<Parameters<typeof 
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const id = '01a1f52a-ea03-7f82-b768-389f780fed06';
+
+describe('operations (Tarol-Net N-47)', () => {
+  it('sends the input as JSON without an idempotency key, answers the value and tells no change listener', async () => {
+    const b = backend(ok(200, { text: 'Hello' }, { 'tarol-request-id': 'r1' }));
+    const c = client(b);
+    const changed = vi.fn();
+    c.onChange(changed);
+    const r = await c.run<{ text: string }>({ method: 'POST', path: '/drafts', body: { wish: 'short' } });
+    expect(r).toMatchObject({ ok: true, status: 200, value: { text: 'Hello' }, requestId: 'r1' });
+    expect(b.calls[0]).toMatchObject({ method: 'POST', url: 'http://api/drafts', body: '{"wish":"short"}' });
+    expect(b.calls[0]!.headers).toMatchObject({ 'content-type': 'application/json', authorization: 'Bearer tok' });
+    expect(Object.keys(b.calls[0]!.headers)).not.toContain('idempotency-key');
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('never repeats a POST after a network failure, but a GET', async () => {
+    const b = backend(new TypeError('offline'));
+    expect(await client(b).run({ method: 'POST', path: '/drafts' })).toMatchObject({ ok: false, status: 0 });
+    expect(b.calls).toHaveLength(1);
+    const g = backend(new TypeError('offline'), ok(204, undefined));
+    expect(await client(g).run({ method: 'GET', path: '/drafts' })).toMatchObject({ ok: true, status: 204 });
+    expect(g.calls).toHaveLength(2);
+  });
+
+  it('refreshes the token once on a 401: the refused request did not run', async () => {
+    const b = backend(new Response(null, { status: 401 }), ok(204, undefined));
+    const refresh = vi.fn(() => Promise.resolve(true));
+    const r = await client(b, { tokens: { ...tokens(), refresh } }).run({ method: 'POST', path: '/drafts' });
+    expect(r.ok).toBe(true);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('answers a file with its type and the name of its Content-Disposition', async () => {
+    const pdf = (disposition?: string) =>
+      new Response('%PDF', {
+        headers: { 'content-type': 'application/pdf', ...(disposition ? { 'content-disposition': disposition } : {}) },
+      });
+    const b = backend(
+      pdf(`attachment; filename="Pr_fung.pdf"; filename*=UTF-8''Pr%C3%BCfung.pdf`),
+      pdf('attachment; filename=run.pdf'),
+      pdf('attachment; filename="a; b.pdf"'),
+      pdf(),
+    );
+    const c = client(b);
+    const get = () => c.run<FileAnswer>({ method: 'GET', path: '/runs/1/pdf', query: { trail: true }, file: true });
+    const first = await get();
+    if (!first.ok) throw new Error('refused');
+    expect(first.value.name).toBe('Prüfung.pdf');
+    expect(first.value.blob.type).toBe('application/pdf');
+    expect(await first.value.blob.text()).toBe('%PDF');
+    expect(b.calls[0]!.url).toBe('http://api/runs/1/pdf?trail=true');
+    expect(b.calls[0]!.headers['accept']).toBe('*/*');
+    const names = [await get(), await get(), await get()].map((r) => (r.ok ? r.value.name : r));
+    expect(names).toEqual(['run.pdf', 'a; b.pdf', undefined]);
+  });
+
+  it('saves a file under its name, or the one given', () => {
+    const link = { href: '', download: '', click: vi.fn() };
+    const revoke = vi.fn();
+    vi.useFakeTimers();
+    vi.stubGlobal('document', { createElement: () => link });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:1');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(revoke);
+    try {
+      saveFile({ blob: new Blob(['x']), name: 'run.pdf' }, 'other.pdf');
+      expect(link).toMatchObject({ href: 'blob:1', download: 'run.pdf' });
+      expect(link.click).toHaveBeenCalledOnce();
+      expect(revoke).not.toHaveBeenCalled(); // at once, some browsers drop the download
+      vi.runAllTimers();
+      expect(revoke).toHaveBeenCalledWith('blob:1');
+      saveFile({ blob: new Blob(['x']) }, 'other.pdf');
+      expect(link.download).toBe('other.pdf');
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('answers a refused file with its problem', async () => {
+    const b = backend(problem(503, { status: 503, code: 'Pdf.Unavailable' }));
+    expect(await client(b).run<FileAnswer>({ method: 'GET', path: '/runs/1/pdf', file: true })).toMatchObject({
+      ok: false,
+      status: 503,
+      violation: { kind: 'error', code: 'Pdf.Unavailable' },
+    });
+  });
+});
 
 describe('changes', () => {
   it('maps a creation (201) with id, version and position, and sends key, JSON and traceparent', async () => {

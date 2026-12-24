@@ -79,6 +79,7 @@ function rentalsClient() {
     },
     url: (p) => p,
     invalidate: () => undefined,
+    run: () => Promise.reject(new Error('no operation')),
     onChange: (l) => {
       const f = () => {
         l({ method: 'POST', path: '/rentals' });

@@ -1,3 +1,4 @@
+import { fileOr } from './files.js';
 import { comparePositions, isPosition } from './position.js';
 import { fallbackCode, toViolation, type Failed, type Ok, type Result } from './result.js';
 
@@ -85,6 +86,31 @@ export interface ReadOptions {
   readonly readAfter?: string | undefined;
 }
 
+/**
+ * A request of an operation (Tarol-Net `IOperation`, `x-tarol-kind: operation`): it calls another system or makes a
+ * document. It commits nothing by itself, so it has no idempotency key and `T` is just its answer.
+ */
+export interface OperationRequest<T = undefined> {
+  /** The HTTP method the backend entry declares. */
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** The path below the base URL, with route values already encoded. */
+  readonly path: string;
+  /** The query-string parameters of a GET. */
+  readonly query?: Readonly<Record<string, QueryValue>>;
+  /** The JSON body; omitted for an operation without one. */
+  readonly body?: unknown;
+  /** The answer is a file: `T` is `FileAnswer`. */
+  readonly file?: true;
+  /** Never set; it carries the answer's type. */
+  readonly answers?: T;
+}
+
+/** Options of {@link TarolClient.run}. */
+export interface OperationOptions {
+  /** Aborts the request; an aborted call throws, as `fetch` does. */
+  readonly signal?: AbortSignal;
+}
+
 /** What a creation returns: the new aggregate's id and version 1. */
 export interface Created<I extends string = string> {
   /** The new aggregate's id (a UUIDv7). */
@@ -140,6 +166,11 @@ export interface TarolClient {
   change<T = undefined>(request: ChangeRequest<T>, options?: ChangeOptions): Promise<Result<T>>;
   /** Reads a view or a list: ETag revalidation (304 reuses the cache), `Tarol-Read-After` after own changes. */
   read<T>(path: string, options?: ReadOptions): Promise<Result<T>>;
+  /**
+   * Runs an operation. Unlike a change it is never repeated after a network failure unless it is a GET (the backend can't
+   * tell a repeated one), and listeners of {@link TarolClient.onChange} are not called: revalidate what it changed yourself.
+   */
+  run<T = undefined>(request: OperationRequest<T>, options?: OperationOptions): Promise<Result<T>>;
   /** The full URL of a path and query, as the client sends it. */
   url(path: string, query?: Readonly<Record<string, QueryValue>>): string;
   /** Drops cached reads whose path starts with the prefix (all when omitted). */
@@ -192,7 +223,13 @@ export function createClient(options: ClientOptions): TarolClient {
     return base + path + (qs ? `?${qs}` : '');
   };
 
-  async function send(target: string, init: RequestInit, headers: Record<string, string>): Promise<Answer> {
+  async function send(
+    target: string,
+    init: RequestInit,
+    headers: Record<string, string>,
+    repeat = retries,
+    read = decode,
+  ): Promise<Answer> {
     const doFetch = options.fetch ?? globalThis.fetch;
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {
@@ -204,7 +241,7 @@ export function createClient(options: ClientOptions): TarolClient {
         response = await doFetch(target, { ...init, headers: h });
       } catch (error) {
         if (init.signal?.aborted) throw error;
-        if (attempt < retries) {
+        if (attempt < repeat) {
           await sleep(250 * 2 ** attempt);
           continue;
         }
@@ -226,7 +263,7 @@ export function createClient(options: ClientOptions): TarolClient {
         }
         return { response, body };
       }
-      return { response, body: await decode(response) };
+      return { response, body: await read(response) };
     }
   }
 
@@ -301,6 +338,25 @@ export function createClient(options: ClientOptions): TarolClient {
       const event: ChangeEvent = { method: request.method, path: request.path, ...(p ? { position: p } : {}) };
       for (const l of listeners) l(event);
       return ok<T>(r, answer.body, false, versionOf(r));
+    },
+
+    async run<T>(request: OperationRequest<T>, o: OperationOptions = {}): Promise<Result<T>> {
+      const headers: Record<string, string> = {};
+      const init: RequestInit = { method: request.method };
+      if (request.body !== undefined) {
+        headers['content-type'] = json;
+        init.body = JSON.stringify(request.body);
+      }
+      if (request.file) headers['accept'] = '*/*';
+      if (o.signal) init.signal = o.signal;
+      const answer = await send(
+        url(request.path, request.query),
+        init,
+        headers,
+        request.method === 'GET' ? retries : 0,
+        request.file ? fileOr(decode) : decode,
+      );
+      return answer.response?.ok ? ok<T>(answer.response, answer.body, false) : failed(answer);
     },
 
     async read<T>(path: string, o: ReadOptions = {}): Promise<Result<T>> {
