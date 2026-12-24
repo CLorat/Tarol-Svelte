@@ -46,6 +46,8 @@
   interface Props extends Omit<HTMLInputAttributes, 'value' | 'type'> {
     /** The visible label (the app's own, already translated text); also names the camera dialog. */
     label: string;
+    /** Hides the label visually (a card whose heading is the question); it stays the input's and the dialog's name. */
+    labelHidden?: boolean | undefined;
     /** The code (bindable). */
     value?: string | null | undefined;
     /** The barcode formats the camera looks for (`qr_code`, `ean_13`, the Barcode Detection API's names); empty: every one. */
@@ -58,12 +60,16 @@
     required?: boolean | undefined;
     /** Offers "Scan" where the browser can scan. Default: on a touch device (`pointer: coarse`). */
     camera?: boolean | undefined;
-    /** Called with the code after the camera read it (the field is filled already). */
+    /**
+     * Called with the code when an entry is complete (the field is filled already): the camera read it, or Enter ended it,
+     * a keyboard scanner's or a typed one. After Enter moved the focus, so the callback may move it elsewhere.
+     */
     onscan?: ((code: string) => void) | undefined;
   }
 
   let {
     label,
+    labelHidden = false,
     value = $bindable(''),
     formats = [],
     hint,
@@ -166,39 +172,42 @@
     );
     if (next instanceof HTMLElement) next.focus();
     else input.blur();
+    if (input.value !== '') onscan?.(input.value);
   }
 </script>
 
-<Field {label} {hint} {error} {required}>
-  {#snippet control(c)}
-    <div class="t-scan">
-      <input
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        {...rest}
-        {...c}
-        type="text"
-        {required}
-        {disabled}
-        class="t-input"
-        bind:value
-        onkeydown={keydown}
-      />
-      {#if offered}
-        <Button
-          variant="secondary"
+<div class="t-scan-field" class:t-scan-unlabelled={labelHidden}>
+  <Field {label} {hint} {error} {required}>
+    {#snippet control(c)}
+      <div class="t-scan">
+        <input
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          {...rest}
+          {...c}
+          type="text"
+          {required}
           {disabled}
-          onclick={() => {
-            open = true;
-          }}
-        >
-          {t('ui.scan')}
-        </Button>
-      {/if}
-    </div>
-  {/snippet}
-</Field>
+          class="t-input"
+          bind:value
+          onkeydown={keydown}
+        />
+        {#if offered}
+          <Button
+            variant="secondary"
+            {disabled}
+            onclick={() => {
+              open = true;
+            }}
+          >
+            {t('ui.scan')}
+          </Button>
+        {/if}
+      </div>
+    {/snippet}
+  </Field>
+</div>
 {#if offered}
   <Dialog bind:open title={label}>
     <!-- the camera's picture: no audio, no controls; the status below says what to do -->
@@ -218,6 +227,18 @@
 {/if}
 
 <style>
+  .t-scan-field {
+    display: contents;
+  }
+  /* visually hidden, as VisuallyHidden does; `Field` keeps it as the input's name */
+  .t-scan-unlabelled :global(label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .t-scan {
     display: flex;
     gap: var(--t-space-2);
