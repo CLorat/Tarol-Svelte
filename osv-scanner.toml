@@ -1,0 +1,23 @@
+# OSV-Scanner (security.yml) fails on any known vulnerability in pnpm-lock.yaml. Each exception names its reason and ends by
+# itself, so it is looked at again. These four are moderate denial-of-service or matching bugs in development tools that only
+# ever read this repository's own patterns and versions; `pnpm audit --prod` shows that no application installs them.
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+effectiveUntil = 2027-03-31
+reason = "minimatch 9.0.9, testcontainers > archiver > glob (tests only)"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+effectiveUntil = 2027-03-31
+reason = "minimatch 9.0.9, testcontainers > archiver > glob (tests only)"
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+effectiveUntil = 2027-03-31
+reason = "glob 10.5.0, testcontainers > archiver (tests only)"
+
+[[IgnoredVulns]]
+id = "GHSA-rfgr-cjwv-66j6"
+effectiveUntil = 2027-03-31
+reason = "semver 7.7.4, @microsoft/api-extractor (build only)"
