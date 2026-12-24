@@ -41,6 +41,7 @@ const r = await outbox.submit({ method: 'POST', path: '/notes', body }, { label:
 | What | Behaviour |
 |---|---|
 | Changes | `Idempotency-Key` (new UUID, or yours to retry one intent); `If-Match` from `expectedVersion`; network failures retried with the same key and bytes |
+| Timeout | one attempt of a request has `timeout` ms (default 30000; `fileTimeout`, default 300000, with `files` or `file: true`) from sending to the end of the answer's body, then it is aborted and counts as a network failure: repeated like one, then `Network`. Per call: `{ timeout }`; `0` for none. The push connection gives a negotiate or a handshake 30 s |
 | Results | `Ok` (`value`, `version`, `position`, `replayed`, `stale`, `notModified`, `requestId`) or `Failed` (`violation`: `invalid` with field paths and their `details`, or `error` with the code; `requestId` from `Tarol-Request-Id` or the problem's `traceId`) |
 | Reads | ETag cache per tenant and URL, `Tarol-Read-After` after your own changes (or a later `readAfter`, e.g. a pushed message's `position`), waits out `Projection.Building` |
 | Files | a change's `files` (`{ photo: blob }`) sends `multipart/form-data`: the part `input` with the body as JSON, one part per file; `fileLink(client, path)` asks a file view for a signed link `{ url, expiresAt }` (Tarol-Net FI-D), resolved against an absolute `baseUrl` |

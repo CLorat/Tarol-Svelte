@@ -21,7 +21,8 @@ description: >-
    `confirm: { code, args }`: show `t(code, args)`, then send the same request with `headers: { 'tarol-confirm': code }`
    (several comma-separated) and the same `key`. `details` has the
    same paths with each rule's `detail` (`{ reserve: [{ code: 'Range', detail: '1..1000000' }] }`). Only an aborted
-   request throws. Show `r.requestId` (the backend's `Tarol-Request-Id`) with an error so users can quote it.
+   request throws. An attempt over `timeout` (30 s; `fileTimeout` 5 min with files; `{ timeout }` per call)
+   is a network failure. Show `r.requestId` (the backend's `Tarol-Request-Id`) with an error so users can quote it.
 3. Changes get an idempotency key automatically. To retry **the same user intent**, pass the same `key`; a replay
    answers `ok` with `replayed: true`. Never reuse a key for a different body (422 `Idempotency.KeyReused`).
 4. Optimistic concurrency: pass `expectedVersion` (sends `If-Match`); the new version is `r.version`. A stale version is
