@@ -117,6 +117,7 @@ function client() {
     },
     url: (p) => p,
     invalidate: () => undefined,
+    run: () => Promise.reject(new Error('no operation')),
     onChange: () => () => undefined,
     position: null,
   };

@@ -72,6 +72,7 @@ function client(rows: HistoryRow[], fail = false) {
     change: () => Promise.resolve(ok(undefined) as never),
     url: (p) => p,
     invalidate: () => undefined,
+    run: () => Promise.reject(new Error('no operation')),
     onChange: () => () => undefined,
     position: null,
   };

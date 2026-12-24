@@ -57,6 +57,8 @@ description: >-
    `Tarol-Captured-At` (Tarol-Net 0.1.0-preview.6, TN-60); `captureHeaders: false` turns them off for an older backend.
 9. Files (photos): a change's `files: { photo: blob }` sends it as `multipart/form-data`; `fileLink(client, path)` asks a
    file view for a signed link (`{ url, expiresAt }`) for `<img src>`. See the `tarol-photos` skill.
+10. Operations (an AI call, a PDF): `run(request)`. No key, a POST is never repeated, no revalidation. With `file: true` the
+   value is a `FileAnswer` (`{ blob, name? }`): `saveFile(r.value)` downloads it.
 
 ## Example
 

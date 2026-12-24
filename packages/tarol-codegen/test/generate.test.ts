@@ -725,6 +725,107 @@ describe('files: a change with photos and a file view (Tarol-Net FI-B, FI-D)', (
   });
 });
 
+describe('operations (Tarol-Net N-47): neither a change nor a read of stored data', () => {
+  const run = {
+    name: 'run',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+    'x-tarol-id': 'Run',
+  };
+  const json = (schema: Schema) => ({ '200': { content: { 'application/json': { schema } } } });
+  const pdf = { '200': { content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } } };
+  const operations = doc(
+    {
+      Draft: {
+        type: 'object',
+        required: ['request'],
+        properties: { request: { type: 'string', maxLength: 100, minLength: 1 }, source: { type: ['null', 'string'] } },
+      },
+      Drafted: { type: 'object', required: ['text'], properties: { text: { type: 'string' } } },
+    },
+    {
+      '/drafts': {
+        post: {
+          operationId: 'DraftText',
+          'x-tarol-kind': 'operation',
+          'x-tarol-errors': ['Ai.Unavailable', 'Auth.Forbidden'],
+          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Draft' } } } },
+          responses: json({ $ref: '#/components/schemas/Drafted' }),
+        },
+      },
+      '/runs/{run}/pdf': {
+        get: {
+          operationId: 'RunPdf',
+          'x-tarol-kind': 'operation',
+          parameters: [run, { name: 'trail', in: 'query', schema: { type: 'boolean' } }],
+          responses: pdf,
+        },
+      },
+      '/export': {
+        get: {
+          operationId: 'Export',
+          'x-tarol-kind': 'operation',
+          parameters: [{ name: 'year', in: 'query', schema: { type: 'integer', format: 'int32' } }],
+          responses: pdf,
+        },
+      },
+      '/language': {
+        get: { operationId: 'Language', 'x-tarol-kind': 'operation', responses: json({ type: 'string' }) },
+      },
+      '/ping': { post: { operationId: 'Ping', 'x-tarol-kind': 'operation', responses: { '204': {} } } },
+    },
+  );
+  const code = generate(operations);
+
+  it('builds a request that carries the answer and has no key', () => {
+    expect(code).toContain('export type DraftTextInput = Draft;');
+    expect(code).toContain(
+      "draftText: (body: DraftTextInput): OperationRequest<Drafted> => ({ method: 'POST', path: `/drafts`, body }),",
+    );
+    expect(code).toContain("ping: (): OperationRequest => ({ method: 'POST', path: `/ping` }),");
+    expect(code).toContain('"request": [{"rule":"Required"'); // the rules, for a form's checks
+  });
+
+  it('answers a file as a FileAnswer, its query values next to the path values', () => {
+    expect(code).toContain(
+      'export type RunPdfInput = { readonly run: RunId } & { readonly trail?: boolean | undefined };',
+    );
+    expect(code).toContain(
+      "runPdf: ({ run, trail }: RunPdfInput): OperationRequest<FileAnswer> => ({ method: 'GET', path: `/runs/${enc(run)}/pdf`, query: { trail }, file: true }),",
+    );
+  });
+
+  it('reads JSON with GET like a view', () => {
+    expect(code).toContain('language: (): ReadRequest => ({ path: `/language` }),');
+  });
+
+  it('compiles, and the calls have typed answers and codes', () => {
+    const app = [
+      "import { createClient, saveFile } from '@clorat/tarol-client';",
+      "import { tarol, type RunId } from './api.js';",
+      "const api = tarol(createClient({ baseUrl: '/api' }));",
+      "export const draft = api.operations.draftText({ request: 'x' }).then((r) => (r.ok ? r.value.text : r.violation.kind === 'error' && r.violation.code === 'Ai.Unavailable' ? 'later' : null));",
+      'export const save = async (run: RunId) => { const r = await api.operations.runPdf({ run, trail: true }); if (r.ok) saveFile(r.value); };',
+      'export const all = api.operations.export();',
+      'export const language = api.queries.language().then((r) => (r.ok ? r.value.length : 0));',
+      'export const ping = api.operations.ping({ signal: new AbortController().signal });',
+    ].join('\n');
+    expect(typecheck({ 'api.ts': code, 'app.ts': app })).toEqual([]);
+    const wrong = app.replace("'Ai.Unavailable'", "'Ai.Nope'");
+    expect(typecheck({ 'api.ts': code, 'app.ts': wrong }).join()).toContain('\'"Ai.Nope"\'');
+  });
+
+  it('refuses a JSON answer without a schema and a parameter with the name of a body member', () => {
+    const bare = structuredClone(operations) as { paths: Record<string, Record<string, Record<string, unknown>>> };
+    bare.paths['/drafts']!['post']!['responses'] = { '200': {} };
+    expect(() => generate(bare as OpenApiDocument)).toThrow(/needs a JSON schema for 200/);
+    const clash = structuredClone(operations) as typeof bare;
+    clash.paths['/drafts']!['post']!['parameters'] = [{ name: 'request', in: 'query' }];
+    expect(() => generate(clash as OpenApiDocument)).toThrow(/request has the name of a body member/);
+  });
+});
+
 describe('errors instead of any', () => {
   const fails = (d: OpenApiDocument, pointer: string) => {
     expect(() => generate(d)).toThrow(GenerateError);

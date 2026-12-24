@@ -60,7 +60,8 @@ export interface Operation {
   >;
   /**
    * The entry's kind: `creation`, `change`, `view`, `row` (one projection row, Tarol-Net TN-54), `list`, `search`, `admin`,
-   * `me` or `file` (a file view, Tarol-Net step FI-B). Required.
+   * `me`, `file` (a file view, Tarol-Net step FI-B) or `operation` (Tarol-Net `IOperation`, neither a change nor a read of
+   * stored data). Required.
    */
   readonly 'x-tarol-kind'?: string;
   /** The codes the operation can answer with, where the backend knows them statically. */
@@ -191,7 +192,7 @@ export class GenerateError extends Error {
   }
 }
 
-type Kind = 'creation' | 'change' | 'view' | 'row' | 'list' | 'search' | 'admin' | 'me' | 'file';
+type Kind = 'creation' | 'change' | 'view' | 'row' | 'list' | 'search' | 'admin' | 'me' | 'file' | 'operation';
 
 /** The e-mail check `@clorat/tarol-svelte`'s `isEmail` implements (Tarol.Validations `Rules.Email`), as the backend states it. */
 export const emailRule =
@@ -212,7 +213,10 @@ interface Op {
   readonly method: string;
   readonly path: string;
   readonly kind: Kind;
-  /** A read (`client.read`): views, lists, search, `me`, and the admin entry's GETs; everything else is a change. */
+  /**
+   * A read (`client.read`): views, lists, search, `me`, the admin entry's GETs, and an operation read with GET that answers
+   * JSON; every other operation runs (`client.run`), everything else is a change.
+   */
   readonly read: boolean;
   /** The codes of `x-tarol-errors`, or none. */
   readonly errors: readonly string[];
@@ -383,7 +387,8 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
           kind === 'list' ||
           kind === 'search' ||
           kind === 'me' ||
-          (kind === 'admin' && method === 'get'),
+          (kind === 'admin' && method === 'get') ||
+          (kind === 'operation' && method === 'get' && !answersFile(op)),
         errors,
         op,
         pointer,
@@ -458,6 +463,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
   const changes: string[] = [];
   const queries: string[] = [];
   const files: string[] = [];
+  const operations: string[] = [];
   const rules: string[] = [];
   const errorLists: string[] = [];
   const limits: string[] = [];
@@ -552,6 +558,49 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         `${doc(`${o.op.summary ?? o.op.description ?? `${o.method} ${o.path}`} A signed link to the file (\`<img src>\`).`, '      ')}      ${o.name}: (${callArgs}): Promise<Result<FileLink${codeArg}>> =>
         fileLink(client, requests.${o.name}(${pathParams.length ? 'p' : ''}).path, options)${code ? ` as Promise<Result<FileLink${codeArg}>>` : ''},`,
       );
+      continue;
+    }
+    if (o.kind === 'operation' && !o.read) {
+      // an operation (Tarol-Net N-47): no idempotency key, no revalidation; a file answer is a FileAnswer
+      const body = bodySchema(o);
+      if (body)
+        for (const p of params)
+          if (Object.keys(resolve(body).properties ?? {}).includes(p.name))
+            throw new GenerateError(o.pointer, `parameter ${p.name} has the name of a body member`);
+      const values = queryParams.map(
+        (p) =>
+          `readonly ${key(p.name)}${p.required === true ? '' : '?'}: ${queryTs(p)}${p.required === true ? '' : ' | undefined'}`,
+      );
+      const inputType = [
+        pathType,
+        values.length ? `{ ${values.join('; ')} }` : '',
+        body ? ts(body, bodyPointer(o)) : '',
+      ]
+        .filter(Boolean)
+        .join(' & ');
+      const names = [...pathParams, ...queryParams].map((p) => bind(p.name));
+      const input = names.length ? `{ ${names.join(', ')}${body ? ', ...body' : ''} }` : 'body';
+      // nothing required: the input may be left out
+      const optional = pathParams.length === 0 && !queryRequired && !body ? ' = {}' : '';
+      const file = answersFile(o.op);
+      const result = file ? 'FileAnswer' : o.op.responses?.['204'] ? 'undefined' : viewType(o);
+      const typeArg = result === 'undefined' ? '' : `<${result}>`;
+      if (inputType) out.push(`/** The input of ${o.type}. */`, `export type ${o.type}Input = ${inputType};`, '');
+      const fields = [
+        `method: '${o.method}'`,
+        `path: ${url}`,
+        queryParams.length ? `query: { ${queryParams.map((p) => bind(p.name)).join(', ')} }` : '',
+        body ? 'body' : '',
+        file ? 'file: true' : '',
+      ].filter(Boolean);
+      requests.push(
+        `${summary}  ${o.name}: (${inputType ? `${input}: ${o.type}Input${optional}` : ''}): OperationRequest${typeArg} => ({ ${fields.join(', ')} }),`,
+      );
+      operations.push(
+        `${doc(o.op.summary ?? o.op.description ?? `${o.method} ${o.path}`, '      ')}      ${o.name}: (${inputType ? `input${optional ? '?' : ''}: ${o.type}Input, ` : ''}options?: OperationOptions): Promise<Result<${result}${codeArg}>> =>\n        client.run${typeArg}(requests.${o.name}(${inputType ? 'input' : ''}), options)${code ? ` as Promise<Result<${result}${codeArg}>>` : ''},`,
+      );
+      const r = body ? rulesOf(resolve(body), `${o.pointer}/requestBody`, '', new Set()) : [];
+      if (r.length) rules.push(`  ${o.name}: {\n${r.join('\n')}\n  },`);
       continue;
     }
     if (o.read) {
@@ -893,6 +942,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     '  return {',
     `    changes: {\n${changes.join('\n')}\n    },`,
     `    queries: {\n${queries.join('\n')}\n    },`,
+    ...(operations.length ? [`    operations: {\n${operations.join('\n')}\n    },`] : []),
     ...(files.length ? [`    files: {\n${files.join('\n')}\n    },`] : []),
     '  };',
     '}',
@@ -926,6 +976,9 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     'ChangeOptions',
     'ChangeRequest',
     'Created',
+    'FileAnswer',
+    'OperationOptions',
+    'OperationRequest',
     'Page',
     'QueryValue',
     'ReadOptions',
@@ -1001,7 +1054,11 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     const s = success(o);
     // an admin answer without a schema (the subject export before Tarol-Net 0.1.0-preview.11, BC-20) stays readable as unknown
     if (!s && o.kind === 'admin') return 'unknown';
-    if (!s) throw new GenerateError(`${o.pointer}/responses/200`, 'a view needs a JSON schema for 200');
+    if (!s)
+      throw new GenerateError(
+        `${o.pointer}/responses/200`,
+        `${o.kind === 'operation' ? 'an operation' : 'a view'} needs a JSON schema for 200`,
+      );
     return ts(s, `${o.pointer}/responses/200/content/application~1json/schema`);
   }
 
@@ -1088,6 +1145,11 @@ function literal(v: unknown, indent = ''): string {
   return JSON.stringify(v);
 }
 
+/** Whether an operation answers a file: its 200 is binary content (Tarol-Net `FileAnswer`). */
+function answersFile(op: Operation): boolean {
+  return Object.values(op.responses?.['200']?.content ?? {}).some((c) => c.schema?.format === 'binary');
+}
+
 function kindOf(op: Operation, pointer: string): Kind {
   const declared = op['x-tarol-kind'];
   if (declared === undefined)
@@ -1095,7 +1157,18 @@ function kindOf(op: Operation, pointer: string): Kind {
       `${pointer}/x-tarol-kind`,
       'x-tarol-kind is required (a Tarol backend emits it on every entry)',
     );
-  const kinds: readonly string[] = ['creation', 'change', 'view', 'row', 'list', 'search', 'admin', 'me', 'file'];
+  const kinds: readonly string[] = [
+    'creation',
+    'change',
+    'view',
+    'row',
+    'list',
+    'search',
+    'admin',
+    'me',
+    'file',
+    'operation',
+  ];
   if (!kinds.includes(declared)) throw new GenerateError(`${pointer}/x-tarol-kind`, `unknown kind ${declared}`);
   return declared as Kind;
 }

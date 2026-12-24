@@ -26,6 +26,7 @@ export function fakeClient(answer: (path: string, o?: ReadOptions) => Result<unk
     },
     url: (p) => p,
     invalidate: vi.fn(),
+    run: () => Promise.reject(new Error('no operation')),
     onChange: (l) => {
       listeners.add(l);
       return () => listeners.delete(l);

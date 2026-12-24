@@ -62,6 +62,7 @@ export function fakeAdmin(answer: Answer = () => undefined) {
     },
     url: (p) => p,
     invalidate: () => undefined,
+    run: () => Promise.reject(new Error('no operation')),
     onChange: () => () => undefined,
     position: null,
   };

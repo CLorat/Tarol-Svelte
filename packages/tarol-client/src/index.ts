@@ -7,14 +7,16 @@ export type {
   Created,
   FacetCount,
   Facets,
+  OperationOptions,
+  OperationRequest,
   Page,
   QueryValue,
   ReadOptions,
   TarolClient,
   TokenProvider,
 } from './client.js';
-export { fileLink } from './files.js';
-export type { FileLink } from './files.js';
+export { fileLink, saveFile } from './files.js';
+export type { FileAnswer, FileLink } from './files.js';
 export { asId, isId } from './id.js';
 export type { Id } from './id.js';
 export { comparePositions } from './position.js';
