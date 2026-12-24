@@ -44,6 +44,20 @@ export default ts.config(
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
       'no-console': 'error',
+      // Security: text from the backend must not become code or markup. `{@html}` is refused by eslint-plugin-svelte's
+      // recommended set (svelte/no-at-html-tags) and `setTimeout('…')` by typescript-eslint's (no-implied-eval).
+      'svelte/no-target-blank': 'error',
+      'no-eval': 'error',
+      'no-new-func': 'error',
+      'no-script-url': 'error',
+      'no-restricted-properties': [
+        'error',
+        ...['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'srcdoc', 'createContextualFragment'].map((property) => ({
+          property,
+          message: 'It parses text as HTML: build the elements in the template instead.',
+        })),
+        { object: 'document', property: 'write', message: 'It parses text as HTML.' },
+      ],
     },
   },
   {
@@ -57,6 +71,7 @@ export default ts.config(
     rules: {
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
+      'no-restricted-properties': 'off', // `document.body.innerHTML = ''` clears the page between two tests
     },
   },
   {
