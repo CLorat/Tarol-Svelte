@@ -26,6 +26,14 @@ in lockstep with `@clorat/tarol` `0.8.0-beta.2`: reading a whole list, a request
 with `@clorat/tarol` `0.8.0-beta.3`: the outbox sends what is stored while a send runs (CLorat/Tarol-Svelte#141).
 `0.8.0-beta.4` is built against Tarol-Net `0.8.0-beta.4`, which closes five security findings of high severity (read its
 changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.4`.
+`0.8.0-beta.5` is the same code as `0.8.0-beta.4`, built against Tarol-Net `0.8.0-beta.5` (also unchanged) and in lockstep with
+`@clorat/tarol` `0.8.0-beta.5`; it is the first release with an SBOM.
+
+### Added in 0.8.0-beta.5 (docs/migration/release.md)
+
+- Every GitHub release has an SBOM (`tarol-svelte-<version>.cdx.json`, CycloneDX 1.6): the packages with their hashes and the
+  third-party packages they bring ([docs/migration/release.md](docs/migration/release.md)). Products move to a new version with
+  `tarol upgrade` or the `roll-forward` workflow of Tarol-Language.
 
 ### Changed in 0.8.0-beta.4 (the security release of Tarol-Net)
 
