@@ -49,6 +49,9 @@ The backend opts in with `AddOpenApi(o => o.AddTarolEndpoints())` and `MapOpenAp
 | `Id<T>` with `x-tarol-id` (on schemas and on path parameters) | `Id<'Auction'>` branded types |
 | `x-tarol-rules` (the backend's codes, `flags` `i`/`u`), `x-tarol-email` (must be the e-mail check `isEmail` implements), required members; JSON Schema keywords where there are no `x-tarol-rules` (`multipleOf` → `Scale`, decimal places of the JSON number) | `rules.<change>['path']` with the backend codes; patterns `RegExp` cannot read are left to the server |
 
-A construct it cannot translate exactly stops generation with its JSON pointer (`GenerateError`), never `any`.
+A construct it cannot translate exactly stops generation with its JSON pointer (`GenerateError`), never `any`. So does a
+name that is no TypeScript identifier (an operation id, a schema, a topic, a query value of a change) and a `{name}` in a path
+without its path parameter. Every other text of the document (paths, descriptions, enum values, codes) is escaped where it is
+written: a document cannot add code to the module. It still decides which paths the app calls: generate from a source you trust.
 
 Licence: AGPL-3.0-only, or a commercial licence from the copyright holder.

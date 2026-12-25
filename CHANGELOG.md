@@ -12,6 +12,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-client: `outbox.clear()` and `reads.clear()` did nothing, without an error, once the session was gone (in
   `onSignOut`, after `logout()`). They remove the data of the last person seen now, take a scope (`clear(scope)`), and
   reject when they know none. The skill and the README give the order that works: clear, then `logout()`.
+- tarol-codegen: text of the OpenAPI document can no longer become code of the generated module
+  ([docs/migration/codegen-escaping.md](docs/migration/codegen-escaping.md)). Paths, topic names, topic versions and presence
+  topics and the query names of changes and operations were written as they came, so a crafted document ran its code in the
+  app, in CI or on a developer's machine. The output for ordinary documents is the same, byte for byte.
 
 ### Changed
 
@@ -20,6 +24,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   when it is called. `needsSignIn` is also set when the session ends during a send.
 - tarol-client: `offlineReads` does not keep an answer that arrives after `clear()` or after the session changed, and does
   not answer a request with a kept read when another person signed in meanwhile.
+
+- tarol-codegen: a `GenerateError` instead of a broken module for an operation id, a schema, a topic, a stream or an
+  `x-tarol-id` that gives no identifier, for a query value of a change or an operation whose name is none, and for a
+  `{name}` in a path without its path parameter. A warning on stderr is one line without control characters.
 
 ### Added
 
