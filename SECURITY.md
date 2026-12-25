@@ -8,7 +8,7 @@ Please do not open a public issue. Use GitHub's private vulnerability reporting 
 ## Supported versions
 
 tarol-svelte is licensed under the AGPL-3.0-only (see LICENSE and NOTICE). Releases are published as npm packages on
-GitHub Packages only.
+GitHub Packages, and on the public npm registry once that is set up (docs/migration/release.md).
 
 ## Agent skills in packages
 
