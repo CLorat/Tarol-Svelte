@@ -216,4 +216,5 @@ The release is created after the packages are published, so an SBOM on a release
 [roll-forward.md](https://github.com/CLorat/Tarol-Language/blob/main/docs/roll-forward.md).
 
 - **[verified]** The SBOM of the 7 packed packages passes the schema; `eng/tests/sbom.test.mjs` has 2 tests with the refusals.
-- **[unverified]** The step on GitHub's runners, until the pull request's dry run; that the feed serves the pushed bytes unchanged.
+  The step passed on GitHub's runners in a dry run of `release.yml`.
+- **[unverified]** That the feed serves the pushed bytes unchanged.
