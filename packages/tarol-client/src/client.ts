@@ -84,6 +84,11 @@ export interface ChangeOptions {
    * `if-match`, `content-type`, `accept`, `authorization`, `traceparent`, `tarol-read-after`): those are dropped.
    */
   readonly headers?: Readonly<Record<string, string>>;
+  /**
+   * Asked before every attempt, after its token was taken: when it answers `false` the request is not sent and the call
+   * answers `Network` (status 0). The outbox stops a change with it when another person signed in meanwhile.
+   */
+  readonly when?: () => boolean;
 }
 
 /**
@@ -262,6 +267,7 @@ export function createClient(options: ClientOptions): TarolClient {
     ms: number,
     repeat = retries,
     read = decode,
+    when?: () => boolean,
   ): Promise<Answer> {
     const doFetch = options.fetch ?? globalThis.fetch;
     const caller = init.signal;
@@ -287,6 +293,7 @@ export function createClient(options: ClientOptions): TarolClient {
         }
         limit.abort(noToken);
       }
+      if (when?.() === false) return none;
       const h: Record<string, string> = { accept: json, traceparent: traceparent(), ...headers };
       if (token) h['authorization'] = `Bearer ${token}`;
       caller?.addEventListener('abort', stop);
@@ -398,6 +405,9 @@ export function createClient(options: ClientOptions): TarolClient {
         init,
         headers,
         o.timeout ?? (request.files === undefined ? timeout : fileTimeout),
+        retries,
+        decode,
+        o.when,
       );
       const r = answer.response;
       if (!r?.ok) return failed(answer);

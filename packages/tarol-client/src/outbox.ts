@@ -118,7 +118,7 @@ export interface OutboxOptions {
 
 /** The outbox of one app: changes are stored first, then sent in capture order with one idempotency key each. */
 export interface Outbox {
-  /** The entries of the current scope, oldest first. */
+  /** The entries of the current scope, oldest first; none after another person signed in, until they are loaded. */
   readonly entries: readonly OutboxEntry[];
   /** Entries still to send. */
   readonly pending: number;
@@ -126,18 +126,25 @@ export interface Outbox {
   readonly failed: readonly OutboxEntry[];
   /** A send is running. */
   readonly syncing: boolean;
-  /** The server answered 401: nothing is sent until the person signed in again and `flush()` runs. */
+  /**
+   * The server answered 401, or the session ended during a send: nothing is sent until the person signed in again and
+   * `flush()` runs.
+   */
   readonly needsSignIn: boolean;
   /** When the last flush sent everything (RFC 3339), else `null`. */
   readonly lastSync: string | null;
   /** Resolves when the stored entries of the scope are loaded. */
   ready(): Promise<void>;
-  /** Loads the entries of the current scope again (after a sign-in or a change of person). */
+  /**
+   * Loads the entries of the current scope again. After a change of person `flush`, `submit`, `retry`, `confirm` and
+   * `discard` do it themselves; call it to show the new person's entries before that.
+   */
   load(): Promise<void>;
   /**
    * Stores the change, then sends it when online; resolves with the first attempt's outcome. While a send is running, that
    * send takes the change too, after the older ones; `queued` without a `result` means it was not attempted yet (offline,
-   * or an older entry stopped the send) and goes with the next attempt.
+   * or an older entry stopped the send) and goes with the next attempt. It belongs to the scope at the call: only that
+   * person's session sends it.
    */
   submit<T>(request: ChangeRequest<T>, options?: { readonly label?: string }): Promise<Submitted<T>>;
   /**
@@ -162,6 +169,8 @@ export interface Outbox {
   dispose(): void;
 }
 
+const nothing: readonly OutboxEntry[] = [];
+
 /** A network failure, a server error or 429: try again later. */
 const transient = (status: number): boolean => status === 0 || status === 429 || status >= 500;
 
@@ -180,6 +189,9 @@ export function createOutbox(options: OutboxOptions): Outbox {
   const delays = options.delays ?? [5_000, 15_000, 30_000, 60_000];
   const listeners = new Set<() => void>();
   let entries: OutboxEntry[] = [];
+  /** The scope `entries` belong to, and the one being loaded. */
+  let owner: string | null | undefined;
+  let loading: string | null | undefined;
   let syncing = false;
   let needsSignIn = false;
   let lastSync: string | null = null;
@@ -187,7 +199,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
   let retries = 0;
   let running: Promise<void> | null = null;
   let disposed = false;
-  /** The last sequence given: two submits in one turn don't see each other's entry yet. */
+  /** The highest sequence seen: two submits in one turn don't see each other's entry yet. */
   let sequence = 0;
   /** The submits that wait for the answer of their entry's first attempt, by key. */
   const waiting = new Map<string, (answer: Result<unknown>) => void>();
@@ -195,6 +207,8 @@ export function createOutbox(options: OutboxOptions): Outbox {
   const notify = (): void => {
     for (const l of listeners) l();
   };
+  /** What the signed-in person may see of `entries`. */
+  const mine = (): readonly OutboxEntry[] => (options.scope() === owner ? entries : nothing);
   const set = (next: OutboxEntry[]): void => {
     entries = next;
     notify();
@@ -204,9 +218,10 @@ export function createOutbox(options: OutboxOptions): Outbox {
     if (!current) return;
     const next = update(current);
     await store.put('outbox', next);
-    // sent, discarded or cleared while the store wrote: it must not come back with the next `load()`
+    // sent, discarded or cleared while the store wrote: it must not come back with the next `load()`; but it stays when
+    // it is only gone from memory because another person's entries were loaded
     if (entries.some((e) => e.key === key)) set(entries.map((e) => (e.key === key ? next : e)));
-    else await store.delete('outbox', key);
+    else if (owner === next.scope) await store.delete('outbox', key);
   }
   async function drop(key: string): Promise<void> {
     await store.delete('outbox', key);
@@ -214,11 +229,23 @@ export function createOutbox(options: OutboxOptions): Outbox {
   }
 
   async function load(): Promise<void> {
-    const scope = options.scope();
+    const scope = (loading = options.scope());
     const list = scope ? await store.list<OutboxEntry>('outbox', scope) : [];
+    if (loading !== scope) return; // a later load for another person decides
+    owner = scope;
+    sequence = Math.max(sequence, ...list.map((e) => e.sequence));
     set(list.sort((a, b) => a.sequence - b.sequence || a.capturedAt.localeCompare(b.capturedAt)));
   }
   let loaded = load();
+  /** Waits until `entries` are those of the person signed in now, loading them after a change of person. */
+  async function current(): Promise<void> {
+    for (;;) {
+      await loaded;
+      const scope = options.scope();
+      if (scope === owner) return;
+      if (scope !== loading) loaded = load(); // else the load another call started is waited for
+    }
+  }
 
   function schedule(): void {
     if (disposed || needsSignIn || entries.every((e) => e.state !== 'pending')) return;
@@ -230,11 +257,10 @@ export function createOutbox(options: OutboxOptions): Outbox {
   async function run(): Promise<void> {
     let started = false;
     try {
-      await loaded;
+      await current();
       clearTimeout(timer);
-      const scope = options.scope();
-      if (!scope || !online()) {
-        if (scope) schedule();
+      if (!owner || !online()) {
+        if (owner) schedule();
         return;
       }
       started = syncing = true;
@@ -244,17 +270,25 @@ export function createOutbox(options: OutboxOptions): Outbox {
       try {
         // The oldest pending entry, looked up again after every answer: an entry stored, retried or confirmed while
         // this run sends is sent by it (Workbook WS-32). Every round ends the run or takes its entry out of `pending`.
-        for (let entry; !interrupted && (entry = entries.find((e) => e.state === 'pending'));) {
-          const { key } = entry;
+        while (!interrupted) {
+          // another person may have signed in while a request was on its way: this run goes on with their entries
+          while (options.scope() !== owner) await current();
+          const entry = entries.find((e) => e.state === 'pending');
+          if (!entry) break;
+          const { key, scope } = entry;
           const headers: Record<string, string> = {};
           if (options.captureHeaders ?? options.device !== undefined) {
             headers['tarol-captured-at'] = entry.capturedAt;
             if (options.device !== undefined) headers['tarol-device'] = options.device;
           }
           if (entry.confirmed?.length) headers['tarol-confirm'] = entry.confirmed.join(', ');
-          const r = await client.change(entry.request, { key, headers });
+          // the client takes the token of whoever is signed in at each attempt: only this entry's person may send it
+          const r = await client.change(entry.request, { key, headers, when: () => options.scope() === scope });
+          const who = options.scope();
           if (r.ok) await drop(key);
-          else if (r.status === 401) needsSignIn = interrupted = true;
+          else if (who && who !== scope) {
+            // the entry waits as it is for its person's next session
+          } else if (r.status === 401 || (r.status === 0 && !who)) needsSignIn = interrupted = true;
           else if (transient(r.status)) {
             await replace(key, (e) => ({ ...e, attempts: e.attempts + 1 }));
             interrupted = true;
@@ -277,7 +311,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
         return;
       }
       retries = 0;
-      lastSync = now().toISOString();
+      if (owner) lastSync = now().toISOString();
     } finally {
       // In the same turn as the last look at the entries: a `flush()` after it starts a new run instead of joining one
       // that takes nothing more. The listeners hear of the end first: a `flush()` of theirs joins this run, as it did
@@ -304,13 +338,13 @@ export function createOutbox(options: OutboxOptions): Outbox {
 
   return {
     get entries() {
-      return entries;
+      return mine();
     },
     get pending() {
-      return entries.filter((e) => e.state === 'pending').length;
+      return mine().filter((e) => e.state === 'pending').length;
     },
     get failed() {
-      return entries.filter((e) => e.state === 'failed');
+      return mine().filter((e) => e.state === 'failed');
     },
     get syncing() {
       return syncing;
@@ -327,21 +361,21 @@ export function createOutbox(options: OutboxOptions): Outbox {
       return loaded;
     },
     async submit<T>(request: ChangeRequest<T>, o: { readonly label?: string } = {}): Promise<Submitted<T>> {
-      await loaded;
-      const scope = options.scope();
+      const scope = options.scope(); // before any wait: the change belongs to the person who made it
       if (!scope) throw new Error('outbox.submit needs a scope (a signed-in person)');
+      await current();
       const entry: OutboxEntry = {
         key: globalThis.crypto.randomUUID(),
         scope,
         label: o.label ?? '',
         request,
         capturedAt: now().toISOString(),
-        sequence: (sequence = Math.max(sequence, ...entries.map((e) => e.sequence)) + 1),
+        sequence: ++sequence,
         state: 'pending',
         attempts: 0,
       };
       await store.put('outbox', entry);
-      set([...entries, entry]);
+      if (owner === scope) set([...entries, entry]);
       // one flush sends older pending entries first (capture order), then this one; a running one takes it as well
       const attempted = new Promise<Result<unknown>>((resolve) => waiting.set(entry.key, resolve));
       let answer: Result<T> | undefined;
@@ -357,17 +391,22 @@ export function createOutbox(options: OutboxOptions): Outbox {
     },
     flush,
     async retry(key) {
+      await current();
       await replace(key, (e) => pendingAgain(e, e.confirmed));
       await flush();
     },
     async confirm(key) {
+      await current();
       const v = entries.find((e) => e.key === key)?.violation;
       const warning = v?.kind === 'error' ? v.confirm : undefined;
       if (!warning) return;
       await replace(key, (e) => pendingAgain(e, [...(e.confirmed ?? []), warning.code]));
       await flush();
     },
-    discard: drop,
+    async discard(key) {
+      await current();
+      if (entries.some((e) => e.key === key)) await drop(key);
+    },
     async clear() {
       const scope = options.scope();
       if (scope) await store.clear('outbox', scope);

@@ -74,7 +74,7 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
       // an aborted request throws, except the one the client could not get a token for: that one was never sent
       if (init?.signal?.aborted && init.signal.reason !== noToken) throw error;
       const saved = await options.store.get<SavedRead>('reads', key);
-      if (!saved) throw error;
+      if (!saved || options.scope() !== scope) throw error; // nothing kept, or another person signed in meanwhile
       served.set(path, saved.savedAt);
       notify();
       const headers = new Headers({ 'content-type': 'application/json' });
@@ -90,7 +90,7 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
         etag: response.headers.get('etag'),
         savedAt: now().toISOString(),
       };
-      await options.store.put('reads', record);
+      if (options.scope() === scope) await options.store.put('reads', record);
     }
     if ((response.status === 200 || response.status === 304) && served.delete(path)) notify();
     return response;
