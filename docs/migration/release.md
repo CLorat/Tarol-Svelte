@@ -7,7 +7,7 @@ The same model as Tarol-Net step 17 (`docs/architecture/release.md` there), deci
   notes from it) → `publish` behind the environment `release` (owner approval), `npm publish` to
   `https://npm.pkg.github.com` with `GITHUB_TOKEN` (`packages: write`), then `gh release create --verify-tag`.
   Pull requests and manual runs are dry runs that stop before `publish`.
-* The tag must be on `main`. Never the public npm registry.
+* The tag must be on `main`. The public npm registry was excluded until SV-52 (below).
 * Consumers need an `.npmrc` with `@clorat:registry=https://npm.pkg.github.com` and a token with `read:packages`, even
   for public packages (GitHub Packages requires authentication for installs [verified by reading GitHub's docs via search,
   not tried]).
@@ -218,3 +218,31 @@ The release is created after the packages are published, so an SBOM on a release
 - **[verified]** The SBOM of the 7 packed packages passes the schema; `eng/tests/sbom.test.mjs` has 2 tests with the refusals.
   The step passed on GitHub's runners in a dry run of `release.yml`.
 - **[unverified]** That the feed serves the pushed bytes unchanged.
+
+## The public npm registry (2026-12-25, SV-52)
+
+Decided by the owner ("Soll auch dort erscheinen"): the packages are on npmjs.org as well as on GitHub Packages.
+The job `publish-npmjs` publishes the same `.tgz` files to registry.npmjs.org after `publish`. It is a job of its own, so a refusal there
+stops neither the GitHub release nor GitHub Packages, and can be re-run alone (a published version is skipped). It uses
+[trusted publishing](https://docs.npmjs.com/trusted-publishers/): npm accepts GitHub's identity token, and no token is stored.
+
+It does nothing until the owner has done this once:
+
+1. An account on npmjs.com with two-factor login, and the scope `@clorat`: the user name `clorat`, or a free organization of that name.
+2. The first version by hand, because npm takes a trusted publisher only for a package that exists. In an empty folder, logged in
+   with `npm login`, with the files of the newest release run (`gh run download <run id> --repo CLorat/Tarol-Svelte --name release`):
+
+   ```bash
+   for f in packages/*.tgz; do npm publish "$f" --access public --tag next --@clorat:registry=https://registry.npmjs.org; done
+   ```
+
+3. For each package on npmjs.com → Settings → Trusted publisher → GitHub Actions: organization or user `CLorat`, repository
+   `Tarol-Svelte`, workflow file `release.yml`, environment `release`. Do this shortly before a release: a new entry may lapse
+   when nothing is published with it for two days.
+4. This repository → Settings → Secrets and variables → Actions → Variables: `NPM_PUBLIC` = `true`.
+
+The next release then goes to both. Deleting `NPM_PUBLIC` switches it off. Until an application changes its `.npmrc`, it goes on
+installing from GitHub Packages.
+
+- **[verified]** npm 10.9.9 and 11.21.3 send a package whose `publishConfig` names another registry to the one in the flag.
+- **[unverified]** Steps 1–3 and the publish itself; the two days are from a web search, not from npm's page.

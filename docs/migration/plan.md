@@ -89,7 +89,7 @@ Definition of done for every package (the counterpart of Tarol-Net's conventions
 * **Stacked PRs**: when PR B is based on PR A's branch, retarget B to `main` **before** A is merged (Tarol-Net step 17:
   two PRs landed in their base branches by mistake).
 * Commits are small, with an imperative subject (`client: map problems to violations`) and a body that explains why.
-* The session never merges, never creates tags, never publishes to the public npm registry, and never changes the licence.
+* The session never merges, never creates tags, never publishes a package by hand (SV-52), and never changes the licence.
 
 ## Lessons carried over from Tarol-Net
 

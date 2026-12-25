@@ -24,6 +24,12 @@ or kept reads: name the person in `onSignOut` (below).
 `0.8.0-beta.7` is the same code as `0.8.0-beta.6`, built against Tarol-Net `0.8.0-beta.7` (also unchanged) and in lockstep with
 `@clorat/tarol` `0.8.0-beta.7`, which ships the licences of what it bundles.
 
+### Added in 0.8.0-beta.7
+
+- Releases can go to the public npm registry as well as GitHub Packages (SV-52): the same files, by trusted publishing, once the
+  owner has set it up (docs/migration/release.md).
+- Tarol has a logo (`assets/tarol.svg`), also the icon of the docs app.
+
 ### Security in 0.8.0-beta.6 (docs/migration/offline-person.md)
 
 - tarol-client: the outbox sends a change only with the session of the person and tenant that queued it. It compared nothing
