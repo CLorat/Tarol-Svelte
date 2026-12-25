@@ -4,7 +4,23 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Security (docs/migration/offline-person.md)
+## [0.8.0]
+
+Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
+built and tested against Tarol-Net `0.8.0-beta.1` (SV-20) and in lockstep with `@clorat/tarol`. To upgrade from
+`0.1.0-preview.36`: an implementation of `TarolClient` of your own needs `run`; regenerate a client with a file view.
+`0.8.0-beta.2` is built against Tarol-Net `0.8.0-beta.2` (a seed that is recorded, the in-memory store refused outside
+Development, the reaction worker's heartbeat, the grant checked before the input is read; CLorat/Tarol-Net#214 … #217) and
+in lockstep with `@clorat/tarol` `0.8.0-beta.2`: reading a whole list, a request timeout, and fixes from the review.
+`0.8.0-beta.3` is built against Tarol-Net `0.8.0-beta.3` (the code of `0.8.0-beta.2`; a lockstep release there) and in lockstep
+with `@clorat/tarol` `0.8.0-beta.3`: the outbox sends what is stored while a send runs (CLorat/Tarol-Svelte#141).
+`0.8.0-beta.4` is built against Tarol-Net `0.8.0-beta.4`, which closes five security findings of high severity (read its
+changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.4`.
+`0.8.0-beta.5` is built against Tarol-Net `0.8.0-beta.5`, which closes the findings of medium severity in its packages and breaks
+what its changelog lists (read it before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.5`. An app with an outbox
+or kept reads: name the person in `onSignOut` (below).
+
+### Security in 0.8.0-beta.5 (docs/migration/offline-person.md)
 
 - tarol-client: the outbox sends a change only with the session of the person and tenant that queued it. It compared nothing
   before: on a shared device, entries loaded for the last person (`scope` from `lastSession`) went out with the token of the
@@ -21,36 +37,22 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   topics and the query names of changes and operations were written as they came, so a crafted document ran its code in the
   app, in CI or on a developer's machine. The output for ordinary documents is the same, byte for byte.
 
-### Changed
+### Changed in 0.8.0-beta.5
 
 - tarol-client: after a change of person `flush`, `submit`, `retry`, `confirm` and `discard` load that person's entries
   themselves; `entries`, `pending` and `failed` are empty until then and while nobody is signed in. `submit` takes the scope
   when it is called. `needsSignIn` is also set when the session ends during a send.
 - tarol-client: `offlineReads` does not keep an answer that arrives after `clear()` or after the session changed, and does
   not answer a request with a kept read when another person signed in meanwhile.
-
 - tarol-codegen: a `GenerateError` instead of a broken module for an operation id, a schema, a topic, a stream or an
   `x-tarol-id` that gives no identifier, for a query value of a change or an operation whose name is none, and for a
   `{name}` in a path without its path parameter. A warning on stderr is one line without control characters.
 
-### Added
+### Added in 0.8.0-beta.5
 
 - tarol-client: `ChangeOptions.when`: asked before every attempt, `false` stops the change without sending it.
 - tarol-oidc: the parameter of `onSignOut`, `OidcSession | null` (`null`: nobody was signed in). Callbacks without a
   parameter need no change.
-
-## [0.8.0]
-
-Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
-built and tested against Tarol-Net `0.8.0-beta.1` (SV-20) and in lockstep with `@clorat/tarol`. To upgrade from
-`0.1.0-preview.36`: an implementation of `TarolClient` of your own needs `run`; regenerate a client with a file view.
-`0.8.0-beta.2` is built against Tarol-Net `0.8.0-beta.2` (a seed that is recorded, the in-memory store refused outside
-Development, the reaction worker's heartbeat, the grant checked before the input is read; CLorat/Tarol-Net#214 … #217) and
-in lockstep with `@clorat/tarol` `0.8.0-beta.2`: reading a whole list, a request timeout, and fixes from the review.
-`0.8.0-beta.3` is built against Tarol-Net `0.8.0-beta.3` (the code of `0.8.0-beta.2`; a lockstep release there) and in lockstep
-with `@clorat/tarol` `0.8.0-beta.3`: the outbox sends what is stored while a send runs (CLorat/Tarol-Svelte#141).
-`0.8.0-beta.4` is built against Tarol-Net `0.8.0-beta.4`, which closes five security findings of high severity (read its
-changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.4`.
 
 ### Changed in 0.8.0-beta.4 (the security release of Tarol-Net)
 
