@@ -125,16 +125,22 @@ describe('DataTable in QueryState and AppShell', () => {
   });
 
   it('has a skip link to the main landmark and a named navigation', async () => {
-    render(Table, { client: fakeClient(1).client });
-    await expect.element(page.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#t-main');
-    await expect.element(page.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
-    await expect.element(page.getByRole('main')).toBeInTheDocument();
+    await page.viewport(1024, 768); // on a phone the navigation is in the closed site menu (shell.test.ts)
+    try {
+      render(Table, { client: fakeClient(1).client });
+      await expect.element(page.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#t-main');
+      await expect.element(page.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+      await expect.element(page.getByRole('main')).toBeInTheDocument();
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
-  it('keeps a phone`s page as wide as the screen: the header`s actions take a line of their own', async () => {
+  it('keeps a phone`s page and its site menu as wide as the screen, with the header`s actions in the menu', async () => {
     await page.viewport(393, 852);
     try {
       render(ShellActions, {});
+      await page.getByRole('button', { name: 'Menu' }).click();
       await expect.element(page.getByRole('searchbox', { name: /Find/ })).toBeInTheDocument();
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(393);
       const field = page.getByRole('searchbox', { name: /Find/ }).element().getBoundingClientRect();
