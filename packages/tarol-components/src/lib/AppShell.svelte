@@ -1,19 +1,23 @@
 <!--
   @component
   The page frame: a skip link, a header with the app's name and actions, an optional navigation and the main landmark.
-  Below 40rem the navigation is stacked above the page (`navPosition="side"`, the default) or a one-row bar at the bottom
-  of the viewport, in thumb reach (`navPosition="bottom"`: its list items share the row, each target at least 44 px high;
-  the shell is then exactly the viewport's height and the page scrolls in the main landmark, never under the bar).
+  Below 40rem (`navPosition="side"`, the default) the header is one row that stays at the top, with a menu button beside the
+  app's name; it opens the site menu over the whole screen: the header's `actions` (an app's own search, sign-out), which stay
+  in view, then every navigation entry as a row of at least 44 px, scrolled to the current page's, and the foot. It is a modal `<dialog>`: the page behind is inert, Escape and
+  the phone's back gesture close it, and so does going to a page. While it is closed, a count in the navigation
+  (`.t-nav-count`) shows as a dot on the menu button. `navPosition="bottom"` is a one-row bar at the bottom of the viewport
+  instead, in thumb reach (its list items share the row, each target at least 44 px high; the shell is then exactly the
+  viewport's height and the page scrolls in the main landmark, never under the bar).
   The menu has a head (`navHead`, the app's badge) and a foot (`navFoot`, the user), and with `navClosed` set a closed state
   that a toggle in its head switches: closed to its icons beside the page (`--t-shell-nav-closed-width`), a link with an
   icon (`.t-nav-icon`) shows only it, its `.t-nav-label` visually hidden but still its name, a link without one keeps its
-  label, a group's heading (`.t-nav-heading`) is visually hidden too; below 40rem the closed side menu is only its head, a
-  drawer that opens over the page's top. Its open width is `--t-shell-nav-width`. Below 40rem the header's `actions` (an
-  app's own search) take a line of their own and shrink to the screen, so the page is never wider than the screen.
+  label, a group's heading (`.t-nav-heading`) is visually hidden too. On a phone the site menu is never closed to icons.
+  Its open width is `--t-shell-nav-width`.
 -->
 <script lang="ts">
   import { Button, getMessages } from '@clorat/tarol-design';
   import type { Snippet } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
 
   interface Props {
     /** The app's name in the header. */
@@ -22,9 +26,9 @@
     navLabel?: string | undefined;
     /** Navigation links (a `<ul>` of links, or links). */
     nav?: Snippet | undefined;
-    /** Where the navigation goes below 40rem: stacked above the page (`side`, default) or a bar at the bottom (`bottom`). */
+    /** Where the navigation goes below 40rem: a full-screen menu behind the header's menu button (`side`, default) or a bar at the bottom (`bottom`). */
     navPosition?: 'side' | 'bottom' | undefined;
-    /** Header actions (user menu, sign-out). */
+    /** Header actions (user menu, sign-out); below 40rem with a side navigation they are in the site menu. */
     actions?: Snippet | undefined;
     /** The menu's head, above its entries (the app's badge); `closed` is the menu's state. */
     navHead?: Snippet<[closed: boolean]> | undefined;
@@ -32,7 +36,7 @@
     navFoot?: Snippet<[closed: boolean]> | undefined;
     /**
      * The menu closed to its icons (bindable). Set it, `true` or `false`, to offer the closed state: a toggle at the menu's
-     * head switches it. Default: none, the menu is always open and has no toggle.
+     * head switches it. Default: none, the menu is always open and has no toggle. The phone's site menu ignores it.
      */
     navClosed?: boolean | undefined;
     /** The page. */
@@ -52,16 +56,79 @@
   }: Props = $props();
   const t = getMessages();
   const uid = $props.id();
-  const closed = $derived(navClosed === true);
+  const narrow = new MediaQuery('(max-width: 40rem)', false);
+  const phone = $derived(nav !== undefined && navPosition === 'side' && narrow.current);
+  const closed = $derived(!phone && navClosed === true);
+  let menu = $state<HTMLDialogElement>();
+  let menuOpen = $state(false);
+
+  // the styles' two rules on `html`: what gets the focus is scrolled to below the sticky header, never under it, and the page
+  // stays put behind the open menu
+  const openMenu = (): void => {
+    menu?.showModal();
+    // a long menu opens at the current page's entry
+    menu?.querySelector('nav [aria-current="page"]')?.scrollIntoView({ block: 'center' });
+    menuOpen = true;
+  };
+  const closeMenu = (): void => menu?.close();
+  // a link to a page closes the menu, also to the page already shown (no hashchange); one opened in a new tab does not
+  const followed = (e: MouseEvent): void => {
+    if (e.target instanceof Element && e.target.closest('a[href]') && !(e.ctrlKey || e.metaKey || e.shiftKey))
+      closeMenu();
+  };
 </script>
 
+<svelte:window onhashchange={closeMenu} onpopstate={closeMenu} />
+
+{#snippet bars(d: string)}
+  <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+    <path {d} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+{/snippet}
+
 <a class="t-skip" href="#t-main">{t('ui.skip')}</a>
-<div class="t-shell" data-nav={nav ? navPosition : undefined} data-closed={nav && closed ? '' : undefined}>
+<div
+  class="t-shell"
+  data-nav={phone ? 'menu' : nav ? navPosition : undefined}
+  data-closed={nav && closed ? '' : undefined}
+>
   <header class="t-shell-header">
+    {#if phone}
+      <button
+        type="button"
+        class="t-shell-menu-button"
+        aria-label={t('ui.menu')}
+        aria-haspopup="dialog"
+        aria-expanded={menuOpen}
+        onclick={openMenu}
+      >
+        {@render bars('M4 6h16M4 12h16M4 18h16')}
+      </button>
+    {/if}
     <span class="t-shell-title">{title}</span>
-    {#if actions}<div class="t-shell-actions">{@render actions()}</div>{/if}
+    {#if actions && !phone}<div class="t-shell-actions">{@render actions()}</div>{/if}
   </header>
-  {#if nav}
+  {#if nav && phone}
+    <dialog
+      bind:this={menu}
+      class="t-shell-menu"
+      aria-label={navLabel ?? t('ui.menu')}
+      onclick={followed}
+      onclose={() => (menuOpen = false)}
+    >
+      <div class="t-shell-menu-head">
+        <button type="button" class="t-shell-menu-button" aria-label={t('ui.close')} onclick={closeMenu}>
+          {@render bars('M6 6l12 12M18 6L6 18')}
+        </button>
+        {#if navHead}{@render navHead(false)}{:else}<span class="t-shell-title">{title}</span>{/if}
+      </div>
+      {#if actions}<div class="t-shell-actions">{@render actions()}</div>{/if}
+      <div class="t-shell-menu-body">
+        <nav class="t-shell-nav" aria-label={navLabel}>{@render nav()}</nav>
+        {#if navFoot}<div class="t-shell-nav-foot">{@render navFoot(false)}</div>{/if}
+      </div>
+    </dialog>
+  {:else if nav}
     <nav class="t-shell-nav" aria-label={navLabel}>
       {#if navHead !== undefined || navClosed !== undefined}
         <div class="t-shell-nav-head">
@@ -209,13 +276,137 @@
   .t-shell-main:focus {
     outline: none;
   }
+  .t-shell-menu-button {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--t-radius-2);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .t-shell-menu-button:focus-visible {
+    outline: 2px solid var(--t-color-focus);
+    outline-offset: -2px;
+  }
+  .t-shell:has(.t-shell-menu :global(.t-nav-count)) .t-shell-header .t-shell-menu-button::after {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    inset-inline-end: 0.4rem;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid var(--t-color-bg);
+    border-radius: 50%;
+    background: var(--t-color-danger);
+  }
+  .t-shell[data-nav='menu'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .t-shell[data-nav='menu'] .t-shell-header,
+  .t-shell-menu-head {
+    display: flex;
+    align-items: center;
+    justify-content: start;
+    gap: var(--t-space-1);
+    min-height: 3.5rem;
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) var(--t-space-4) 0 var(--t-space-1);
+    border-bottom: 1px solid var(--t-color-border);
+    background: var(--t-color-bg);
+  }
+  .t-shell[data-nav='menu'] .t-shell-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .t-shell[data-nav='menu'] .t-shell-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :global(html:has(.t-shell[data-nav='menu'])) {
+    scroll-padding-top: 4rem;
+  }
+  :global(html:has(.t-shell-menu[open])) {
+    overflow: hidden;
+  }
+  .t-shell-menu {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--t-color-bg);
+    color: var(--t-color-fg);
+  }
+  .t-shell-menu[open] {
+    display: flex;
+    flex-direction: column;
+    animation: t-shell-menu-in var(--t-duration-fast) var(--t-ease);
+  }
+  @keyframes t-shell-menu-in {
+    from {
+      opacity: 0;
+    }
+  }
+  .t-shell-menu-head {
+    flex: none;
+  }
+  .t-shell-menu-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--t-space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--t-space-4) var(--t-space-4) calc(var(--t-space-4) + env(safe-area-inset-bottom));
+  }
+  .t-shell-menu .t-shell-nav {
+    padding: 0;
+    border: 0;
+  }
+  .t-shell-menu .t-shell-nav :global(ul) {
+    gap: 0;
+  }
+  .t-shell-menu .t-shell-nav :global(a) {
+    min-height: 2.75rem;
+    box-sizing: border-box;
+    gap: var(--t-space-3);
+  }
+  .t-shell-menu .t-shell-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--t-space-2);
+    padding: var(--t-space-3) var(--t-space-4);
+    border-bottom: 1px solid var(--t-color-border);
+  }
   @media (max-width: 40rem) {
+    .t-shell[data-nav='menu'] .t-shell-main {
+      padding: var(--t-space-4);
+    }
     .t-shell-header {
       flex-wrap: wrap;
+    }
+    .t-shell[data-nav='menu'] .t-shell-header {
+      flex-wrap: nowrap;
     }
     .t-shell-actions {
       flex: 1 1 100%;
       min-inline-size: 0;
+    }
+    .t-shell-menu .t-shell-actions {
+      flex: none;
     }
     .t-shell-actions :global(input) {
       min-inline-size: 0;
@@ -223,18 +414,7 @@
     }
     .t-shell[data-nav],
     .t-shell[data-nav][data-closed] {
-      grid-template-columns: 1fr;
-    }
-    .t-shell-nav {
-      border-inline-end: 0;
-      border-bottom: 1px solid var(--t-color-border);
-    }
-    .t-shell[data-nav='side'][data-closed] .t-shell-nav-head {
-      flex-direction: row;
-    }
-    .t-shell[data-nav='side'][data-closed] .t-shell-nav-body,
-    .t-shell[data-nav='side'][data-closed] .t-shell-nav-foot {
-      display: none;
+      grid-template-columns: minmax(0, 1fr);
     }
     /*
       bottom: the shell is exactly the viewport; the page scrolls in its own area between the header and the bar, so

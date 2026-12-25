@@ -12,5 +12,8 @@ export async function violations(root: Element = document.body, enable: readonly
 
 /** Runs axe-core (WCAG 2.0–2.2 A/AA rules) on an element and expects no violation (philosophy P6). */
 export async function expectAccessible(root: Element = document.body, enable: readonly string[] = []): Promise<void> {
+  // what fades in (the site menu) has its contrast only at the end
+  const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+  await Promise.allSettled(ending.map((a) => a.finished));
   expect(await violations(root, enable)).toEqual([]);
 }

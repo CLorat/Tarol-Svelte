@@ -15,6 +15,7 @@ afterEach(async () => {
   if (app) await unmount(app);
   app = undefined;
   document.body.innerHTML = '';
+  findingsTotal = 0;
   location.hash = '';
   await page.viewport(1280, 800);
 });
@@ -51,6 +52,9 @@ const rows = [
   },
 ];
 
+/** What the backend counts for the findings entry in the navigation. */
+let findingsTotal = 0;
+
 function client() {
   const reads: { path: string; query: Readonly<Record<string, unknown>> }[] = [];
   const c: TarolClient = {
@@ -69,7 +73,8 @@ function client() {
         );
       if (path === '/goods')
         return Promise.resolve(ok({ items: [{ id: 'g1', reference: 'DN-1001' }], next: null }) as Result<T>);
-      if (path === '/findings') return Promise.resolve(ok({ items: [], next: null, total: 0 }) as Result<T>);
+      if (path === '/findings')
+        return Promise.resolve(ok({ items: [], next: null, total: findingsTotal }) as Result<T>);
       if (path === '/users') {
         const ids = o?.query?.['id'];
         const known: Readonly<Record<string, string>> = { 'qa-2': 'Quinn Weber', 'qa-3': 'Quentin Roy' };
@@ -236,15 +241,20 @@ describe('the menu (S-8, S-14)', () => {
     expect(nav.element().getBoundingClientRect().width).toBe(wide);
   });
 
-  it('is a drawer on a phone: closed it is its head only', async () => {
+  it('is the site menu on a phone, never closed to icons; a count in it is a dot on the menu button', async () => {
     await page.viewport(375, 700);
+    findingsTotal = 2;
     render('#/deviations', { menu: true, navClosed: true });
+    const button = page.getByRole('button', { name: 'Menu' });
+    await expect.element(button).toBeVisible();
+    expect(document.querySelector('a[href="#/deviations"]')?.checkVisibility()).toBe(false);
+    await expect.poll(() => document.querySelector('.t-nav-count')).not.toBeNull();
+    expect(getComputedStyle(button.element(), '::after').content).toBe('""');
+    await userEvent.click(button);
     const nav = page.getByRole('navigation', { name: 'Portal' });
-    await expect.element(page.getByTestId('head')).toBeVisible();
-    const entry = document.querySelector<HTMLElement>('a[href="#/deviations"]');
-    expect(entry?.checkVisibility()).toBe(false);
-    await userEvent.click(page.getByRole('button', { name: 'Menu' }));
-    await expect.element(nav.getByRole('link', { name: 'Deviations' })).toBeVisible();
+    const label = nav.getByRole('link', { name: 'Deviations' }).element().querySelector('.t-nav-label')!;
+    expect(label.getBoundingClientRect().width).toBeGreaterThan(20);
+    await expect.element(page.getByTestId('head')).toHaveTextContent('ThermoSphere');
     await expect.element(page.getByTestId('foot')).toHaveTextContent('Quinn Weber');
     await expectAccessible();
   });

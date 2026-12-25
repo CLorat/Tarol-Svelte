@@ -3,7 +3,7 @@
 import type { ChangeRequest, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
 import type { PushClient, PushedMessage } from '@clorat/tarol-client/push';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
@@ -11,6 +11,8 @@ import type { Finding } from '../src/lib/index.js';
 import Trailers from './fixtures/Trailers.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
+// wide enough for the navigation beside the page; the phone's site menu is shell.test.ts's
+beforeEach(() => page.viewport(1024, 768));
 afterEach(async () => {
   if (app) await unmount(app);
   app = undefined;
