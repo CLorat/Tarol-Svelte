@@ -163,7 +163,8 @@ export interface Outbox {
   discard(key: string): Promise<void>;
   /**
    * Removes every entry of `scope` (sign-out, revoke). Default: the current scope or, when the session is already gone, the
-   * last one this outbox saw. Rejects when there is none: nothing was removed, pass the scope.
+   * last one this outbox saw. Rejects when there is none: nothing was removed, pass the scope. In `onSignOut` always pass
+   * the scope of the session that ended: a `scope()` that falls back to the last session can name another person by then.
    */
   clear(scope?: string): Promise<void>;
   /** Called after every change of the entries or the state. Returns the unsubscribe. */
@@ -417,7 +418,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
       if (entries.some((e) => e.key === key)) await drop(key);
     },
     async clear(scope = scopeNow() ?? last ?? undefined) {
-      if (!scope) throw new Error('outbox.clear needs a scope: nobody was signed in since the page opened');
+      if (!scope) throw new Error('outbox.clear needs a scope: none is known, pass "<tenant>/<person>"');
       // memory first: an entry being updated is not written again after the store was cleared
       if (owner === scope) set([]);
       await store.clear('outbox', scope);

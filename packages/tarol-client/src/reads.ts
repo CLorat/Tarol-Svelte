@@ -36,8 +36,9 @@ export interface OfflineReads {
   saved(): Promise<readonly { readonly path: string; readonly savedAt: string }[]>;
   /**
    * Removes every kept read of `scope` (sign-out, revoke); an answer still on its way is not kept. Default: the current
-   * scope or, when the session is already gone, the last one a request was made with. Rejects when there is none: nothing
-   * was removed, pass the scope.
+   * scope or, when the session is already gone, the last one these reads saw. Rejects when there is none: nothing was
+   * removed, pass the scope. In `onSignOut` always pass the scope of the session that ended: a `scope()` that falls back to
+   * the last session can name another person by then.
    */
   clear(scope?: string): Promise<void>;
   /** Called when `savedAt` of a path changes. Returns the unsubscribe. */
@@ -119,7 +120,7 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
       return (await options.store.list<SavedRead>('reads', scope)).map((r) => ({ path: r.path, savedAt: r.savedAt }));
     },
     async clear(scope = scopeNow() ?? last ?? undefined) {
-      if (!scope) throw new Error('reads.clear needs a scope: nobody was signed in since the page opened');
+      if (!scope) throw new Error('reads.clear needs a scope: none is known, pass "<tenant>/<person>"');
       clears++;
       await options.store.clear('reads', scope);
       served.clear();

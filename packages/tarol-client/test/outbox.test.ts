@@ -810,7 +810,7 @@ describe('two people on one device', () => {
     await d.open().submit(text('a'));
     d.state.who = null;
     const later = d.open(); // a new page, nobody signed in
-    await expect(later.clear()).rejects.toThrow('outbox.clear needs a scope');
+    await expect(later.clear()).rejects.toThrow('outbox.clear needs a scope: none is known, pass "<tenant>/<person>"');
     await later.clear('t-anna/anna');
     expect(await d.stored('anna')).toEqual([]);
   });
@@ -834,7 +834,7 @@ describe('two people on one device', () => {
       d.state.who = 'anna';
       await d.reads.fetch('http://api/card');
       const later = offlineReads({ store: d.store, scope: () => null, keep: () => true });
-      await expect(later.clear()).rejects.toThrow('reads.clear needs a scope');
+      await expect(later.clear()).rejects.toThrow('reads.clear needs a scope: none is known, pass "<tenant>/<person>"');
       await later.clear('t-anna/anna');
       expect(await d.rows()).toEqual([]);
     });
