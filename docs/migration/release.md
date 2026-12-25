@@ -229,13 +229,10 @@ stops neither the GitHub release nor GitHub Packages, and can be re-run alone (a
 It does nothing until the owner has done this once:
 
 1. An account on npmjs.com with two-factor login, and the scope `@clorat`: the user name `clorat`, or a free organization of that name.
-2. The first version by hand, because npm takes a trusted publisher only for a package that exists. In an empty folder, logged in
-   with `npm login`, with the files of the newest release run (`gh run download <run id> --repo CLorat/Tarol-Svelte --name release`):
-
-   ```bash
-   for f in packages/*.tgz; do npm publish "$f" --access public --tag next --@clorat:registry=https://registry.npmjs.org; done
-   ```
-
+2. The first version with a token, because npm takes a trusted publisher only for a package that exists. On npmjs.com, a granular
+   access token: 7 days at most, read and write, only the scope `@clorat`, bypass 2FA. It goes into this repository's environment
+   `release` as the secret `NPM_TOKEN`; then **Actions → First npm upload → Run workflow** with a released version. It uploads all eight
+   packages, `@clorat/tarol` included. Afterwards delete the token, the secret and `.github/workflows/npm-first.yml`.
 3. For each package on npmjs.com → Settings → Trusted publisher → GitHub Actions: organization or user `CLorat`, repository
    `Tarol-Svelte`, workflow file `release.yml`, environment `release`. Do this shortly before a release: a new entry may lapse
    when nothing is published with it for two days.
