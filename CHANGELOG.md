@@ -4,6 +4,16 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Changed (the site menu on phones; docs/migration/phone-menu.md)
+
+- tarol-components: below 40rem `AppShell` (and `ScreenApp`) no longer stacks the navigation above the page
+  ([docs/migration/phone-menu.md](docs/migration/phone-menu.md)). The header is one row that stays at the top, with a menu
+  button that opens the site menu over the whole screen: the header's `actions`, every navigation entry, and `navFoot`. It
+  closes on a link, a hash change, its close button and Escape. A count in the navigation shows as a dot on the button.
+- tarol-components: on phones `navClosed` has no effect, the header's `actions` are in the site menu, and `navHead` is in its
+  head. An app that styled the phone's drawer (`.t-shell-nav-head`, `[data-closed]` below 40rem) removes those rules.
+  `navPosition="bottom"` and wider screens are unchanged.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

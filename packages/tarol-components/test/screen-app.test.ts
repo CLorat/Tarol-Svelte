@@ -2,13 +2,15 @@
 // double that keeps the rentals in memory. Each default renders from the model alone and passes axe.
 import type { ChangeRequest, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
 import Screens from './fixtures/Screens.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
+// wide enough for the navigation beside the page; the phone's site menu is shell.test.ts's
+beforeEach(() => page.viewport(1024, 768));
 afterEach(async () => {
   if (app) await unmount(app);
   app = undefined;
@@ -389,9 +391,15 @@ describe('the default list', () => {
       value: () => Promise.resolve(document.createElement('canvas').captureStream()),
       configurable: true,
     });
-    const coarse = vi
-      .spyOn(window, 'matchMedia')
-      .mockImplementation((q: string) => ({ matches: q === '(pointer: coarse)', media: q }) as MediaQueryList);
+    const coarse = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (q: string) =>
+        ({
+          matches: q === '(pointer: coarse)',
+          media: q,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
     try {
       render(c.client, ['rider'], '#/rentals', false, undefined, false, false, true);
       await page.getByRole('button', { name: 'Start rental' }).click();

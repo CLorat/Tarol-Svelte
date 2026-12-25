@@ -44,8 +44,9 @@ description: >-
    a list is a path too: `path="windows[{i}].to"` gets the server's `windows[3].to` error.
    With `changeForm(…, { from: () => view.value })`, a field changed on the server while being edited shows "Use the
    new value" / "Keep mine".
-5. `AppShell title nav actions` gives the skip link and the landmarks; pages go in its children. `navPosition="bottom"`
-   makes the nav a bottom bar below 40rem (a `<ul>` of a few links); the page then scrolls in `main`
+5. `AppShell title nav actions` gives the skip link and the landmarks; pages go in its children. Below 40rem a
+   menu button opens `nav`, `actions` and `navFoot` as a full-screen menu that closes on a link or a hash change; do not
+   write your own hamburger. `navPosition="bottom"` makes the nav a bottom bar there instead (a `<ul>` of a few links); the page then scrolls in `main`
    (`main.scrollTo`, not `window.scrollTo`). Do not add your own fixed bottom nav. `navHead`/`navFoot` (`(closed)`) and
    `bind:navClosed` (closed to `.t-nav-icon`s; `.t-nav-label` stays the name); widths `--t-shell-nav-width`.
 5a. One aggregate's page: `<DetailLayout query={view} title={(a) => a.title}>` with snippets `children(a)`, `meta(a)`,
