@@ -14,6 +14,14 @@ Development, the reaction worker's heartbeat, the grant checked before the input
 in lockstep with `@clorat/tarol` `0.8.0-beta.2`: reading a whole list, a request timeout, and fixes from the review.
 `0.8.0-beta.3` is built against Tarol-Net `0.8.0-beta.3` (the code of `0.8.0-beta.2`; a lockstep release there) and in lockstep
 with `@clorat/tarol` `0.8.0-beta.3`: the outbox sends what is stored while a send runs (CLorat/Tarol-Svelte#141).
+`0.8.0-beta.4` is built against Tarol-Net `0.8.0-beta.4`, which closes five security findings of high severity (read its
+changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.4`.
+
+### Changed in 0.8.0-beta.4 (the security release of Tarol-Net)
+
+- No change in the packages' code. A client of a Tarol-Net `0.8.0-beta.4` backend can see new answers: 400 `Text.Reserved` or
+  `Text.Nul` for text the store cannot keep, at most 100 field errors, and 403 or 404 for a row by id a rule or a scope refuses.
+  The admin page's dead letters have the kind `projections` too: the streams a projection or the search set aside.
 
 ### Fixed in 0.8.0-beta.3 (Tarol Workbook WS-32 (a); docs/migration/outbox-wakeup.md)
 
