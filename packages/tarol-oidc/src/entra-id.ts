@@ -1,6 +1,6 @@
 import type { OidcClaimsMapping, OidcIssuers, OidcOptions } from './oidc.js';
 
-export type { OidcClaimsMapping, OidcIssuers, OidcOptions, OidcStorage } from './oidc.js';
+export type { OidcClaimsMapping, OidcIssuers, OidcOptions, OidcSession, OidcStorage } from './oidc.js';
 
 /**
  * The `tenantId` of an app registration that signs in work and school accounts of any directory; the accepted directories

@@ -57,8 +57,12 @@ export interface OidcOptions {
   readonly navigate?: ((url: string) => void) | undefined;
   /** Replaces the callback URL after it was handled, so a reload does not repeat it. Default `history.replaceState`. */
   readonly replaceUrl?: ((url: string) => void) | undefined;
-  /** Called after logout and after a refresh that failed, e.g. `() => client.invalidate()`. */
-  readonly onSignOut?: (() => void) | undefined;
+  /**
+   * Called after `logout()`, `revoke()` and a refresh the server refused, e.g. `() => client.invalidate()`. It gets the
+   * session that ended (`session()` is `null` by then, and `lastSession()` can be another person's who
+   * signed in in another tab), or `null` when nobody was signed in. Name the person of `ended` to remove offline data.
+   */
+  readonly onSignOut?: ((ended: OidcSession | null) => void) | undefined;
   /** Whether the browser is online. Default `navigator.onLine` (`true` outside a browser). */
   readonly online?: (() => boolean) | undefined;
   /**
@@ -298,8 +302,9 @@ export function createOidc(options: OidcOptions): Oidc {
   };
 
   const signOut = (): void => {
+    const ended = tokens?.session ?? null;
     set(null);
-    options.onSignOut?.();
+    options.onSignOut?.(ended);
   };
 
   // concurrent callers (a 401 on several requests, the timer) share one refresh: a rotated refresh token is single-use

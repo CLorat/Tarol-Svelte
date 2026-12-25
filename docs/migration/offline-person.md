@@ -13,6 +13,9 @@ people use.
 * **`outbox.clear()` and `reads.clear()` did nothing once the session was gone.** Both skipped the store when `scope()` was
   `null`, and `outbox.clear()` emptied its memory, so the UI looked clean. `oidc` drops the session before it calls
   `onSignOut`, so neither `onSignOut` nor the lines after `await oidc.logout()` could remove anything.
+* **With two tabs, `clear()` in `onSignOut` removed another person's data.** Anna is signed in in one tab, Ben signs in in
+  another, so the shared `lastSession` is Ben; then the server refuses Anna's refresh. Her session is gone when `onSignOut`
+  runs, `scope()` falls back to Ben, and `clear()` removed his kept reads and unsent changes and left hers.
 * An answer on its way during `reads.clear()` was kept afterwards.
 
 ## 2. Changes (every public API and behaviour change)
@@ -32,13 +35,20 @@ Outbox:
   reason. Such a change is no longer sent without a token to get the 401.
 * **Behaviour change**: `discard(key)` of a key that is not an entry of the current person does nothing (it deleted any).
 * **API**: `clear(scope?)`. Default: the current scope, else the last one seen since the outbox was created. It **rejects**
-  when there is none (it resolved and removed nothing).
+  when there is none (it resolved and removed nothing). It cannot know that `scope()` fell back to someone else: in
+  `onSignOut` pass the scope of the ended session.
 
 Offline reads:
 
 * **API**: `clear(scope?)`, with the same default and the same rejection.
 * **Behaviour change**: an answer that arrives after `clear()`, or after the scope changed, is returned but not kept; and a
   failed request is not answered from the store when the scope changed meanwhile (it is `Network`).
+
+Login (`@clorat/tarol-oidc`):
+
+* **API**: `onSignOut` gets the session that ended, `OidcSession | null` (`null`: nobody was signed in). A callback without
+  a parameter still compiles and runs as before. A callback with an optional parameter of its own, passed by reference,
+  gets the session there: wrap it, `() => callback()`. `/zitadel` and `/entra-id` export the type `OidcSession` too.
 
 Client:
 
@@ -53,27 +63,34 @@ Kept reads were already stored and looked up per scope. `idbStore` has no change
 * `scope` and the token must come from the same session. An app whose `scope` stays on the last person after another one
   signed in would still mix them; an app that changes the *form* of its scope leaves old entries unsent (they did not load
   before either); `clear(oldScope)` removes them.
-* Sign-out: `await outbox.clear(); await reads.clear(); await oidc.logout();`. In `onSignOut` (a refused refresh) call
-  `reads.clear()`; call `outbox.clear()` there only if unsent changes may be lost.
-* A page that calls `clear()` although nobody was signed in gets a rejection now: catch it or pass the scope.
+* Sign-out: `await outbox.clear(); await reads.clear(); await oidc.logout();`. In `onSignOut` (a refused refresh) name
+  the person: `(ended) => { if (ended) void reads.clear(scopeOf(ended)); }`, with `scopeOf` building the same string as
+  `scope`; `outbox.clear(scopeOf(ended))` there only if unsent changes may be lost. **Change an `onSignOut` that calls
+  `clear()` without an argument**: with the `lastSession` fallback it can remove the data of the person in another tab.
+* `clear()` rejects now when it knows no scope (`scope()` is `null` and the outbox or the reads never saw one): catch it or
+  pass the scope.
 
 ## 4. Tests
 
 `packages/tarol-client/test/outbox.test.ts`, `two people on one device` (13 tests, all failing on
 `main`'s source), and `packages/tarol-oidc/test/oidc.test.ts`, `the offline stores of
-tarol-client at the end of a session` (4 tests with the real login; 3 fail on `main`'s source, the fourth, `lastSession` with
-`onSignOut`, worked). **[verified]**
+tarol-client at the end of a session` (5 tests with the real login; 3 fail on `main`'s source; `lastSession` with `onSignOut`
+in one tab worked, and the two-tab case and the 3 tests of `onSignOut`'s parameter fail without the parameter).
+**[verified]** The tabs are simulated: two logins that share a `memoryStore` and a `lastSession` storage. Real tabs with
+IndexedDB: **[unverified]**.
 
 ## 5. Measurements **[verified]** (`pnpm size`, gzip / brotli)
 
 | Bundle | Before | After | Budget |
 |---|---|---|---|
-| outbox | 1,495 B / 1,374 B | 1,697 B / 1,545 B | 1.75 kB (was 1.5 kB) |
-| offline reads | 666 B / 592 B | 765 B / 683 B | 1 kB |
+| outbox | 1,495 B / 1,374 B | 1,699 B / 1,543 B | 1.75 kB (was 1.5 kB) |
+| offline reads | 666 B / 592 B | 767 B / 686 B | 1 kB |
 | core `createClient` | 2,980 B / 2,713 B | 2,998 B / 2,742 B | 3 kB |
+| login + refresh | 8,423 B / 7,580 B | 8,426 B / 7,587 B | 9 kB |
+| login with the Entra ID preset (gzip) | 8,994 B | 8,997 B | 9 kB |
 
 The outbox budget is raised by 0.25 kB: five bytes were left, and the check of the person cannot be made smaller than that.
-The core has two bytes left under its gzip budget.
+The core has two bytes left under its gzip budget, the login with the Entra ID preset three.
 
 ## 6. Not solved here
 
@@ -86,5 +103,5 @@ The core has two bytes left under its gzip budget.
 | Task | Expected | Mistake to avoid |
 |---|---|---|
 | "Sign out on a shared tablet" | `await outbox.clear(); await reads.clear(); await oidc.logout();` | clearing only after `logout()`, which leaves the page |
-| "The refresh was refused: what happens to offline data?" | `onSignOut: () => { tarol.invalidate(); void reads.clear(); }`; the outbox waits for its person | `outbox.clear()` there without saying that unsent changes are lost |
+| "The refresh was refused: what happens to offline data?" | `onSignOut: (ended) => { tarol.invalidate(); if (ended) void reads.clear(scopeOf(ended)); }`; the outbox waits for its person | `clear()` without a scope there; `outbox.clear(…)` there without saying that unsent changes are lost |
 | "Another person signs in on the same page" | `outbox.flush()` after the sign-in; nothing else | an own check of `entry.scope`; a new outbox per person |

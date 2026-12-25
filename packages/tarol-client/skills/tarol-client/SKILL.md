@@ -60,10 +60,10 @@ description: >-
    Offline reads: `const reads = offlineReads({ store, scope, keep: (path) => path.startsWith('/children/') })`,
    `createClient({ fetch: reads.fetch })`; show `reads.savedAt(path)` ("as of …").
    Sign-out: the stores are unencrypted, so `await outbox.clear(); await reads.clear(); await oidc.logout();` in this order
-   (`logout()` leaves the page). A sign-out the server forces (a refused refresh) runs only `onSignOut`: call
-   `reads.clear()` there too; `outbox.clear()` there loses unsent changes, without it they wait for their person. After the
-   session is gone, `clear()` removes the data of the last person seen; when it saw none it rejects: `clear(scope)`. With `device` set the outbox sends `Tarol-Device` and
-   `Tarol-Captured-At` (Tarol-Net 0.1.0-preview.6, TN-60); `captureHeaders: false` turns them off for an older backend.
+   (`logout()` leaves the page). A sign-out the server forces (a refused refresh) runs only `onSignOut`: name the person
+   there, `onSignOut: (ended) => { if (ended) void reads.clear(scopeOf(ended)); }` with the same `<tenant>/<person>` as
+   `scope`. Never `clear()` without an argument there. `outbox.clear(…)` there loses unsent changes; without it they wait
+   for their person. With `device` set the outbox sends `Tarol-Device` and `Tarol-Captured-At` (Tarol-Net 0.1.0-preview.6, TN-60); `captureHeaders: false` turns them off for an older backend.
 9. Files (photos): a change's `files: { photo: blob }` sends it as `multipart/form-data`; `fileLink(client, path)` asks a
    file view for a signed link (`{ url, expiresAt }`) for `<img src>`. See the `tarol-photos` skill.
 10. Operations (an AI call, a PDF): `run(request)`. No key, a POST is never repeated, no revalidation. With `file: true` the
@@ -106,7 +106,8 @@ if (first.ok && first.value.next) await tarol.read<Page<AuctionRow>>('/auctions'
 | a topic without a dot (`bids`) | `TypeError: not a topic` before anything is sent |
 | `{@html}` of server text | never do it; render text |
 | `outbox.submit` without a signed-in scope | throws `outbox.submit needs a scope`; nothing is stored for nobody |
-| `void outbox.clear()` on a page where nobody was signed in | rejects with `outbox.clear needs a scope`; nothing was removed: name the person, `clear('<tenant>/<person>')` |
+| `clear()` without a scope in `onSignOut` | `scope()` can already be the person who signed in in another tab (`lastSession`): **their** data is removed, the old person's stays |
+| `clear()` when no scope is known | rejects with `outbox.clear needs a scope`; nothing was removed: `clear('<tenant>/<person>')` |
 | `scope` from one place, `tokens` from another | an entry can be held back, or sent with a token that is not its person's: derive both from one session |
 | `device` set against a backend before TN-60 (without `captureHeaders: false`) | a cross-origin preflight refuses the headers: every attempt is `Network` |
 

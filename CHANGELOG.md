@@ -10,8 +10,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   before: on a shared device, entries loaded for the last person (`scope` from `lastSession`) went out with the token of the
   person who signed in next. Entries of others stay stored for their own person.
 - tarol-client: `outbox.clear()` and `reads.clear()` did nothing, without an error, once the session was gone (in
-  `onSignOut`, after `logout()`). They remove the data of the last person seen now, take a scope (`clear(scope)`), and
-  reject when they know none. The skill and the README give the order that works: clear, then `logout()`.
+  `onSignOut`, after `logout()`). They take a scope now (`clear('<tenant>/<person>')`); without one they use `scope()`, or
+  the last scope they saw when it is `null`, and they reject when they know none. Clear, then `logout()`.
+- tarol-oidc: `onSignOut` gets the session that ended. **Use it to name the person**:
+  `onSignOut: (ended) => { if (ended) void reads.clear(scopeOf(ended)); }`. With two tabs and a `scope` that falls back to
+  `oidc.lastSession()`, `clear()` without an argument in `onSignOut` removes the data of the person who signed in in the
+  other tab, unsent changes included, and leaves the data of the person who was signed out.
 - tarol-codegen: text of the OpenAPI document can no longer become code of the generated module
   ([docs/migration/codegen-escaping.md](docs/migration/codegen-escaping.md)). Paths, topic names, topic versions and presence
   topics and the query names of changes and operations were written as they came, so a crafted document ran its code in the
@@ -32,6 +36,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 ### Added
 
 - tarol-client: `ChangeOptions.when`: asked before every attempt, `false` stops the change without sending it.
+- tarol-oidc: the parameter of `onSignOut`, `OidcSession | null` (`null`: nobody was signed in). Callbacks without a
+  parameter need no change.
 
 ## [0.8.0]
 
