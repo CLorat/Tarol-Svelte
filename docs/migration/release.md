@@ -179,3 +179,26 @@ target array #161 and bounds #164), which the `e2e` job now pins; its ship PR CL
 diagnostic files and the changelog only, so it changes no code. Brings the change history (docs/migration/change-history.md)
 and screens from the model (docs/migration/screens.md). Before, the `e2e` job pinned `f218a22` (#164); `9706590` adds
 #163, which the samples don't use.
+
+## The weekly security test (2026-12-24)
+
+`security.yml`, Mondays 05:57 UTC, by hand, and on a pull request that changes it; Tarol-Net's `security.yml` is the model
+(its docs/migration/release.md §25 has the reasons). CodeQL keeps its own schedule.
+
+| Job              | What                                                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `dependencies`   | `pnpm audit --prod` (any severity) and OSV-Scanner over `pnpm-lock.yaml` (any severity, development included)        |
+| `secrets`        | gitleaks over every commit                                                                                           |
+| `workflows`      | actionlint, zizmor (high)                                                                                            |
+| `security-tests` | `pnpm lint`; the tests of tarol-oidc, tarol-client and tarol-codegen, with the identity provider in Testcontainers |
+
+- **Exceptions of OSV-Scanner** are in `osv-scanner.toml`, each with a reason and an end (2027-03-31): four moderate advisories
+  in `minimatch`, `glob` and `semver` below testcontainers and API Extractor. No application installs them.
+- **Lint rules** (`eslint.config.js`, also in CI): `eslint-plugin-svelte`'s recommended set already refused `{@html}`; new are
+  its `svelte/no-target-blank`, and ESLint's `no-eval`, `no-new-func`, `no-script-url` and `no-restricted-properties` for
+  `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `srcdoc`, `createContextualFragment` and `document.write`. The last one is
+  off in tests, which clear the page with `innerHTML = ''`. No source file needed a change.
+- **`release.yml`** sets `package-manager-cache: false` on setup-node: a release never reads a cache another run wrote (zizmor,
+  cache-poisoning).
+- **Proved** **[verified]**: a component with one violation of each rule fails the lint on each; without `osv-scanner.toml`
+  OSV-Scanner fails on the four; it also fails when osv.dev cannot be reached. **[unverified]**: the workflow on GitHub.
