@@ -269,7 +269,7 @@ test('the admin UI: ada sees the dead-letter kinds and the projections; ben gets
 }) => {
   await signIn(page, 'ada', '/#/admin');
   const kind = page.getByRole('combobox', { name: 'Kind' });
-  await expect(kind.getByRole('option')).toHaveText(['jobs', 'reactions']); // GET {admin}/dead
+  await expect(kind.getByRole('option')).toHaveText(['jobs', 'projections', 'reactions']); // GET {admin}/dead
   await kind.selectOption('reactions');
   await expect(page.getByText('Nothing here yet.')).toBeVisible(); // the sample has no dead letters
   await page.getByRole('tab', { name: 'Projections' }).click();

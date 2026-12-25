@@ -21,6 +21,7 @@ changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.4`
 
 - No change in the packages' code. A client of a Tarol-Net `0.8.0-beta.4` backend can see new answers: 400 `Text.Reserved` or
   `Text.Nul` for text the store cannot keep, at most 100 field errors, and 403 or 404 for a row by id a rule or a scope refuses.
+  The admin page's dead letters have the kind `projections` too: the streams a projection or the search set aside.
 
 ### Fixed in 0.8.0-beta.3 (Tarol Workbook WS-32 (a); docs/migration/outbox-wakeup.md)
 
