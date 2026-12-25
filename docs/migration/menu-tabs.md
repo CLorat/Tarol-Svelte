@@ -31,7 +31,7 @@ groups that fold, which [phone-menu.md](phone-menu.md#5-not-in-this-step) left o
 
 ## 4. Bundle sizes **[verified]**
 
-| Bundle | Before | Now | Budget before | Budget (SV-53, proposed) |
+| Bundle | Before | Now | Budget before | Budget (SV-53) |
 |---|---|---|---|---|
 | `AppShell` gzip | 3.97 kB | 3.99 kB | 4.25 kB | 4.25 kB |
 | `ScreenApp` gzip | 33.65 kB | 34.83 kB | 34 kB | 35 kB |
