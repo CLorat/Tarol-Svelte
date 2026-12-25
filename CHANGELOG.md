@@ -21,6 +21,8 @@ changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.4`
 `0.8.0-beta.6` is built against Tarol-Net `0.8.0-beta.6`, which closes the findings of medium severity in its packages and breaks
 what its changelog lists (read it before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.6`. An app with an outbox
 or kept reads: name the person in `onSignOut` (below).
+`0.8.0-beta.7` is the same code as `0.8.0-beta.6`, built against Tarol-Net `0.8.0-beta.7` (also unchanged) and in lockstep with
+`@clorat/tarol` `0.8.0-beta.7`, which ships the licences of what it bundles.
 
 ### Security in 0.8.0-beta.6 (docs/migration/offline-person.md)
 
