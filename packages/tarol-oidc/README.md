@@ -36,6 +36,7 @@ if (result.kind === 'none' && !oidc.session()) await oidc.restore(); // after a 
 | Tokens | in memory; a reload forgets them. `restore()` asks the server with `prompt=none`; its session cookie answers without user interaction, or the result is `login_required`, never a loop. |
 | Refresh | with `offline_access`: at 80 % of the access token's lifetime, on a 401 (`provider.refresh()`, used by the client) and when an expired token is asked for. Concurrent refreshes share one request; a refused refresh ends the session. A refresh that fails for the network does not: `provider.token()` and `provider.refresh()` reject, and the client answers `Network` for that call. |
 | Logout | `logout()`: the memory is cleared, `onSignOut` runs, then the end-session endpoint with `id_token_hint` and `post_logout_redirect_uri`. |
+| `onSignOut(ended)` | runs after `logout()`, `revoke()` and a refused refresh, with the session that ended, or `null` when nobody was signed in. Remove offline data by that person, never by `lastSession()`, which can be who signed in in another tab: `if (ended) void reads.clear(scopeOf(ended))` (the README of `@clorat/tarol-client`). |
 | Session | `session()` and `subscribe(listener)`: `subject`, `tenant`, `roles`, `claims`, `expiresAt`. |
 
 ## Zitadel

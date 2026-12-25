@@ -62,7 +62,7 @@ export interface OidcOptions {
     readonly lastSession?: boolean | OidcStorage | undefined;
     readonly navigate?: ((url: string) => void) | undefined;
     readonly online?: (() => boolean) | undefined;
-    readonly onSignOut?: (() => void) | undefined;
+    readonly onSignOut?: ((ended: OidcSession | null) => void) | undefined;
     readonly postLogoutRedirectUri?: string | undefined;
     readonly redirectUri: string;
     readonly replaceUrl?: ((url: string) => void) | undefined;

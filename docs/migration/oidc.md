@@ -62,7 +62,7 @@ skill `tarol-oidc`.
 * A `nonce` is sent and checked in addition to PKCE (OIDC Core 3.1.2.1; costs nothing).
 * Refresh: a timer at 80 % of `expires_in`; `provider.token()` also refreshes an expired token itself (a throttled
   background tab may miss the timer). Concurrent refreshes share one promise, since a rotated refresh token is single-use.
-  `ResponseBodyError` from the token endpoint (`invalid_grant`, …) ends the session and calls `onSignOut`; a network
+  `ResponseBodyError` from the token endpoint (`invalid_grant`, …) ends the session and calls `onSignOut` with it ([offline-person.md](offline-person.md)); a network
   failure does not (the next call tries again). Without a refresh token the session ends at expiry.
 * Tenant and roles come from the **ID token** claims (the access token is the backend's business and may be opaque). The
   roles filter by the user's organisation exactly as `ZitadelClaimsTransformation` does. Zitadel apps need *User roles

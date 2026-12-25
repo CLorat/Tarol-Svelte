@@ -12,7 +12,7 @@ export function memoryStore(): OfflineStore;
 
 // @public
 export interface OfflineReads {
-    clear(): Promise<void>;
+    clear(scope?: string): Promise<void>;
     readonly fetch: typeof fetch;
     saved(): Promise<readonly {
         readonly path: string;
@@ -54,7 +54,7 @@ export type OfflineTable = 'outbox' | 'reads';
 
 // @public
 export interface Outbox {
-    clear(): Promise<void>;
+    clear(scope?: string): Promise<void>;
     confirm(key: string): Promise<void>;
     discard(key: string): Promise<void>;
     dispose(): void;

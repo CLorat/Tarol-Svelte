@@ -21,6 +21,7 @@ export interface ChangeOptions {
     readonly key?: string;
     readonly signal?: AbortSignal;
     readonly timeout?: number;
+    readonly when?: () => boolean;
 }
 
 // @public

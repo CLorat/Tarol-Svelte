@@ -37,6 +37,32 @@ const outbox = createOutbox({ client: tarol, store, scope }); // scope: () => `$
 const r = await outbox.submit({ method: 'POST', path: '/notes', body }, { label: 'note' }); // sent | queued | failed
 ```
 
+An entry is sent only while `scope()` is the one it was submitted with; take `scope` and the token from the same session.
+After another person signed in, `flush()` sends their entries, and the others stay stored for their own person.
+
+The stores are unencrypted. Clear them while the person is still signed in, **before** the sign-out, which leaves the page:
+
+```ts
+await outbox.clear(); // also drops changes that were not sent yet
+await reads.clear();
+await oidc.logout(); // or revoke()
+```
+
+A sign-out the server forces (a refused refresh) runs only `onSignOut`. Clear the reads there too, and name the person:
+the callback gets the session that ended. Build the scope as `scope` does:
+
+```ts
+const scopeOf = (s: { tenant: string | null; subject: string }) => `${s.tenant}/${s.subject}`;
+// in createOidc:
+onSignOut: (ended) => {
+  tarol.invalidate();
+  if (ended) void reads.clear(scopeOf(ended)); // outbox.clear(scopeOf(ended)) too when unsent changes may be lost
+},
+```
+
+`clear()` without an argument uses `scope()`. In `onSignOut`, a `scope` that falls back to `oidc.lastSession()` can already
+name the person who signed in in another tab, and `clear()` would remove **their** data. When `scope()` is `null` it takes
+the last scope this outbox (these reads) saw, and rejects when there is none.
 
 | What | Behaviour |
 |---|---|

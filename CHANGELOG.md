@@ -18,6 +18,43 @@ with `@clorat/tarol` `0.8.0-beta.3`: the outbox sends what is stored while a sen
 changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.4`.
 `0.8.0-beta.5` is the same code as `0.8.0-beta.4`, built against Tarol-Net `0.8.0-beta.5` (also unchanged) and in lockstep with
 `@clorat/tarol` `0.8.0-beta.5`; it is the first release with an SBOM.
+`0.8.0-beta.6` is built against Tarol-Net `0.8.0-beta.6`, which closes the findings of medium severity in its packages and breaks
+what its changelog lists (read it before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.6`. An app with an outbox
+or kept reads: name the person in `onSignOut` (below).
+
+### Security in 0.8.0-beta.6 (docs/migration/offline-person.md)
+
+- tarol-client: the outbox sends a change only with the session of the person and tenant that queued it. It compared nothing
+  before: on a shared device, entries loaded for the last person (`scope` from `lastSession`) went out with the token of the
+  person who signed in next. Entries of others stay stored for their own person.
+- tarol-client: `outbox.clear()` and `reads.clear()` did nothing, without an error, once the session was gone (in
+  `onSignOut`, after `logout()`). They take a scope now (`clear('<tenant>/<person>')`); without one they use `scope()`, or
+  the last scope they saw when it is `null`, and they reject when they know none. Clear, then `logout()`.
+- tarol-oidc: `onSignOut` gets the session that ended. **Use it to name the person**:
+  `onSignOut: (ended) => { if (ended) void reads.clear(scopeOf(ended)); }`. With two tabs and a `scope` that falls back to
+  `oidc.lastSession()`, `clear()` without an argument in `onSignOut` removes the data of the person who signed in in the
+  other tab, unsent changes included, and leaves the data of the person who was signed out.
+- tarol-codegen: text of the OpenAPI document can no longer become code of the generated module
+  ([docs/migration/codegen-escaping.md](docs/migration/codegen-escaping.md)). Paths, topic names, topic versions and presence
+  topics and the query names of changes and operations were written as they came, so a crafted document ran its code in the
+  app, in CI or on a developer's machine. The output for ordinary documents is the same, byte for byte.
+
+### Changed in 0.8.0-beta.6
+
+- tarol-client: after a change of person `flush`, `submit`, `retry`, `confirm` and `discard` load that person's entries
+  themselves; `entries`, `pending` and `failed` are empty until then and while nobody is signed in. `submit` takes the scope
+  when it is called. `needsSignIn` is also set when the session ends during a send.
+- tarol-client: `offlineReads` does not keep an answer that arrives after `clear()` or after the session changed, and does
+  not answer a request with a kept read when another person signed in meanwhile.
+- tarol-codegen: a `GenerateError` instead of a broken module for an operation id, a schema, a topic, a stream or an
+  `x-tarol-id` that gives no identifier, for a query value of a change or an operation whose name is none, and for a
+  `{name}` in a path without its path parameter. A warning on stderr is one line without control characters.
+
+### Added in 0.8.0-beta.6
+
+- tarol-client: `ChangeOptions.when`: asked before every attempt, `false` stops the change without sending it.
+- tarol-oidc: the parameter of `onSignOut`, `OidcSession | null` (`null`: nobody was signed in). Callbacks without a
+  parameter need no change.
 
 ### Changed in 0.8.0-beta.6 (the site menu on phones; docs/migration/phone-menu.md)
 

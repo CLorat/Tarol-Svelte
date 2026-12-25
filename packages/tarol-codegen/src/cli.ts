@@ -34,7 +34,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     code = generate(document, {
       source: remote ? input : (input.split('/').at(-1) ?? input),
       strict,
-      onWarning: (message) => process.stderr.write(`tarol-codegen: warning: ${message}\n`),
+      onWarning: (message) => process.stderr.write(`tarol-codegen: warning: ${oneLine(message)}\n`),
     });
   } catch (error) {
     // a GenerateError names the pointer; anything else is a bug here, still one line and exit 1
@@ -82,9 +82,14 @@ async function read(input: string, remote: boolean): Promise<OpenApiDocument> {
   }
 }
 
+/** The message as one line without control characters: it can hold text of the document (a path, an error of a server). */
+function oneLine(message: string): string {
+  return message.replace(/\s*\n\s*/g, ' ').replace(/[\p{Cc}\u2028\u2029]+/gu, ' ');
+}
+
 /** Writes one line to stderr and returns the exit code 1. */
 function fail(message: string): number {
-  process.stderr.write(`tarol-codegen: ${message.replace(/\s*\n\s*/g, ' ')}\n`);
+  process.stderr.write(`tarol-codegen: ${oneLine(message)}\n`);
   return 1;
 }
 

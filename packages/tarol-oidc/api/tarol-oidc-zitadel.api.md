@@ -28,12 +28,22 @@ export interface OidcOptions {
     readonly lastSession?: boolean | OidcStorage | undefined;
     readonly navigate?: ((url: string) => void) | undefined;
     readonly online?: (() => boolean) | undefined;
-    readonly onSignOut?: (() => void) | undefined;
+    readonly onSignOut?: ((ended: OidcSession | null) => void) | undefined;
     readonly postLogoutRedirectUri?: string | undefined;
     readonly redirectUri: string;
     readonly replaceUrl?: ((url: string) => void) | undefined;
     readonly scopes?: readonly string[] | undefined;
     readonly storage?: OidcStorage | undefined;
+}
+
+// @public
+export interface OidcSession {
+    readonly claims: Readonly<Record<string, unknown>>;
+    readonly expiresAt: number;
+    readonly factors: readonly string[];
+    readonly roles: readonly string[];
+    readonly subject: string;
+    readonly tenant: string | null;
 }
 
 // @public

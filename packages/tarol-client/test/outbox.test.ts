@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient, type ChangeRequest } from '../src/index.js';
-import { createOutbox, memoryStore, offlineReads, type OfflineStore } from '../src/outbox.js';
+import { createOutbox, memoryStore, offlineReads, type OfflineStore, type OutboxEntry } from '../src/outbox.js';
 
 interface Call {
   url: string;
@@ -619,5 +619,252 @@ describe('offline reads (TS-27, Tatalu FB-F17.3-5)', () => {
     expect(reads.savedAt('/children/c1/card')).toBeNull();
     await reads.clear();
     expect(await reads.saved()).toEqual([]);
+  });
+});
+
+describe('two people on one device', () => {
+  const text = (t: string): ChangeRequest => ({ method: 'POST', path: '/notes', body: { text: t } });
+
+  /** A device whose session (scope and token together, as the login sets them) and network can change. */
+  function device(store: OfflineStore = memoryStore()) {
+    const state = { who: 'anna' as string | null, online: true, before: undefined as (() => unknown) | undefined };
+    const scope = () => (state.who === null ? null : `t-${state.who}/${state.who}`);
+    const b = backend();
+    const client = createClient({
+      baseUrl: 'http://api',
+      fetch: b.fetch,
+      retries: 1,
+      sleep: () => Promise.resolve(state.before?.()).then(() => undefined),
+      tokens: { token: () => state.who && `tok-${state.who}`, tenant: () => state.who },
+    });
+    const open = () => {
+      const outbox = createOutbox({ client, store, scope, online: () => state.online, delays: [1000] });
+      disposers.push(() => {
+        outbox.dispose();
+      });
+      return outbox;
+    };
+    /** What reached the server: who sent it, and the text. */
+    const sent = () =>
+      b.calls.map(
+        (c) => `${c.headers['authorization'] ?? '-'}: ${(JSON.parse(c.body ?? '{}') as { text: string }).text}`,
+      );
+    const stored = (who: string) => store.list<OutboxEntry>('outbox', `t-${who}/${who}`);
+    return { state, scope, b, client, store, open, sent, stored };
+  }
+
+  it('sends an entry only with the session of the person who queued it', async () => {
+    const d = device();
+    d.state.online = false;
+    const outbox = d.open();
+    await outbox.submit(text('a'));
+    const kept = await d.stored('anna');
+
+    d.state.who = 'ben';
+    d.state.online = true;
+    expect([outbox.entries, outbox.pending, outbox.failed]).toEqual([[], 0, []]);
+    await outbox.flush();
+    expect(d.sent()).toEqual([]);
+    expect(await d.stored('anna')).toEqual(kept);
+
+    d.b.reply(json(204, undefined));
+    expect((await outbox.submit(text('b'))).state).toBe('sent');
+    d.state.who = 'anna';
+    d.b.reply(json(204, undefined));
+    await outbox.flush();
+    expect(d.sent()).toEqual(['Bearer tok-ben: b', 'Bearer tok-anna: a']);
+    expect(await d.stored('anna')).toEqual([]);
+  });
+
+  it('sends the entries the new person had stored, without load()', async () => {
+    const store = memoryStore();
+    const before = device(store);
+    before.state.who = 'ben';
+    before.state.online = false;
+    await before.open().submit(text('b'));
+
+    const d = device(store);
+    const outbox = d.open();
+    await outbox.ready();
+    d.state.who = 'ben';
+    d.b.reply(json(204, undefined));
+    await outbox.flush();
+    expect(d.sent()).toEqual(['Bearer tok-ben: b']);
+  });
+
+  it('goes on with the new person when the session changes while a request is on its way', async () => {
+    const d = device();
+    d.state.online = false;
+    const outbox = d.open();
+    await outbox.submit(text('a1'));
+    await outbox.submit(text('a2'));
+    d.state.who = 'ben';
+    await outbox.submit(text('b'));
+
+    d.state.who = 'anna';
+    d.state.online = true;
+    const answer = d.b.hold();
+    d.b.reply(json(204, undefined));
+    const sending = outbox.flush();
+    await vi.waitFor(() => {
+      expect(d.b.calls).toHaveLength(1);
+    });
+    d.state.who = 'ben';
+    answer(problem(401, { code: 'Auth.Required' }));
+    await sending;
+    expect(d.sent()).toEqual(['Bearer tok-anna: a1', 'Bearer tok-ben: b']);
+    expect(outbox.needsSignIn).toBe(false); // the 401 was anna's
+    expect((await d.stored('anna')).map((e) => e.state)).toEqual(['pending', 'pending']);
+  });
+
+  it('does not repeat a request with the token of the person who signed in between two attempts', async () => {
+    const d = device();
+    d.state.before = () => (d.state.who = 'ben');
+    d.b.offline = true;
+    const outbox = d.open();
+    expect((await outbox.submit(text('a'))).state).toBe('queued');
+    expect(d.sent()).toEqual(['Bearer tok-anna: a']);
+    expect(await d.stored('anna')).toHaveLength(1);
+  });
+
+  it('asks for a sign-in when the session ends during a send, and sends nothing without a token', async () => {
+    const d = device();
+    d.state.before = () => (d.state.who = null); // a refresh the server refused
+    d.b.offline = true;
+    const outbox = d.open();
+    expect((await outbox.submit(text('a'))).state).toBe('queued');
+    expect([outbox.needsSignIn, outbox.lastSync, d.sent()]).toEqual([true, null, ['Bearer tok-anna: a']]);
+
+    d.state.who = 'anna';
+    d.b.offline = false;
+    d.b.reply(json(204, undefined));
+    await outbox.flush();
+    expect([outbox.needsSignIn, await d.stored('anna')]).toEqual([false, []]);
+  });
+
+  it('keeps an entry whose attempt is written down while another person signs in', async () => {
+    const inner = memoryStore();
+    const d = device({
+      ...inner,
+      put: async (table, record) => {
+        await inner.put(table, record);
+        if ((record as OutboxEntry).attempts === 1) {
+          d.state.who = 'ben';
+          await outbox.load();
+        }
+      },
+    });
+    const outbox = d.open();
+    d.b.reply(problem(503, { code: 'Down' }), problem(503, { code: 'Down' }));
+    await outbox.submit(text('a'));
+    expect(d.state.who).toBe('ben');
+    expect(await inner.list('outbox', 't-anna/anna')).toHaveLength(1);
+  });
+
+  it('retry, confirm and discard leave the entry of another person alone', async () => {
+    const d = device();
+    d.b.reply(problem(409, { code: 'Bike.Taken', confirm: { code: 'Bike.Late', args: {} } }));
+    const outbox = d.open();
+    await outbox.submit(text('a'));
+    const kept = await d.stored('anna');
+    const key = kept[0]?.key ?? '';
+    expect(kept[0]?.state).toBe('failed');
+    d.state.who = 'ben';
+    await outbox.retry(key);
+    d.state.who = 'anna';
+    await outbox.load();
+    d.state.who = 'ben';
+    await outbox.confirm(key);
+    d.state.who = 'anna';
+    await outbox.load();
+    d.state.who = 'ben';
+    await outbox.discard(key);
+    expect(await d.stored('anna')).toEqual(kept);
+    expect(d.b.calls).toHaveLength(1);
+  });
+
+  it('stores a change for the person who submitted it, also when the session changes meanwhile', async () => {
+    const d = device();
+    d.state.online = false;
+    const outbox = d.open();
+    const submitted = outbox.submit(text('a'));
+    d.state.who = 'ben';
+    expect((await submitted).state).toBe('queued');
+    expect([(await d.stored('anna')).length, (await d.stored('ben')).length, outbox.pending]).toEqual([1, 0, 0]);
+  });
+
+  it('clear() after the sign-out removes the entries of the person who was signed in', async () => {
+    const d = device();
+    d.state.online = false;
+    const outbox = d.open();
+    await outbox.submit(text('a'));
+    d.state.who = null;
+    await outbox.flush();
+    await outbox.clear();
+    expect(await d.stored('anna')).toEqual([]);
+  });
+
+  it('clear() rejects when it cannot know whose entries to remove, and clear(scope) names them', async () => {
+    const d = device();
+    d.state.online = false;
+    await d.open().submit(text('a'));
+    d.state.who = null;
+    const later = d.open(); // a new page, nobody signed in
+    await expect(later.clear()).rejects.toThrow('outbox.clear needs a scope: none is known, pass "<tenant>/<person>"');
+    await later.clear('t-anna/anna');
+    expect(await d.stored('anna')).toEqual([]);
+  });
+
+  describe('kept reads', () => {
+    const setup = () => {
+      const d = device();
+      const reads = offlineReads({ store: d.store, scope: d.scope, keep: () => true, fetch: d.b.fetch, now: clock });
+      const rows = () => d.store.list('reads', 't-anna/anna');
+      return { ...d, reads, rows };
+    };
+
+    it('clear() after the sign-out removes them; without a person it rejects; clear(scope) names one', async () => {
+      const d = setup();
+      d.b.reply(json(200, { name: 'Mia' }), json(200, { name: 'Mia' }));
+      await d.reads.fetch('http://api/card');
+      d.state.who = null;
+      await d.reads.clear();
+      expect(await d.rows()).toEqual([]);
+
+      d.state.who = 'anna';
+      await d.reads.fetch('http://api/card');
+      const later = offlineReads({ store: d.store, scope: () => null, keep: () => true });
+      await expect(later.clear()).rejects.toThrow('reads.clear needs a scope: none is known, pass "<tenant>/<person>"');
+      await later.clear('t-anna/anna');
+      expect(await d.rows()).toEqual([]);
+    });
+
+    it('does not keep an answer that arrives after clear() or after the session ended', async () => {
+      const d = setup();
+      const first = d.b.hold();
+      const cleared = d.reads.fetch('http://api/card');
+      await d.reads.clear(); // the documented order: clear while still signed in
+      first(json(200, { name: 'Mia' }));
+      expect((await cleared).status).toBe(200);
+      expect(await d.rows()).toEqual([]);
+
+      const second = d.b.hold();
+      const late = d.reads.fetch('http://api/card');
+      d.state.who = 'ben';
+      second(json(200, { name: 'Mia' }));
+      await late;
+      expect([await d.rows(), await d.store.list('reads', 't-ben/ben')]).toEqual([[], []]);
+    });
+
+    it('does not answer with a kept read when another person signed in meanwhile', async () => {
+      const d = setup();
+      d.b.reply(json(200, { name: 'Mia' }));
+      await d.reads.fetch('http://api/card');
+      d.b.offline = true;
+      const late = d.reads.fetch('http://api/card');
+      d.state.who = 'ben';
+      await expect(late).rejects.toThrow('Failed to fetch');
+      expect(d.reads.savedAt('/card')).toBeNull();
+    });
   });
 });

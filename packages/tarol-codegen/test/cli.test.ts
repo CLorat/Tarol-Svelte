@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { main } from '../src/cli.js';
 
 const fixture = new URL('fixtures/artflow.openapi.json', import.meta.url).pathname;
@@ -17,6 +17,24 @@ describe('cli', () => {
     expect(await main([fixture, '-o', out, '--check'])).toBe(0);
     writeFileSync(out, readFileSync(out, 'utf8') + '// hand edit\n');
     expect(await main([fixture, '-o', out, '--check'])).toBe(1);
+  });
+
+  it('writes a warning as one line, whatever the path of the skipped operation holds', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tarol-warning-'));
+    const input = join(dir, 'openapi.json');
+    writeFileSync(
+      input,
+      JSON.stringify({ openapi: '3.1.0', paths: { '/x\n::error::\u001b[2J\r\u2028y': { get: {} } } }),
+    );
+    const written = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    try {
+      expect(await main([input, '-o', join(dir, 'api.ts')])).toBe(0);
+      expect(written.mock.calls).toEqual([
+        ['tarol-codegen: warning: #/paths/~1x ::error:: [2J y/get: skipped, no x-tarol-kind (not a Tarol entry)\n'],
+      ]);
+    } finally {
+      written.mockRestore();
+    }
   });
 
   it('exits 2 with the usage when arguments are missing', async () => {

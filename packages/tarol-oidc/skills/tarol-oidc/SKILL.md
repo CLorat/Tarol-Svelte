@@ -25,7 +25,8 @@ description: >-
    calls `oidc.login()`. Never call `restore()` after a `signed-out` result (that would loop).
 5. Ask for `offline_access` (the Zitadel preset does) to get refresh tokens; refresh runs at 80 % of the lifetime and on a
    401 by itself. A refused refresh signs out and calls `onSignOut`.
-6. `onSignOut: () => tarol.invalidate()` drops cached reads when the user signs out.
+6. `onSignOut: () => tarol.invalidate()` drops cached reads when the user signs out. The callback gets the session that
+   ended (`null` when nobody was signed in); `oidc.session()` is already `null` there.
 7. Roles and tenant come from `oidc.session()` (`roles`, `tenant`); for UI decisions only, the backend checks again.
 8. A stronger or fresh sign-in before a sensitive step: `oidc.login({ returnTo, acr: 'mfa', maxAge: 300, prompt: 'login' })`
    (the callback refuses an ID token older than `maxAge`); `session.factors` is the token's `amr` (`['pwd', 'otp']`).
@@ -40,6 +41,9 @@ description: >-
 * Tokens stay in memory (never persist them). For "who used this app last" pass `lastSession: true` (or a storage):
   `oidc.lastSession()` gives `{ subject, tenant, roles, signedInAt }`, no token; `logout()` forgets it. Use it to pick the
   person's offline data; every backend call still needs a real sign-in once the network is back (`restore()` again).
+* Offline data of `@clorat/tarol-client/outbox`: `await outbox.clear(); await reads.clear();` before `logout()` or
+  `revoke()`. For a refused refresh, `onSignOut: (ended) => { if (ended) void reads.clear(scopeOf(ended)); }`: always name
+  the person of `ended`, because `lastSession()` can already be who signed in in another tab (the `tarol-client` skill, rule 8).
 
 ## Example
 

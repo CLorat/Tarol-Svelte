@@ -93,14 +93,14 @@
       "name": "outbox",
       "path": "dist/outbox.js",
       "import": "{ createOutbox }",
-      "limit": "1.5 kB",
+      "limit": "1.75 kB",
       "gzip": true
     },
     {
       "name": "outbox (brotli)",
       "path": "dist/outbox.js",
       "import": "{ createOutbox }",
-      "limit": "1.5 kB",
+      "limit": "1.75 kB",
       "brotli": true
     },
     {
