@@ -1,3 +1,5 @@
+<img src="assets/tarol.svg" alt="" width="96" height="96">
+
 # tarol-svelte
 
 The Svelte client for [Tarol](https://github.com/CLorat/Tarol-Net): typed calls to every backend entry, forms that show the

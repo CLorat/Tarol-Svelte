@@ -8,6 +8,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 - Releases can go to the public npm registry as well as GitHub Packages (SV-52): the same files, by trusted publishing, once the
   owner has set it up (docs/migration/release.md).
+- Tarol has a logo (`assets/tarol.svg`), also the icon of the docs app.
 
 ## [0.8.0]
 
