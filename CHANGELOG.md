@@ -23,6 +23,8 @@ what its changelog lists (read it before upgrading), and in lockstep with `@clor
 or kept reads: name the person in `onSignOut` (below).
 `0.8.0-beta.7` is the same code as `0.8.0-beta.6`, built against Tarol-Net `0.8.0-beta.7` (also unchanged) and in lockstep with
 `@clorat/tarol` `0.8.0-beta.7`, which ships the licences of what it bundles.
+`0.8.0-beta.8` is the same code as `0.8.0-beta.7`, built against Tarol-Net `0.8.0-beta.8` (also unchanged) and in lockstep with
+`@clorat/tarol` `0.8.0-beta.8`; it is the first release meant for the public npm registry too.
 
 ### Added in 0.8.0-beta.7
 
