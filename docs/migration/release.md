@@ -202,3 +202,18 @@ and screens from the model (docs/migration/screens.md). Before, the `e2e` job pi
   cache-poisoning).
 - **Proved** **[verified]**: a component with one violation of each rule fails the lint on each; without `osv-scanner.toml`
   OSV-Scanner fails on the four; it also fails when osv.dev cannot be reached. **[unverified]**: the workflow on GitHub.
+
+## The SBOM (2026-12-25)
+
+Asked for by the owner, for the three Tarol repositories. Every GitHub release has `tarol-svelte-<version>.cdx.json`, a CycloneDX
+1.6 SBOM that `eng/sbom.mjs` writes in `pack` from the tarballs: each package with the SHA-512 of the file `publish` pushes and
+the dependencies of the `package.json` inside, and each third-party package at the lockfile's version and hash (today only
+`oauth4webapi`). Peer dependencies (`svelte`) are the application's and not listed. `cyclonedx-cli`, pinned by digest, checks it
+against the schema; a dry run does the same. No package and no public API changes.
+
+The release is created after the packages are published, so an SBOM on a release also says that its packages are on the feed.
+`tarol upgrade` and the `roll-forward` workflow of Tarol-Language, with which products move to a new version, rely on that:
+[roll-forward.md](https://github.com/CLorat/Tarol-Language/blob/main/docs/roll-forward.md).
+
+- **[verified]** The SBOM of the 7 packed packages passes the schema; `eng/tests/sbom.test.mjs` has 2 tests with the refusals.
+- **[unverified]** The step on GitHub's runners, until the pull request's dry run; that the feed serves the pushed bytes unchanged.

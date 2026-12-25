@@ -4,6 +4,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Every GitHub release has an SBOM (`tarol-svelte-<version>.cdx.json`, CycloneDX 1.6): the packages with their hashes and the
+  third-party packages they bring ([docs/migration/release.md](docs/migration/release.md)). Products move to a new version with
+  `tarol upgrade` or the `roll-forward` workflow of Tarol-Language.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
