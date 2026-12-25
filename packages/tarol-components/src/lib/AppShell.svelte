@@ -67,7 +67,7 @@
   const openMenu = (): void => {
     menu?.showModal();
     // a long menu opens at the current page's entry
-    menu?.querySelector('nav [aria-current="page"]')?.scrollIntoView({ block: 'center' });
+    menu?.querySelector('nav [aria-current]')?.scrollIntoView({ block: 'center' });
     menuOpen = true;
   };
   const closeMenu = (): void => menu?.close();
@@ -232,7 +232,7 @@
   }
   /*
     the navigation's links, the app's own and ScreenApp's: a list without bullets, each link a padded row (an icon before its text lines up), the current
-    page (aria-current) on a muted background with an accent bar, a hover background and a focus ring; no underline
+    page (aria-current: the page, or `true` for the entry whose tab it is) on a muted background with an accent bar, a hover background and a focus ring; no underline
   */
   .t-shell-nav :global(ul) {
     display: flex;
@@ -260,7 +260,7 @@
   .t-shell-nav :global(a:hover) {
     background: var(--t-color-bg-subtle);
   }
-  .t-shell-nav :global(a[aria-current='page']) {
+  .t-shell-nav :global(a[aria-current]) {
     background: var(--t-color-bg-muted);
     box-shadow: inset 3px 0 0 var(--t-color-accent);
     font-weight: var(--t-weight-medium);
@@ -460,7 +460,7 @@
       overflow-wrap: anywhere;
       border-radius: 0;
     }
-    .t-shell[data-nav='bottom'] .t-shell-nav :global(a[aria-current='page']) {
+    .t-shell[data-nav='bottom'] .t-shell-nav :global(a[aria-current]) {
       box-shadow: inset 0 3px 0 var(--t-color-accent);
     }
   }

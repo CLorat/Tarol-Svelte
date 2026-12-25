@@ -3,7 +3,7 @@ name: tarol-screens
 description: >-
   Use when an app should show a Tarol model's screens, navigation and command forms without writing each screen. Covers
   ScreenApp (hash router, navigation by role, default list, detail and forms), its overrides (screens, pages, cells, values,
-  asides, inputs, routes, navGroups, findings), its locale, notation, users (usersFrom) and menu (navHead, navFoot,
+  asides, inputs, routes, navGroups, findings), its locale, notation, users (usersFrom) and menu (tabs, navFold, navHead, navFoot,
   navClosed), ScreenActions, CommandForm, ReferenceField, RecordFields, RecordTable, Findings, tarol-codegen's `shapes` and Tarol-Language's `screens.ts`. Do not
   hand-write routes, columns or form fields the model already has, and do not decompile or web-search the packages.
 ---
@@ -83,6 +83,11 @@ What the defaults do:
   adds a toggle that closes the menu to its `icons`. On a phone a menu button opens it full screen, with `actions` in it;
   `navPosition="bottom"` makes it a bar at the bottom instead. A screen's model `icon "server"` (`screens[].icon`)
   renders through one `icon` snippet that takes the name; an `icons` entry for the screen wins.
+  A screen the model puts under another one (`navigation under ProcessesScreen`) has no entry: it is a tab above that
+  screen's pages. `navFold` folds the groups of a long menu; the group of the page shown is open.
+* **A page of the app in the menu**: declare it in the model (`screen MapScreen implemented in code { route "/map" … }`), then
+  render it with `routes={{ '/map': map, '/map/:id': region }}` or `screens={{ MapScreen: map }}`; entry, tab, icon, text and
+  roles come from the model. `nav` and `navGroups` are for entries no model knows.
 * **Values**: numbers, dates, instants and durations (a `TimeSpan`: "1 hr 10 min") in ThemeRoot's `locale`, or
   ScreenApp's `locale` (`en-GB`); `notation={{ date: { dateStyle: 'long' }, dateTime: { dateStyle: 'long', timeStyle:
   'short', hourCycle: 'h23' }, duration: 'short' }}` (or `long`, `narrow`, `digital`, or the app's own unit texts
@@ -123,11 +128,12 @@ A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions rea
 | `toLocaleString()` in a `cells` override, or restyling `.t-shell-*` for a menu head | the browser's locale; use `notation`, `formatValue(…, ctx.format)`, `navHead`/`navFoot`/`navClosed` |
 | Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
 | Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
+| A `navGroups` entry for a page of the app, with `navFold` | its group folds while its page is shown: declare the page in the model |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |
 
 ## Notes
 
 * No reflection, no `eval`, no runtime dependency beyond Svelte; everything is data plus components.
-* Sizes (gzip, without Svelte and tarol-design): `ScreenApp` ~26 KB, `CommandForm` ~7 KB. A model's data adds a few KB.
+* Sizes (gzip, without Svelte and tarol-design): `ScreenApp` ~35 KB, `CommandForm` ~7 KB. A model's data adds a few KB.
 * Use the plain components (`ListScreen`, `DetailLayout`, `ChangeForm`, `FormField`) for a screen that is nothing like
   the defaults, and render it through `screens` or `pages`.

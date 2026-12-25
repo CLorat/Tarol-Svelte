@@ -7,6 +7,10 @@
   through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and
   `setTarol` (the client) above it.
 
+  A screen the model puts under another one (`navigation.under`) is a tab of that screen's page: one entry in the
+  navigation, a row of links above each of the pages. A screen the app writes (`code`) is rendered by the app's `routes` or
+  `screens`. With `navFold` each group folds, and the one of the page shown is open.
+
   Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry
   per filter, and needs no dependency.
 -->
@@ -114,6 +118,11 @@
      */
     navClosed?: boolean | undefined;
     /**
+     * Whether the navigation's groups fold, for a long menu: each heading is a button, the group of the page shown is open,
+     * the others until they are opened. Default: false, every group is open. Closed to its icons, the menu shows them all.
+     */
+    navFold?: boolean | undefined;
+    /**
      * Where the menu is on a screen narrower than 40rem (AppShell's `navPosition`): `side` above the page (default),
      * `bottom` as a one-row bar at the thumb, for an app used on phones.
      */
@@ -134,7 +143,19 @@
   import ScreenDetail from './ScreenDetail.svelte';
   import ScreenList from './ScreenList.svelte';
   import { userNames } from './users.js';
-  import { detailRoute, findingPasses, hashPath, hashQuery, matchRoute, routesOf, text, humanize } from './screens.js';
+  import {
+    detailRoute,
+    findingPasses,
+    hashPath,
+    hashQuery,
+    humanize,
+    matchRoute,
+    menuOf,
+    routesOf,
+    screenAt,
+    text,
+    type MenuEntry,
+  } from './screens.js';
   import Figures from './Figures.svelte';
 
   let {
@@ -159,6 +180,7 @@
     navHead,
     navFoot,
     navClosed = $bindable(),
+    navFold = false,
     navPosition,
     screens,
     pages,
@@ -236,18 +258,39 @@
   const match = $derived(
     generated.map((r) => ({ ...r, params: matchRoute(r.pattern, current) })).find((r) => r.params !== undefined),
   );
-  // the screens in the navigation: those without a group, then each group under its name, in the model's order
+  // the entries in the navigation: those without a group, then each group under its name, in the model's order
+  const entries = $derived(menuOf(open));
   const groups = $derived.by(() => {
-    const out: { group: string | undefined; screens: ScreenModel[] }[] = [];
-    for (const s of open) {
-      const g = s.navigation.group;
+    const out: { group: string | undefined; entries: MenuEntry[] }[] = [];
+    for (const e of entries) {
+      const g = e.screen.navigation.group;
       const found = out.find((x) => x.group === g);
-      if (found) found.screens.push(s);
-      else out.push({ group: g, screens: [s] });
+      if (found) found.entries.push(e);
+      else out.push({ group: g, entries: [e] });
     }
     // a group of the app's own entries only: after the model's groups
-    for (const g of Object.keys(navGroups)) if (!out.some((x) => x.group === g)) out.push({ group: g, screens: [] });
+    for (const g of Object.keys(navGroups)) if (!out.some((x) => x.group === g)) out.push({ group: g, entries: [] });
     return out.sort((a, b) => (a.group === undefined ? -1 : b.group === undefined ? 1 : 0));
+  });
+  // the screen the page belongs to, its entry, and the tabs above it: on the screen's own page, a list of it, and every page
+  // of a screen the app writes; not on one record's page
+  const shown = $derived(match?.screen ?? screenAt(app.screens, current));
+  const entry = $derived(shown && entries.find((e) => e.tabs.some((s) => s.name === shown.name)));
+  const tabbed = $derived(
+    shown !== undefined &&
+      (entry?.tabs.length ?? 0) > 1 &&
+      (shown.code === true ||
+        matchRoute(shown.route, current) !== undefined ||
+        (extra === undefined && match?.read.kind === 'list')),
+  );
+  // the groups the caller folded or opened (`navFold`); any other is open when the page shown is in it
+  const group = $derived(entry?.screen.navigation.group);
+  let folds = $state<Record<string, boolean | undefined>>({});
+  const opened = (g: string): boolean => folds[g] ?? g === group;
+  $effect(() => {
+    // going to a page of a folded group opens it
+    const g = group;
+    if (g !== undefined) folds[g] = undefined;
   });
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
   const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
@@ -285,8 +328,11 @@
   const onFindings = $derived(findings !== undefined && matchRoute(findings.route, current) !== undefined);
 </script>
 
-{#snippet link(s: ScreenModel)}
-  <a href={hashOf(s.route)} aria-current={match?.screen.name === s.name ? 'page' : undefined}>
+{#snippet link({ screen: s }: MenuEntry)}
+  <a
+    href={hashOf(s.route)}
+    aria-current={shown?.name === s.name ? 'page' : entry?.screen.name === s.name ? 'true' : undefined}
+  >
     {#if icons?.[s.name]}<span class="t-nav-icon" aria-hidden="true">
         {@render icons[s.name]?.()}
       </span>{:else if icon && s.icon}<span class="t-nav-icon" aria-hidden="true">
@@ -315,19 +361,42 @@
       {/if}
       {#each groups as g, gi (g.group ?? '')}
         {#if g.group === undefined}
-          {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
+          {#each g.entries as e (e.screen.name)}<li>{@render link(e)}</li>{/each}
         {:else}
+          {@const name = g.group}
+          {@const heading = text(texts, [`nav.${name}`], name)}
           <li class="t-nav-group">
-            <span class="t-nav-heading" id="{uid}-g{gi}">{text(texts, [`nav.${g.group}`], g.group)}</span>
-            <ul aria-labelledby="{uid}-g{gi}">
-              {#each g.screens as s (s.name)}<li>{@render link(s)}</li>{/each}
-              {@render navGroups[g.group]?.()}
+            {#if navFold}
+              <button
+                type="button"
+                class="t-nav-fold"
+                id="{uid}-g{gi}"
+                aria-expanded={opened(name)}
+                aria-controls="{uid}-l{gi}"
+                data-current={name === group ? '' : undefined}
+                onclick={() => (folds[name] = !opened(name))}
+              >
+                {heading}
+              </button>
+            {:else}
+              <span class="t-nav-heading" id="{uid}-g{gi}">{heading}</span>
+            {/if}
+            <ul id="{uid}-l{gi}" aria-labelledby="{uid}-g{gi}" class:t-nav-folded={navFold && !opened(name)}>
+              {#each g.entries as e (e.screen.name)}<li>{@render link(e)}</li>{/each}
+              {@render navGroups[name]?.()}
             </ul>
           </li>
         {/if}
       {/each}
     </ul>
   {/snippet}
+  {#if tabbed && entry}
+    <nav class="t-screen-tabs" aria-label={titleOf(entry.screen)}>
+      {#each entry.tabs as s (s.name)}
+        <a href={hashOf(s.route)} aria-current={shown?.name === s.name ? 'page' : undefined}>{titleOf(s)}</a>
+      {/each}
+    </nav>
+  {/if}
   {#key `${current}?${tab ?? ''}`}
     {#if extra?.params}
       {@render extra.render(extra.params)}
@@ -341,6 +410,8 @@
         fallback={findings.fallback}
         extra={findings.extra}
       />
+    {:else if shown?.code && screens?.[shown.name]}
+      {@render screens[shown.name]?.(shown)}
     {:else if figured?.figures && match?.screen !== figured}
       <h1>{titleOf(figured)}</h1>
       <Figures figures={figured.figures} label={titleOf(figured)} />
@@ -418,6 +489,82 @@
     padding: 0 var(--t-space-3) var(--t-space-1);
     color: var(--t-color-fg-muted);
     font-size: var(--t-text-xs);
+  }
+  /* navFold: the heading is a button with a chevron; the page's group stands out while it is folded */
+  .t-nav-fold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 2.25rem;
+    padding: var(--t-space-1) var(--t-space-3);
+    border: 0;
+    border-radius: var(--t-radius-2);
+    background: transparent;
+    color: var(--t-color-fg-muted);
+    font: inherit;
+    font-size: var(--t-text-sm);
+    text-align: start;
+    cursor: pointer;
+  }
+  .t-nav-fold:hover {
+    background: var(--t-color-bg-subtle);
+  }
+  .t-nav-fold:focus-visible {
+    outline: 2px solid var(--t-color-focus);
+    outline-offset: 2px;
+  }
+  .t-nav-fold[data-current] {
+    color: var(--t-color-fg);
+    font-weight: var(--t-weight-medium);
+  }
+  .t-nav-fold::after {
+    content: '';
+    flex: none;
+    width: 0.4em;
+    height: 0.4em;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+  }
+  .t-nav-fold[aria-expanded='true']::after {
+    transform: rotate(45deg);
+  }
+  .t-nav-group:has(> .t-nav-fold) {
+    margin-top: 0;
+  }
+  :global(.t-shell-menu) .t-nav-fold {
+    min-height: 2.75rem;
+  }
+  :global(.t-shell:not([data-closed])) .t-nav-group > .t-nav-folded,
+  :global(.t-shell[data-closed]) .t-nav-fold {
+    display: none;
+  }
+  .t-screen-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--t-space-4);
+    margin-bottom: var(--t-space-4);
+    border-bottom: 1px solid var(--t-color-border);
+  }
+  .t-screen-tabs a {
+    padding: var(--t-space-2) 0;
+    border-bottom: 2px solid transparent;
+    color: var(--t-color-fg-muted);
+    text-decoration: none;
+  }
+  .t-screen-tabs a:hover {
+    color: var(--t-color-fg);
+  }
+  .t-screen-tabs a[aria-current='page'] {
+    border-bottom-color: var(--t-color-accent);
+    color: var(--t-color-fg);
+    font-weight: var(--t-weight-medium);
+  }
+  @media print {
+    .t-screen-tabs {
+      display: none;
+    }
   }
   .t-screen-lists {
     display: flex;

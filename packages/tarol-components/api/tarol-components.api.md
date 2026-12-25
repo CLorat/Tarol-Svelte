@@ -787,6 +787,7 @@ export interface ScreenAppProps extends ScreenOverrides {
     locale?: string | undefined;
     nav?: Snippet | undefined;
     navClosed?: boolean | undefined;
+    navFold?: boolean | undefined;
     navFoot?: Snippet<[closed: boolean]> | undefined;
     navGroups?: Readonly<Record<string, Snippet>> | undefined;
     navHead?: Snippet<[closed: boolean]> | undefined;
@@ -834,12 +835,14 @@ export type ScreenList = ReturnType<typeof ScreenList>;
 // @public
 export interface ScreenModel {
     readonly actions: readonly ScreenActionModel[];
+    readonly code?: true;
     readonly figures?: readonly FigureModel[];
     readonly icon?: string;
     readonly name: string;
     readonly navigation: {
         readonly hidden: boolean;
         readonly group?: string;
+        readonly under?: string;
     };
     readonly reads: readonly ScreenReadModel[];
     readonly route: string;

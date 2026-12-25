@@ -127,8 +127,13 @@ export interface ScreenModel {
   readonly reads: readonly ScreenReadModel[];
   /** The commands it offers. */
   readonly actions: readonly ScreenActionModel[];
-  /** Whether the navigation hides it, and its group. */
-  readonly navigation: { readonly hidden: boolean; readonly group?: string };
+  /**
+   * Whether the navigation hides it, its group, and the screen whose page it is a tab of (Tarol-Language's
+   * `navigation under ProcessesScreen`, D-81): then it has no entry of its own.
+   */
+  readonly navigation: { readonly hidden: boolean; readonly group?: string; readonly under?: string };
+  /** The app writes the page (`implemented in code`, Tarol-Language D-82): ScreenApp's `routes` or `screens` render it. */
+  readonly code?: true;
   /** Its navigation entry's icon, a kebab-case name the app maps to a picture (`icon "server"`, Tarol-Language D-60). */
   readonly icon?: string;
   /** The figures it shows above what it reads (a start page: counts of lists, without their rows). */
@@ -319,6 +324,34 @@ export function fieldKind(shape: FieldShape, hint?: string, picker = true): Fiel
 export function enumValues(shape: FieldShape | undefined, shapes: Shapes): readonly (string | number)[] {
   if (!shape) return [];
   return shape.values ?? (shape.enum ? (shapes.enums[shape.enum] ?? []) : []);
+}
+
+/** An entry of the navigation: the screen its link opens, and the screens of its page's tabs (the entry's own first). */
+export interface MenuEntry {
+  /** The screen the entry opens: the one the others are under, or the first of them the caller may open. */
+  readonly screen: ScreenModel;
+  /** The page's tabs in the model's order, the entry's screen first; it alone when no screen is under it. */
+  readonly tabs: readonly ScreenModel[];
+}
+
+/** The entries of the screens a caller may open: a screen under another one is a tab of that entry (D-81). */
+export function menuOf(open: readonly ScreenModel[]): MenuEntry[] {
+  const families = new Map<string, ScreenModel[]>();
+  for (const s of open) {
+    const key = s.navigation.under ?? s.name;
+    const family = families.get(key);
+    if (!family) families.set(key, [s]);
+    else if (s.name === key) family.unshift(s);
+    else family.push(s);
+  }
+  return [...families.values()].flatMap((tabs) => (tabs[0] ? [{ screen: tabs[0], tabs }] : []));
+}
+
+/** The screen a path is a page of: the one with the longest route the path is or is below (`/map/ham` of `/map`). */
+export function screenAt(screens: readonly ScreenModel[], path: string): ScreenModel | undefined {
+  return screens
+    .filter((s) => path === s.route || path.startsWith(`${s.route}/`))
+    .reduce<ScreenModel | undefined>((a, b) => (a && a.route.length >= b.route.length ? a : b), undefined);
 }
 
 /** `startedAt` → `Started at`: the last resort for a label the model's messages don't have. */
