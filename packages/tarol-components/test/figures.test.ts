@@ -103,6 +103,8 @@ describe('Figures', () => {
   });
 
   it('marks a screen of figures alone in the menu', async () => {
+    // beside the page: on a phone the menu is behind its button
+    await page.viewport(1024, 768);
     render(sitesClient().client, '#/overview');
     const entry = page.getByRole('navigation').getByRole('link', { name: 'Overview' });
     await expect.element(entry).toHaveAttribute('aria-current', 'page');
