@@ -27,6 +27,9 @@ or kept reads: name the person in `onSignOut` (below).
 `@clorat/tarol` `0.8.0-beta.8`; it is the first release meant for the public npm registry too.
 `0.8.0-beta.9` is built against Tarol-Net `0.8.0-beta.9` (its test kit for reactions grew; nothing an app calls changed) and in lockstep
 with `@clorat/tarol` `0.8.0-beta.9`, whose models can put a screen under another one and name the pages an app writes itself.
+`0.8.0-beta.10` is the same code as `0.8.0-beta.9`, built against Tarol-Net `0.8.0-beta.10` (a service that does not answer no longer
+holds up the host's other work; the change log names the application a change came through) and in lockstep with `@clorat/tarol`
+`0.8.0-beta.10`.
 
 ### Added in 0.8.0-beta.9 (docs/migration/menu-tabs.md)
 

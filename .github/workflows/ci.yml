@@ -62,10 +62,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # The commit CLorat/Tarol-Net ships as v0.8.0-beta.9, the release this one is built against (SV-20): its samples pin
+      # The commit CLorat/Tarol-Net ships as v0.8.0-beta.10, the release this one is built against (SV-20): its samples pin
       # Microsoft.Bcl.Cryptography past GHSA-jhxf-6qff-p2jg and YamlDotNet past GHSA-r5w3-c3gf-w53h (CLorat/Tarol-Net#211);
       # the restore of an earlier commit fails NU1903
-      TAROL_NET_COMMIT: a2d1799ea84d119b4200f87f799e4844634b28b3
+      TAROL_NET_COMMIT: 21ce8692ebdc995818fb076cb44cb3edd86e9901
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
