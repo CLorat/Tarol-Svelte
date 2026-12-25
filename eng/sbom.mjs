@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { registry, versionOf } from './release.mjs';
 
-const purl = (name, version) => `pkg:npm/${name.replace('@', '%40')}@${version}`;
+const purl = (name, version) => `pkg:npm/${name.replaceAll('@', '%40')}@${version}`;
 
 /** The SHA-512 (hex) of `name@version` in pnpm-lock.yaml. */
 export function lockedHash(lock, name, version) {
