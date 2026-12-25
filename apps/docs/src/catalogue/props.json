@@ -2448,7 +2448,7 @@
   "ScreenApp": {
     "package": "@clorat/tarol-components",
     "name": "ScreenApp",
-    "doc": "An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open (`navigation(roles)`, grouped by the model's navigation groups, each headed by its text `nav.<group>`), and a hash router (`#/rentals/<id>`): a route per screen, per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list read gets the default list page, each view the default detail with the screen's actions; every level can be replaced through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and `setTarol` (the client) above it. Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry per filter, and needs no dependency.",
+    "doc": "An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open (`navigation(roles)`, grouped by the model's navigation groups, each headed by its text `nav.<group>`), and a hash router (`#/rentals/<id>`): a route per screen, per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list read gets the default list page, each view the default detail with the screen's actions; every level can be replaced through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and `setTarol` (the client) above it. A screen the model puts under another one (`navigation.under`) is a tab of that screen's page: one entry in the navigation, a row of links above each of the pages. A screen the app writes (`code`) is rendered by the app's `routes` or `screens`. With `navFold` each group folds, and the one of the page shown is open. Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry per filter, and needs no dependency.",
     "extends": "ScreenOverrides",
     "props": [
       {
@@ -2618,6 +2618,14 @@
         "bindable": true,
         "default": "",
         "doc": "The menu closed to its icons (bindable; AppShell's `navClosed`): set it, `true` or `false`, to offer the closed state and its toggle. Default: none, the menu is always open."
+      },
+      {
+        "name": "navFold",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "Whether the navigation's groups fold, for a long menu: each heading is a button, the group of the page shown is open, the others until they are opened. Default: false, every group is open. Closed to its icons, the menu shows them all."
       },
       {
         "name": "navPosition",

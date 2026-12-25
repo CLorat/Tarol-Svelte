@@ -4,6 +4,19 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (docs/migration/menu-tabs.md)
+
+- tarol-components: a screen the model puts under another one (`navigation under ProcessesScreen`, Tarol-Language D-81) is a tab
+  above that screen's pages instead of a menu entry (`ScreenModel.navigation.under`).
+- tarol-components: a screen the app writes (`implemented in code`, D-82, `ScreenModel.code`) has its entry or tab from the model;
+  the app renders it through `routes` or `screens`.
+- tarol-components: `ScreenApp` takes `navFold`: the navigation's groups fold, and the group of the page shown is open.
+
+### Changed
+
+- tarol-components: a page of the app's own `routes` below a screen's route (`/scopes/:id/statement`) marks that screen in the
+  menu; it marked none. `AppShell` marks any entry with `aria-current` (it asked for `page`), as the entry of a tab has `true`.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
