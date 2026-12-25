@@ -34,8 +34,12 @@ export interface OfflineReads {
   savedAt(path: string): string | null;
   /** The kept paths of the current scope with their time. */
   saved(): Promise<readonly { readonly path: string; readonly savedAt: string }[]>;
-  /** Removes every kept read of the current scope (sign-out, revoke). */
-  clear(): Promise<void>;
+  /**
+   * Removes every kept read of `scope` (sign-out, revoke); an answer still on its way is not kept. Default: the current
+   * scope or, when the session is already gone, the last one a request was made with. Rejects when there is none: nothing
+   * was removed, pass the scope.
+   */
+  clear(scope?: string): Promise<void>;
   /** Called when `savedAt` of a path changes. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
@@ -59,12 +63,22 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
     for (const l of listeners) l();
   };
   const now = options.now ?? (() => new Date());
+  /** The last person seen, for `clear` after the sign-out. */
+  let last: string | null = null;
+  /** Counts the `clear` calls: an answer to a request from before one is not kept. */
+  let clears = 0;
+  const scopeNow = (): string | null => {
+    const scope = options.scope();
+    if (scope) last = scope;
+    return scope;
+  };
 
   const wrapped: typeof fetch = async (input, init) => {
     const base = options.fetch ?? globalThis.fetch;
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const path = pathOf(input);
-    const scope = options.scope();
+    const scope = scopeNow();
+    const before = clears;
     if (method !== 'GET' || !scope || !options.keep(path)) return base(input, init);
     const key = `${scope} ${path}`;
     let response: Response;
@@ -74,7 +88,7 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
       // an aborted request throws, except the one the client could not get a token for: that one was never sent
       if (init?.signal?.aborted && init.signal.reason !== noToken) throw error;
       const saved = await options.store.get<SavedRead>('reads', key);
-      if (!saved || options.scope() !== scope) throw error; // nothing kept, or another person signed in meanwhile
+      if (!saved || scopeNow() !== scope) throw error; // nothing kept, or another person signed in meanwhile
       served.set(path, saved.savedAt);
       notify();
       const headers = new Headers({ 'content-type': 'application/json' });
@@ -90,7 +104,7 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
         etag: response.headers.get('etag'),
         savedAt: now().toISOString(),
       };
-      if (options.scope() === scope) await options.store.put('reads', record);
+      if (scopeNow() === scope && clears === before) await options.store.put('reads', record);
     }
     if ((response.status === 200 || response.status === 304) && served.delete(path)) notify();
     return response;
@@ -100,13 +114,14 @@ export function offlineReads(options: OfflineReadsOptions): OfflineReads {
     fetch: wrapped,
     savedAt: (path) => served.get(path) ?? null,
     async saved() {
-      const scope = options.scope();
+      const scope = scopeNow();
       if (!scope) return [];
       return (await options.store.list<SavedRead>('reads', scope)).map((r) => ({ path: r.path, savedAt: r.savedAt }));
     },
-    async clear() {
-      const scope = options.scope();
-      if (scope) await options.store.clear('reads', scope);
+    async clear(scope = scopeNow() ?? last ?? undefined) {
+      if (!scope) throw new Error('reads.clear needs a scope: nobody was signed in since the page opened');
+      clears++;
+      await options.store.clear('reads', scope);
       served.clear();
       notify();
     },

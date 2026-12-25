@@ -37,6 +37,20 @@ const outbox = createOutbox({ client: tarol, store, scope }); // scope: () => `$
 const r = await outbox.submit({ method: 'POST', path: '/notes', body }, { label: 'note' }); // sent | queued | failed
 ```
 
+An entry is sent only while `scope()` is the one it was submitted with; take `scope` and the token from the same session.
+After another person signed in, `flush()` sends their entries, and the others stay stored for their own person.
+
+The stores are unencrypted. Clear them **before** the sign-out, which leaves the page:
+
+```ts
+await outbox.clear(); // also drops changes that were not sent yet
+await reads.clear();
+await oidc.logout(); // or revoke()
+```
+
+A sign-out the server forces (a refused refresh) runs only `onSignOut`: call `reads.clear()` there too (and
+`outbox.clear()` when unsent changes may be lost). Without a session `clear()` removes the data of the last person seen
+since the page opened; when there was none it rejects, and `clear('<tenant>/<person>')` names the person.
 
 | What | Behaviour |
 |---|---|

@@ -4,6 +4,27 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Security (docs/migration/offline-person.md)
+
+- tarol-client: the outbox sends a change only with the session of the person and tenant that queued it. It compared nothing
+  before: on a shared device, entries loaded for the last person (`scope` from `lastSession`) went out with the token of the
+  person who signed in next. Entries of others stay stored for their own person.
+- tarol-client: `outbox.clear()` and `reads.clear()` did nothing, without an error, once the session was gone (in
+  `onSignOut`, after `logout()`). They remove the data of the last person seen now, take a scope (`clear(scope)`), and
+  reject when they know none. The skill and the README give the order that works: clear, then `logout()`.
+
+### Changed
+
+- tarol-client: after a change of person `flush`, `submit`, `retry`, `confirm` and `discard` load that person's entries
+  themselves; `entries`, `pending` and `failed` are empty until then and while nobody is signed in. `submit` takes the scope
+  when it is called. `needsSignIn` is also set when the session ends during a send.
+- tarol-client: `offlineReads` does not keep an answer that arrives after `clear()` or after the session changed, and does
+  not answer a request with a kept read when another person signed in meanwhile.
+
+### Added
+
+- tarol-client: `ChangeOptions.when`: asked before every attempt, `false` stops the change without sending it.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

@@ -161,8 +161,11 @@ export interface Outbox {
   confirm(key: string): Promise<void>;
   /** Drops an entry on purpose. */
   discard(key: string): Promise<void>;
-  /** Removes every entry of the current scope (sign-out, revoke). */
-  clear(): Promise<void>;
+  /**
+   * Removes every entry of `scope` (sign-out, revoke). Default: the current scope or, when the session is already gone, the
+   * last one this outbox saw. Rejects when there is none: nothing was removed, pass the scope.
+   */
+  clear(scope?: string): Promise<void>;
   /** Called after every change of the entries or the state. Returns the unsubscribe. */
   subscribe(listener: () => void): () => void;
   /** Stops the timers and the `online` listener; no send sets a retry timer from here on (`flush()` by hand still sends). */
@@ -189,9 +192,10 @@ export function createOutbox(options: OutboxOptions): Outbox {
   const delays = options.delays ?? [5_000, 15_000, 30_000, 60_000];
   const listeners = new Set<() => void>();
   let entries: OutboxEntry[] = [];
-  /** The scope `entries` belong to, and the one being loaded. */
+  /** The scope `entries` belong to, the one being loaded, and the last person seen (for `clear` after the sign-out). */
   let owner: string | null | undefined;
   let loading: string | null | undefined;
+  let last: string | null = null;
   let syncing = false;
   let needsSignIn = false;
   let lastSync: string | null = null;
@@ -207,8 +211,13 @@ export function createOutbox(options: OutboxOptions): Outbox {
   const notify = (): void => {
     for (const l of listeners) l();
   };
+  const scopeNow = (): string | null => {
+    const scope = options.scope();
+    if (scope) last = scope;
+    return scope;
+  };
   /** What the signed-in person may see of `entries`. */
-  const mine = (): readonly OutboxEntry[] => (options.scope() === owner ? entries : nothing);
+  const mine = (): readonly OutboxEntry[] => (scopeNow() === owner ? entries : nothing);
   const set = (next: OutboxEntry[]): void => {
     entries = next;
     notify();
@@ -229,7 +238,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
   }
 
   async function load(): Promise<void> {
-    const scope = (loading = options.scope());
+    const scope = (loading = scopeNow());
     const list = scope ? await store.list<OutboxEntry>('outbox', scope) : [];
     if (loading !== scope) return; // a later load for another person decides
     owner = scope;
@@ -241,7 +250,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
   async function current(): Promise<void> {
     for (;;) {
       await loaded;
-      const scope = options.scope();
+      const scope = scopeNow();
       if (scope === owner) return;
       if (scope !== loading) loaded = load(); // else the load another call started is waited for
     }
@@ -272,7 +281,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
         // this run sends is sent by it (Workbook WS-32). Every round ends the run or takes its entry out of `pending`.
         while (!interrupted) {
           // another person may have signed in while a request was on its way: this run goes on with their entries
-          while (options.scope() !== owner) await current();
+          while (scopeNow() !== owner) await current();
           const entry = entries.find((e) => e.state === 'pending');
           if (!entry) break;
           const { key, scope } = entry;
@@ -283,8 +292,8 @@ export function createOutbox(options: OutboxOptions): Outbox {
           }
           if (entry.confirmed?.length) headers['tarol-confirm'] = entry.confirmed.join(', ');
           // the client takes the token of whoever is signed in at each attempt: only this entry's person may send it
-          const r = await client.change(entry.request, { key, headers, when: () => options.scope() === scope });
-          const who = options.scope();
+          const r = await client.change(entry.request, { key, headers, when: () => scopeNow() === scope });
+          const who = scopeNow();
           if (r.ok) await drop(key);
           else if (who && who !== scope) {
             // the entry waits as it is for its person's next session
@@ -361,7 +370,7 @@ export function createOutbox(options: OutboxOptions): Outbox {
       return loaded;
     },
     async submit<T>(request: ChangeRequest<T>, o: { readonly label?: string } = {}): Promise<Submitted<T>> {
-      const scope = options.scope(); // before any wait: the change belongs to the person who made it
+      const scope = scopeNow(); // before any wait: the change belongs to the person who made it
       if (!scope) throw new Error('outbox.submit needs a scope (a signed-in person)');
       await current();
       const entry: OutboxEntry = {
@@ -407,10 +416,11 @@ export function createOutbox(options: OutboxOptions): Outbox {
       await current();
       if (entries.some((e) => e.key === key)) await drop(key);
     },
-    async clear() {
-      const scope = options.scope();
-      if (scope) await store.clear('outbox', scope);
-      set([]);
+    async clear(scope = scopeNow() ?? last ?? undefined) {
+      if (!scope) throw new Error('outbox.clear needs a scope: nobody was signed in since the page opened');
+      // memory first: an entry being updated is not written again after the store was cleared
+      if (owner === scope) set([]);
+      await store.clear('outbox', scope);
     },
     subscribe(listener) {
       listeners.add(listener);

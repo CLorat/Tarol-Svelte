@@ -1,4 +1,5 @@
 import { createClient } from '@clorat/tarol-client';
+import { createOutbox, memoryStore, offlineReads } from '@clorat/tarol-client/outbox';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOidc, type OidcOptions } from '../src/index.js';
 import { fakeServer, memoryStorage, type FakeServer } from './fake-server.js';
@@ -357,5 +358,62 @@ describe('revoke (TS-25, Tatalu FB-F13.2-2)', () => {
     expect(await oidc.revoke()).toBe(false);
     expect(server.revocations).toHaveLength(0);
     expect(oidc.session()).toBeNull();
+  });
+});
+
+describe('the offline stores of tarol-client at the end of a session', () => {
+  /** An app whose scope comes from the session (or the last session), with one queued change and one kept read. */
+  async function offlineApp(last: boolean, onSignOut: 'clear' | 'nothing') {
+    const cleared: Promise<unknown>[] = [];
+    const clear = () => Promise.all([outbox.clear(), reads.clear()]);
+    const s = setup({
+      claims: () => ({ tenant: 't1', roles: [] }),
+      ...(last ? { lastSession: memoryStorage() } : {}),
+      onSignOut: () => {
+        if (onSignOut === 'clear') cleared.push(clear());
+      },
+    });
+    const store = memoryStore();
+    const scope = () => {
+      const who = s.oidc.session() ?? s.oidc.lastSession();
+      return who ? `${who.tenant ?? '-'}/${who.subject}` : null;
+    };
+    const fetch = () => Promise.resolve(Response.json({ child: 'Mia' }));
+    const reads = offlineReads({ store, scope, keep: () => true, fetch });
+    const client = createClient({ baseUrl: 'https://api', tokens: s.oidc.provider, fetch: reads.fetch, retries: 0 });
+    const outbox = createOutbox({ client, store, scope, online: () => false, flushOnOnline: false });
+    await s.signIn();
+    await outbox.submit({ method: 'POST', path: '/notes', body: { text: 'a' } });
+    await client.read('/children/1');
+    outbox.dispose();
+    const rows = async () => [
+      (await store.list('outbox', 't1/user-1')).length,
+      (await store.list('reads', 't1/user-1')).length,
+    ];
+    expect(await rows()).toEqual([1, 1]);
+    return { ...s, clear, cleared, rows };
+  }
+
+  it.each([false, true])('clear() before and after logout() and revoke() (lastSession %s)', async (last) => {
+    const before = await offlineApp(last, 'nothing');
+    await before.clear();
+    await before.oidc.logout();
+    expect(await before.rows()).toEqual([0, 0]);
+
+    for (const end of ['logout', 'revoke'] as const) {
+      const after = await offlineApp(last, 'nothing');
+      await after.oidc[end]();
+      await after.clear();
+      expect(await after.rows()).toEqual([0, 0]);
+    }
+  });
+
+  it.each([false, true])('clear() in onSignOut after a refresh the server refused (lastSession %s)', async (last) => {
+    const app = await offlineApp(last, 'clear');
+    app.server.refuseRefresh = 'invalid_grant';
+    expect(await app.oidc.provider.refresh?.()).toBe(false);
+    expect(app.oidc.session()).toBeNull();
+    await Promise.all(app.cleared);
+    expect(await app.rows()).toEqual([0, 0]);
   });
 });

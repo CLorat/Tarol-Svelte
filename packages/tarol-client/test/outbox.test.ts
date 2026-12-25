@@ -793,6 +793,28 @@ describe('two people on one device', () => {
     expect([(await d.stored('anna')).length, (await d.stored('ben')).length, outbox.pending]).toEqual([1, 0, 0]);
   });
 
+  it('clear() after the sign-out removes the entries of the person who was signed in', async () => {
+    const d = device();
+    d.state.online = false;
+    const outbox = d.open();
+    await outbox.submit(text('a'));
+    d.state.who = null;
+    await outbox.flush();
+    await outbox.clear();
+    expect(await d.stored('anna')).toEqual([]);
+  });
+
+  it('clear() rejects when it cannot know whose entries to remove, and clear(scope) names them', async () => {
+    const d = device();
+    d.state.online = false;
+    await d.open().submit(text('a'));
+    d.state.who = null;
+    const later = d.open(); // a new page, nobody signed in
+    await expect(later.clear()).rejects.toThrow('outbox.clear needs a scope');
+    await later.clear('t-anna/anna');
+    expect(await d.stored('anna')).toEqual([]);
+  });
+
   describe('kept reads', () => {
     const setup = () => {
       const d = device();
@@ -801,8 +823,31 @@ describe('two people on one device', () => {
       return { ...d, reads, rows };
     };
 
-    it('does not keep an answer that arrives after the session ended', async () => {
+    it('clear() after the sign-out removes them; without a person it rejects; clear(scope) names one', async () => {
       const d = setup();
+      d.b.reply(json(200, { name: 'Mia' }), json(200, { name: 'Mia' }));
+      await d.reads.fetch('http://api/card');
+      d.state.who = null;
+      await d.reads.clear();
+      expect(await d.rows()).toEqual([]);
+
+      d.state.who = 'anna';
+      await d.reads.fetch('http://api/card');
+      const later = offlineReads({ store: d.store, scope: () => null, keep: () => true });
+      await expect(later.clear()).rejects.toThrow('reads.clear needs a scope');
+      await later.clear('t-anna/anna');
+      expect(await d.rows()).toEqual([]);
+    });
+
+    it('does not keep an answer that arrives after clear() or after the session ended', async () => {
+      const d = setup();
+      const first = d.b.hold();
+      const cleared = d.reads.fetch('http://api/card');
+      await d.reads.clear(); // the documented order: clear while still signed in
+      first(json(200, { name: 'Mia' }));
+      expect((await cleared).status).toBe(200);
+      expect(await d.rows()).toEqual([]);
+
       const second = d.b.hold();
       const late = d.reads.fetch('http://api/card');
       d.state.who = 'ben';

@@ -40,6 +40,8 @@ description: >-
 * Tokens stay in memory (never persist them). For "who used this app last" pass `lastSession: true` (or a storage):
   `oidc.lastSession()` gives `{ subject, tenant, roles, signedInAt }`, no token; `logout()` forgets it. Use it to pick the
   person's offline data; every backend call still needs a real sign-in once the network is back (`restore()` again).
+* Offline data of `@clorat/tarol-client/outbox`: `await outbox.clear(); await reads.clear();` before `logout()` or
+  `revoke()`, and `reads.clear()` in `onSignOut` for a refused refresh (the `tarol-client` skill, rule 8).
 
 ## Example
 
