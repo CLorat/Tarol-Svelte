@@ -4,7 +4,18 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Fixed (Tarol Workbook WS-32 (a); docs/migration/outbox-wakeup.md)
+## [0.8.0]
+
+Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
+built and tested against Tarol-Net `0.8.0-beta.1` (SV-20) and in lockstep with `@clorat/tarol`. To upgrade from
+`0.1.0-preview.36`: an implementation of `TarolClient` of your own needs `run`; regenerate a client with a file view.
+`0.8.0-beta.2` is built against Tarol-Net `0.8.0-beta.2` (a seed that is recorded, the in-memory store refused outside
+Development, the reaction worker's heartbeat, the grant checked before the input is read; CLorat/Tarol-Net#214 … #217) and
+in lockstep with `@clorat/tarol` `0.8.0-beta.2`: reading a whole list, a request timeout, and fixes from the review.
+`0.8.0-beta.3` is built against Tarol-Net `0.8.0-beta.3`, which closes five security findings of high severity (read its
+changelog before upgrading), and in lockstep with `@clorat/tarol` `0.8.0-beta.3`: the outbox sends what is stored while a send runs.
+
+### Fixed in 0.8.0-beta.3 (Tarol Workbook WS-32 (a); docs/migration/outbox-wakeup.md)
 
 - tarol-client: the outbox sends a change stored while a send is running ([docs/migration/outbox-wakeup.md](docs/migration/outbox-wakeup.md)).
   `submit` during a send stored the entry, joined that send, which worked on the entries it had started with, and answered
@@ -15,7 +26,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-client: an outbox entry updated (`retry`, `confirm`, a refusal) while it was removed (sent, `discard`, `clear`) stayed
   in the store and came back with the next `load()`; it is removed from the store now.
 
-### Changed (the same step)
+### Changed in 0.8.0-beta.3 (the same step)
 
 - tarol-client: `outbox.submit` resolves when its own entry was attempted, not at the end of the send it joined, and gives
   that attempt's answer (`sent` or `failed` where it answered `queued` before). `flush()`, `retry(key)` and `confirm(key)`
@@ -23,15 +34,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-client: after `outbox.dispose()` no send sets a retry timer (a running one, a `flush()` by hand, a `submit` offline).
 - tarol-client: the outbox's listeners hear of a send's end after the retry timer is set, and also when the send rejects
   (the store failed). A `flush()` called from a listener joins the send that runs or ends, as before.
-
-## [0.8.0]
-
-Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
-built and tested against Tarol-Net `0.8.0-beta.1` (SV-20) and in lockstep with `@clorat/tarol`. To upgrade from
-`0.1.0-preview.36`: an implementation of `TarolClient` of your own needs `run`; regenerate a client with a file view.
-`0.8.0-beta.2` is built against Tarol-Net `0.8.0-beta.2` (a seed that is recorded, the in-memory store refused outside
-Development, the reaction worker's heartbeat, the grant checked before the input is read; CLorat/Tarol-Net#214 … #217) and
-in lockstep with `@clorat/tarol` `0.8.0-beta.2`: reading a whole list, a request timeout, and fixes from the review.
 
 ### Added in 0.8.0-beta.2 (review findings; docs/migration/read-all.md, timeout.md)
 
