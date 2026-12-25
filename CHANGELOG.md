@@ -15,7 +15,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 ### Changed
 
 - tarol-components: a page of the app's own `routes` below a screen's route (`/scopes/:id/statement`) marks that screen in the
-  menu; it marked none. `AppShell` marks any entry with `aria-current` (it asked for `page`), as the entry of a tab has `true`.
+  menu; it marked none. A screen of `figures` alone is marked on its page. `AppShell` marks any entry with `aria-current` (it asked for `page`), as the entry of a tab has `true`.
 
 ## [0.8.0]
 

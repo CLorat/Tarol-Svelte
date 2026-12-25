@@ -17,6 +17,8 @@ groups that fold, which [phone-menu.md](phone-menu.md#5-not-in-this-step) left o
   caller folds or opens lasts until they leave the app or come back to that group. Closed to its icons (`navClosed`), the menu shows every entry, as a
   heading can't be shown there.
 * **Changed:** a page of the app's own `routes` below a screen's route marks that screen as current; it marked none.
+* **Changed:** a screen of `figures` alone (a start page) is marked as current on its page; it wasn't. Its four visual baselines
+  (`Figures`) are renewed for it, made in CI's container image; the other 172 passed there unchanged.
 * **Changed:** in the menu the entry has `aria-current="true"` when the page shown is one of its other tabs (the link leads to
   another page), and `AppShell` styles every `aria-current`, not only `page`; the phone's menu opens at it.
 
