@@ -4,19 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added (docs/migration/menu-tabs.md)
-
-- tarol-components: a screen the model puts under another one (`navigation under ProcessesScreen`, Tarol-Language D-81) is a tab
-  above that screen's pages instead of a menu entry (`ScreenModel.navigation.under`).
-- tarol-components: a screen the app writes (`implemented in code`, D-82, `ScreenModel.code`) has its entry or tab from the model;
-  the app renders it through `routes` or `screens`.
-- tarol-components: `ScreenApp` takes `navFold`: the navigation's groups fold, and the group of the page shown is open.
-
-### Changed
-
-- tarol-components: a page of the app's own `routes` below a screen's route (`/scopes/:id/statement`) marks that screen in the
-  menu; it marked none. A screen of `figures` alone is marked on its page. `AppShell` marks any entry with `aria-current` (it asked for `page`), as the entry of a tab has `true`.
-
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
@@ -38,6 +25,21 @@ or kept reads: name the person in `onSignOut` (below).
 `@clorat/tarol` `0.8.0-beta.7`, which ships the licences of what it bundles.
 `0.8.0-beta.8` is the same code as `0.8.0-beta.7`, built against Tarol-Net `0.8.0-beta.8` (also unchanged) and in lockstep with
 `@clorat/tarol` `0.8.0-beta.8`; it is the first release meant for the public npm registry too.
+`0.8.0-beta.9` is built against Tarol-Net `0.8.0-beta.9` (its test kit for reactions grew; nothing an app calls changed) and in lockstep
+with `@clorat/tarol` `0.8.0-beta.9`, whose models can put a screen under another one and name the pages an app writes itself.
+
+### Added in 0.8.0-beta.9 (docs/migration/menu-tabs.md)
+
+- tarol-components: a screen the model puts under another one (`navigation under ProcessesScreen`, Tarol-Language D-81) is a tab
+  above that screen's pages instead of a menu entry (`ScreenModel.navigation.under`).
+- tarol-components: a screen the app writes (`implemented in code`, D-82, `ScreenModel.code`) has its entry or tab from the model;
+  the app renders it through `routes` or `screens`.
+- tarol-components: `ScreenApp` takes `navFold`: the navigation's groups fold, and the group of the page shown is open.
+
+### Changed in 0.8.0-beta.9
+
+- tarol-components: a page of the app's own `routes` below a screen's route (`/scopes/:id/statement`) marks that screen in the
+  menu; it marked none. A screen of `figures` alone is marked on its page. `AppShell` marks any entry with `aria-current` (it asked for `page`), as the entry of a tab has `true`.
 
 ### Added in 0.8.0-beta.7
 
