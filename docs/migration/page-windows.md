@@ -1,0 +1,60 @@
+# Step 42: any page of ScreenApp in a window of its own
+
+The owner asked on 2026-12-26 for windows of their own in Tarol Atlas ("for Atlas introduce also the undock feature and tabs").
+Atlas has some 80 pages, most of them ScreenApp's own lists and details. Wrapping each in `Undock` (step 41) would be the same code
+in every app, and an app can't wrap ScreenApp's own pages. So ScreenApp offers it, for every page at once.
+
+## 1. Changes (every public API and behaviour change)
+
+* **`PageWindows`** and `PageWindowsProps` (new, tarol-components), and **`ScreenAppProps.windows`** (default: none, nothing
+  changes): `<ScreenApp windows={PageWindows} … />`.
+  * Every page (list, detail, start page, findings, the app's own `routes`, `screens` and `pages`) gets a button in its corner that
+    opens it in a browser window of its own. The page "does not exist" gets none.
+  * The window keeps its page while the app goes on. A plain link followed there opens in the app's window (`Undock`), so a list on
+    a second screen leads the app.
+  * A link with the attribute **`data-t-stay`** changes the page of the window it is in: the sites or tabs of a diagram.
+    In the app's window it is a link like any other.
+  * Where the page stood, its heading, "This page is in its own window." and the buttons "Show it" and "Bring it back". The same
+    place shows it for the page the window was opened from and for the one it shows now.
+  * The window's title is the page's heading, or the app's title when the page has none.
+  * Several pages can be in windows at the same time. They close with the app.
+  * The button lies in the padding `AppShell` leaves around the page: it takes no room and covers nothing. It is not shown on touch
+    screens, below 40rem and in print.
+* New texts in `en` and `de`: `ui.undockPage`, `ui.undockedPage`. An app with a catalogue of its own for another language adds them.
+
+## 2. Tests
+
+**[verified]** in Chromium with real windows: `packages/tarol-components/test/screen-app.test.ts` ("pages in windows of their
+own", 6 tests, axe in both windows) and end to end on the production build of the docs app (`catalogue.spec.ts`). Each of 14
+deliberate breaks of the code made one of them fail.
+
+**[verified]** The 4 visual baselines (`PageWindows`) were made in the job's own image
+(`mcr.microsoft.com/playwright:v1.66.0-noble`); the same run reproduced all 188 existing ones, among them `ScreenApp`'s.
+
+**[unverified]** in Firefox and Safari, as for `Undock`.
+
+## 3. Bundle sizes **[verified]**
+
+| Bundle (gzip) | Before | Now | Budget |
+|---|---|---|---|
+| `ScreenApp` | 34.83 kB | 34.97 kB | 35 kB |
+| `ScreenApp` brotli | 28.96 kB | 29.09 kB | 29.5 kB |
+| `PageWindows` (without tarol-design) | | 2.54 kB | 2.75 kB (new, SV-55) |
+
+An app that doesn't pass `PageWindows` loads neither it nor `Undock` (4.69 kB). As a switch of ScreenApp itself
+(`undock={true}`) every app would load both; the first draft was that, and `ScreenApp` grew to 36.3 kB.
+
+## 4. Limits
+
+* The page is created anew in its window, and again when it comes back: what was typed on it and not sent is lost, and a list
+  starts at its first page.
+* The app's page must stay open; a reload closes the windows (as for `Undock`).
+* A component of the app's own that measures itself must use its element's window (`node.ownerDocument.defaultView`), not the
+  global one: a `ResizeObserver` of the app's window reports nothing useful there.
+
+## 5. Skill evaluation checklist (`tarol-screens`)
+
+* Task: "let people put any page on their second screen" → `windows={PageWindows}`; no `Undock` around single pages, no
+  `window.open`.
+* Task: "the site links of our diagram should change the diagram, also in its window" → `data-t-stay` on those links.
+* Mistake to avoid: `data-t-stay` on every link (nothing leads the app any more).

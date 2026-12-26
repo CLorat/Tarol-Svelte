@@ -2269,6 +2269,46 @@
       }
     ]
   },
+  "PageWindows": {
+    "package": "@clorat/tarol-components",
+    "name": "PageWindows",
+    "doc": "Any page of a ScreenApp in a browser window of its own (`<ScreenApp windows={PageWindows} … />`), e.g. a list or a diagram on a second screen: a button in the page's corner opens it (tarol-design's `Undock`), and it stays there while the app goes on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does too. The page is created anew in its window, so what was typed on it and not sent is lost. The button is hidden on touch screens, which show one window at a time, and in a narrow window.",
+    "extends": "",
+    "props": [
+      {
+        "name": "route",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The route shown in the app's window."
+      },
+      {
+        "name": "tab",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The route's tab (`?tab=`)."
+      },
+      {
+        "name": "found",
+        "type": "boolean",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Whether there is a page at the route."
+      },
+      {
+        "name": "page",
+        "type": "Snippet<[route: string, tab: string | undefined]>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Renders the page at a route."
+      }
+    ]
+  },
   "PhotoField": {
     "package": "@clorat/tarol-components",
     "name": "PhotoField",
@@ -2688,7 +2728,7 @@
   "ScreenApp": {
     "package": "@clorat/tarol-components",
     "name": "ScreenApp",
-    "doc": "An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open (`navigation(roles)`, grouped by the model's navigation groups, each headed by its text `nav.<group>`), and a hash router (`#/rentals/<id>`): a route per screen, per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list read gets the default list page, each view the default detail with the screen's actions; every level can be replaced through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and `setTarol` (the client) above it. A screen the model puts under another one (`navigation.under`) is a tab of that screen's page: one entry in the navigation, a row of links above each of the pages. A screen the app writes (`code`) is rendered by the app's `routes` or `screens`. With `navFold` each group folds, and the one of the page shown is open. Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry per filter, and needs no dependency.",
+    "doc": "An app from the model with no screen-specific code: an AppShell with the navigation the caller's roles may open (`navigation(roles)`, grouped by the model's navigation groups, each headed by its text `nav.<group>`), and a hash router (`#/rentals/<id>`): a route per screen, per further list of a screen, and per view (`/rentals/:id`), the app's own `routes` first, and a not-found page. Each list read gets the default list page, each view the default detail with the screen's actions; every level can be replaced through the overrides (a screen, a page, a cell, a detail field, an aside, a form input). It needs a ThemeRoot (texts) and `setTarol` (the client) above it. A screen the model puts under another one (`navigation.under`) is a tab of that screen's page: one entry in the navigation, a row of links above each of the pages. A screen the app writes (`code`) is rendered by the app's `routes` or `screens`. With `navFold` each group folds, and the one of the page shown is open. With `windows={PageWindows}` any page can go into a browser window of its own (tarol-design's `Undock`), e.g. a list or a diagram on a second screen: it stays there while the app goes on, and a link followed in it opens in the app's window. A link with `data-t-stay` changes the page of the window it is in instead (the other sites of a diagram). Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry per filter, and needs no dependency.",
     "extends": "ScreenOverrides",
     "props": [
       {
@@ -2874,6 +2914,14 @@
         "bindable": false,
         "default": null,
         "doc": "Where the menu is on a screen narrower than 40rem (AppShell's `navPosition`): `side` above the page (default), `bottom` as a one-row bar at the thumb, for an app used on phones."
+      },
+      {
+        "name": "windows",
+        "type": "Component<PageWindowsProps>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "`PageWindows`: any page can go into a browser window of its own (a button in the page's corner). Default: none, and an app that doesn't pass it doesn't load it."
       }
     ]
   },
