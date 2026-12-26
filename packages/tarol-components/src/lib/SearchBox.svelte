@@ -132,8 +132,8 @@
 />
 
 {#snippet item(option: { value: string; label: string })}
-  {@const hit = hits.find((h) => key(h) === option.value)}
-  {@const kind = hit && describe ? describe(hit) : ''}
+  {const hit = $derived(hits.find((h) => key(h) === option.value))}
+  {const kind = $derived(hit && describe ? describe(hit) : '')}
   <span class="t-hit-title">
     {option.label}{#if kind}<span class="t-hit-kind">{` · ${kind}`}</span>{/if}
   </span>

@@ -51,8 +51,8 @@
 
 <Tabs {tabs} bind:selected {label} {onchange} keep={undocked}>
   {#snippet actions(id: string)}
-    {@const out = undocked.includes(id)}
-    {@const text = t(out ? 'ui.dock' : 'ui.undockName', { name: labelOf(id) })}
+    {const out = $derived(undocked.includes(id))}
+    {const text = $derived(t(out ? 'ui.dock' : 'ui.undockName', { name: labelOf(id) }))}
     <button
       type="button"
       class="t-undock-tab"

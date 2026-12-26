@@ -35,7 +35,7 @@
 <article class="t-detail">
   <QueryState state={query} rows={4}>
     {#if query.value !== undefined}
-      {@const value = query.value}
+      {const value = $derived(query.value)}
       <header class="t-detail-header">
         <div class="t-detail-heading">
           <h1>{title(value)}</h1>
@@ -43,7 +43,7 @@
         </div>
         {#if actions}<div class="t-detail-actions">{@render actions(value)}</div>{/if}
       </header>
-      <div class="t-detail-body" class:t-detail-with-aside={aside !== undefined}>
+      <div class={['t-detail-body', { 't-detail-with-aside': aside !== undefined }]}>
         <div class="t-detail-main">{@render children(value)}</div>
         {#if aside}<aside class="t-detail-aside">{@render aside(value)}</aside>{/if}
       </div>

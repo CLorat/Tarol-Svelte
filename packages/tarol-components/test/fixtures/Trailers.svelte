@@ -287,7 +287,7 @@
 {#snippet own(params: Readonly<Record<string, string>>)}
   <h1>Yard</h1>
   <ScreenActions read="trailers" />
-  {@const id = params['id'] ?? ''}
+  {const id = $derived(params['id'] ?? '')}
   <ScreenActions read="trailerDetails" {id} view={trailer} />
 {/snippet}
 {#snippet depots()}<li><a href="#/depots">Depots</a></li>{/snippet}

@@ -52,8 +52,8 @@
         {#each rows as row, i (i)}
           <tr>
             {#each members as [m, s] (m)}
-              {@const v = row[m]}
-              {@const to = s.type === 'id' && s.id && typeof v === 'string' ? ctx.href(s.id, v) : undefined}
+              {const v = $derived(row[m])}
+              {const to = $derived(s.type === 'id' && s.id && typeof v === 'string' ? ctx.href(s.id, v) : undefined)}
               <td>
                 {#if to}<a href={to}>{formatValue(v, s, ctx.texts, t, names, ctx.format)}</a>{:else}{formatValue(
                     v,

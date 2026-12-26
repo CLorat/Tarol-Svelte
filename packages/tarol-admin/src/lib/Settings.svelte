@@ -107,7 +107,7 @@
 {:else}
   <QueryState state={settings}>
     {#each groups as group (group)}
-      {@const locked = of(group).some((s) => s.locked)}
+      {const locked = $derived(of(group).some((s) => s.locked))}
       <form
         class="t-admin-settings"
         novalidate

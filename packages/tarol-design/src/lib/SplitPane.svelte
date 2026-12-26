@@ -125,9 +125,7 @@
 <div
   bind:this={box}
   {@attach measure}
-  class="t-split"
-  class:t-split-stacked={stacked}
-  class:t-split-moving={drag !== undefined}
+  class={['t-split', { 't-split-stacked': stacked, 't-split-moving': drag !== undefined }]}
   data-direction={direction}
   style:grid-template-columns={row && !stacked ? tracks : undefined}
   style:grid-template-rows={row ? undefined : tracks}

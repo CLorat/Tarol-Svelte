@@ -204,7 +204,7 @@
 {/snippet}
 
 {#snippet chip(f: ListFilter)}
-  {@const on = chosenValues(chosen[f.key]).length > 0}
+  {const on = $derived(chosenValues(chosen[f.key]).length > 0)}
   <FilterPanel
     title={f.label}
     triggerClass="t-list-chip"

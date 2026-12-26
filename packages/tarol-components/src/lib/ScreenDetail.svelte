@@ -161,8 +161,8 @@
   {#snippet children(v: View)}
     <dl class="t-fields">
       {#each fields as f (f)}
-        {@const custom = overrideOf(ctx.overrides.values, read.request, f)}
-        {@const s = shapeOf(f)}
+        {const custom = $derived(overrideOf(ctx.overrides.values, read.request, f))}
+        {const s = $derived(shapeOf(f))}
         <div class="t-field-row">
           <dt>{label(f)}</dt>
           <dd>
@@ -171,7 +171,7 @@
             {:else if s?.type === 'id' && s.id && typeof v[f] === 'string' && ctx.href(s.id, v[f])}
               <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names, ctx.format)}</a>
             {:else if s && (s.type === 'record' || (s.type === 'list' && s.of?.type === 'record'))}
-              {@const here = onRows.filter((r) => r.field === f)}
+              {const here = $derived(onRows.filter((r) => r.field === f))}
               {#snippet buttons(row: Row)}
                 {#each here.filter((r) => offers(r, row)) as r (r.request)}
                   <Button
@@ -192,10 +192,10 @@
                 action={here.length > 0 ? buttons : undefined}
               />
             {:else if s?.type === 'list' && s.of?.type === 'id' && s.of.id && Array.isArray(v[f]) && v[f].length > 0}
-              {@const of = s.of}
+              {const of = $derived(s.of)}
               <ul class="t-refs">
                 {#each v[f] as item, i (i)}
-                  {@const to = ctx.href(of.id ?? '', String(item))}
+                  {const to = $derived(ctx.href(of.id ?? '', String(item)))}
                   <li>
                     {#if to}<a href={to}>
                         {formatValue(item, of, ctx.texts, t, names, ctx.format)}
@@ -210,7 +210,7 @@
         </div>
       {/each}
       {#each photos as p (p.field)}
-        {@const url = links[p.field]}
+        {const url = $derived(links[p.field])}
         <div class="t-field-row">
           <dt>{label(p.field)}</dt>
           <dd>
@@ -225,7 +225,7 @@
     </dl>
     <!-- one list may be related twice, by two columns (Tarol Atlas 15) -->
     {#each related as r (`${r.request}/${r.column}`)}
-      {@const own = typeof v['id'] === 'string' ? v['id'] : (id ?? '')}
+      {const own = $derived(typeof v['id'] === 'string' ? v['id'] : (id ?? ''))}
       <div class="t-related">
         <ScreenList
           {screen}

@@ -112,7 +112,7 @@
       }
     />
   {:else if type === 'select' || type === 'radio'}
-    {@const Choice = type === 'select' ? Select : RadioGroup}
+    {const Choice = $derived(type === 'select' ? Select : RadioGroup)}
     <Choice
       {label}
       {hint}

@@ -176,7 +176,7 @@
   }
 </script>
 
-<div class="t-scan-field" class:t-scan-unlabelled={labelHidden}>
+<div class={['t-scan-field', { 't-scan-unlabelled': labelHidden }]}>
   <Field {label} {hint} {error} {required}>
     {#snippet control(c)}
       <div class="t-scan">
