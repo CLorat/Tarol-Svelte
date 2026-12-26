@@ -21,6 +21,7 @@
   let name = $state('');
   let title = $state('Bids');
   let dialog = $state(false);
+  let bids = $state<Undock>();
 </script>
 
 {#snippet place(actions: { show(): void; dock(): void })}
@@ -52,9 +53,10 @@
     <Button onclick={() => (undocked = false)}>Close bids</Button>
     <Button onclick={() => (shown = false)}>Remove</Button>
     <Button onclick={() => (title = 'All bids')}>Rename</Button>
+    <Button onclick={() => bids?.show()}>Where are they</Button>
     <output data-testid="values">{JSON.stringify({ undocked, count, name })}</output>
     {#if shown}
-      <Undock {title} bind:undocked away={away ? place : undefined} {onblocked}>
+      <Undock bind:this={bids} {title} bind:undocked away={away ? place : undefined} {onblocked}>
         {#snippet children(out)}
           <section data-testid="part" data-out={out}>
             <h2>The bids</h2>

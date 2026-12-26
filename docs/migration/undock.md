@@ -14,6 +14,7 @@ A trial in Tarol Lens showed how it works; this step builds it for every app.
   * It comes back when the window is closed, when `undocked` is set to false, when the component goes away, and when the page is
     left or reloaded (then the window closes).
   * In its place stands a text with "Show it" and "Bring it back", or the app's `away` snippet.
+  * `show()` on the component (`bind:this`) brings the window to the front, for an app that lists its windows somewhere else.
   * A blocked window sets `undocked` back to false and says so above the part, or calls `onblocked`.
   * A plain link in the window leads the app's window: a copy of the link is clicked in the page, so a router sees it. New tabs,
     downloads and other sites stay the browser's.
@@ -30,7 +31,7 @@ A trial in Tarol Lens showed how it works; this step builds it for every app.
 
 ## 2. Tests
 
-**[verified]** in Chromium with real windows (`packages/tarol-design/test/undock.svelte.test.ts`, 11; `split.svelte.test.ts`, 8;
+**[verified]** in Chromium with real windows (`packages/tarol-design/test/undock.svelte.test.ts`, 12; `split.svelte.test.ts`, 8;
 `packages/tarol-components/test/undocked.test.ts`, a `ListScreen` in another window), axe in both windows, and end to end on the
 production build of the docs app (`catalogue.spec.ts`, 2). Each of 20 deliberate breaks of the code made one of them fail.
 
@@ -45,8 +46,8 @@ reproduced all 176 existing baselines (SV-12, SV-22).
 
 | Bundle (gzip) | Before | Now | Budget before | Budget (SV-54) |
 |---|---|---|---|---|
-| `Undock` (with Button and Toaster) | | 4.67 kB | | 5 kB |
-| `UndockTabs` (with Undock and Tabs) | | 6.56 kB | | 7 kB |
+| `Undock` (with Button and Toaster) | | 4.69 kB | | 5 kB |
+| `UndockTabs` (with Undock and Tabs) | | 6.58 kB | | 7 kB |
 | `SplitPane` | | 2.09 kB | | 2.25 kB |
 | `Tabs` | 1.45 kB | 1.76 kB | 2 kB | 2 kB |
 | `ThemeRoot` (texts de+en) | 3.91 kB | 4.00 kB | 4 kB | 4.1 kB |

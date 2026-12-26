@@ -102,6 +102,16 @@ describe('undock', () => {
     expect(windows).toHaveLength(2);
   });
 
+  it('comes to the front when the app asks for it, from anywhere on the page', async () => {
+    render();
+    const ask = page.getByRole('button', { name: 'Where are they' });
+    await ask.click(); // it is in the page: nothing to show, and no window
+    expect(windows).toHaveLength(0);
+    const focus = vi.spyOn(await undock(), 'focus');
+    await ask.click();
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
   it('closes its window when the app sets undocked to false, goes away or leaves the page', async () => {
     render();
     const first = await undock();

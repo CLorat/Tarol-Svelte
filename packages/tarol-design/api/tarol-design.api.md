@@ -281,7 +281,9 @@ export function translator(...catalogues: Catalogue[]): Translate;
 // Warning: (ae-forgotten-export) The symbol "Props_17" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Undock: Component<Props_17, {}, "undocked">;
+export const Undock: Component<Props_17, {
+show: () => void;
+}, "undocked">;
 
 // @public
 export type Undock = ReturnType<typeof Undock>;

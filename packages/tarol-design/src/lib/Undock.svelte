@@ -50,12 +50,12 @@
   let opener: Element | null = null;
   let stops: (() => void)[] = [];
 
-  const actions: UndockActions = {
-    show() {
-      other?.focus();
-    },
-    dock,
-  };
+  const actions: UndockActions = { show, dock };
+
+  /** Brings the part's window to the front, e.g. from a list of the open windows elsewhere on the page (bind:this). */
+  export function show(): void {
+    other?.focus();
+  }
 
   $effect(() => {
     if (undocked) void untrack(open);
