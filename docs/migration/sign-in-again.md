@@ -18,6 +18,18 @@ stopped its queue.
   documentation doesn't name the parameter. The backend judges the new access token.
 * **tarol-design**: the texts `ui.signInAgain`, `Auth.SignInAgain`, `Auth.SecondFactor`, `Auth.NoSignInTime` in en and de.
 
+### 1.1 A one-time code by e-mail
+
+Tarol-Net's factor `email` (its `docs/migration/rest.md` §33): the challenge's `code_for` says that a code confirms the change.
+
+* **tarol-client**: `SignInChallenge.codeFor` and `codeOnly`, the code `Auth.CodeWrong`.
+* **tarol-svelte**: `form.signInCode` (`sentTo`), `form.requestCode()` (`POST /sign-in-codes`), `form.submitCode(code)`. `form.signIn` is
+  `undefined` when only a code helps.
+* **tarol-components**: `ChangeForm` shows "Send a code by e-mail", then the field; submitting sends the change with the code. Nothing is lost, as
+  the person stays on the page.
+* **tarol-design**: the texts `ui.sendCode`, `ui.sendCodeAgain`, `ui.code`, `ui.codeSent`, `Auth.CodeWrong`, `Auth.NoEmail`, `Auth.TooManyCodes`,
+  `Auth.CodeNotSent`.
+
 ## 2. Limits
 
 * The redirect leaves the page: input that is not a `draft` is lost, and the person sends the change again. A window beside the page

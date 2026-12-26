@@ -106,7 +106,7 @@
     {
       "name": "ChangeForm + FormField",
       "path": ".size/form.js",
-      "limit": "3 kB",
+      "limit": "3.25 kB",
       "gzip": true
     },
     {
@@ -148,7 +148,7 @@
     {
       "name": "ScreenApp (router, default list, detail and forms; tarol-design external)",
       "path": ".size/screenapp.js",
-      "limit": "35 kB",
+      "limit": "35.5 kB",
       "gzip": true
     },
     {
@@ -160,7 +160,7 @@
     {
       "name": "CommandForm (with ReferenceField; tarol-design external)",
       "path": ".size/commandform.js",
-      "limit": "8.5 kB",
+      "limit": "9 kB",
       "gzip": true
     }
   ]

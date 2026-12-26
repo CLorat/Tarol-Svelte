@@ -639,6 +639,14 @@ describe('changes', () => {
     expect(client(backend()).signInAgain).toBeUndefined(); // these tokens can't
   });
 
+  it('reads what a one-time code is for, and that only one helps', async () => {
+    const said = ', error_description="Auth.CodeWrong", max_age="300", code_for="Release:7", code_only="true"';
+    const r = await client(backend(challenge(said))).change({ method: 'POST', path: '/x' });
+    expect(r).toMatchObject({
+      violation: { code: 'Auth.CodeWrong', signIn: { maxAge: 300, codeFor: 'Release:7', codeOnly: true } },
+    });
+  });
+
   it('reads a challenge that says no more than the error', async () => {
     const r = await client(backend(challenge(''))).change({ method: 'POST', path: '/x' });
     expect(r).toMatchObject({ violation: { code: 'Auth.SignInAgain', signIn: {} } });

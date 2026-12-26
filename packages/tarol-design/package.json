@@ -72,7 +72,7 @@
     {
       "name": "ThemeRoot (with Toaster, messages de+en)",
       "path": ".size/themeroot.js",
-      "limit": "4.1 kB",
+      "limit": "4.25 kB",
       "gzip": true
     },
     {

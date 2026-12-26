@@ -33,7 +33,7 @@ export interface ChangeRequest<T = undefined> {
 }
 
 // @public
-export type ClientCode = 'Network' | 'Request.Invalid' | 'Auth.Required' | 'Auth.SignInAgain' | 'Auth.SecondFactor' | 'Auth.Forbidden' | 'NotFound' | 'Conflict' | 'Request.TooLarge' | 'Request.UnsupportedMediaType' | 'Unprocessable' | 'TooManyRequests' | 'Unavailable' | `Http.${number}`;
+export type ClientCode = 'Network' | 'Request.Invalid' | 'Auth.Required' | 'Auth.SignInAgain' | 'Auth.SecondFactor' | 'Auth.CodeWrong' | 'Auth.Forbidden' | 'NotFound' | 'Conflict' | 'Request.TooLarge' | 'Request.UnsupportedMediaType' | 'Unprocessable' | 'TooManyRequests' | 'Unavailable' | `Http.${number}`;
 
 // @public
 export interface ClientOptions {
@@ -203,6 +203,8 @@ export function saveFile(file: FileAnswer, name?: string): void;
 // @public
 export interface SignInChallenge {
     readonly acr?: string;
+    readonly codeFor?: string;
+    readonly codeOnly?: boolean;
     readonly maxAge?: number;
 }
 

@@ -153,12 +153,17 @@ export interface Form<I, T> {
     readonly formError: Violation | undefined;
     readonly pending: boolean;
     register(path: string): () => void;
+    requestCode(): Promise<void>;
     readonly requestId: string | undefined;
     reset(values?: I): void;
     resolve(path: string, choice: 'mine' | 'theirs'): void;
     readonly signIn: SignInChallenge | undefined;
     signInAgain(): Promise<void>;
+    readonly signInCode: {
+        readonly sentTo: string | undefined;
+    } | undefined;
     submit(): Promise<Result<T> | undefined>;
+    submitCode(code: string): Promise<Result<T> | undefined>;
     touch(path: string): void;
     validate(): boolean;
     readonly values: I;

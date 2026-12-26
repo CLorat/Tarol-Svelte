@@ -9,6 +9,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - A change that needs a sign-in just now, or one with a second factor (Tarol-Net's `FreshSignIn`): `violation.signIn`,
   `client.signInAgain`, `form.signIn` and `form.signInAgain()`; `ChangeForm` shows a "Sign in again" button, and tarol-oidc asks for the
   credentials again and comes back to the page. See `docs/migration/sign-in-again.md`.
+- A one-time code by e-mail for such a change (Tarol-Net's factor `email`): `ChangeForm` sends for it and takes it, with `form.signInCode`,
+  `form.requestCode()` and `form.submitCode(code)`; `violation.signIn.codeFor` says that one helps.
 
 ### Changed
 

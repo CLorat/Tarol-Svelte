@@ -118,6 +118,15 @@ export interface Form<I, T> {
    * page and comes back to it: the input is lost unless the form keeps a `draft`, and the person submits again.
    */
   signInAgain(): Promise<void>;
+  /**
+   * A one-time code by e-mail can confirm the change (Tarol-Net's factor `email`), or `undefined`. `sentTo` is the shortened
+   * address once {@link Form.requestCode} sent one. Stays while the person types and after a wrong code.
+   */
+  readonly signInCode: { readonly sentTo: string | undefined } | undefined;
+  /** Sends a (new) code to the person's own address; a refusal (too many, no address) is {@link Form.formError}. */
+  requestCode(): Promise<void>;
+  /** Submits with the code the person typed. A wrong one is refused with `Auth.CodeWrong`. */
+  submitCode(code: string): Promise<Result<T> | undefined>;
   /** The server's newer value of a top-level field the user changed (option `from`), or `undefined`. */
   conflict(path: string): { readonly theirs: unknown } | undefined;
   /** Ends a conflict: keep the user's input (`mine`) or take the server's value (`theirs`). */
@@ -269,6 +278,14 @@ export function changeForm<I extends object, T = undefined>(
     });
   }
 
+  // a code by e-mail: what it is for, the one that was sent, and the header with what the person typed
+  let codeFor = $state<string>();
+  let codeSent = $state<{ readonly id: string; readonly sentTo: string }>();
+  let typed: string | undefined;
+  const forgetCode = (): void => {
+    codeFor = codeSent = typed = undefined;
+  };
+
   const checkPath = (path: string): void => {
     const code = check(at(values, path), rules[rulePath(path)] ?? []);
     const rest = without(clientErrors, path);
@@ -342,13 +359,17 @@ export function changeForm<I extends object, T = undefined>(
         const r = await client.change<T>(change(input), {
           key: sent.key,
           ...(version === undefined ? {} : { expectedVersion: version }),
-          ...(sent.confirmed.length > 0 ? { headers: { 'tarol-confirm': sent.confirmed.join(', ') } } : {}),
+          headers: {
+            ...(sent.confirmed.length > 0 && { 'tarol-confirm': sent.confirmed.join(', ') }),
+            ...(typed && { 'tarol-sign-in-code': typed }),
+          },
         });
         if (!r.ok) rollback?.();
         rollback = undefined;
         requestId = r.ok ? undefined : r.requestId;
         if (r.ok) {
           sent = undefined;
+          forgetCode();
           dropDraft();
           serverErrors = {};
           serverDetails = {};
@@ -371,6 +392,10 @@ export function changeForm<I extends object, T = undefined>(
                 }
               : undefined;
         } else {
+          if (r.violation.signIn) {
+            typed = undefined;
+            codeFor = r.violation.signIn.codeFor;
+          }
           const path = options.errorFields?.[r.violation.code];
           if (path === undefined) formError = r.violation;
           else {
@@ -389,11 +414,35 @@ export function changeForm<I extends object, T = undefined>(
       return formError?.kind === 'error' ? formError.confirm : undefined;
     },
     get signIn() {
-      return client.signInAgain && formError?.kind === 'error' ? formError.signIn : undefined;
+      const asked = client.signInAgain && formError?.kind === 'error' ? formError.signIn : undefined;
+      return asked?.codeOnly ? undefined : asked;
     },
     async signInAgain() {
       const challenge = this.signIn;
       if (challenge) await client.signInAgain?.(challenge);
+    },
+    get signInCode() {
+      return codeFor === undefined ? undefined : { sentTo: codeSent?.sentTo };
+    },
+    async requestCode() {
+      if (codeFor === undefined || pending) return;
+      pending = true;
+      try {
+        const r = await client.run<{ readonly id: string; readonly sentTo: string }>({
+          method: 'POST',
+          path: '/sign-in-codes',
+          body: { for: codeFor },
+        });
+        if (r.ok) codeSent = r.value;
+        formError = r.ok ? undefined : r.violation;
+        requestId = r.ok ? undefined : r.requestId;
+      } finally {
+        pending = false;
+      }
+    },
+    submitCode(code) {
+      if (codeSent) typed = `${codeSent.id}.${code.replace(/\s/g, '')}`;
+      return this.submit();
     },
     async confirm() {
       const warning = formError?.kind === 'error' ? formError.confirm : undefined;
@@ -422,6 +471,7 @@ export function changeForm<I extends object, T = undefined>(
       requestId = undefined;
       formError = undefined;
       sent = undefined;
+      forgetCode();
     },
   };
 }

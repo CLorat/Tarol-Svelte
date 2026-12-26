@@ -112,6 +112,13 @@ export interface SignInChallenge {
   readonly maxAge?: number;
   /** The authentication context classes to ask the identity provider for (`acr_values`). */
   readonly acr?: string;
+  /**
+   * What to ask a one-time code for, when one by e-mail confirms the change instead (Tarol-Net's factor `email`):
+   * `POST /sign-in-codes` with `{ for: codeFor }`, then the change again with `Tarol-Sign-In-Code: <id>.<code>`.
+   */
+  readonly codeFor?: string;
+  /** Only such a code helps; signing in again does not. */
+  readonly codeOnly?: boolean;
 }
 
 /** The refusal of a 401 with the challenge of RFC 9470 (`insufficient_user_authentication`), else `undefined`. */
@@ -120,10 +127,16 @@ export function challengeOf(response: Response): Problem | undefined {
   if (response.status !== 401 || !header?.includes('insufficient_user_authentication')) return undefined;
   const maxAge = /max_age="(\d+)"/.exec(header)?.[1];
   const acr = /acr_values="([^"\\]+)"/.exec(header)?.[1];
+  const codeFor = /code_for="([^"\\]+)"/.exec(header)?.[1];
   return {
     kind: 'error',
-    code: header.includes('Auth.SecondFactor') ? 'Auth.SecondFactor' : 'Auth.SignInAgain',
-    signIn: { ...(maxAge && { maxAge: Number(maxAge) }), ...(acr && { acr }) },
+    code: /Auth\.(SecondFactor|CodeWrong)/.exec(header)?.[0] ?? 'Auth.SignInAgain',
+    signIn: {
+      ...(maxAge && { maxAge: Number(maxAge) }),
+      ...(acr && { acr }),
+      ...(codeFor && { codeFor }),
+      ...(header.includes('code_only="true"') && { codeOnly: true }),
+    },
   };
 }
 
@@ -145,6 +158,7 @@ export type ClientCode =
   | 'Auth.Required'
   | 'Auth.SignInAgain'
   | 'Auth.SecondFactor'
+  | 'Auth.CodeWrong'
   | 'Auth.Forbidden'
   | 'NotFound'
   | 'Conflict'
