@@ -16,6 +16,7 @@ export const en: Catalogue = {
   'ui.entries': ', entries: {count}',
   'ui.noEntries': 'No entries.',
   'ui.confirm': 'Confirm',
+  'ui.signInAgain': 'Sign in again',
   // PhotoInput's texts, here for the same reason
   'ui.takePhoto': 'Take photo',
   'ui.choosePhoto': 'Choose photo',
@@ -115,6 +116,9 @@ export const en: Catalogue = {
   'Hub.Error': 'Live updates failed.',
   'Query.Cursor': 'The page is no longer available. Start again from the first page.',
   'Auth.Required': 'Please sign in again.',
+  'Auth.SignInAgain': 'Sign in again, then repeat this step.',
+  'Auth.SecondFactor': 'This step needs a sign-in with a second factor.',
+  'Auth.NoSignInTime': 'Your sign-in does not say when it was made.',
   'Auth.Forbidden': 'You are not allowed to do this.',
   NotFound: 'This item does not exist (any more).',
   AlreadyExists: 'This item exists already.',

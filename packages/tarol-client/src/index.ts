@@ -26,6 +26,7 @@ export { fallbackCode, toViolation } from './result.js';
 export type {
   ClientCode,
   Confirmation,
+  SignInChallenge,
   Failed,
   FieldError,
   Invalid,

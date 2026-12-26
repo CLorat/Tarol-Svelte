@@ -4,6 +4,17 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- A change that needs a sign-in just now, or one with a second factor (Tarol-Net's `FreshSignIn`): `violation.signIn`,
+  `client.signInAgain`, `form.signIn` and `form.signInAgain()`; `ChangeForm` shows a "Sign in again" button, and tarol-oidc asks for the
+  credentials again and comes back to the page. See `docs/migration/sign-in-again.md`.
+
+### Changed
+
+- The 401 with the challenge of RFC 9470 is not answered with a token refresh, and in the outbox it fails that one change instead of
+  pausing the queue.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

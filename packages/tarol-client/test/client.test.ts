@@ -619,6 +619,31 @@ describe('changes', () => {
     expect(b.calls[1]?.body).toBe(b.calls[0]?.body);
   });
 
+  const challenge = (rest: string) =>
+    new Response(null, {
+      status: 401,
+      headers: { 'www-authenticate': `Bearer error="insufficient_user_authentication"${rest}` },
+    });
+
+  it('tells of a change that needs a fresh sign-in, without a refresh, and passes the sign-in to the tokens', async () => {
+    const refresh = vi.fn(() => Promise.resolve(true));
+    const signInAgain = vi.fn(() => Promise.resolve());
+    const b = backend(challenge(', error_description="Auth.SecondFactor", max_age="300", acr_values="a b"'));
+    const c = client(b, { tokens: { ...tokens(), refresh, signInAgain } });
+    const r = await c.change({ method: 'POST', path: '/x' });
+    const signIn = { maxAge: 300, acr: 'a b' };
+    expect(r).toEqual({ ok: false, status: 401, violation: { kind: 'error', code: 'Auth.SecondFactor', signIn } });
+    expect(refresh).not.toHaveBeenCalled();
+    await c.signInAgain?.(signIn);
+    expect(signInAgain).toHaveBeenCalledWith(signIn);
+    expect(client(backend()).signInAgain).toBeUndefined(); // these tokens can't
+  });
+
+  it('reads a challenge that says no more than the error', async () => {
+    const r = await client(backend(challenge(''))).change({ method: 'POST', path: '/x' });
+    expect(r).toMatchObject({ violation: { code: 'Auth.SignInAgain', signIn: {} } });
+  });
+
   it('returns Auth.Required for a 401 without a body when refreshing does not help', async () => {
     const b = backend(new Response(null, { status: 401 }), new Response(null, { status: 401 }));
     const r = await client(b, { tokens: { ...tokens(), refresh: () => Promise.resolve(true) } }).change({

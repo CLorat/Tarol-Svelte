@@ -382,6 +382,31 @@ describe('ChangeForm and FormField', () => {
     expect(page.getByRole('button', { name: 'Confirm' }).query()).toBeNull();
   });
 
+  it('offers to sign in again for a change that needs it, only when the client can (TM-3)', async () => {
+    const asked: unknown[] = [];
+    const signIn = { maxAge: 300 };
+    const f = fakeClient(0, () => ({
+      ok: false,
+      status: 401,
+      violation: { kind: 'error', code: 'Auth.SignInAgain', signIn },
+    }));
+    render(BidForm, { client: f.client });
+    await userEvent.type(page.getByLabelText(/Title/), 'Irises');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Sign in again, then repeat this step.');
+    expect(page.getByRole('button', { name: 'Sign in again' }).query()).toBeNull();
+    Object.assign(f.client, {
+      signInAgain: (challenge: unknown) => {
+        asked.push(challenge);
+        return Promise.resolve();
+      },
+    });
+    await page.getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('button', { name: 'Sign in again' }).click();
+    expect(asked).toEqual([signIn]);
+    await expectAccessible();
+  });
+
   it('announces a coded refusal above the button, in German with the de catalogue', async () => {
     const f = fakeClient(0, () => ({ ok: false, status: 403, violation: { kind: 'error', code: 'Auth.Forbidden' } }));
     render(BidForm, { client: f.client, locale: 'de' });

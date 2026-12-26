@@ -323,6 +323,24 @@ describe('a stronger sign-in (TS-24, Tatalu FB-F13.2-1)', () => {
     });
   });
 
+  it('asks for the credentials again when the backend wants a fresh sign-in, and comes back to the page', async () => {
+    const { oidc, navigations, server, signIn } = setup();
+    await signIn();
+    const before = navigations.length;
+    vi.stubGlobal('location', { pathname: '/checklists/7', search: '', hash: '#release' });
+    await oidc.provider.signInAgain?.({ maxAge: 300, acr: 'urn:mfa' });
+    const q = new URL(navigations[before] ?? '').searchParams;
+    expect(q.get('prompt')).toBe('login');
+    expect(q.get('acr_values')).toBe('urn:mfa');
+    expect(q.has('max_age')).toBe(false);
+    server.claims = {}; // no auth_time in the ID token: the backend decides, not the callback
+    expect(await oidc.handleRedirect(server.authorize(navigations[before] ?? ''))).toMatchObject({
+      kind: 'signed-in',
+      returnTo: '/checklists/7#release',
+    });
+    vi.unstubAllGlobals();
+  });
+
   it('gives the factors of the sign-in (amr) on the session', async () => {
     const { oidc, signIn, server } = setup();
     server.claims = { amr: ['pwd', 'otp', 7] };
@@ -339,6 +357,7 @@ describe('revoke (TS-25, Tatalu FB-F13.2-2)', () => {
     const { oidc, signIn, server, navigations, signOuts } = setup({ lastSession: memoryStorage() });
     await signIn();
     const before = navigations.length;
+    vi.stubGlobal('location', { pathname: '/checklists/7', search: '', hash: '#release' });
     const refresh = server.tokenRequests.length;
     expect(await oidc.revoke()).toBe(true);
     expect(server.revocations).toHaveLength(1);

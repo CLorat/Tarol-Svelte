@@ -199,6 +199,21 @@ describe('outbox (TS-26, Tatalu FB-F17.3-1, FB-F05.1-3)', () => {
     expect(b.calls).toHaveLength(3);
   });
 
+  it('keeps a change that needs a fresh sign-in as failed and sends the others', async () => {
+    const { b, outbox } = setup();
+    const refused = new Response(null, {
+      status: 401,
+      headers: { 'www-authenticate': 'Bearer error="insufficient_user_authentication", max_age="300"' },
+    });
+    b.reply(refused, json(204, undefined));
+    await outbox.submit(note);
+    expect(outbox.needsSignIn).toBe(false);
+    expect(outbox.failed).toMatchObject([{ violation: { code: 'Auth.SignInAgain', signIn: { maxAge: 300 } } }]);
+    await outbox.submit(note);
+    expect(b.calls).toHaveLength(2);
+    expect(outbox.pending).toBe(0);
+  });
+
   it('sends Tarol-Device and Tarol-Captured-At when a device is set, unless captureHeaders is false (C-3, Tarol-Net TN-60)', async () => {
     const off = setup({ captureHeaders: false });
     off.b.reply(json(204, undefined));

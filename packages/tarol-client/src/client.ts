@@ -1,6 +1,14 @@
 import { fileOr } from './files.js';
 import { comparePositions, isPosition } from './position.js';
-import { fallbackCode, toViolation, type Failed, type Ok, type Result } from './result.js';
+import {
+  challengeOf,
+  fallbackCode,
+  toViolation,
+  type Failed,
+  type Ok,
+  type Result,
+  type SignInChallenge,
+} from './result.js';
 
 /**
  * The port through which the client gets credentials (philosophy P5: auth is handled once). `@clorat/tarol-oidc`
@@ -19,6 +27,11 @@ export interface TokenProvider {
    * over (the 401 is the answer). When it throws or rejects, the client answers `Network`.
    */
   refresh?(): Promise<boolean>;
+  /**
+   * Lets the person sign in again for a change that needs it (Tarol-Net `FreshSignIn`, a violation's `signIn`). It may leave
+   * the page, as `@clorat/tarol-oidc`'s does: the person sends the change again when they are back.
+   */
+  readonly signInAgain?: (challenge: SignInChallenge) => Promise<void>;
 }
 
 /** Settings of {@link createClient}. */
@@ -205,6 +218,8 @@ export interface TarolClient {
   invalidate(prefix?: string): void;
   /** Called after every committed change; the Svelte layer revalidates queries with it. Returns the unsubscribe. */
   onChange(listener: (event: ChangeEvent) => void): () => void;
+  /** {@link TokenProvider.signInAgain} of the client's tokens; absent when they have none. */
+  readonly signInAgain?: (challenge: SignInChallenge) => Promise<void>;
   /** The latest `Tarol-Position` of this client's own changes, sent as `Tarol-Read-After`. */
   readonly position: string | null;
 }
@@ -317,7 +332,8 @@ export function createClient(options: ClientOptions): TarolClient {
         clearTimeout(timer);
         caller?.removeEventListener('abort', stop);
       }
-      if (response.status === 401 && !refreshed && options.tokens?.refresh) {
+      // a refreshed token tells of the same sign-in: it can't answer the challenge
+      if (response.status === 401 && !refreshed && options.tokens?.refresh && !challengeOf(response)) {
         refreshed = true;
         try {
           if (await options.tokens.refresh()) {
@@ -340,12 +356,14 @@ export function createClient(options: ClientOptions): TarolClient {
   function failed(answer: Answer): Failed {
     const status = answer.response?.status ?? 0;
     const body = answer.body as { traceId?: unknown } | undefined;
+    const challenge = answer.response && challengeOf(answer.response);
     const requestId =
       answer.response?.headers.get('tarol-request-id') ?? (typeof body?.traceId === 'string' ? body.traceId : null);
     return {
       ok: false,
       status,
-      violation: status === 0 ? { kind: 'error', code: fallbackCode(0) } : toViolation(status, answer.body),
+      violation:
+        challenge ?? (status === 0 ? { kind: 'error', code: fallbackCode(0) } : toViolation(status, answer.body)),
       ...(requestId ? { requestId } : {}),
     };
   }
@@ -367,6 +385,9 @@ export function createClient(options: ClientOptions): TarolClient {
   }
 
   return {
+    ...(options.tokens?.signInAgain && {
+      signInAgain: (challenge) => options.tokens?.signInAgain?.(challenge) ?? Promise.resolve(),
+    }),
     url,
     get position() {
       return position;

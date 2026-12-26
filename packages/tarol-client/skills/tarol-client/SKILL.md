@@ -19,6 +19,8 @@ description: >-
    `Auction.NotSeller`, `Stream.VersionConflict`, `Idempotency.KeyReused`, `Auth.Required`, `Network`). A refusal's
    `reasons` (codes, Tarol-Net TN-36) are message ids: translate each. A warning to confirm (TN-37) has
    `confirm: { code, args }`: show `t(code, args)`, then send the same request with `headers: { 'tarol-confirm': code }`
+   A change that needs a fresh sign-in or a second factor (codes `Auth.SignInAgain`, `Auth.SecondFactor`) has `signIn`: offer a
+   button that calls `client.signInAgain?.(violation.signIn)`, then the person sends it again. In the outbox it is `failed`.
    (several comma-separated) and the same `key`. `details` has the
    same paths with each rule's `detail` (`{ reserve: [{ code: 'Range', detail: '1..1000000' }] }`). Only an aborted
    request throws. An attempt over `timeout` (30 s; `fileTimeout` 5 min with files; `{ timeout }` per call)

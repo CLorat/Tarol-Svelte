@@ -32,6 +32,7 @@ if (result.kind === 'none' && !oidc.session()) await oidc.restore(); // after a 
 | What | Behaviour |
 |---|---|
 | Login | `login(returnTo?)`: a top-level redirect with `code_challenge` (S256), `state` and `nonce`. They wait in `sessionStorage` until the callback, which removes them before anything else (single use). |
+| Sign in again | `provider.signInAgain(challenge)`: what `client.signInAgain` calls for a change with Tarol-Net's `FreshSignIn`. It redirects with `prompt=login` (and the challenge's `acr_values`) and comes back to the same page; the person sends the change again. |
 | Callback | `handleRedirect()` → `{ kind: 'none' }` (not a callback), `'signed-in'` or `'signed-out'` with the OAuth error (`login_required`, `access_denied`, `invalid_grant`, `state_mismatch`, `invalid_response`). It replaces the URL with `returnTo`. |
 | Tokens | in memory; a reload forgets them. `restore()` asks the server with `prompt=none`; its session cookie answers without user interaction, or the result is `login_required`, never a loop. |
 | Refresh | with `offline_access`: at 80 % of the access token's lifetime, on a 401 (`provider.refresh()`, used by the client) and when an expired token is asked for. Concurrent refreshes share one request; a refused refresh ends the session. A refresh that fails for the network does not: `provider.token()` and `provider.refresh()` reject, and the client answers `Network` for that call. |

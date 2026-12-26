@@ -445,6 +445,10 @@ export function createOidc(options: OidcOptions): Oidc {
     },
     tenant: () => tokens?.session.tenant ?? null,
     refresh,
+    // `prompt=login` asks for the credentials whatever the server's session says. `max_age` is left out: it adds nothing to
+    // that, and with it the callback refuses an ID token without `auth_time`, which Entra ID leaves out by default. The
+    // backend judges the new access token.
+    signInAgain: ({ acr }) => redirect(here(), 'login', { acr }),
   };
 
   return {

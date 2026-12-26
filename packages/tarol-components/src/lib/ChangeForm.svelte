@@ -3,7 +3,8 @@
   A `<form>` around a `changeForm(...)`: Enter submits, the submit button shows the pending state, and a violation that
   belongs to no field (403, 409, malformed body) is shown and announced above the button, with the request's reference
   (`Tarol-Request-Id`) for a user to quote; the reasons of a refusal (`reasons`) are listed under its message, and a warning to confirm (Tarol-Net TN-37) gets a
-  Confirm button that sends the same input again with `Tarol-Confirm`.
+  Confirm button that sends the same input again with `Tarol-Confirm`. A change that needs a fresh sign-in (`FreshSignIn`) gets a
+  button that signs in again.
 -->
 <script lang="ts">
   import { Button, getMessages } from '@clorat/tarol-design';
@@ -54,6 +55,14 @@
           }}
         >
           {t('ui.confirm')}
+        </Button>{/if}
+      {#if form.signIn}<Button
+          variant="secondary"
+          onclick={() => {
+            void form.signInAgain();
+          }}
+        >
+          {t('ui.signInAgain')}
         </Button>{/if}
       {#if form.requestId}<span class="t-reference">{t('ui.reference', { id: form.requestId })}</span>{/if}
     </div>{/if}

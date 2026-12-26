@@ -84,7 +84,7 @@
         "dist/index.js": "{ createOidc }",
         "dist/entra-id.js": "{ entraId }"
       },
-      "limit": "9 kB",
+      "limit": "9.1 kB",
       "gzip": true
     }
   ]

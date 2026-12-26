@@ -1,4 +1,12 @@
-import type { ChangeRequest, Confirmation, FieldError, Result, TarolClient, Violation } from '@clorat/tarol-client';
+import type {
+  ChangeRequest,
+  Confirmation,
+  FieldError,
+  Result,
+  SignInChallenge,
+  TarolClient,
+  Violation,
+} from '@clorat/tarol-client';
 import { getTarol } from './context.js';
 import { revalidated } from './query.svelte.js';
 import { check, rulePath, type Rules } from './rules.js';
@@ -100,6 +108,16 @@ export interface Form<I, T> {
    * this input) and the same idempotency key; `undefined` without a warning. A changed input starts over, unconfirmed.
    */
   confirm(): Promise<Result<T> | undefined>;
+  /**
+   * The sign-in the last submit needs (Tarol-Net `FreshSignIn`), or `undefined`, also when the client's tokens can't ask for
+   * one. Show `formError`'s message with a button that calls {@link Form.signInAgain}.
+   */
+  readonly signIn: SignInChallenge | undefined;
+  /**
+   * Lets the person sign in again for {@link Form.signIn}; does nothing without one. With `@clorat/tarol-oidc` it leaves the
+   * page and comes back to it: the input is lost unless the form keeps a `draft`, and the person submits again.
+   */
+  signInAgain(): Promise<void>;
   /** The server's newer value of a top-level field the user changed (option `from`), or `undefined`. */
   conflict(path: string): { readonly theirs: unknown } | undefined;
   /** Ends a conflict: keep the user's input (`mine`) or take the server's value (`theirs`). */
@@ -369,6 +387,13 @@ export function changeForm<I extends object, T = undefined>(
     },
     get confirmation() {
       return formError?.kind === 'error' ? formError.confirm : undefined;
+    },
+    get signIn() {
+      return client.signInAgain && formError?.kind === 'error' ? formError.signIn : undefined;
+    },
+    async signInAgain() {
+      const challenge = this.signIn;
+      if (challenge) await client.signInAgain?.(challenge);
     },
     async confirm() {
       const warning = formError?.kind === 'error' ? formError.confirm : undefined;

@@ -28,7 +28,8 @@ description: >-
 6. `onSignOut: () => tarol.invalidate()` drops cached reads when the user signs out. The callback gets the session that
    ended (`null` when nobody was signed in); `oidc.session()` is already `null` there.
 7. Roles and tenant come from `oidc.session()` (`roles`, `tenant`); for UI decisions only, the backend checks again.
-8. A stronger or fresh sign-in before a sensitive step: `oidc.login({ returnTo, acr: 'mfa', maxAge: 300, prompt: 'login' })`
+8. A change that refuses the sign-in (Tarol-Net `FreshSignIn`) needs no code here: `ChangeForm` shows "Sign in again", which
+   calls `provider.signInAgain`. To ask before the person starts: `oidc.login({ returnTo, acr: 'mfa', maxAge: 300, prompt: 'login' })`
    (the callback refuses an ID token older than `maxAge`); `session.factors` is the token's `amr` (`['pwd', 'otp']`).
 9. `await oidc.revoke()` revokes the refresh token at the server and signs out here without navigating ("sign out this
    device"); `logout()` also ends the server's browser session.
