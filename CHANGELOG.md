@@ -32,6 +32,8 @@ holds up the host's other work; the change log names the application a change ca
 `0.8.0-beta.10`.
 `0.8.0-beta.11` adds parts of a page in browser windows of their own and a movable divider, built against Tarol-Net `0.8.0-beta.11` (the code
 of `0.8.0-beta.10`) and in lockstep with `@clorat/tarol` `0.8.0-beta.11`.
+`0.8.0-beta.12` adds windows of their own for every page of an app (`<ScreenApp windows={PageWindows} … />`), built against Tarol-Net
+`0.8.0-beta.12` (the code of `0.8.0-beta.10`) and in lockstep with `@clorat/tarol` `0.8.0-beta.12`.
 
 ### Added in 0.8.0-beta.12 (docs/migration/page-windows.md)
 
