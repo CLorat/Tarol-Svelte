@@ -1,8 +1,9 @@
-// The Entra ID preset against a stand-in for Microsoft Entra ID in Testcontainers: navikt/mock-oauth2-server 2.1.10, the
+// The Entra ID preset against a stand-in for Microsoft Entra ID in Testcontainers: navikt/mock-oauth2-server, the
 // image and token shapes of Tarol-Net's EntraIdProvider (tests/Security/Tarol.Security.EntraId.IntegrationTests). Runs only
 // with TAROL_CONTAINERS=1 (needs Docker). The code + PKCE flow runs for real over HTTP: the authorization endpoint answers
 // with the callback at once (no login page), the token endpoint issues v2.0-shaped ID tokens, signed, with the claims below.
 // No real directory is configured: the tenant ids are made up.
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,7 +12,9 @@ import { entraId, organizations } from '../src/entra-id.js';
 import { memoryStorage } from './fake-server.js';
 
 const run = process.env['TAROL_CONTAINERS'] === '1';
-const image = 'ghcr.io/navikt/mock-oauth2-server:2.1.10';
+// from the list that Dependabot raises
+const images = readFileSync(new URL('../../../eng/images/Dockerfile', import.meta.url), 'utf8');
+const image = /^FROM (\S+) AS mock-oauth2-server$/m.exec(images)?.[1] ?? '';
 const contoso = 'aaaaaaaa-0000-4000-8000-000000000001';
 const fabrikam = 'bbbbbbbb-0000-4000-8000-000000000002';
 const api = '11111111-2222-4333-8444-555555555555';
