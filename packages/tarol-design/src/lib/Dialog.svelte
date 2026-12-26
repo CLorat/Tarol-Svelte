@@ -32,7 +32,7 @@
     const d = dialog;
     if (!d) return;
     if (open && !d.open) {
-      opener = document.activeElement;
+      opener = d.ownerDocument.activeElement; // the window the dialog is in (Undock)
       d.showModal();
     } else if (!open && d.open) d.close();
   });

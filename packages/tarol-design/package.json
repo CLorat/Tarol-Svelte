@@ -33,7 +33,7 @@
   "scripts": {
     "build": "svelte-package -i src/lib -o dist && node ../../eng/doc-svelte-dts.mjs dist && node scripts/build-css.mjs",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --output machine",
-    "size": "node ../../eng/bundle-svelte.mjs dist/index.js .size/all.js && node ../../eng/bundle-svelte.mjs dist/index.js .size/dialog.js Dialog && node ../../eng/bundle-svelte.mjs dist/index.js .size/button.js Button && node ../../eng/bundle-svelte.mjs dist/index.js .size/textfield.js TextField && node ../../eng/bundle-svelte.mjs dist/index.js .size/themeroot.js ThemeRoot && node ../../eng/bundle-svelte.mjs dist/index.js .size/combobox.js Combobox && node ../../eng/bundle-svelte.mjs dist/index.js .size/menubutton.js MenuButton && node ../../eng/bundle-svelte.mjs dist/index.js .size/tabs.js Tabs && node ../../eng/bundle-svelte.mjs dist/index.js .size/datefield.js DateField && node ../../eng/bundle-svelte.mjs dist/index.js .size/photoinput.js PhotoInput && node ../../eng/bundle-svelte.mjs dist/index.js .size/scaninput.js ScanInput && size-limit",
+    "size": "node ../../eng/bundle-svelte.mjs dist/index.js .size/all.js && node ../../eng/bundle-svelte.mjs dist/index.js .size/dialog.js Dialog && node ../../eng/bundle-svelte.mjs dist/index.js .size/button.js Button && node ../../eng/bundle-svelte.mjs dist/index.js .size/textfield.js TextField && node ../../eng/bundle-svelte.mjs dist/index.js .size/themeroot.js ThemeRoot && node ../../eng/bundle-svelte.mjs dist/index.js .size/combobox.js Combobox && node ../../eng/bundle-svelte.mjs dist/index.js .size/menubutton.js MenuButton && node ../../eng/bundle-svelte.mjs dist/index.js .size/tabs.js Tabs && node ../../eng/bundle-svelte.mjs dist/index.js .size/datefield.js DateField && node ../../eng/bundle-svelte.mjs dist/index.js .size/photoinput.js PhotoInput && node ../../eng/bundle-svelte.mjs dist/index.js .size/scaninput.js ScanInput && node ../../eng/bundle-svelte.mjs dist/index.js .size/undock.js Undock && node ../../eng/bundle-svelte.mjs dist/index.js .size/undocktabs.js UndockTabs && node ../../eng/bundle-svelte.mjs dist/index.js .size/splitpane.js SplitPane && size-limit",
     "check:package": "publint --strict",
     "api:update": "api-extractor run --local",
     "api:check": "api-extractor run"
@@ -72,7 +72,7 @@
     {
       "name": "ThemeRoot (with Toaster, messages de+en)",
       "path": ".size/themeroot.js",
-      "limit": "4 kB",
+      "limit": "4.1 kB",
       "gzip": true
     },
     {
@@ -112,9 +112,27 @@
       "gzip": true
     },
     {
+      "name": "Undock (with Button and Toaster)",
+      "path": ".size/undock.js",
+      "limit": "5 kB",
+      "gzip": true
+    },
+    {
+      "name": "UndockTabs (with Undock and Tabs)",
+      "path": ".size/undocktabs.js",
+      "limit": "7 kB",
+      "gzip": true
+    },
+    {
+      "name": "SplitPane",
+      "path": ".size/splitpane.js",
+      "limit": "2.25 kB",
+      "gzip": true
+    },
+    {
       "name": "everything",
       "path": ".size/all.js",
-      "limit": "17 kB",
+      "limit": "22 kB",
       "gzip": true
     }
   ]

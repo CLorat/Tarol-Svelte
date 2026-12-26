@@ -2,10 +2,11 @@
 name: tarol-design
 description: >-
   Use when styling or building UI with the tarol-svelte design system: tokens and themes (dark mode, density), buttons,
-  form fields with errors, dates, comboboxes, menus, tabs, modal dialogs, toasts, loading skeletons, or German/English
+  form fields with errors, dates, comboboxes, menus, tabs, panes with a movable divider, parts of a page in their own
+  browser window (a second screen), modal dialogs, toasts, loading skeletons, or German/English
   texts. Covers tokens.css, ThemeRoot, Button, Field, TextField, NumberField, DateField, Combobox, MenuButton, Tabs,
-  Dialog, getToasts, Skeleton, Spinner, en, de and getMessages from
-  @clorat/tarol-design. Do not add Tailwind or a global CSS reset, hand-write focus traps, or hard-code user-visible text.
+  UndockTabs, Undock, SplitPane, Dialog, getToasts, Skeleton, Spinner, en, de and getMessages from
+  @clorat/tarol-design. Do not add Tailwind or a global CSS reset, hand-write focus traps, splitters or `window.open`, or hard-code user-visible text.
 ---
 
 # tarol-design
@@ -40,7 +41,15 @@ description: >-
    text. Dates: `<DateField bind:value>` binds `'YYYY-MM-DD' | null` (a backend `DateOnly`).
 9. Actions in a menu: `<MenuButton items={[{ id, label, disabled? }]} onselect={(id) => …}>Actions</MenuButton>`; never a
    `<select>` for actions. Sections: `<Tabs label tabs={[{ id, label }]} bind:selected>{#snippet children(id)}…{/snippet}</Tabs>`.
-   Keyboard (arrows, Home/End, Escape, focus return) is built in; do not add your own key handlers.
+   Keyboard (arrows, Home/End, Escape, focus return) is built in; do not add your own key handlers. `keep={[ids]}` keeps
+   those panels' state while another tab is selected; `actions(id)` renders buttons beside the tabs.
+10. A second window (a second screen): `<UndockTabs>` is `Tabs` with a button that opens the selected panel in a window of
+   its own. Any other part: `<Undock title bind:undocked>{#snippet children(out)}…{/snippet}</Undock>` and set
+   `undocked = true` **in a click handler**. The part is created anew there: keep what must survive outside it (forms,
+   selections). The page must stay open; for a page of its own use a link with `target="_blank"` instead.
+11. Two panes with a movable divider: `<SplitPane label="Width of the list" bind:size start end>` (snippets) in a container
+   with a height. `direction="column"` puts one above the other; nest it for three. `only="end"` gives one pane the space
+   and keeps the other's state; use it, not `{#if}`, when the other pane holds an `Undock` whose part is away.
 
 ## Example
 
@@ -81,6 +90,8 @@ description: >-
 | `<Combobox bind:value>` read as the typed text | `value` is the chosen option's `value` or `null`; a half-typed text is reset on blur |
 | `Combobox` with server results but without `filter={false}` | the server's results are filtered again by label and may vanish |
 | `<select>` or `Combobox` for actions | use `MenuButton`; a menu runs commands, a combobox chooses a value |
+| `undocked = true` in an effect, on load or after an `await` | the browser blocks the window; the text above the part says so (`onblocked`) and `undocked` is false again |
+| `document` or `window` in a component used in an `Undock` | that is the app's window; use `node.ownerDocument` and its `defaultView` (also for a `ResizeObserver`) |
 | `DateField` value as a `Date` | it is the ISO string `YYYY-MM-DD`; convert at the edge, never through `toISOString()` (time zones) |
 
 ## Notes
