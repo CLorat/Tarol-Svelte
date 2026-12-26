@@ -226,20 +226,22 @@ The job `publish-npmjs` publishes the same `.tgz` files to registry.npmjs.org af
 stops neither the GitHub release nor GitHub Packages, and can be re-run alone (a published version is skipped). It uses
 [trusted publishing](https://docs.npmjs.com/trusted-publishers/): npm accepts GitHub's identity token, and no token is stored.
 
-It does nothing until the owner has done this once:
+It is on since `0.8.0-beta.8`. The owner did this once; a new package needs steps 2 and 3 again:
 
 1. An account on npmjs.com with two-factor login, and the scope `@clorat`: the user name `clorat`, or a free organization of that name.
 2. The first version with a token, because npm takes a trusted publisher only for a package that exists. On npmjs.com, a granular
-   access token: 7 days at most, read and write, only the scope `@clorat`, bypass 2FA. It goes into this repository's environment
-   `release` as the secret `NPM_TOKEN`; then **Actions → First npm upload → Run workflow** with a released version. It uploads all eight
-   packages, `@clorat/tarol` included. Afterwards delete the token, the secret and `.github/workflows/npm-first.yml`.
+   access token: 7 days at most, read and write, only the scope `@clorat`, bypass 2FA. The first eight (`0.8.0-beta.7`,
+   `@clorat/tarol` included) went up with a one-time workflow, `npm-first.yml` in commit `ea6e40c`; it, its secret `NPM_TOKEN` and
+   the token are deleted after use.
 3. For each package on npmjs.com → Settings → Trusted publisher → GitHub Actions: organization or user `CLorat`, repository
    `Tarol-Svelte`, workflow file `release.yml`, environment `release`. Do this shortly before a release: a new entry may lapse
    when nothing is published with it for two days.
-4. This repository → Settings → Secrets and variables → Actions → Variables: `NPM_PUBLIC` = `true`.
+4. This repository → Settings → Secrets and variables → Actions → Variables → **Repository variables**: `NPM_PUBLIC` = `true`. In the
+   environment `release` it has no effect: the job's `if` is checked before the environment is opened, and the job is skipped.
 
-The next release then goes to both. Deleting `NPM_PUBLIC` switches it off. Until an application changes its `.npmrc`, it goes on
+Deleting `NPM_PUBLIC` switches it off. Until an application changes its `.npmrc`, it goes on
 installing from GitHub Packages.
 
 - **[verified]** npm 10.9.9 and 11.21.3 send a package whose `publishConfig` names another registry to the one in the flag.
-- **[unverified]** Steps 1–3 and the publish itself; the two days are from a web search, not from npm's page.
+- **[verified]** `0.8.0-beta.8`: npm accepted the seven packages and `@clorat/tarol` by trusted publishing, with no token.
+- **[unverified]** The two days in step 3: they are from a web search, not from npm's page.
