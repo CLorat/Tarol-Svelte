@@ -4,21 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
-
-- A change that needs a sign-in just now, or one with a second factor (Tarol-Net's `FreshSignIn`): `violation.signIn`,
-  `client.signInAgain`, `form.signIn` and `form.signInAgain()`; `ChangeForm` shows a "Sign in again" button, and tarol-oidc asks for the
-  credentials again and comes back to the page. See `docs/migration/sign-in-again.md`.
-- A one-time code by e-mail for such a change (Tarol-Net's factor `email`): `ChangeForm` sends for it and takes it, with `form.signInCode`,
-  `form.requestCode()` and `form.submitCode(code)`; `violation.signIn.codeFor` says that one helps.
-- tarol-admin: a page for the technical settings of Tarol-Net's `AddAdminSettings` (the mail server with a test e-mail, when users are
-  forgotten), `section="settings"` of `AdminApp`. See `docs/migration/admin.md`.
-
-### Changed
-
-- The 401 with the challenge of RFC 9470 is not answered with a token refresh, and in the outbox it fails that one change instead of
-  pausing the queue.
-
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
@@ -49,6 +34,24 @@ holds up the host's other work; the change log names the application a change ca
 of `0.8.0-beta.10`) and in lockstep with `@clorat/tarol` `0.8.0-beta.11`.
 `0.8.0-beta.12` adds windows of their own for every page of an app (`<ScreenApp windows={PageWindows} … />`), built against Tarol-Net
 `0.8.0-beta.12` (the code of `0.8.0-beta.10`) and in lockstep with `@clorat/tarol` `0.8.0-beta.12`.
+`0.8.0-beta.13` signs a person in again, or takes a code by e-mail, for a change that needs it, and has a page for the technical settings;
+built against Tarol-Net `0.8.0-beta.13` (read its changelog: users not seen for 365 days are forgotten) and in lockstep with `@clorat/tarol`
+`0.8.0-beta.13`.
+
+### Added in 0.8.0-beta.13 (docs/migration/sign-in-again.md, admin.md)
+
+- A change that needs a sign-in just now, or one with a second factor (Tarol-Net's `FreshSignIn`): `violation.signIn`,
+  `client.signInAgain`, `form.signIn` and `form.signInAgain()`; `ChangeForm` shows a "Sign in again" button, and tarol-oidc asks for the
+  credentials again and comes back to the page. See `docs/migration/sign-in-again.md`.
+- A one-time code by e-mail for such a change (Tarol-Net's factor `email`): `ChangeForm` sends for it and takes it, with `form.signInCode`,
+  `form.requestCode()` and `form.submitCode(code)`; `violation.signIn.codeFor` says that one helps.
+- tarol-admin: a page for the technical settings of Tarol-Net's `AddAdminSettings` (the mail server with a test e-mail, when users are
+  forgotten), `section="settings"` of `AdminApp`. See `docs/migration/admin.md`.
+
+### Changed in 0.8.0-beta.13
+
+- The 401 with the challenge of RFC 9470 is not answered with a token refresh, and in the outbox it fails that one change instead of
+  pausing the queue.
 
 ### Added in 0.8.0-beta.12 (docs/migration/page-windows.md)
 
