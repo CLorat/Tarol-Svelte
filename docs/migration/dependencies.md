@@ -7,7 +7,7 @@ Runtime dependencies are rare and enforced by `eng/check-deps.mjs`; dev dependen
 
 | Package | Used by | Version | Licence | Size (gzip) | Maintenance | Decision |
 |---|---|---|---|---|---|---|
-| `svelte` | peer of `tarol-svelte`, `tarol-design`, `tarol-components` | ^5.58.0 | MIT | app baseline 15.8 KB | Svelte core team, weekly releases | SV-3 |
+| `svelte` | peer of `tarol-svelte`, `tarol-design`, `tarol-components`, `tarol-admin`; also their dev dependency in the exact version, else Dependabot raises only the root and the apps and two versions are installed | ^5.58.0 | MIT | app baseline 15.8 KB | Svelte core team, weekly releases | SV-3 |
 | `oauth4webapi` | `tarol-oidc` | 3.8.8 | MIT | 6.9 KB | single maintainer (panva), certified OpenID implementation, zero dependencies | SV-7 |
 
 ## Development only (not shipped)
