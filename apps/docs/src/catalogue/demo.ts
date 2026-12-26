@@ -182,6 +182,26 @@ export function demoClient(): TarolClient {
             { name: 'auction-list', version: 2, state: 'current', rows: 12, bytes: 16384, superseded: false },
           ]) as Result<T>,
         );
+      if (path === '/tarol/admin/settings') {
+        const none = { value: null, default: null, isSet: false, locked: false, min: null, max: null, zeroTurnsOff: false };
+        const by = { changedBy: null, changedAt: null };
+        const mail = (name: string, kind: string, over: object) => ({
+          ...{ key: `Tarol:Mail:${name}`, group: 'Tarol:Mail', kind, testable: true, ...none, ...by, ...over },
+        });
+        const list = [
+          mail('Host', 'text', { value: 'mail.example.com', isSet: true, changedBy: 'ada', changedAt: '2026-12-01T09:30:00Z' }),
+          mail('Port', 'number', { default: '587', min: 1, max: 65535 }),
+          mail('Tls', 'switch', { default: 'true' }),
+          mail('From', 'text', { value: 'artflow@example.com', isSet: true }),
+          mail('User', 'text', { value: 'artflow', isSet: true }),
+          mail('Password', 'secret', { isSet: true }),
+          {
+            ...{ key: 'Tarol:Users:ForgetAfterDays', group: 'Tarol:Users', kind: 'number', testable: false, ...none, ...by },
+            ...{ default: '365', min: 2, max: 36500, zeroTurnsOff: true },
+          },
+        ];
+        return delay(ok(list) as Result<T>);
+      }
       if (path.startsWith('/tarol/admin/subjects/'))
         return delay(ok({ subject: path.split('/')[4], tenant: q['tenant'], events: [], states: [] }) as Result<T>);
       const found = auctions.find((a) => path === `/auctions/${a.id}`);

@@ -39,7 +39,9 @@ description: >-
    errors (403, 409), are in `form.formError` (also a client rule's error on a path no field shows and the input lacks;
    a hand-written field calls `form.register(path)` in an `$effect`), the request id in `form.requestId` (`query(…).requestId` for reads). A retry of an
    unchanged input reuses the idempotency key, so double clicks and network retries are safe. A warning (409 with
-   `confirm`, TN-37) is `form.confirmation` (`t(code, args)`); `form.confirm()` resends with `Tarol-Confirm`. For a generated creation
+   `confirm`, TN-37) is `form.confirmation` (`t(code, args)`); `form.confirm()` resends with `Tarol-Confirm`. A change that needs a fresh sign-in is
+   `form.signIn`; `form.signInAgain()` signs in again and comes back to the page (keep the input with `draft`). `form.signInCode`: a code by e-mail
+   confirms it (`requestCode()`, `submitCode(code)`; `ChangeForm` does both). For a generated creation
    `(await form.submit())?.value.id` is typed (`ChangeRequest<Created>`), no `changeForm<I, Created>`.
    A required enum or number with nothing chosen yet: `changeForm(allowNull(requests.x), { state: null }, { rules })`.
    `draft: 'child-new'` keeps an unfinished creation form in `localStorage` (restored on return, cleared on success/reset).

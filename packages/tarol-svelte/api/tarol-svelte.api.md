@@ -10,6 +10,7 @@ import type { PushClient } from '@clorat/tarol-client/push';
 import type { PushedMessage } from '@clorat/tarol-client/push';
 import { QueryValue } from '@clorat/tarol-client';
 import type { Result } from '@clorat/tarol-client';
+import type { SignInChallenge } from '@clorat/tarol-client';
 import { TarolClient } from '@clorat/tarol-client';
 import type { Topic } from '@clorat/tarol-client/push';
 import { Violation } from '@clorat/tarol-client';
@@ -152,10 +153,17 @@ export interface Form<I, T> {
     readonly formError: Violation | undefined;
     readonly pending: boolean;
     register(path: string): () => void;
+    requestCode(): Promise<void>;
     readonly requestId: string | undefined;
     reset(values?: I): void;
     resolve(path: string, choice: 'mine' | 'theirs'): void;
+    readonly signIn: SignInChallenge | undefined;
+    signInAgain(): Promise<void>;
+    readonly signInCode: {
+        readonly sentTo: string | undefined;
+    } | undefined;
     submit(): Promise<Result<T> | undefined>;
+    submitCode(code: string): Promise<Result<T> | undefined>;
     touch(path: string): void;
     validate(): boolean;
     readonly values: I;

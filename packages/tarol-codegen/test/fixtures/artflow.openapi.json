@@ -2537,6 +2537,282 @@
         "x-tarol-errors": ["Projection.Drop", "Auth.Forbidden"]
       }
     },
+    "/tarol/admin/settings": {
+      "get": {
+        "tags": ["Tarol.Admin"],
+        "operationId": "TarolAdminSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettingView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The scheme's challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A problem with a code (x-tarol-errors)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          }
+        },
+        "x-tarol-kind": "admin",
+        "x-tarol-errors": ["Auth.Forbidden"]
+      },
+      "put": {
+        "tags": ["Tarol.Admin"],
+        "operationId": "TarolAdminChangeSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The scheme's challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A problem with a code (x-tarol-errors)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A problem with a code (x-tarol-errors)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A problem with a code (x-tarol-errors)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          }
+        },
+        "x-tarol-kind": "admin",
+        "x-tarol-errors": [
+          "Admin.Query",
+          "Settings.Unknown",
+          "Settings.Value",
+          "Settings.Locked",
+          "Settings.SecretAgain",
+          "Settings.NoKeyStore",
+          "Auth.Forbidden"
+        ]
+      }
+    },
+    "/tarol/admin/settings/test": {
+      "post": {
+        "tags": ["Tarol.Admin"],
+        "operationId": "TarolAdminTestSettings",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "description": "The group, e.g. Tarol:Mail",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The scheme's challenge",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A problem with a code (x-tarol-errors)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A problem with a code (x-tarol-errors)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A problem with a code (x-tarol-errors)",
+            "headers": {
+              "Tarol-Request-Id": {
+                "description": "The request's id (the problem's traceId): quote it when reporting an error",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TarolProblem"
+                }
+              }
+            }
+          }
+        },
+        "x-tarol-kind": "admin",
+        "x-tarol-errors": ["Settings.Unknown", "Settings.Test", "Auth.Forbidden"]
+      }
+    },
     "/tarol/admin/subjects/{id}/export": {
       "get": {
         "tags": ["Tarol.Admin"],
@@ -2993,6 +3269,80 @@
           "redriven": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SettingView": {
+        "required": [
+          "key",
+          "group",
+          "kind",
+          "value",
+          "default",
+          "isSet",
+          "locked",
+          "testable",
+          "min",
+          "max",
+          "zeroTurnsOff",
+          "changedBy",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "value": {
+            "type": ["null", "string"]
+          },
+          "default": {
+            "type": ["null", "string"]
+          },
+          "isSet": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "testable": {
+            "type": "boolean"
+          },
+          "min": {
+            "type": ["null", "integer"],
+            "format": "int64"
+          },
+          "max": {
+            "type": ["null", "integer"],
+            "format": "int64"
+          },
+          "zeroTurnsOff": {
+            "type": "boolean"
+          },
+          "changedBy": {
+            "type": ["null", "string"]
+          },
+          "changedAt": {
+            "type": ["null", "string"],
+            "format": "date-time"
+          }
+        }
+      },
+      "SettingsChange": {
+        "required": ["values"],
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },

@@ -215,3 +215,120 @@ describe('messages', () => {
     for (const code of codes) expect(code in adminEn || code in en, code).toBe(true);
   });
 });
+
+describe('settings', () => {
+  const put = '/tarol/admin/settings';
+  const sent = (f: ReturnType<typeof fakeAdmin>) => f.calls.filter((c) => c.method === 'PUT').map((c) => c.body);
+  const refused = (code: string, more: object = {}): Result<unknown> => ({
+    ok: false,
+    status: 409,
+    violation: { kind: 'error', code, ...more },
+  });
+  const mail = () => page.getByRole('textbox', { name: 'Server' });
+  const days = () => page.getByRole('textbox', { name: /Forget users after/ });
+  const save = (n: number) => page.getByRole('button', { name: 'Save' }).nth(n);
+
+  it('saves only what changed, asks before users are forgotten sooner, not before later or never', async () => {
+    const f = fakeAdmin();
+    render(Host, { client: f.client });
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect.element(days()).toHaveValue('365');
+    await expect.element(page.getByText(/Changed by ida/)).toBeVisible();
+    await expect.element(save(1)).toBeDisabled();
+    await expectAccessible();
+
+    await userEvent.fill(days(), '30');
+    await save(1).click();
+    await expect.element(page.getByRole('dialog').getByText(/not here for 30 days are deleted for good/)).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect(sent(f)).toEqual([]);
+    await save(1).click();
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await expect.element(page.getByText('Saved.')).toBeInTheDocument();
+    for (const later of ['730', '0']) {
+      await userEvent.fill(days(), later);
+      await save(1).click();
+      await expect.element(save(1)).toBeDisabled();
+    }
+    expect(sent(f)).toEqual(['30', '730', '0'].map((v) => ({ values: { 'Tarol:Users:ForgetAfterDays': v } })));
+  });
+
+  it('never shows the password, sends a typed one, and shows a refusal at its field', async () => {
+    let refuse = true;
+    const f = fakeAdmin((c) =>
+      c.path === put && c.method === 'PUT' && refuse
+        ? refused('Settings.SecretAgain', { extensions: { setting: 'Tarol:Mail:Password' } })
+        : undefined,
+    );
+    render(Host, { client: f.client });
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    const password = page.getByLabelText('Password', { exact: true });
+    await expect.element(password).toHaveValue('');
+    await expect.element(password).toHaveAttribute('type', 'password');
+    await userEvent.fill(mail(), 'other.example.com');
+    await expect.element(page.getByRole('button', { name: 'Send a test e-mail' })).toBeDisabled(); // it would test the old one
+    await save(0).click();
+    await expect.element(password).toHaveAccessibleDescription(/enter the password again/);
+    refuse = false;
+    await userEvent.fill(password, 'pw 2');
+    await save(0).click();
+    await expect.element(password).toHaveValue('');
+    expect(sent(f)).toEqual([
+      { values: { 'Tarol:Mail:Host': 'other.example.com' } },
+      { values: { 'Tarol:Mail:Host': 'other.example.com', 'Tarol:Mail:Password': 'pw 2' } },
+    ]);
+    await page.getByRole('checkbox', { name: 'Remove the stored password' }).click();
+    await save(0).click();
+    await expect.poll(() => sent(f).at(-1)).toEqual({ values: { 'Tarol:Mail:Password': '' } });
+  });
+
+  it('sends a test e-mail and says what the server answered', async () => {
+    let wrong = true;
+    const f = fakeAdmin((c) =>
+      c.path.endsWith('/settings/test') && wrong
+        ? refused('Settings.Test', { detail: 'Connection refused' })
+        : undefined,
+    );
+    render(Host, { client: f.client });
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Send a test e-mail' }).click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('It did not work. Connection refused');
+    wrong = false;
+    await page.getByRole('button', { name: 'Send a test e-mail' }).click();
+    await expect.element(page.getByText('The test e-mail was sent to your address.')).toBeInTheDocument();
+    expect(f.calls.at(-1)).toMatchObject({ path: '/tarol/admin/settings/test', query: { group: 'Tarol:Mail' } });
+  });
+
+  it('shows what the deployment decided without changing it, and says when there is nothing to set', async () => {
+    const locked = {
+      group: 'Tarol:Mail',
+      kind: 'text',
+      value: 'fixed.example.com',
+      default: null,
+      isSet: true,
+      locked: true,
+    };
+    const rest = { testable: false, min: null, max: null, zeroTurnsOff: false, changedBy: null, changedAt: null };
+    const f = fakeAdmin((c) =>
+      c.path === put
+        ? ({
+            ok: true,
+            status: 200,
+            value: [{ key: 'Tarol:Mail:Host', ...locked, ...rest }],
+          } as unknown as Result<unknown>)
+        : undefined,
+    );
+    render(Host, { client: f.client });
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect.element(mail()).toBeDisabled();
+    await expect.element(page.getByText(/Set by the deployment/)).toBeVisible();
+    expect(page.getByRole('button', { name: 'Save' }).query()).toBeNull();
+    if (mounted) void unmount(mounted);
+    document.body.innerHTML = '';
+
+    const none = fakeAdmin((c) => (c.path === put ? { ...refused('NotFound'), status: 404 } : undefined));
+    render(Host, { client: none.client });
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect.element(page.getByText('This application has no settings to change here.')).toBeVisible();
+  });
+});

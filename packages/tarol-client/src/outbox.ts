@@ -298,7 +298,11 @@ export function createOutbox(options: OutboxOptions): Outbox {
           if (r.ok) await drop(key);
           else if (who && who !== scope) {
             // the entry waits as it is for its person's next session
-          } else if (r.status === 401 || (r.status === 0 && !who)) needsSignIn = interrupted = true;
+          } else if (
+            (r.status === 401 && !(r.violation.kind === 'error' && r.violation.signIn)) ||
+            (r.status === 0 && !who)
+          )
+            needsSignIn = interrupted = true; // a change that needs a fresh sign-in fails alone: the others can go on
           else if (transient(r.status)) {
             await replace(key, (e) => ({ ...e, attempts: e.attempts + 1 }));
             interrupted = true;

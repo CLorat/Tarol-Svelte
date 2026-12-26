@@ -33,7 +33,7 @@ export interface ChangeRequest<T = undefined> {
 }
 
 // @public
-export type ClientCode = 'Network' | 'Request.Invalid' | 'Auth.Required' | 'Auth.Forbidden' | 'NotFound' | 'Conflict' | 'Request.TooLarge' | 'Request.UnsupportedMediaType' | 'Unprocessable' | 'TooManyRequests' | 'Unavailable' | `Http.${number}`;
+export type ClientCode = 'Network' | 'Request.Invalid' | 'Auth.Required' | 'Auth.SignInAgain' | 'Auth.SecondFactor' | 'Auth.CodeWrong' | 'Auth.Forbidden' | 'NotFound' | 'Conflict' | 'Request.TooLarge' | 'Request.UnsupportedMediaType' | 'Unprocessable' | 'TooManyRequests' | 'Unavailable' | `Http.${number}`;
 
 // @public
 export interface ClientOptions {
@@ -167,6 +167,7 @@ export interface Problem<C extends string = string> {
     readonly extensions?: Readonly<Record<string, unknown>>;
     readonly kind: 'error';
     readonly reasons?: readonly string[];
+    readonly signIn?: SignInChallenge;
 }
 
 // @public
@@ -200,6 +201,14 @@ export interface Rows<T, F extends object = Facets> extends Omit<Page<T, F>, 'ne
 export function saveFile(file: FileAnswer, name?: string): void;
 
 // @public
+export interface SignInChallenge {
+    readonly acr?: string;
+    readonly codeFor?: string;
+    readonly codeOnly?: boolean;
+    readonly maxAge?: number;
+}
+
+// @public
 export interface TarolClient {
     change<T = undefined>(request: ChangeRequest<T>, options?: ChangeOptions): Promise<Result<T>>;
     invalidate(prefix?: string): void;
@@ -207,12 +216,14 @@ export interface TarolClient {
     readonly position: string | null;
     read<T>(path: string, options?: ReadOptions): Promise<Result<T>>;
     run<T = undefined>(request: OperationRequest<T>, options?: OperationOptions): Promise<Result<T>>;
+    readonly signInAgain?: (challenge: SignInChallenge) => Promise<void>;
     url(path: string, query?: Readonly<Record<string, QueryValue>>): string;
 }
 
 // @public
 export interface TokenProvider {
     refresh?(): Promise<boolean>;
+    readonly signInAgain?: (challenge: SignInChallenge) => Promise<void>;
     tenant(): string | null;
     token(): Promise<string | null> | string | null;
 }

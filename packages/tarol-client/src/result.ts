@@ -87,6 +87,11 @@ export interface Problem<C extends string = string> {
    */
   readonly confirm?: Confirmation;
   /**
+   * The change needs a sign-in just now, or one with a second factor (Tarol-Net `FreshSignIn`, codes `Auth.SignInAgain` and
+   * `Auth.SecondFactor`): let the person sign in again (`client.signInAgain`) and send it again. Absent for any other refusal.
+   */
+  readonly signIn?: SignInChallenge;
+  /**
    * The problem's other members (RFC 9457 extensions), e.g. `failed` of `DataProtection.ErasureIncomplete`; absent when
    * there are none.
    */
@@ -99,6 +104,40 @@ export interface Confirmation {
   readonly code: string;
   /** The message's parameters, as strings; empty when there are none. */
   readonly args: Readonly<Record<string, string>>;
+}
+
+/** What a sign-in must be like for a change that refused the current one (RFC 9470). */
+export interface SignInChallenge {
+  /** The oldest sign-in the change accepts, in seconds. */
+  readonly maxAge?: number;
+  /** The authentication context classes to ask the identity provider for (`acr_values`). */
+  readonly acr?: string;
+  /**
+   * What to ask a one-time code for, when one by e-mail confirms the change instead (Tarol-Net's factor `email`):
+   * `POST /sign-in-codes` with `{ for: codeFor }`, then the change again with `Tarol-Sign-In-Code: <id>.<code>`.
+   */
+  readonly codeFor?: string;
+  /** Only such a code helps; signing in again does not. */
+  readonly codeOnly?: boolean;
+}
+
+/** The refusal of a 401 with the challenge of RFC 9470 (`insufficient_user_authentication`), else `undefined`. */
+export function challengeOf(response: Response): Problem | undefined {
+  const header = response.headers.get('www-authenticate');
+  if (response.status !== 401 || !header?.includes('insufficient_user_authentication')) return undefined;
+  const maxAge = /max_age="(\d+)"/.exec(header)?.[1];
+  const acr = /acr_values="([^"\\]+)"/.exec(header)?.[1];
+  const codeFor = /code_for="([^"\\]+)"/.exec(header)?.[1];
+  return {
+    kind: 'error',
+    code: /Auth\.(SecondFactor|CodeWrong)/.exec(header)?.[0] ?? 'Auth.SignInAgain',
+    signIn: {
+      ...(maxAge && { maxAge: Number(maxAge) }),
+      ...(acr && { acr }),
+      ...(codeFor && { codeFor }),
+      ...(header.includes('code_only="true"') && { codeOnly: true }),
+    },
+  };
 }
 
 /** A problem's `confirm` member when it has the TN-37 shape (a string code, string arguments), else `undefined`. */
@@ -117,6 +156,9 @@ export type ClientCode =
   | 'Network'
   | 'Request.Invalid'
   | 'Auth.Required'
+  | 'Auth.SignInAgain'
+  | 'Auth.SecondFactor'
+  | 'Auth.CodeWrong'
   | 'Auth.Forbidden'
   | 'NotFound'
   | 'Conflict'

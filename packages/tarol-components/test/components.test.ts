@@ -382,6 +382,81 @@ describe('ChangeForm and FormField', () => {
     expect(page.getByRole('button', { name: 'Confirm' }).query()).toBeNull();
   });
 
+  it('offers to sign in again for a change that needs it, only when the client can (TM-3)', async () => {
+    const asked: unknown[] = [];
+    const signIn = { maxAge: 300 };
+    const f = fakeClient(0, () => ({
+      ok: false,
+      status: 401,
+      violation: { kind: 'error', code: 'Auth.SignInAgain', signIn },
+    }));
+    render(BidForm, { client: f.client });
+    await userEvent.type(page.getByLabelText(/Title/), 'Irises');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Sign in again, then repeat this step.');
+    expect(page.getByRole('button', { name: 'Sign in again' }).query()).toBeNull();
+    Object.assign(f.client, {
+      signInAgain: (challenge: unknown) => {
+        asked.push(challenge);
+        return Promise.resolve();
+      },
+    });
+    await page.getByRole('button', { name: 'Create' }).click();
+    await page.getByRole('button', { name: 'Sign in again' }).click();
+    expect(asked).toEqual([signIn]);
+    await expectAccessible();
+  });
+
+  it('confirms a change with a code by e-mail, and a wrong one is typed anew', async () => {
+    const sent: (string | undefined)[] = [];
+    const asked: unknown[] = [];
+    const signIn = { codeFor: 'CreateAuction', codeOnly: true };
+    const f = fakeClient(0, () => ({
+      ok: false,
+      status: 401,
+      violation: { kind: 'error', code: sent.at(-1) ? 'Auth.CodeWrong' : 'Auth.SecondFactor', signIn },
+    }));
+    const change = f.client.change.bind(f.client);
+    let refuse = true;
+    let answers = 0;
+    Object.assign(f.client, {
+      signInAgain: () => Promise.resolve(),
+      change: (request: never, o?: { headers?: Record<string, string> }) => {
+        sent.push(o?.headers?.['tarol-sign-in-code']);
+        return change(request, o);
+      },
+      run: (request: unknown) => {
+        asked.push(request);
+        answers += 1;
+        return Promise.resolve(
+          refuse
+            ? { ok: false, status: 429, violation: { kind: 'error', code: 'Auth.TooManyCodes' } }
+            : { ok: true, status: 200, value: { id: `id${String(answers)}`, sentTo: 'a…@example.com' } },
+        );
+      },
+    });
+    render(BidForm, { client: f.client });
+    await userEvent.type(page.getByLabelText(/Title/), 'Irises');
+    await page.getByRole('button', { name: 'Create' }).click();
+    expect(page.getByRole('button', { name: 'Sign in again' }).query()).toBeNull(); // it would not help
+    await page.getByRole('button', { name: 'Send a code by e-mail' }).click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Too many codes. Try again later.');
+    refuse = false;
+    await page.getByRole('button', { name: 'Send a code by e-mail' }).click();
+    await expect.element(page.getByText('Sent to a…@example.com')).toBeVisible();
+    expect(asked[0]).toEqual({ method: 'POST', path: '/sign-in-codes', body: { for: 'CreateAuction' } });
+    await expectAccessible();
+    await userEvent.type(page.getByLabelText('Code from the e-mail'), '123 456{Enter}');
+    await expect.element(page.getByRole('alert')).toHaveTextContent('The code is wrong or expired.');
+    await expect.element(page.getByLabelText('Code from the e-mail')).toHaveValue('');
+    await userEvent.type(page.getByLabelText('Code from the e-mail'), '654321');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect.poll(() => sent).toEqual([undefined, 'id2.123456', 'id2.654321']);
+    await page.getByRole('button', { name: 'Create' }).click(); // without a code typed: none is sent again
+    await expect.poll(() => sent.length).toBe(4);
+    expect(sent[3]).toBeUndefined();
+  });
+
   it('announces a coded refusal above the button, in German with the de catalogue', async () => {
     const f = fakeClient(0, () => ({ ok: false, status: 403, violation: { kind: 'error', code: 'Auth.Forbidden' } }));
     render(BidForm, { client: f.client, locale: 'de' });

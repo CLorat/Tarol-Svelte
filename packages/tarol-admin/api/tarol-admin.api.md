@@ -23,6 +23,7 @@ export const adminEn: Catalogue;
 
 // @public
 export const adminErrors: {
+    readonly tarolAdminChangeSettings: readonly ["Admin.Query", "Settings.Unknown", "Settings.Value", "Settings.Locked", "Settings.SecretAgain", "Settings.NoKeyStore", "Auth.Forbidden"];
     readonly tarolAdminDeadLetters: readonly ["Admin.Query", "Admin.Kind", "Auth.Forbidden"];
     readonly tarolAdminDiscard: readonly ["Admin.Kind", "Admin.NotFound", "Auth.Forbidden"];
     readonly tarolAdminDropProjection: readonly ["Projection.Drop", "Auth.Forbidden"];
@@ -32,6 +33,8 @@ export const adminErrors: {
     readonly tarolAdminProjections: readonly ["Auth.Forbidden"];
     readonly tarolAdminRedrive: readonly ["Admin.Kind", "Admin.NotFound", "Auth.Forbidden"];
     readonly tarolAdminRedriveMany: readonly ["Admin.Query", "Admin.Kind", "Auth.Forbidden"];
+    readonly tarolAdminSettings: readonly ["Auth.Forbidden"];
+    readonly tarolAdminTestSettings: readonly ["Settings.Unknown", "Settings.Test", "Auth.Forbidden"];
 };
 
 // (No @packageDocumentation comment for this package)

@@ -113,3 +113,34 @@ old link before the new export arrived, and the downloaded file still held `bob@
 Behaviour change for users: after "Erase personal data" there is no download link until "Export" is pressed again.
 Component test **8**: `drops the download of an export once the subject is erased or exported again` (an erasure removes
 the link; a new export shows none until its answer arrives); it failed before the fix **[verified]**.
+
+## Technical settings (2026-12-26)
+
+The owner asked for general technical settings in the application: when users are forgotten, and the mail server. Tarol-Net serves them with
+`AddAdminSettings()` (its `docs/migration/operations.md` §21); `AdminApp` gets a fourth tab, `section="settings"`.
+
+* A form per group, from the backend's list: a setting an application adds itself appears too, headed by its key until the app's catalogue has
+  `admin.set.<key>` (and `admin.group.<group>`). Under each field: range, default, who changed it and when.
+* Only what changed is sent. An emptied field goes back to the default.
+* A password is never shown (the backend doesn't send it), only that one is stored; it can be replaced or removed. When the server changes, the
+  refusal `Settings.SecretAgain` stands at the password.
+* What the deployment decided (`locked`) is read-only and says so.
+* Lowering the days until users are forgotten is confirmed first, because it deletes within a day: any number with a text
+  `admin.lower.<key>` asks. Raising it, or 0 (never), doesn't.
+* The test e-mail goes to the administrator's own address, for the saved settings only (disabled while something is unsaved), and shows what the
+  mail server answered.
+* A backend without `AddAdminSettings` answers 404: the tab says there is nothing to change.
+
+The ArtFlow fixture has the three new operations, taken from the sample's live `/openapi/v1.json` on Tarol-Net's branch; the e2e job is pinned to that
+commit. Budget: SV-60.
+
+The four `AdminApp` pictures of the `visual` job are renewed in the job's own container image, where the other 188 matched **[verified]**.
+
+**Tests**: 4 component tests (Chromium, axe) **[verified]**; without the confirmation one fails **[verified]**. Against a real mail server **[unverified]**.
+
+**Skill evaluation checklist**:
+
+| Task | Expected | Mistakes to avoid |
+|---|---|---|
+| "IT sets the mail server in the app" | `<AdminApp bind:section />` with `section = 'settings'`; `AddAdminSettings` in the backend | a form of one's own; the password in the app's state |
+| "Our own setting shows its key" | `admin.set.<key>` in the app's catalogue | editing `adminEn` |

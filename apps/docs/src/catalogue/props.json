@@ -1416,7 +1416,7 @@
   "ChangeForm": {
     "package": "@clorat/tarol-components",
     "name": "ChangeForm",
-    "doc": "A `<form>` around a `changeForm(...)`: Enter submits, the submit button shows the pending state, and a violation that belongs to no field (403, 409, malformed body) is shown and announced above the button, with the request's reference (`Tarol-Request-Id`) for a user to quote; the reasons of a refusal (`reasons`) are listed under its message, and a warning to confirm (Tarol-Net TN-37) gets a Confirm button that sends the same input again with `Tarol-Confirm`.",
+    "doc": "A `<form>` around a `changeForm(...)`: Enter submits, the submit button shows the pending state, and a violation that belongs to no field (403, 409, malformed body) is shown and announced above the button, with the request's reference (`Tarol-Request-Id`) for a user to quote; the reasons of a refusal (`reasons`) are listed under its message, and a warning to confirm (Tarol-Net TN-37) gets a Confirm button that sends the same input again with `Tarol-Confirm`. A change that needs a fresh sign-in (`FreshSignIn`) gets a button that signs in again.",
     "extends": "",
     "props": [
       {
@@ -3096,7 +3096,7 @@
   "AdminApp": {
     "package": "@clorat/tarol-admin",
     "name": "AdminApp",
-    "doc": "The admin UI over Tarol's admin entry (`MapTarolAdmin`): dead letters (re-drive, discard), projection versions (drop a superseded one) and a data subject (export, erase). Mount it on a route of your app inside `ThemeRoot`, after `setTarol(client)`; the user needs the backend's admin role (`tarol-admin` in the sample), else every section shows the 403 `Auth.Forbidden` message. It adds no global state; its texts come from `messages` (default `adminEn`) in front of the app's catalogue.",
+    "doc": "The admin UI over Tarol's admin entry (`MapTarolAdmin`): dead letters (re-drive, discard), projection versions (drop a superseded one), a data subject (export, erase) and the technical settings (mail server, how long users are remembered). Mount it on a route of your app inside `ThemeRoot`, after `setTarol(client)`; the user needs the backend's admin role (`tarol-admin` in the sample), else every section shows the 403 `Auth.Forbidden` message. It adds no global state; its texts come from `messages` (default `adminEn`) in front of the app's catalogue.",
     "extends": "",
     "props": [
       {
@@ -3129,7 +3129,7 @@
         "optional": true,
         "bindable": true,
         "default": "",
-        "doc": "The open section (bindable): `dead`, `projections` or `subject`."
+        "doc": "The open section (bindable): `dead`, `projections`, `subject` or `settings`."
       }
     ]
   }

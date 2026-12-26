@@ -2,7 +2,7 @@
 name: tarol-admin
 description: >-
   Use when an app needs the operator screens of a Tarol backend: dead letters (re-drive, discard), projection versions
-  (drop), a data subject's export and erasure. Covers AdminApp, adminEn, adminDe and adminErrors from @clorat/tarol-admin.
+  (drop), a data subject's export and erasure, technical settings (mail server, when users are forgotten). Covers AdminApp, adminEn, adminDe and adminErrors from @clorat/tarol-admin.
   Do not hand-write calls to /tarol/admin or parse the backend's admin error text.
 ---
 
@@ -20,13 +20,15 @@ description: >-
 5. The data subject's `tenant` is required by the backend (`Admin.Tenant` without it); the empty GUID means data without
    a tenant. Pass `tenant` to start with another one.
 6. An incomplete erasure (409 `DataProtection.ErasureIncomplete`) is safe to repeat: the screen offers "Try again".
+7. The settings tab needs `AddAdminSettings()` in the backend, else it says there is nothing to change. A setting of your own shows its key
+   until your catalogue has `admin.set.<key>`; with `admin.lower.<key>` a lower number is confirmed first (`{value}` is the new one).
 
 ## Example
 
 ```svelte
 <script lang="ts">
   import { AdminApp, adminDe } from '@clorat/tarol-admin';
-  let section = $state('dead'); // or 'projections', 'subject'
+  let section = $state('dead'); // or 'projections', 'subject', 'settings'
 </script>
 
 <h1>Betrieb</h1>
@@ -41,6 +43,7 @@ description: >-
 | the wrong `prefix` | every section shows `NotFound` (404 without a problem body) |
 | erasing without `tenant` for tenant data | 400 `Admin.Tenant`: "Enter the tenant as a GUID …" |
 | dropping the current projection version | the button is not offered; the backend would answer 409 `Projection.Drop` |
+| `Tarol:Mail` in the backend's configuration | the mail form is read-only: the deployment decides |
 | showing the backend's `detail` text to users | use the code's message; `detail` is English and for logs |
 
 ## Notes
