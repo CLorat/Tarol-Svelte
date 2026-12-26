@@ -37,6 +37,10 @@ production build of the docs app (`catalogue.spec.ts`, 2). Each of 20 deliberate
 **[unverified]** in Firefox and Safari: only Chromium is available here. The code uses `window.open`, `document.write` (an empty window
 is in quirks mode, and nothing else gives it a doctype) and `importNode`, which all three have.
 
+**[verified]** The 12 visual baselines (three pages, light and dark, comfortable and compact) were made in the job's own image
+(`mcr.microsoft.com/playwright:v1.66.0-noble`), because the artifact store's host is not allowed from this session; the same run
+reproduced all 176 existing baselines (SV-12, SV-22).
+
 ## 3. Bundle sizes **[verified]**
 
 | Bundle (gzip) | Before | Now | Budget before | Budget (SV-54) |
