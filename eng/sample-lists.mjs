@@ -8,11 +8,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Reads `url` until it answers something else than 503, at most `timeout` ms; gives the status. */
+/**
+ * Reads `url` until it answers something else than 503, at most `timeout` ms; gives the status. `token` is asked before each
+ * try: CI's tokens live 30 s, less than the wait may take.
+ */
 export async function answered(url, token, { timeout = 60_000, pause = 500 } = {}) {
   const until = Date.now() + timeout;
   for (;;) {
-    const { status } = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    const { status } = await fetch(url, { headers: { authorization: `Bearer ${await token()}` } });
     if (status !== 503) return status;
     if (Date.now() > until) throw new Error(`${url} still answers 503 after ${String(timeout / 1000)} s`);
     await new Promise((r) => setTimeout(r, pause));
@@ -38,7 +41,7 @@ async function token(folder) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [api = 'http://localhost:5080', folder = join(tmpdir(), 'artflow-zitadel')] = process.argv.slice(2);
-  const status = await answered(`${api}/auctions?limit=1`, await token(folder));
+  const status = await answered(`${api}/auctions?limit=1`, () => token(folder));
   if (status !== 200) throw new Error(`${api}/auctions answers ${String(status)}`);
   console.log('sample: the lists answer');
 }
