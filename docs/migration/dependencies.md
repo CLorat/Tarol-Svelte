@@ -24,6 +24,29 @@ Runtime dependencies are rare and enforced by `eng/check-deps.mjs`; dev dependen
 The rest of the toolchain (TypeScript, ESLint, Prettier, Vitest, Playwright, size-limit, publint, attw, API Extractor,
 Vite, svelte-check) is listed with versions in `docs/migration/foundation.md`; all MIT or Apache-2.0.
 
+## Updates (SV-57)
+
+`dependabot-merge.yml` runs every 30 minutes and merges at most one Dependabot pull request: the oldest whose checks are all green, and
+only while `ci.yml` is green on `main`'s head. It then starts `ci.yml`, `codeql.yml` and `pages.yml` on `main`, so each merge is proved
+before the next. `eng/dependabot-merge.mjs` decides, and the run's summary says why a pull request was not taken.
+
+| Merged without a person | Left to a person |
+|---|---|
+| npm minor and patch updates, with `build`, `e2e`, `visual` and `codeql` green | majors, pre-releases |
+| minor, patch and digest updates of the images in `eng/images/Dockerfile`, with the jobs that run them green as well | an image's major |
+| | updates of actions: workflows hold the rights to publish, and `GITHUB_TOKEN` may not change them |
+| | a pull request that is not exactly one commit signed as Dependabot's, or changes more than manifests, the lockfile or that list |
+
+- Dependabot looks every working day and proposes a release one day after it came out (`cooldown`; unset, it would be 3); security updates do not wait. No dependency runs an install
+  script (SV-13).
+- `pages.yml` puts each merge on the component catalogue and its test site (SV-56). A merge reaches no app by itself: a release still needs a tag, and runs the whole CI again.
+- Each pull request was tested against `main` as it was then. Two that are green alone and red together turn `main` red, and nothing
+  more is merged until a person has fixed it.
+- The image of the `visual` job follows `playwright` in `package.json`. When a new browser draws a component differently, the job stays red
+  until a person has looked at the new screenshots.
+- To stop it: Actions → Dependabot merge → Disable workflow. Started by hand, it is a dry run by default.
+- **[unverified]** until its first merge: that `GITHUB_TOKEN` may merge and start the workflows here.
+
 ## Measured and rejected
 
 | Package | Version | Licence | Size (gzip) | Why not |
