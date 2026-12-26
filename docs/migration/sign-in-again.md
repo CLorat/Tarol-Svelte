@@ -27,7 +27,7 @@ stopped its queue.
 
 ## 3. Bundle sizes **[verified]**
 
-| Bundle (gzip) | Before | Now | Budget before | Budget (SV-55, proposed) |
+| Bundle (gzip) | Before | Now | Budget before | Budget (SV-55) |
 |---|---|---|---|---|
 | tarol-client core | 3.00 kB | 3.2 kB | 3 kB | 3.25 kB |
 | tarol-oidc with the Entra ID preset | within 9 kB | 9.03 kB | 9 kB | 9.1 kB |
