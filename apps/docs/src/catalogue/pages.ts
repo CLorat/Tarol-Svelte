@@ -27,6 +27,8 @@ import Button from './examples/Button.svelte';
 import Calendar from './examples/Calendar.svelte';
 import CalendarSource from './examples/Calendar.svelte?raw';
 import Checkbox from './examples/Checkbox.svelte';
+import PageWindows from './examples/PageWindows.svelte';
+import PageWindowsSource from './examples/PageWindows.svelte?raw';
 import PhotoField from './examples/PhotoField.svelte';
 import PhotoFieldSource from './examples/PhotoField.svelte?raw';
 import PhotoInput from './examples/PhotoInput.svelte';
@@ -345,6 +347,12 @@ export const pages: readonly CataloguePage[] = [
       ['Tab (first)', 'the skip link, then the screens of the navigation'],
       ['as ListScreen / DetailLayout', 'on a list or a detail'],
     ],
+  },
+  {
+    name: 'PageWindows',
+    example: PageWindows,
+    source: PageWindowsSource,
+    keys: [['Tab, Enter', "the button before the page: opens it in a window of its own; there, shows the window or brings the page back"]],
   },
   { name: 'ScreenList', example: ScreenList, source: ScreenListSource, keys: [['as ListScreen', 'the list, its filters and the creating buttons']] },
   { name: 'ScreenDetail', example: ScreenDetail, source: ScreenDetailSource, keys: [['as MenuButton', 'the "Actions" menu of the changes']] },

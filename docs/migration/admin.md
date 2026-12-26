@@ -132,7 +132,7 @@ The owner asked for general technical settings in the application: when users ar
 * A backend without `AddAdminSettings` answers 404: the tab says there is nothing to change.
 
 The ArtFlow fixture has the three new operations, taken from the sample's live `/openapi/v1.json` on Tarol-Net's branch; the e2e job is pinned to that
-commit. Budget: SV-57.
+commit. Budget: SV-59.
 
 **To do in CI**: the four `AdminApp` pictures of the `visual` job show three tabs and have to be replaced from its artifact (SV-22).
 

@@ -3,7 +3,13 @@ import { expect } from 'vitest';
 
 /** The violations of axe-core's WCAG 2.0–2.2 A/AA rules, plus the experimental rules named in `enable`. */
 export async function violations(root: Element = document.body, enable: readonly string[] = []): Promise<string[]> {
-  const result = await axe.run(root, {
+  let run = axe.run;
+  const view = root.ownerDocument.defaultView as (Window & { axe?: typeof axe; eval(code: string): unknown }) | null;
+  if (view && view !== window) {
+    view.eval(axe.source); // axe checks only the window it was loaded in (Undock)
+    if (view.axe) run = view.axe.run;
+  }
+  const result = await run(root, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
     rules: Object.fromEntries(enable.map((id) => [id, { enabled: true }])),
   });

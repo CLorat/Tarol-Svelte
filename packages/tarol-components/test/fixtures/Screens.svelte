@@ -7,7 +7,8 @@
   import { requests, rules, shapes } from '../../../../apps/screens/src/rentals/api.js';
   import { en } from '../../../../apps/screens/src/rentals/messages.js';
   import { app } from '../../../../apps/screens/src/rentals/screens.js';
-  import { ScreenApp } from '../../src/lib/index.js';
+  import { PageWindows, ScreenApp } from '../../src/lib/index.js';
+  import Parts from './Parts.svelte';
 
   const props: {
     client: TarolClient;
@@ -19,6 +20,7 @@
     editPhoto?: boolean;
     scan?: boolean;
     navPosition?: 'side' | 'bottom';
+    windows?: boolean;
   } = $props();
   // the model names the invoices' icon (Tarol-Language D-60), as a newer generator writes it into screens[].icon
   const withIcon = <S extends { readonly name: string }>(s: S): S =>
@@ -121,7 +123,11 @@
     : shown;
 </script>
 
-{#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>{/snippet}
+{#snippet map(params: Readonly<Record<string, string>>)}<h1>Map of {params['station']}</h1>
+  <p>
+    <a data-t-stay href={`#${props.base ?? ''}/map/west`}>West</a> <a href="#/my-rentals/r1">Ada’s rental</a>
+  </p>{/snippet}
+{#snippet parts()}<Parts />{/snippet}
 {#snippet stateCell(row: Readonly<Record<string, unknown>>)}<strong data-testid="state">
     {String(row['state'])}!
   </strong>{/snippet}
@@ -144,13 +150,15 @@
       texts={en}
       title="Rentals"
       navLabel="Screens"
-      routes={{ '/map/:station': map }}
+      routes={{ '/map/:station': map, '/parts': parts }}
       cells={{ 'myRentals.state': stateCell }}
       screens={{ SettingsScreen: settings }}
       inputs={{ 'issueInvoice.amount': amount }}
       asides={{ rentalDetails: history }}
       icons={{ MyRentalsScreen: bike }}
       navPosition={props.navPosition}
+      windows={props.windows ? PageWindows : undefined}
+      base={props.base}
       {icon}
     />
   {:else}
@@ -162,6 +170,7 @@
       title="Rentals"
       navLabel="Screens"
       base={props.base}
+      windows={props.windows ? PageWindows : undefined}
     />
   {/if}
 </ThemeRoot>

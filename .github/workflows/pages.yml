@@ -3,6 +3,8 @@ name: Pages
 # The docs app's component catalogue on GitHub Pages (SV-21): built from main with VITE_TAROL_PAGES=1 (no login, no
 # push, no ArtFlow or admin screens: they need the backend sample), checked in Chromium, then deployed. Pull requests
 # that change it build and check without deploying. The owner sets Settings → Pages → Source = "GitHub Actions" once.
+# The same checked build is published as the image ghcr.io/clorat/tarol-svelte-docs:sha-<commit> and :main; the private
+# repository CLorat/tarol-deploy deploys it to the test site https://svelte.dev.lorat.eu (SV-56).
 on:
   push:
     branches: [main]
@@ -49,6 +51,34 @@ jobs:
         with:
           path: apps/docs/dist
 
+      - name: Build the test site's image from the checked build
+        run: docker build -t tarol-svelte-docs apps/docs
+
+      - name: Smoke check (the image gets healthy and serves the page with its script)
+        run: |
+          docker run -d --name docs -p 8080:8080 tarol-svelte-docs
+          for _ in $(seq 30); do
+            [[ "$(docker inspect -f '{{.State.Health.Status}}' docs)" == healthy ]] && break
+            sleep 1
+          done
+          docker inspect -f '{{.State.Health.Status}}' docs | grep -qx healthy || { docker logs docs; exit 1; }
+          script=$(curl -sf http://127.0.0.1:8080/ | sed -n 's/.*src="\.\/\(assets\/[^"]*\.js\)".*/\1/p')
+          [[ -n "$script" ]] || { echo "::error::the page names no script"; exit 1; }
+          curl -sf "http://127.0.0.1:8080/$script" -o "$RUNNER_TEMP/served.js"
+          cmp "$RUNNER_TEMP/served.js" "apps/docs/dist/$script"
+          docker rm -f docs
+
+      - name: Keep the image for publishing
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: docker save tarol-svelte-docs | gzip -1 > docs-image.tar.gz
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: image-docs
+          path: docs-image.tar.gz
+          retention-days: 1
+
   deploy:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -63,3 +93,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  image:
+    name: publish the image
+    # the image that was checked, tagged with the commit; tarol-deploy runs :main by digest
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write # push to ghcr.io/clorat with this job's token
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-docs
+
+      - name: Push to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          gunzip -c docs-image.tar.gz | docker load
+          for t in "sha-${GITHUB_SHA}" main; do
+            docker tag tarol-svelte-docs "ghcr.io/clorat/tarol-svelte-docs:$t"
+            docker push --quiet "ghcr.io/clorat/tarol-svelte-docs:$t"
+          done
+          docker logout ghcr.io

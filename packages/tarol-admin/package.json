@@ -53,7 +53,7 @@
   },
   "size-limit": [
     {
-      "name": "AdminApp (compiled, incl. CSS; without svelte and @clorat) — SV-57",
+      "name": "AdminApp (compiled, incl. CSS; without svelte and @clorat) — SV-59",
       "path": ".size/admin.js",
       "limit": "9 kB",
       "gzip": true
