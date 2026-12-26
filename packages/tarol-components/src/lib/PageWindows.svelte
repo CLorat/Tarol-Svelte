@@ -43,7 +43,7 @@
     path: string;
     tab: string | undefined;
   }
-  let windows = $state<PageWindow[]>([]);
+  const windows = $state<PageWindow[]>([]);
   const parts = $state<Record<number, { show: () => void } | undefined>>({});
   let nextWindow = 0;
   /** The page whose window the browser blocked. */
@@ -56,8 +56,10 @@
     blocked = undefined;
     windows.push({ id: nextWindow++, title: heading ?? document.title, from: route, path: route, tab });
   }
+  /** Undock says it a second time as it goes away, while the list is redrawn: a write then would go unseen. */
   const closed = (id: number): void => {
-    windows = windows.filter((w) => w.id !== id);
+    const i = windows.findIndex((w) => w.id === id);
+    if (i >= 0) windows.splice(i, 1);
   };
   /** The page is here again, and focus on the button that opens its window. */
   const back = async (): Promise<void> => {

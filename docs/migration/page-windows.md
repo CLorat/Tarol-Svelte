@@ -29,7 +29,8 @@ in every app, and an app can't wrap ScreenApp's own pages. So ScreenApp offers i
 
 **[verified]** in Chromium with real windows: `packages/tarol-components/test/screen-app.test.ts` ("pages in windows of their
 own", 6 tests, axe in both windows) and end to end on the production build of the docs app (`catalogue.spec.ts`). `packages/tarol-design/test/undock.svelte.test.ts` tests a part of a page in a window. Each of 17
-deliberate breaks of the code made one of them fail.
+deliberate breaks of the code made one of them fail. Tried in Tarol Atlas with the browser's pop-up blocker on, also for a tab
+of a page that is in a window.
 
 **[verified]** The 4 visual baselines (`PageWindows`) were made in the job's own image
 (`mcr.microsoft.com/playwright:v1.66.0-noble`); the same run reproduced all 188 existing ones, among them `ScreenApp`'s.

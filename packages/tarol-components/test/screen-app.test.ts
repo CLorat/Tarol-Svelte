@@ -625,6 +625,14 @@ describe('pages in windows of their own (PageWindows)', () => {
     expect(w.closed).toBe(true);
     await expect.element(page.getByRole('gridcell', { name: 'B-1' })).toBeInTheDocument();
     await expect.element(corner()).toHaveFocus();
+
+    // and again, on this page and on another one
+    const again = await openWindow();
+    expect(heading(again)).toBe('My rentals');
+    again.close();
+    location.hash = '#/invoices';
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeInTheDocument();
+    expect(heading(await openWindow())).toBe('Invoices');
   });
 
   it('two pages have two windows; one that is closed comes back, and all close with the app', async () => {
