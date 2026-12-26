@@ -58,3 +58,44 @@ test('ScreenApp lives below its catalogue page: a record opens there, and a refu
   await dialog.getByRole('button', { name: 'Place bid' }).click();
   await expect(dialog.getByRole('spinbutton', { name: /^Amount/ })).toHaveAttribute('aria-invalid', 'true');
 });
+
+test('Undock: a part in a window of its own has the stylesheets, works, and comes back', async ({ page }) => {
+  await page.goto('/?theme=dark#/components/Undock');
+  const example = page.locator('[data-testid=example]');
+  const opens = page.waitForEvent('popup');
+  await example.getByRole('button', { name: 'Open in its own window' }).click();
+  const popup = await opens;
+  await expect(popup).toHaveTitle('Bids');
+  const bid = popup.getByRole('button', { name: 'Bid', exact: true });
+  await bid.click();
+  await expect(popup.getByText('1 bids, shown in a window of their own.')).toBeVisible();
+  // the built app's CSS is a file: the window waited for it
+  await expect(bid).toHaveCSS('border-radius', '6px');
+  await expect(popup.locator('.t-root')).toHaveCSS('background-color', 'rgb(21, 23, 28)');
+  await expectAccessible(popup);
+  await expect(example.getByText('This part is in its own window.')).toBeVisible();
+  await expectAccessible(page);
+  // with the button: a window somebody closes brings the part back without an input here, a layout shift by definition
+  const closed = popup.waitForEvent('close');
+  await example.getByRole('button', { name: 'Bring it back' }).click();
+  await closed;
+  await expect(example.getByText('1 bids, shown in the page.')).toBeVisible();
+});
+
+test('UndockTabs: a panel stays in its window while the page shows another tab; leaving the page closes it', async ({
+  page,
+}) => {
+  await page.goto('/#/components/UndockTabs');
+  const example = page.locator('[data-testid=example]');
+  await example.getByRole('tab', { name: 'Bids' }).click();
+  const opens = page.waitForEvent('popup');
+  await example.getByRole('button', { name: 'Open “Bids” in its own window' }).click();
+  const popup = await opens;
+  await example.getByRole('tab', { name: 'History' }).click();
+  await expect(example.getByRole('tabpanel')).toHaveText('The history of the auction.');
+  await expect(popup.getByText('The bids of the auction.')).toBeVisible();
+  const closed = popup.waitForEvent('close');
+  await page.reload();
+  await closed;
+  await expect(example.getByRole('tabpanel')).toHaveText('The details of the auction.');
+});

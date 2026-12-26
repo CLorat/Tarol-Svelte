@@ -75,6 +75,8 @@ import Skeleton from './examples/Skeleton.svelte';
 import SkeletonSource from './examples/Skeleton.svelte?raw';
 import Spinner from './examples/Spinner.svelte';
 import SpinnerSource from './examples/Spinner.svelte?raw';
+import SplitPane from './examples/SplitPane.svelte';
+import SplitPaneSource from './examples/SplitPane.svelte?raw';
 import Tabs from './examples/Tabs.svelte';
 import TabsSource from './examples/Tabs.svelte?raw';
 import TextField from './examples/TextField.svelte';
@@ -83,6 +85,10 @@ import ThemeRoot from './examples/ThemeRoot.svelte';
 import ThemeRootSource from './examples/ThemeRoot.svelte?raw';
 import Toaster from './examples/Toaster.svelte';
 import ToasterSource from './examples/Toaster.svelte?raw';
+import Undock from './examples/Undock.svelte';
+import UndockSource from './examples/Undock.svelte?raw';
+import UndockTabs from './examples/UndockTabs.svelte';
+import UndockTabsSource from './examples/UndockTabs.svelte?raw';
 import VisuallyHidden from './examples/VisuallyHidden.svelte';
 import VisuallyHiddenSource from './examples/VisuallyHidden.svelte?raw';
 
@@ -184,6 +190,27 @@ export const pages: readonly CataloguePage[] = [
       ['Arrow Right/Left', 'selects the next, previous tab (wraps)'],
       ['Home, End', 'selects the first, last tab'],
       ['Tab', 'moves from the tab list to the panel'],
+    ],
+  },
+  {
+    name: 'UndockTabs',
+    example: UndockTabs,
+    source: UndockTabsSource,
+    keys: [
+      ['as Tabs', 'on the tabs'],
+      ['Tab, Enter', 'reaches the button beside the tabs and opens the panel in its own window, or brings it back'],
+    ],
+  },
+  { name: 'Undock', example: Undock, source: UndockSource, keys: [['Tab, Enter', 'shows the window or brings it back']] },
+  {
+    name: 'SplitPane',
+    example: SplitPane,
+    source: SplitPaneSource,
+    keys: [
+      ['Arrow Left/Right (Up/Down)', 'moves the divider by 2 percent'],
+      ['Page Up/Down', 'moves it by 10 percent'],
+      ['Home, End', 'moves it to its limits'],
+      ['Enter', 'makes the first pane as small as it gets, and as it was'],
     ],
   },
   {
