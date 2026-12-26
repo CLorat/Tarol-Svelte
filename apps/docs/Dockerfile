@@ -2,9 +2,11 @@
 # CLorat/tarol-deploy). It takes the Pages build (VITE_TAROL_PAGES=1, no backend) that pages.yml has already built and checked:
 #
 #   pnpm --filter "./packages/**" build && VITE_TAROL_PAGES=1 pnpm --filter @clorat/tarol-docs build
-#   docker build -t tarol-svelte-docs apps/docs
+#   docker build --build-arg CADDY="$(eng/image.sh caddy)" -t tarol-svelte-docs apps/docs
 
-FROM caddy:2.10
+# caddy's version stands in eng/images/Dockerfile, which Dependabot raises
+ARG CADDY
+FROM ${CADDY}
 LABEL org.opencontainers.image.source=https://github.com/CLorat/Tarol-Svelte \
       org.opencontainers.image.description="The component catalogue of tarol-svelte"
 COPY dist /srv

@@ -71,7 +71,7 @@ export async function api<T>(user: User, method: string, path: string, body?: un
 /** A query on the sample's database through its PostgreSQL container, as the sample's apphost.sh does (test setup only). */
 export function sql(query: string): string {
   const docker = (...args: string[]): string => execFileSync('docker', args, { encoding: 'utf8' }).trim();
-  const container = docker('ps', '--filter', 'ancestor=postgres:18.3', '--format', '{{.Names}}').split('\n')[0] ?? '';
+  const container = docker('ps', '--filter', 'name=^pg-', '--format', '{{.Names}}').split('\n')[0] ?? '';
   const password =
     docker('inspect', container, '--format', '{{range .Config.Env}}{{println .}}{{end}}')
       .split('\n')

@@ -11,7 +11,10 @@ FROM ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee1
 
 FROM ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612 AS osv-scanner
 
-FROM cyclonedx/cyclonedx-cli:0.29.1@sha256:f025573a1dcc12971d711badf32bff1e030192a051a3a4987204fc6b79f91b6c AS cyclonedx-cli
+FROM cyclonedx/cyclonedx-cli:0.33.1@sha256:252c2e26f468c25fea1e63ecde1bc3198ad6e9dbb57f5ed3236bddcb2281b3a7 AS cyclonedx-cli
+
+# What the component catalogue's image is built on (apps/docs/Dockerfile).
+FROM caddy:2.11 AS caddy
 
 # What the tests run against. A short tag moves by itself up to its last number.
-FROM ghcr.io/navikt/mock-oauth2-server:2.1.10 AS mock-oauth2-server
+FROM ghcr.io/navikt/mock-oauth2-server:8.1.0 AS mock-oauth2-server

@@ -53,6 +53,7 @@ jobs:
             secrets
             workflows
             pack
+            pages
           AFTER: |
             ci.yml
             codeql.yml
