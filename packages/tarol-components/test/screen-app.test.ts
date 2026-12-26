@@ -14,6 +14,7 @@ beforeEach(() => page.viewport(1024, 768));
 afterEach(async () => {
   if (app) await unmount(app);
   app = undefined;
+  vi.restoreAllMocks();
   document.body.innerHTML = '';
   location.hash = '';
 });
@@ -112,6 +113,7 @@ function render(
   detailPhoto = false,
   scan = false,
   editPhoto = false,
+  windows = false,
 ): void {
   location.hash = hash;
   app = mount(Screens, {
@@ -125,6 +127,7 @@ function render(
       ...(detailPhoto ? { detailPhoto } : {}),
       ...(scan ? { scan } : {}),
       ...(editPhoto ? { editPhoto } : {}),
+      ...(windows ? { windows } : {}),
     },
   });
   flushSync();
@@ -556,5 +559,145 @@ describe('the command form', () => {
       .poll(() => c.changes.map((x) => [x.path, x.body]))
       .toEqual([['/rentals/r1/report-damage', { kind: 'Brakes', description: null }]]);
     await expectAccessible();
+  });
+});
+
+describe('pages in windows of their own (PageWindows)', () => {
+  const corner = () => page.getByRole('button', { name: 'Open this page in its own window' });
+  const renderWindows = (hash: string, overrides = false, base?: string): void => {
+    render(rentalsClient().client, ['staff'], hash, overrides, base, false, false, false, false, true);
+  };
+  /** Opens the page shown in a window, and waits until it is drawn there. */
+  const openWindow = async (): Promise<Window> => {
+    const open = vi.spyOn(window, 'open');
+    await corner().click();
+    const w = open.mock.results.at(-1)?.value as Window;
+    await vi.waitFor(() => {
+      expect(w.document.querySelector('main h1')).not.toBeNull();
+    });
+    return w;
+  };
+  const heading = (w: Window) => w.document.querySelector('h1')?.textContent;
+
+  it('is offered only when the app asks for it, and for a page there is', async () => {
+    render(rentalsClient().client, ['staff'], '#/rentals');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'My rentals' })).toBeInTheDocument();
+    expect(corner().elements()).toHaveLength(0);
+    if (app) await unmount(app);
+    renderWindows('#/nowhere');
+    await expect
+      .element(page.getByRole('heading', { level: 1, name: 'This page does not exist.' }))
+      .toBeInTheDocument();
+    expect(corner().elements()).toHaveLength(0);
+  });
+
+  it('a list stays in its window while its links lead the app’s', async () => {
+    renderWindows('#/rentals');
+    await expect.element(page.getByRole('gridcell', { name: 'B-1' })).toBeInTheDocument();
+    await expectAccessible();
+    const w = await openWindow();
+    expect(w.document.title).toBe('My rentals');
+    await vi.waitFor(() => {
+      expect(w.document.querySelectorAll('tbody tr')).toHaveLength(1);
+    });
+    await expectAccessible(w.document.documentElement);
+    // here a text stands in its place, under the same heading
+    await expect.element(page.getByRole('heading', { level: 1, name: 'My rentals' })).toBeInTheDocument();
+    await expect.element(page.getByText('This page is in its own window.')).toBeInTheDocument();
+    expect(corner().elements()).toHaveLength(0);
+    await expectAccessible();
+
+    [...w.document.querySelectorAll('tbody tr')]
+      .find((r) => r.textContent.includes('B-1'))
+      ?.querySelector('a')
+      ?.click();
+    await expect.element(page.getByRole('heading', { level: 1, name: 'B-1' })).toBeInTheDocument();
+    expect(location.hash).toBe('#/rentals/r1');
+    expect(heading(w)).toBe('My rentals');
+    expect(w.document.querySelectorAll('tbody tr')).toHaveLength(1);
+
+    // back on the list's page: the window comes to the front, then the page comes back
+    location.hash = '#/rentals';
+    const front = vi.spyOn(w, 'focus');
+    await page.getByRole('button', { name: 'Show it' }).click();
+    expect(front).toHaveBeenCalledOnce();
+    await page.getByRole('button', { name: 'Bring it back' }).click();
+    expect(w.closed).toBe(true);
+    await expect.element(page.getByRole('gridcell', { name: 'B-1' })).toBeInTheDocument();
+    await expect.element(corner()).toHaveFocus();
+  });
+
+  it('two pages have two windows; one that is closed comes back, and all close with the app', async () => {
+    renderWindows('#/rentals');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'My rentals' })).toBeInTheDocument();
+    const list = await openWindow();
+    location.hash = '#/invoices';
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeInTheDocument();
+    const invoices = await openWindow();
+    expect([heading(list), heading(invoices)]).toEqual(['My rentals', 'Invoices']);
+    invoices.close();
+    await expect.element(corner()).toBeInTheDocument();
+    expect(list.closed).toBe(false);
+    if (app) await unmount(app);
+    app = undefined;
+    expect(list.closed).toBe(true);
+  });
+
+  it('a link with data-t-stay changes the window’s own page, another one the app’s', async () => {
+    renderWindows('#/admin/map/north', true, '/admin');
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Map of north' })).toBeInTheDocument();
+    const w = await openWindow();
+    const click = (text: string) => {
+      [...w.document.querySelectorAll('a')].find((a) => a.textContent === text)?.click();
+    };
+    click('West');
+    await vi.waitFor(() => {
+      expect(heading(w)).toBe('Map of west');
+    });
+    expect(location.hash).toBe('#/admin/map/north');
+    // both pages are in the window: the one it came from and the one it shows
+    await expect.element(page.getByText('This page is in its own window.')).toBeInTheDocument();
+    location.hash = '#/admin/settings';
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Own settings page' })).toBeInTheDocument();
+    location.hash = '#/admin/map/west';
+    await expect.element(page.getByText('This page is in its own window.')).toBeInTheDocument();
+    // the same page on another tab is another page
+    location.hash = '#/admin/map/west?tab=open';
+    await expect.element(corner()).toBeInTheDocument();
+    click('Ada’s rental');
+    expect(location.hash).toBe('#/my-rentals/r1');
+    expect(heading(w)).toBe('Map of west');
+  });
+
+  it('says so when the browser blocks the window, and keeps the page', async () => {
+    renderWindows('#/rentals');
+    await expect.element(page.getByRole('gridcell', { name: 'B-1' })).toBeInTheDocument();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    await corner().click();
+    await expect
+      .element(page.getByText('The browser blocked the window. Allow pop-ups and try again.'))
+      .toHaveRole('alert');
+    await expect.element(page.getByRole('gridcell', { name: 'B-1' })).toBeInTheDocument();
+    await expect.element(corner()).toHaveFocus();
+    location.hash = '#/invoices';
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Invoices' })).toBeInTheDocument();
+    expect(page.getByText(/^The browser blocked/).elements()).toHaveLength(0);
+  });
+
+  it('its button stands beside the page, at every density, and makes nothing scroll', async () => {
+    renderWindows('#/rentals');
+    await expect.element(corner()).toBeInTheDocument();
+    const main = document.querySelector('main')!;
+    for (const density of ['comfortable', 'compact']) {
+      document.querySelector('.t-root')?.setAttribute('data-density', density);
+      const [b, m, first] = [corner().element(), main, main.querySelector('h1') as HTMLElement].map((e) =>
+        e.getBoundingClientRect(),
+      ) as [DOMRect, DOMRect, DOMRect];
+      expect(b.width, density).toBeGreaterThanOrEqual(24);
+      expect(b.height, density).toBeGreaterThanOrEqual(24);
+      expect(b.right, density).toBeCloseTo(m.right, 0);
+      expect(b.bottom, density).toBeLessThanOrEqual(first.top);
+      expect(main.scrollWidth, density).toBe(main.clientWidth);
+    }
   });
 });

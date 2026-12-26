@@ -88,6 +88,9 @@ What the defaults do:
 * **A page of the app in the menu**: declare it in the model (`screen MapScreen implemented in code { route "/map" … }`), then
   render it with `routes={{ '/map': map, '/map/:id': region }}` or `screens={{ MapScreen: map }}`; entry, tab, icon, text and
   roles come from the model. `nav` and `navGroups` are for entries no model knows.
+* **Pages on a second screen**: `windows={PageWindows}` (tarol-components) gives every page a button that opens it in a browser
+  window of its own. Links there lead the app's window; put `data-t-stay` on the links that change the page itself (a diagram's
+  sites). The page is created anew in its window.
 * **Values**: numbers, dates, instants and durations (a `TimeSpan`: "1 hr 10 min") in ThemeRoot's `locale`, or
   ScreenApp's `locale` (`en-GB`); `notation={{ date: { dateStyle: 'long' }, dateTime: { dateStyle: 'long', timeStyle:
   'short', hourCycle: 'h23' }, duration: 'short' }}` (or `long`, `narrow`, `digital`, or the app's own unit texts
@@ -129,6 +132,7 @@ A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions rea
 | Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
 | Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
 | A `navGroups` entry for a page of the app, with `navFold` | its group folds while its page is shown: declare the page in the model |
+| `Undock` around single pages, or `window.open` | `windows={PageWindows}` |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |
 
 ## Notes
