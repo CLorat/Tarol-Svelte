@@ -81,6 +81,6 @@
   ],
   "devDependencies": {
     "@size-limit/file": "14.3.0",
-    "svelte": "5.61.0"
+    "svelte": "5.63.0"
   }
 }
