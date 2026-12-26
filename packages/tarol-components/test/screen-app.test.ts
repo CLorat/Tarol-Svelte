@@ -677,6 +677,61 @@ describe('pages in windows of their own (PageWindows)', () => {
     expect(heading(w)).toBe('Map of west');
   });
 
+  it('keeps a page the app leaves while a part of it is in a window', async () => {
+    renderWindows('#/admin/parts', true, '/admin');
+    await page.getByRole('button', { name: 'Count 0' }).click();
+    const open = vi.spyOn(window, 'open');
+    const undock = async (name: string): Promise<Window> => {
+      await page.getByRole('tab', { name }).click();
+      await page.getByRole('button', { name: `Open “${name}” in its own window` }).click();
+      const w = open.mock.results.at(-1)?.value as Window;
+      await vi.waitFor(() => {
+        expect(w.document.querySelector('[data-part]')).not.toBeNull();
+      });
+      return w;
+    };
+    const settings = page.getByRole('heading', { level: 1, name: 'Own settings page' });
+    const bikes = await undock('Bikes');
+    const notes = await undock('Notes');
+    // a link in the part's window leads the app away, and the window stays
+    bikes.document.querySelector('a')?.click();
+    await expect.element(settings).toBeInTheDocument();
+    expect([bikes.closed, notes.closed]).toEqual([false, false]);
+    // the page left is there, and nobody sees it, not even a screen reader
+    expect(page.getByRole('heading', { level: 1 }).elements()).toHaveLength(1);
+    await expectAccessible();
+    bikes.document.querySelector('a')?.click();
+    // back on it: the same page as before
+    location.hash = '#/admin/parts';
+    await expect.element(page.getByRole('button', { name: 'Count 1' })).toBeVisible();
+    const notesPanel = page.getByRole('tabpanel', { name: 'Notes' });
+    await expect.element(notesPanel.getByText('This part is in its own window.')).toBeVisible();
+    expect(settings.elements()).toHaveLength(0);
+    // it goes when its last window closes, not before
+    location.hash = '#/admin/settings';
+    await expect.element(settings).toBeInTheDocument();
+    bikes.close();
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('[role=tabpanel]')).toHaveLength(1);
+    });
+    expect(notes.closed).toBe(false);
+    notes.close();
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.t-page')).toHaveLength(1);
+    });
+    location.hash = '#/admin/parts';
+    await expect.element(page.getByRole('button', { name: 'Count 0' })).toBeVisible();
+    // the whole page in a window: its parts come back with it, and nothing of it is left here
+    const part = await undock('Bikes');
+    await openWindow();
+    await vi.waitFor(() => {
+      expect(part.closed).toBe(true);
+    });
+    location.hash = '#/admin/settings';
+    await expect.element(settings).toBeInTheDocument();
+    expect(document.querySelectorAll('.t-page')).toHaveLength(1);
+  });
+
   it('says so when the browser blocks the window, and keeps the page', async () => {
     renderWindows('#/rentals');
     await expect.element(page.getByRole('gridcell', { name: 'B-1' })).toBeInTheDocument();

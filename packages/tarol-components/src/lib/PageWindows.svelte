@@ -5,7 +5,8 @@
   on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in
   instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does
   too. The page is created anew in its window, so what was typed on it and not sent is lost. The button is hidden on touch
-  screens, which show one window at a time, and in a narrow window.
+  screens, which show one window at a time, and in a narrow window. A page with a part in a window (`Undock`, `UndockTabs`)
+  is kept, hidden, when the app goes on, so the part's window stays too.
 -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
@@ -25,7 +26,7 @@
 
 <script lang="ts">
   import { Button, getMessages, Undock } from '@clorat/tarol-design';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { getScreenContext } from './screen-context.js';
   import { hashPath, hashQuery } from './screens.js';
 
@@ -60,6 +61,28 @@
   const closed = (id: number): void => {
     const i = windows.findIndex((w) => w.id === id);
     if (i >= 0) windows.splice(i, 1);
+  };
+  // the pages of the app's window: the one shown, and those that were left while a part of them is in a window
+  interface AppPage {
+    readonly key: string;
+    readonly route: string;
+    readonly tab: string | undefined;
+    /** How many parts of it are in windows. */
+    parts: number;
+  }
+  let kept = $state.raw<readonly AppPage[]>([]);
+  // the same object as long as the address is the same: another one would draw the page again
+  const here = $derived.by((): AppPage => {
+    const page = { key: `${route}?${tab ?? ''}`, route, tab, parts: 0 };
+    return untrack(() => kept).find((p) => p.key === page.key) ?? page;
+  });
+  const pages = $derived([...(away ? [] : [here]), ...kept.filter((p) => p !== here)]);
+  const keep = (p: AppPage) => (node: HTMLElement) => {
+    // never taken off: a page that goes hears its last parts come back
+    node.addEventListener('t-undock', (e) => {
+      p.parts += (e as CustomEvent<boolean>).detail ? 1 : -1;
+      kept = p.parts > 0 ? [...kept.filter((x) => x !== p), p] : kept.filter((x) => x !== p);
+    });
   };
   /** The page is here again, and focus on the button that opens its window. */
   const back = async (): Promise<void> => {
@@ -120,9 +143,10 @@
       {t('ui.dock')}
     </Button>
   </div>
-{:else}
-  {@render page(route, tab)}
 {/if}
+{#each pages as p (p.key)}
+  <div class="t-page" hidden={p !== here} {@attach keep(p)}>{@render page(p.route, p.tab)}</div>
+{/each}
 {#each windows as w (w.id)}
   <Undock
     bind:this={parts[w.id]}
@@ -146,6 +170,9 @@
 {/each}
 
 <style>
+  .t-page:not([hidden]) {
+    display: contents;
+  }
   /* above the page's end, in the corner its padding leaves (AppShell): it takes no room from the page and never covers it */
   .t-page-corner {
     position: relative;

@@ -8,6 +8,7 @@
   import { en } from '../../../../apps/screens/src/rentals/messages.js';
   import { app } from '../../../../apps/screens/src/rentals/screens.js';
   import { PageWindows, ScreenApp } from '../../src/lib/index.js';
+  import Parts from './Parts.svelte';
 
   const props: {
     client: TarolClient;
@@ -126,6 +127,7 @@
   <p>
     <a data-t-stay href={`#${props.base ?? ''}/map/west`}>West</a> <a href="#/my-rentals/r1">Ada’s rental</a>
   </p>{/snippet}
+{#snippet parts()}<Parts />{/snippet}
 {#snippet stateCell(row: Readonly<Record<string, unknown>>)}<strong data-testid="state">
     {String(row['state'])}!
   </strong>{/snippet}
@@ -148,7 +150,7 @@
       texts={en}
       title="Rentals"
       navLabel="Screens"
-      routes={{ '/map/:station': map }}
+      routes={{ '/map/:station': map, '/parts': parts }}
       cells={{ 'myRentals.state': stateCell }}
       screens={{ SettingsScreen: settings }}
       inputs={{ 'issueInvoice.amount': amount }}

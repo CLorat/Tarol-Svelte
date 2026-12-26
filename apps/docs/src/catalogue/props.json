@@ -1081,7 +1081,7 @@
   "Undock": {
     "package": "@clorat/tarol-design",
     "name": "Undock",
-    "doc": "A part of a page that can stand in a browser window of its own, e.g. on a second screen. Set `undocked` in a click handler (a browser opens a window only for a click): the part is drawn there with the app's styles, theme, texts, contexts and state; closing the window, or setting `undocked` to false, brings it back. The app's page must stay open: leaving or reloading it closes the window. The part is created anew in the other window, so keep state that must survive outside it. A link followed there opens in the app's window. Needs a ThemeRoot (texts, theme), or `away` and `onblocked`.",
+    "doc": "A part of a page that can stand in a browser window of its own, e.g. on a second screen. Set `undocked` in a click handler (a browser opens a window only for a click): the part is drawn there with the app's styles, theme, texts, contexts and state; closing the window, or setting `undocked` to false, brings it back. The app's page must stay open: leaving or reloading it closes the window (tarol-components' `PageWindows` keeps a page that is left while a part of it is out). The part is created anew in the other window, so keep state that must survive outside it. A link followed there opens in the app's window. Needs a ThemeRoot (texts, theme), or `away` and `onblocked`.",
     "extends": "",
     "props": [
       {
@@ -2272,7 +2272,7 @@
   "PageWindows": {
     "package": "@clorat/tarol-components",
     "name": "PageWindows",
-    "doc": "Any page of a ScreenApp in a browser window of its own (`<ScreenApp windows={PageWindows} … />`), e.g. a list or a diagram on a second screen: a button in the page's corner opens it (tarol-design's `Undock`), and it stays there while the app goes on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does too. The page is created anew in its window, so what was typed on it and not sent is lost. The button is hidden on touch screens, which show one window at a time, and in a narrow window.",
+    "doc": "Any page of a ScreenApp in a browser window of its own (`<ScreenApp windows={PageWindows} … />`), e.g. a list or a diagram on a second screen: a button in the page's corner opens it (tarol-design's `Undock`), and it stays there while the app goes on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does too. The page is created anew in its window, so what was typed on it and not sent is lost. The button is hidden on touch screens, which show one window at a time, and in a narrow window. A page with a part in a window (`Undock`, `UndockTabs`) is kept, hidden, when the app goes on, so the part's window stays too.",
     "extends": "",
     "props": [
       {

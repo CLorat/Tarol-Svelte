@@ -160,7 +160,7 @@
     {
       "name": "PageWindows (tarol-design external)",
       "path": ".size/pagewindows.js",
-      "limit": "2.75 kB",
+      "limit": "3 kB",
       "gzip": true
     },
     {

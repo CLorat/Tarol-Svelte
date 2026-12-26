@@ -90,7 +90,8 @@ What the defaults do:
   roles come from the model. `nav` and `navGroups` are for entries no model knows.
 * **Pages on a second screen**: `windows={PageWindows}` (tarol-components) gives every page a button that opens it in a browser
   window of its own. Links there lead the app's window; put `data-t-stay` on the links that change the page itself (a diagram's
-  sites). The page is created anew in its window.
+  sites). The page is created anew in its window. A page with a part in a window (`Undock`, `UndockTabs`) is kept while the app
+  goes on. `?tab=` is ScreenApp's (another value makes the page anew): give a page's own tabs another name in the address.
 * **Values**: numbers, dates, instants and durations (a `TimeSpan`: "1 hr 10 min") in ThemeRoot's `locale`, or
   ScreenApp's `locale` (`en-GB`); `notation={{ date: { dateStyle: 'long' }, dateTime: { dateStyle: 'long', timeStyle:
   'short', hourCycle: 'h23' }, duration: 'short' }}` (or `long`, `narrow`, `digital`, or the app's own unit texts
