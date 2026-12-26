@@ -62,10 +62,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # The commit CLorat/Tarol-Net ships as v0.8.0-beta.11, the release this one is built against (SV-20): its samples pin
+      # A commit of CLorat/Tarol-Net's branch claude/blissful-goodall-f9auut, after v0.8.0-beta.11: its sample has the technical
+      # settings of the ArtFlow fixture (SV-57); the next release's commit replaces it (SV-20). Its samples pin
       # Microsoft.Bcl.Cryptography past GHSA-jhxf-6qff-p2jg and YamlDotNet past GHSA-r5w3-c3gf-w53h (CLorat/Tarol-Net#211);
       # the restore of an earlier commit fails NU1903
-      TAROL_NET_COMMIT: 3efaffc658a89af62004b444da0b97e86ebc3bb5
+      TAROL_NET_COMMIT: 2e72452170b1470064346124b96fcb348001f85e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

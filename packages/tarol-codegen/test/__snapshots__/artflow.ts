@@ -100,6 +100,26 @@ export interface RedriveView {
   redriven: number;
 }
 
+export interface SettingView {
+  key: string;
+  group: string;
+  kind: string;
+  value: string | null;
+  default: string | null;
+  isSet: boolean;
+  locked: boolean;
+  testable: boolean;
+  min: number | null;
+  max: number | null;
+  zeroTurnsOff: boolean;
+  changedBy: string | null;
+  changedAt: string | null;
+}
+
+export interface SettingsChange {
+  values: Record<string, string>;
+}
+
 export type SettleAuction = object;
 
 export interface SubjectExportDocument {
@@ -219,6 +239,12 @@ export type SettleAuctionCode = "Auction.NotFound" | "Auction.NotSeller" | "Auct
 /** The input of SettleAuction. */
 export type SettleAuctionInput = { readonly auction: AuctionId } & SettleAuction;
 
+/** The codes TarolAdminChangeSettings answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminChangeSettingsCode = "Admin.Query" | "Settings.Unknown" | "Settings.Value" | "Settings.Locked" | "Settings.SecretAgain" | "Settings.NoKeyStore" | "Auth.Forbidden";
+
+/** The input of TarolAdminChangeSettings. */
+export type TarolAdminChangeSettingsInput = SettingsChange;
+
 /** The codes TarolAdminDeadLetters answers with, as the backend declares them (x-tarol-errors). */
 export type TarolAdminDeadLettersCode = "Admin.Query" | "Admin.Kind" | "Auth.Forbidden";
 
@@ -278,6 +304,15 @@ export type TarolAdminRedriveManyCode = "Admin.Query" | "Admin.Kind" | "Auth.For
 
 /** The input of TarolAdminRedriveMany. */
 export type TarolAdminRedriveManyInput = { readonly kind: string } & { readonly tenant?: string | undefined; readonly name?: string | undefined; readonly max?: number | undefined };
+
+/** The codes TarolAdminSettings answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminSettingsCode = "Auth.Forbidden";
+
+/** The codes TarolAdminTestSettings answers with, as the backend declares them (x-tarol-errors). */
+export type TarolAdminTestSettingsCode = "Settings.Unknown" | "Settings.Test" | "Auth.Forbidden";
+
+/** The input of TarolAdminTestSettings. */
+export type TarolAdminTestSettingsInput = { readonly group?: string | undefined };
 
 /** The codes TarolSearch answers with, as the backend declares them (x-tarol-errors). */
 export type TarolSearchCode = "Search.Building" | "Auth.Forbidden" | "Tenant.NotFound";
@@ -493,6 +528,8 @@ export const requests = {
   placeBid: ({ auction, ...body }: PlaceBidInput): ChangeRequest => ({ method: 'POST', path: `/auctions/${enc(auction)}/bids`, body }),
   /** POST /auctions/{auction}/settle */
   settleAuction: ({ auction, ...body }: SettleAuctionInput): ChangeRequest => ({ method: 'POST', path: `/auctions/${enc(auction)}/settle`, body }),
+  /** PUT /tarol/admin/settings */
+  tarolAdminChangeSettings: (body: TarolAdminChangeSettingsInput): ChangeRequest => ({ method: 'PUT', path: `/tarol/admin/settings`, body }),
   /** GET /tarol/admin/dead/{kind} */
   tarolAdminDeadLetters: ({ kind }: { readonly kind: string }, query: TarolAdminDeadLettersQuery = {}): ReadRequest => ({ path: `/tarol/admin/dead/${enc(kind)}`, query }),
   /** DELETE /tarol/admin/dead/{kind}/{id} */
@@ -511,6 +548,10 @@ export const requests = {
   tarolAdminRedrive: ({ kind, id }: TarolAdminRedriveInput): ChangeRequest => ({ method: 'POST', path: `/tarol/admin/dead/${enc(kind)}/${enc(String(id))}/redrive` }),
   /** POST /tarol/admin/dead/{kind}/redrive */
   tarolAdminRedriveMany: ({ kind, tenant, name, max }: TarolAdminRedriveManyInput): ChangeRequest<RedriveView> => ({ method: 'POST', path: `/tarol/admin/dead/${enc(kind)}/redrive` + qs({ tenant, name, max }) }),
+  /** GET /tarol/admin/settings */
+  tarolAdminSettings: (): ReadRequest => ({ path: `/tarol/admin/settings` }),
+  /** POST /tarol/admin/settings/test */
+  tarolAdminTestSettings: ({ group }: TarolAdminTestSettingsInput): ChangeRequest => ({ method: 'POST', path: `/tarol/admin/settings/test` + qs({ group }) }),
   /** GET /search */
   tarolSearch: (query: TarolSearchQuery): ReadRequest => ({ path: `/search`, query }),
 };
@@ -525,6 +566,9 @@ export const rules = {
   },
   placeBid: {
     "amount": [{"rule":"Required","code":"Required"}],
+  },
+  tarolAdminChangeSettings: {
+    "values": [{"rule":"Required","code":"Required"}],
   },
 } as const;
 
@@ -543,6 +587,7 @@ export const errors = {
   noteAuction: ["Auction.NotFound", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   placeBid: ["Auction.NotFound", "Auction.Settled", "Auth.Forbidden", "Bid.TooLow", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
   settleAuction: ["Auction.NotFound", "Auction.NotSeller", "Auction.Settled", "Auth.Forbidden", "Idempotency.DuplicateKey", "Idempotency.KeyReused", "Stream.VersionConflict"],
+  tarolAdminChangeSettings: ["Admin.Query", "Settings.Unknown", "Settings.Value", "Settings.Locked", "Settings.SecretAgain", "Settings.NoKeyStore", "Auth.Forbidden"],
   tarolAdminDeadLetters: ["Admin.Query", "Admin.Kind", "Auth.Forbidden"],
   tarolAdminDiscard: ["Admin.Kind", "Admin.NotFound", "Auth.Forbidden"],
   tarolAdminDropProjection: ["Projection.Drop", "Auth.Forbidden"],
@@ -552,6 +597,8 @@ export const errors = {
   tarolAdminProjections: ["Auth.Forbidden"],
   tarolAdminRedrive: ["Admin.Kind", "Admin.NotFound", "Auth.Forbidden"],
   tarolAdminRedriveMany: ["Admin.Query", "Admin.Kind", "Auth.Forbidden"],
+  tarolAdminSettings: ["Auth.Forbidden"],
+  tarolAdminTestSettings: ["Settings.Unknown", "Settings.Test", "Auth.Forbidden"],
   tarolSearch: ["Search.Building", "Auth.Forbidden", "Tenant.NotFound"],
 } as const;
 
@@ -571,6 +618,9 @@ export function tarol(client: TarolClient) {
       /** POST /auctions/{auction}/settle */
       settleAuction: (input: SettleAuctionInput, options?: ChangeOptions): Promise<Result<undefined, SettleAuctionCode>> =>
         client.change(requests.settleAuction(input), options) as Promise<Result<undefined, SettleAuctionCode>>,
+      /** PUT /tarol/admin/settings */
+      tarolAdminChangeSettings: (input: TarolAdminChangeSettingsInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminChangeSettingsCode>> =>
+        client.change(requests.tarolAdminChangeSettings(input), options) as Promise<Result<undefined, TarolAdminChangeSettingsCode>>,
       /** DELETE /tarol/admin/dead/{kind}/{id} */
       tarolAdminDiscard: (input: TarolAdminDiscardInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminDiscardCode>> =>
         client.change(requests.tarolAdminDiscard(input), options) as Promise<Result<undefined, TarolAdminDiscardCode>>,
@@ -586,6 +636,9 @@ export function tarol(client: TarolClient) {
       /** POST /tarol/admin/dead/{kind}/redrive */
       tarolAdminRedriveMany: (input: TarolAdminRedriveManyInput, options?: ChangeOptions): Promise<Result<RedriveView, TarolAdminRedriveManyCode>> =>
         client.change<RedriveView>(requests.tarolAdminRedriveMany(input), options) as Promise<Result<RedriveView, TarolAdminRedriveManyCode>>,
+      /** POST /tarol/admin/settings/test */
+      tarolAdminTestSettings: (input: TarolAdminTestSettingsInput, options?: ChangeOptions): Promise<Result<undefined, TarolAdminTestSettingsCode>> =>
+        client.change(requests.tarolAdminTestSettings(input), options) as Promise<Result<undefined, TarolAdminTestSettingsCode>>,
     },
     queries: {
       /** GET /auctions */
@@ -622,6 +675,11 @@ export function tarol(client: TarolClient) {
       tarolAdminProjections: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<ProjectionVersion[], TarolAdminProjectionsCode>> => {
         const r = requests.tarolAdminProjections();
         return client.read<ProjectionVersion[]>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<ProjectionVersion[], TarolAdminProjectionsCode>>;
+      },
+      /** GET /tarol/admin/settings */
+      tarolAdminSettings: (options: Omit<ReadOptions, 'query'> = {}): Promise<Result<SettingView[], TarolAdminSettingsCode>> => {
+        const r = requests.tarolAdminSettings();
+        return client.read<SettingView[]>(r.path, r.query ? { ...options, query: r.query } : options) as Promise<Result<SettingView[], TarolAdminSettingsCode>>;
       },
       /** GET /search */
       tarolSearch: (query: TarolSearchQuery, options: Omit<ReadOptions, 'query'> = {}): Promise<Result<{

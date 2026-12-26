@@ -11,6 +11,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   credentials again and comes back to the page. See `docs/migration/sign-in-again.md`.
 - A one-time code by e-mail for such a change (Tarol-Net's factor `email`): `ChangeForm` sends for it and takes it, with `form.signInCode`,
   `form.requestCode()` and `form.submitCode(code)`; `violation.signIn.codeFor` says that one helps.
+- tarol-admin: a page for the technical settings of Tarol-Net's `AddAdminSettings` (the mail server with a test e-mail, when users are
+  forgotten), `section="settings"` of `AdminApp`. See `docs/migration/admin.md`.
 
 ### Changed
 

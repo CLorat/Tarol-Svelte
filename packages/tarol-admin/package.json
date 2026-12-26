@@ -1,7 +1,7 @@
 {
   "name": "@clorat/tarol-admin",
   "version": "0.1.0",
-  "description": "An admin UI for Tarol backends: dead letters (re-drive, discard), projection versions (drop) and a data subject's export and erasure.",
+  "description": "An admin UI for Tarol backends: dead letters (re-drive, discard), projection versions (drop), a data subject's export and erasure, and technical settings (mail server, when users are forgotten).",
   "license": "AGPL-3.0-only",
   "type": "module",
   "sideEffects": [
@@ -53,9 +53,9 @@
   },
   "size-limit": [
     {
-      "name": "AdminApp (compiled, incl. CSS; without svelte and @clorat) — SV-18",
+      "name": "AdminApp (compiled, incl. CSS; without svelte and @clorat) — SV-57",
       "path": ".size/admin.js",
-      "limit": "6 kB",
+      "limit": "9 kB",
       "gzip": true
     }
   ]

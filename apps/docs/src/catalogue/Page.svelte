@@ -79,6 +79,10 @@
     border: 1px solid var(--t-color-border);
     border-radius: var(--t-radius-3);
   }
+  /* a wide example (many tabs) scrolls in itself on a phone, not the page */
+  .example > :global(*) {
+    max-width: 100%;
+  }
   pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
