@@ -42,6 +42,7 @@ before the next. `eng/dependabot-merge.mjs` decides, and the run's summary says 
 - `pages.yml` puts each merge on the component catalogue and its test site (SV-56). A merge reaches no app by itself: a release still needs a tag, and runs the whole CI again.
 - Each pull request was tested against `main` as it was then. Two that are green alone and red together turn `main` red, and nothing
   more is merged until a person has fixed it.
+- `caddy`, under the component catalogue's image, is in `eng/images/Dockerfile` too; the job `pages` runs it.
 - The image of the `visual` job follows `playwright` in `package.json`. When a new browser draws a component differently, the job stays red
   until a person has looked at the new screenshots.
 - To stop it: Actions → Dependabot merge → Disable workflow. Started by hand, it is a dry run by default.

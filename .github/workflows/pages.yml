@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ['.github/workflows/pages.yml', 'apps/docs/**']
+    paths: ['.github/workflows/pages.yml', 'apps/docs/**', 'eng/images/**']
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   build:
+    name: pages # not `build`, the name of the CI's check
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -52,7 +53,7 @@ jobs:
           path: apps/docs/dist
 
       - name: Build the test site's image from the checked build
-        run: docker build -t tarol-svelte-docs apps/docs
+        run: docker build --build-arg CADDY="$(eng/image.sh caddy)" -t tarol-svelte-docs apps/docs
 
       - name: Smoke check (the image gets healthy and serves the page with its script)
         run: |
