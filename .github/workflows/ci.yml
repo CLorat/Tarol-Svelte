@@ -136,13 +136,30 @@ jobs:
           TAROL_HISTORY_URL: http://localhost:5090
         run: pnpm --filter @clorat/tarol-docs e2e
 
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      playwright: ${{ steps.read.outputs.playwright }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: read
+        run: |
+          version=$(jq -er .devDependencies.playwright package.json)
+          echo "playwright=$version" >> "$GITHUB_OUTPUT"
+
   # Visual regression (SV-12): every catalogue component × theme × density, in the official Playwright container so the
   # rendering (fonts, anti-aliasing) is the same in every run. Baselines live in apps/docs/e2e/__screenshots__ and are
   # made here only: a missing baseline is written and uploaded as an artifact for the PR to commit; a changed one fails.
+  # The image has the browsers of one Playwright version only: the one in package.json, which Dependabot raises.
   visual:
+    needs: versions
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    container: mcr.microsoft.com/playwright:v${{ needs.versions.outputs.playwright }}-noble
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

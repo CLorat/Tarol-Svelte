@@ -36,7 +36,7 @@ pnpm api:update                     # after a public API change: regenerates the
 * Labels **[verified]** / **[verified by reading]** / **[unverified]** as defined in the philosophy.
 * The licence is AGPL-3.0-only plus the owner's commercial licence (SV-1; `LICENSE`, `NOTICE`, `CONTRIBUTING.md` with the
   CLA). Do not change them, do not add per-file licence headers or other legal claims.
-* Never merge, never create tags, never publish by hand: packages reach GitHub Packages and the public npm
+* Never merge (only `dependabot-merge.yml` does, SV-57), never create tags, never publish by hand: packages reach GitHub Packages and the public npm
   registry only through `release.yml` (SV-14, SV-52). No secrets in the
   repository or the chat; test identity providers run in Testcontainers.
 * Pull requests: one clear feature each; stacked PRs are retargeted to `main` before their base is merged. Commits small,
