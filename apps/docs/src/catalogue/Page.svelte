@@ -79,8 +79,8 @@
     border: 1px solid var(--t-color-border);
     border-radius: var(--t-radius-3);
   }
-  /* a wide example (many tabs) scrolls in itself on a phone, not the page */
-  .example > :global(*) {
+  /* tabs scroll in themselves on a phone instead of widening the page */
+  .example > :global(.t-tabs) {
     max-width: 100%;
   }
   pre {
