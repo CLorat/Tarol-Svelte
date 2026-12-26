@@ -118,3 +118,15 @@ run-time branch); not worth a second entry for a docs site.
 **What the owner does once**: Settings → Pages → Build and deployment → Source = **GitHub Actions**. Until then
 `deploy` fails with "Get Pages site failed" [unverified: GitHub's documented behaviour, not seen here]; `build` and its
 checks pass regardless.
+
+## Test site (SV-56, 2026-12-26)
+
+<https://svelte.dev.lorat.eu> shows the same catalogue on the development VM, behind the development sites' password.
+`pages.yml` builds one image (`apps/docs/Dockerfile`: Caddy serving `apps/docs/dist` on `:8080`) from the build it has just
+checked, checks that the image gets healthy and serves the page's script unchanged, and on `main` pushes it to
+`ghcr.io/clorat/tarol-svelte-docs` as `sha-<commit>` and `main`. The private repository **CLorat/tarol-deploy** (stack
+`stacks/svelte`) takes a new `main` within the hour, or at once with its Deploy workflow run by hand (stack `svelte`); the same
+workflow with a tag `sha-<commit>` rolls back.
+
+**What the owner does once**: after the first push to `main`, let tarol-deploy read the package `tarol-svelte-docs`
+(package settings: public, or *Manage Actions access* with the repository `tarol-deploy`, role Read).
