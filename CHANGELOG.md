@@ -4,6 +4,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- On npmjs.org a beta is now `latest`, so `npm install` without a version gets the newest one; it got `0.8.0-beta.7` until now.
+  `next` stays at `0.8.0-beta.13` there. GitHub Packages is unchanged.
+- The packages on npmjs.org are published with provenance: npm shows the commit and the workflow run they were built from.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

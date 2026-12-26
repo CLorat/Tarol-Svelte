@@ -242,6 +242,14 @@ It is on since `0.8.0-beta.8`. The owner did this once; a new package needs step
 Deleting `NPM_PUBLIC` switches it off. Until an application changes its `.npmrc`, it goes on
 installing from GitHub Packages.
 
+**Which version an install gets.** On npmjs.org a pre-release is `latest` until the package has a stable version, and `next` after that. The first
+upload made `0.8.0-beta.7` `latest`, and later betas moved only `next`. `next` stays at `0.8.0-beta.13`: a publish sets one tag, and moving
+another needs the permission "Allow npm dist-tag" on each trusted publisher. On GitHub Packages a pre-release stays `next`.
+
+**Provenance** is asked for with `--provenance`. npm should add it by itself with trusted publishing, but `0.8.0-beta.8` to `0.8.0-beta.13` have none, and
+the log does not say why. With the flag a publish without it fails.
+
 - **[verified]** npm 10.9.9 and 11.21.3 send a package whose `publishConfig` names another registry to the one in the flag.
 - **[verified]** `0.8.0-beta.8`: npm accepted the seven packages and `@clorat/tarol` by trusted publishing, with no token.
+- **[unverified]** That npm accepts the provenance: the first publish with the flag shows it.
 - **[unverified]** The two days in step 3: they are from a web search, not from npm's page.
