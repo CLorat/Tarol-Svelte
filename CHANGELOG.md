@@ -4,12 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Changed
-
-- On npmjs.org a beta is now `latest`, so `npm install` without a version gets the newest one; it got `0.8.0-beta.7` until now.
-  `next` stays at `0.8.0-beta.13` there. GitHub Packages is unchanged.
-- The packages on npmjs.org are published with provenance: npm shows the commit and the workflow run they were built from.
-
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
@@ -43,6 +37,16 @@ of `0.8.0-beta.10`) and in lockstep with `@clorat/tarol` `0.8.0-beta.11`.
 `0.8.0-beta.13` signs a person in again, or takes a code by e-mail, for a change that needs it, and has a page for the technical settings;
 built against Tarol-Net `0.8.0-beta.13` (read its changelog: users not seen for 365 days are forgotten) and in lockstep with `@clorat/tarol`
 `0.8.0-beta.13`.
+`0.8.0-beta.14` compiles without deprecation warnings on Svelte 5.62 and later, and a beta is npm's `latest`; built against Tarol-Net
+`0.8.0-beta.14` and in lockstep with `@clorat/tarol` `0.8.0-beta.14`.
+
+### Changed in 0.8.0-beta.14
+
+- On npmjs.org a beta is now `latest`, so `npm install` without a version gets the newest one; it got `0.8.0-beta.7` until now.
+  `next` stays at `0.8.0-beta.13` there. GitHub Packages is unchanged.
+- The packages on npmjs.org are published with provenance: npm shows the commit and the workflow run they were built from.
+- The components use `class={…}` and `{const … = $derived(…)}` instead of `class:` and `{@const}`, which Svelte 5.62 deprecates. The
+  peer range stays `^5.58.0`.
 
 ### Added in 0.8.0-beta.13 (docs/migration/sign-in-again.md, admin.md)
 
