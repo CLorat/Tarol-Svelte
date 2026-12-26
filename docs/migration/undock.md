@@ -51,7 +51,7 @@ reproduced all 176 existing baselines (SV-12, SV-22).
 | `SplitPane` | | 2.09 kB | | 2.25 kB |
 | `Tabs` | 1.45 kB | 1.76 kB | 2 kB | 2 kB |
 | `ThemeRoot` (texts de+en) | 3.91 kB | 4.00 kB | 4 kB | 4.1 kB |
-| tarol-design everything | 16.66 kB | 21.03 kB | 17 kB | 22 kB |
+| tarol-design everything | 16.66 kB | 21.05 kB | 17 kB | 22 kB |
 | `ListScreen` | 8.96 kB | 9.02 kB | 9 kB | 9.25 kB |
 
 An app that uses none of them loads none of them.
