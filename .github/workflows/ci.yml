@@ -124,7 +124,11 @@ jobs:
       - name: Contract tests (client, codegen, oidc)
         env:
           TAROL_E2E: '1'
-        run: npx vitest run packages/tarol-client/test/contract.test.ts packages/tarol-codegen/test/contract.test.ts packages/tarol-oidc/test/contract.test.ts
+        # one file after another: they share one backend, and a list one of them reads twice changes while another writes
+        run: |
+          failed=0
+          for p in client codegen oidc; do npx vitest run packages/tarol-$p/test/contract.test.ts || failed=1; done
+          exit $failed
 
       - name: End-to-end tests (Playwright)
         env:
