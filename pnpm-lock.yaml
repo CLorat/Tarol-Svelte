@@ -184,9 +184,6 @@ importers:
       '@clorat/tarol-svelte':
         specifier: workspace:*
         version: link:../tarol-svelte
-      svelte:
-        specifier: ^5.58.0
-        version: 5.61.0(@typescript-eslint/types@8.76.0)
     devDependencies:
       '@clorat/tarol-codegen':
         specifier: workspace:*
@@ -194,6 +191,9 @@ importers:
       '@size-limit/file':
         specifier: 14.3.0
         version: 14.3.0(size-limit@14.3.0)
+      svelte:
+        specifier: 5.61.0
+        version: 5.61.0(@typescript-eslint/types@8.76.0)
 
   packages/tarol-client: {}
 
@@ -217,23 +217,22 @@ importers:
       '@clorat/tarol-svelte':
         specifier: workspace:*
         version: link:../tarol-svelte
-      svelte:
-        specifier: ^5.58.0
-        version: 5.61.0(@typescript-eslint/types@8.76.0)
     devDependencies:
       '@size-limit/file':
         specifier: 14.3.0
         version: 14.3.0(size-limit@14.3.0)
+      svelte:
+        specifier: 5.61.0
+        version: 5.61.0(@typescript-eslint/types@8.76.0)
 
   packages/tarol-design:
-    dependencies:
-      svelte:
-        specifier: ^5.58.0
-        version: 5.61.0(@typescript-eslint/types@8.76.0)
     devDependencies:
       '@size-limit/file':
         specifier: 14.3.0
         version: 14.3.0(size-limit@14.3.0)
+      svelte:
+        specifier: 5.61.0
+        version: 5.61.0(@typescript-eslint/types@8.76.0)
 
   packages/tarol-oidc:
     dependencies:
@@ -249,13 +248,13 @@ importers:
       '@clorat/tarol-client':
         specifier: workspace:*
         version: link:../tarol-client
-      svelte:
-        specifier: ^5.58.0
-        version: 5.61.0(@typescript-eslint/types@8.76.0)
     devDependencies:
       '@size-limit/file':
         specifier: 14.3.0
         version: 14.3.0(size-limit@14.3.0)
+      svelte:
+        specifier: 5.61.0
+        version: 5.61.0(@typescript-eslint/types@8.76.0)
 
 packages:
 
