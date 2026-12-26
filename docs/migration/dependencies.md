@@ -24,7 +24,7 @@ Runtime dependencies are rare and enforced by `eng/check-deps.mjs`; dev dependen
 The rest of the toolchain (TypeScript, ESLint, Prettier, Vitest, Playwright, size-limit, publint, attw, API Extractor,
 Vite, svelte-check) is listed with versions in `docs/migration/foundation.md`; all MIT or Apache-2.0.
 
-## Updates (SV-56)
+## Updates (SV-57)
 
 `dependabot-merge.yml` runs every 30 minutes and merges at most one Dependabot pull request: the oldest whose checks are all green, and
 only while `ci.yml` is green on `main`'s head. It then starts `ci.yml`, `codeql.yml` and `pages.yml` on `main`, so each merge is proved
@@ -39,7 +39,7 @@ before the next. `eng/dependabot-merge.mjs` decides, and the run's summary says 
 
 - Dependabot looks every working day and proposes a release one day after it came out (`cooldown`; unset, it would be 3); security updates do not wait. No dependency runs an install
   script (SV-13).
-- A merge reaches no app by itself: a release still needs a tag, and runs the whole CI again.
+- `pages.yml` puts each merge on the component catalogue and its test site (SV-56). A merge reaches no app by itself: a release still needs a tag, and runs the whole CI again.
 - Each pull request was tested against `main` as it was then. Two that are green alone and red together turn `main` red, and nothing
   more is merged until a person has fixed it.
 - The image of the `visual` job follows `playwright` in `package.json`. When a new browser draws a component differently, the job stays red
