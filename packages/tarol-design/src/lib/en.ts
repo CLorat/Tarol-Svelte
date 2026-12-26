@@ -28,6 +28,8 @@ export const en: Catalogue = {
   // the texts of Undock and UndockTabs, here for the same reason
   'ui.undockName': 'Open “{name}” in its own window',
   'ui.undocked': 'This part is in its own window.',
+  'ui.undockPage': 'Open this page in its own window',
+  'ui.undockedPage': 'This page is in its own window.',
   'ui.undockShow': 'Show it',
   'ui.undockBlocked': 'The browser blocked the window. Allow pop-ups and try again.',
   'ui.dock': 'Bring it back',

@@ -34,6 +34,8 @@ export { setAt } from './paths.js';
 export { toCsv } from './csv.js';
 export { default as ScreenApp } from './ScreenApp.svelte';
 export type { FindingsPage, ScreenAppProps } from './ScreenApp.svelte';
+export { default as PageWindows } from './PageWindows.svelte';
+export type { PageWindowsProps } from './PageWindows.svelte';
 export { default as Findings } from './Findings.svelte';
 export { default as Figures } from './Figures.svelte';
 export { default as RecordFields } from './RecordFields.svelte';

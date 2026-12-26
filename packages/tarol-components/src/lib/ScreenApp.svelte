@@ -11,12 +11,17 @@
   navigation, a row of links above each of the pages. A screen the app writes (`code`) is rendered by the app's `routes` or
   `screens`. With `navFold` each group folds, and the one of the page shown is open.
 
+  With `windows={PageWindows}` any page can go into a browser window of its own (tarol-design's `Undock`), e.g. a list or a diagram on a
+  second screen: it stays there while the app goes on, and a link followed in it opens in the app's window. A link with
+  `data-t-stay` changes the page of the window it is in instead (the other sites of a diagram).
+
   Hash routing needs no server configuration (any static host serves `index.html` for every link), keeps no history entry
   per filter, and needs no dependency.
 -->
 <script module lang="ts">
   import type { LiveTopic } from '@clorat/tarol-svelte';
-  import type { Snippet } from 'svelte';
+  import type { Component, Snippet } from 'svelte';
+  import type { PageWindowsProps } from './PageWindows.svelte';
   import type { UserResolver } from './users.js';
   import type { ScreenOverrides } from './screen-context.js';
   import type { Finding, Notation, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
@@ -127,6 +132,11 @@
      * `bottom` as a one-row bar at the thumb, for an app used on phones.
      */
     navPosition?: 'side' | 'bottom' | undefined;
+    /**
+     * `PageWindows`: any page can go into a browser window of its own (a button in the page's corner). Default: none, and an
+     * app that doesn't pass it doesn't load it.
+     */
+    windows?: Component<PageWindowsProps> | undefined;
   }
 
   export type { ScreenModel };
@@ -182,6 +192,7 @@
     navClosed = $bindable(),
     navFold = false,
     navPosition,
+    windows: Windows,
     screens,
     pages,
     cells,
@@ -250,14 +261,24 @@
   const generated = $derived(routesOf(app.screens));
   const start = $derived(home ?? open[0]?.route ?? '/');
   const current = $derived(path === '/' ? start : path);
-  const extra = $derived(
-    Object.entries(routes)
-      .map(([pattern, render]) => ({ render, params: matchRoute(pattern, current) }))
-      .find((r) => r.params !== undefined),
-  );
-  const match = $derived(
-    generated.map((r) => ({ ...r, params: matchRoute(r.pattern, current) })).find((r) => r.params !== undefined),
-  );
+  // what stands at a route: the app's own route or the generated page, the screen it belongs to, and the screen whose figures
+  // are there (a start page of figures alone, or above the list it shows there)
+  const pageAt = (route: string) => {
+    const at = (pattern: string) => matchRoute(pattern, route);
+    const match = generated.map((r) => ({ ...r, params: at(r.pattern) })).find((r) => r.params);
+    const shown = match?.screen ?? screenAt(app.screens, route);
+    return {
+      extra: Object.entries(routes)
+        .map(([pattern, render]) => ({ render, params: at(pattern) }))
+        .find((r) => r.params),
+      match,
+      shown,
+      code: shown?.code ? screens?.[shown.name] : undefined,
+      figured: app.screens.find((s) => s.figures?.length && at(s.route)),
+      findings: findings && at(findings.route),
+    };
+  };
+  const here = $derived(pageAt(current));
   // the entries in the navigation: those without a group, then each group under its name, in the model's order
   const entries = $derived(menuOf(open));
   const groups = $derived.by(() => {
@@ -274,14 +295,14 @@
   });
   // the screen the page belongs to, its entry, and the tabs above it: on the screen's own page, a list of it, and every page
   // of a screen the app writes; not on one record's page
-  const shown = $derived(match?.screen ?? screenAt(app.screens, current));
+  const shown = $derived(here.shown);
   const entry = $derived(shown && entries.find((e) => e.tabs.some((s) => s.name === shown.name)));
   const tabbed = $derived(
     shown !== undefined &&
       (entry?.tabs.length ?? 0) > 1 &&
       (shown.code === true ||
         matchRoute(shown.route, current) !== undefined ||
-        (extra === undefined && match?.read.kind === 'list')),
+        (!here.extra && here.match?.read.kind === 'list')),
   );
   // the groups the caller folded or opened (`navFold`); any other is open when the page shown is in it
   const group = $derived(entry?.screen.navigation.group);
@@ -293,11 +314,6 @@
     if (g !== undefined) folds[g] = undefined;
   });
   const titleOf = (s: ScreenModel): string => text(texts, [s.title], humanize(s.name.replace(/Screen$/, '')));
-  const lists = $derived(match ? match.screen.reads.filter((r) => r.kind === 'list') : []);
-  // a screen's figures at its own route: a start page of figures alone, or above the list it shows there
-  const figured = $derived(
-    app.screens.find((s) => (s.figures?.length ?? 0) > 0 && matchRoute(s.route, current) !== undefined),
-  );
   const countFilter = $derived(findings?.count ?? { severity: ['Error'] });
   // the findings' count in the navigation, read again as the page is (findings that read the clock change by themselves),
   // and on the push topic that says they changed (read once, as a query's options are)
@@ -325,7 +341,6 @@
     (counted.value?.total ?? counted.value?.items.length ?? 0) +
       (findings?.extra ?? []).filter((f) => findingPasses(f, countFilter)).length,
   );
-  const onFindings = $derived(findings !== undefined && matchRoute(findings.route, current) !== undefined);
 </script>
 
 {#snippet link({ screen: s }: MenuEntry)}
@@ -343,13 +358,59 @@
   </a>
 {/snippet}
 
+{#snippet page(route: string, tab: string | undefined)}
+  {@const at = pageAt(route)}
+  {#key `${route}?${tab ?? ''}`}
+    {#if at.extra?.params}
+      {@render at.extra.render(at.extra.params)}
+    {:else if findings && at.findings}
+      <Findings {...findings} />
+    {:else if at.shown && at.code}
+      {@render at.code(at.shown)}
+    {:else if at.figured && at.match?.screen !== at.figured}
+      <h1>{titleOf(at.figured)}</h1>
+      {@render figures(at.figured)}
+    {:else if at.match?.params}
+      {@const { screen, read, params } = at.match}
+      {@const own = pages?.[read.request]}
+      {@const first = read.route === screen.route}
+      {@const whole = first ? screens?.[screen.name] : undefined}
+      {#if first && at.figured}{@render figures(at.figured)}{/if}
+      {#if whole}
+        {@render whole(screen)}
+      {:else if own}
+        {@render own(params)}
+      {:else if read.kind === 'list'}
+        {@const lists = screen.reads.filter((r) => r.kind === 'list')}
+        {#if lists.length > 1}
+          <nav class="t-screen-lists" aria-label={titleOf(screen)}>
+            {#each lists as l (l.request)}
+              <a href={hashOf(l.route)} aria-current={l === read ? 'page' : undefined}>
+                {text(texts, [`read.${l.request.charAt(0).toUpperCase()}${l.request.slice(1)}`], humanize(l.request))}
+              </a>
+            {/each}
+          </nav>
+        {/if}
+        <ScreenList {screen} {read} {tab} />
+      {:else}
+        <ScreenDetail {screen} {read} id={params['id']} />
+      {/if}
+    {:else}
+      <h1>{t('ui.notFound')}</h1>
+      <p><a href={hashOf(start)}>{t('ui.home')}</a></p>
+    {/if}
+  {/key}
+{/snippet}
+
+{#snippet figures(s: ScreenModel)}<Figures figures={s.figures ?? []} label={titleOf(s)} />{/snippet}
+
 <AppShell {title} {navLabel} {actions} {navHead} {navFoot} {navPosition} bind:navClosed>
   {#snippet nav()}
     <ul class="t-screen-nav">
       {@render navExtra?.()}
       {#if findings}
         <li>
-          <a href={hashOf(findings.route)} aria-current={onFindings ? 'page' : undefined}>
+          <a href={hashOf(findings.route)} aria-current={here.findings ? 'page' : undefined}>
             {#if findings.icon}<span class="t-nav-icon" aria-hidden="true">{@render findings.icon()}</span>{/if}<span
               class="t-nav-label"
             >
@@ -397,57 +458,16 @@
       {/each}
     </nav>
   {/if}
-  {#key `${current}?${tab ?? ''}`}
-    {#if extra?.params}
-      {@render extra.render(extra.params)}
-    {:else if findings && onFindings}
-      <Findings
-        title={findings.title}
-        filter={findings.filter}
-        empty={findings.empty}
-        refresh={findings.refresh}
-        live={findings.live}
-        fallback={findings.fallback}
-        extra={findings.extra}
-      />
-    {:else if shown?.code && screens?.[shown.name]}
-      {@render screens[shown.name]?.(shown)}
-    {:else if figured?.figures && match?.screen !== figured}
-      <h1>{titleOf(figured)}</h1>
-      <Figures figures={figured.figures} label={titleOf(figured)} />
-    {:else if match?.params}
-      {@const m = match}
-      {#if figured?.figures && m.read.route === m.screen.route}
-        {@const figures = figured.figures}
-        <Figures {figures} label={titleOf(figured)} />
-      {/if}
-      {@const page = pages?.[m.read.request]}
-      {@const whole = m.read.route === m.screen.route ? screens?.[m.screen.name] : undefined}
-      {#if whole}
-        {@render whole(m.screen)}
-      {:else if page}
-        {@render page(m.params ?? {})}
-      {:else}
-        {#if m.read.kind === 'list' && lists.length > 1}
-          <nav class="t-screen-lists" aria-label={titleOf(m.screen)}>
-            {#each lists as l (l.request)}
-              <a href={hashOf(l.route)} aria-current={l === m.read ? 'page' : undefined}>
-                {text(texts, [`read.${l.request.charAt(0).toUpperCase()}${l.request.slice(1)}`], humanize(l.request))}
-              </a>
-            {/each}
-          </nav>
-        {/if}
-        {#if m.read.kind === 'list'}
-          <ScreenList screen={m.screen} read={m.read} {tab} />
-        {:else}
-          <ScreenDetail screen={m.screen} read={m.read} id={m.params?.['id']} />
-        {/if}
-      {/if}
-    {:else}
-      <h1>{t('ui.notFound')}</h1>
-      <p><a href={hashOf(start)}>{t('ui.home')}</a></p>
-    {/if}
-  {/key}
+  {#if Windows}
+    <Windows
+      route={current}
+      {tab}
+      {page}
+      found={!!(here.extra ?? here.match ?? here.code ?? here.figured ?? here.findings)}
+    />
+  {:else}
+    {@render page(current, tab)}
+  {/if}
 </AppShell>
 
 <style>

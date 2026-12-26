@@ -33,6 +33,17 @@ holds up the host's other work; the change log names the application a change ca
 `0.8.0-beta.11` adds parts of a page in browser windows of their own and a movable divider, built against Tarol-Net `0.8.0-beta.11` (the code
 of `0.8.0-beta.10`) and in lockstep with `@clorat/tarol` `0.8.0-beta.11`.
 
+### Added in 0.8.0-beta.12 (docs/migration/page-windows.md)
+
+- tarol-components: `<ScreenApp windows={PageWindows} … />` puts a button in every page's corner that opens the page in a browser
+  window of its own. Links followed there lead the app's window; a link with `data-t-stay` changes the window's own page.
+  A page with a part in a window (`Undock`, `UndockTabs`) is kept while the app goes on, so the part's window stays open.
+- tarol-design: the texts `ui.undockPage` and `ui.undockedPage`; a catalogue of your own for another language needs them.
+
+### Fixed in 0.8.0-beta.12
+
+- tarol-design: a part of a page that is itself in a window can go into another window; the browser blocked it.
+
 ### Added in 0.8.0-beta.11 (docs/migration/undock.md)
 
 - tarol-design: `Undock` shows any part of a page in a browser window of its own, e.g. on a second screen, with the app's styles,

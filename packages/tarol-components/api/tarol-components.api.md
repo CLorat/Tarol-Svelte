@@ -547,6 +547,20 @@ export interface Notation {
 }
 
 // @public
+export const PageWindows: Component<PageWindowsProps, {}, "">;
+
+// @public
+export type PageWindows = ReturnType<typeof PageWindows>;
+
+// @public
+export interface PageWindowsProps {
+    found: boolean;
+    page: Snippet<[route: string, tab: string | undefined]>;
+    route: string;
+    tab?: string | undefined;
+}
+
+// @public
 export interface ParsedQuery {
     readonly chosen: Record<string, ChosenValue>;
     readonly problems: readonly QueryProblem[];
@@ -799,6 +813,7 @@ export interface ScreenAppProps extends ScreenOverrides {
     texts: Readonly<Record<string, string>>;
     title: string;
     users?: UserResolver | undefined;
+    windows?: Component<PageWindowsProps> | undefined;
 }
 
 // @public

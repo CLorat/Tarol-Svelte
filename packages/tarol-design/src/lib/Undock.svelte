@@ -3,7 +3,7 @@
   A part of a page that can stand in a browser window of its own, e.g. on a second screen. Set `undocked` in a click
   handler (a browser opens a window only for a click): the part is drawn there with the app's styles, theme, texts, contexts
   and state; closing the window, or setting `undocked` to false, brings it back. The app's page must stay open: leaving or
-  reloading it closes the window. The part is created anew in the other window, so keep state that must survive outside it.
+  reloading it closes the window (tarol-components' `PageWindows` keeps a page that is left while a part of it is out). The part is created anew in the other window, so keep state that must survive outside it.
   A link followed there opens in the app's window. Needs a ThemeRoot (texts, theme), or `away` and `onblocked`.
 -->
 <script module lang="ts">
@@ -57,6 +57,11 @@
     other?.focus();
   }
 
+  /** Tells what is around the part that it went out or came back: PageWindows keeps the page for it. */
+  function tell(out: boolean): void {
+    place?.dispatchEvent(new CustomEvent('t-undock', { bubbles: true, detail: out }));
+  }
+
   $effect(() => {
     if (undocked) void untrack(open);
     else untrack(dock);
@@ -68,7 +73,9 @@
 
   async function open(): Promise<void> {
     if (other) return;
-    const w = window.open('', '', `popup,width=${String(width)},height=${String(height)}`);
+    // the window the part is in: it may be another part's own, and only the one that was clicked in may open one
+    const here = place?.ownerDocument ?? document;
+    const w = (here.defaultView ?? window).open('', '', `popup,width=${String(width)},height=${String(height)}`);
     blocked = !w;
     if (!w) {
       undocked = false;
@@ -79,8 +86,9 @@
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only way to a standards-mode document here
     w.document.write('<!doctype html><title></title><body>');
     w.document.close();
-    opener = document.activeElement;
+    opener = here.activeElement;
     other = w;
+    tell(true);
     const styles = copyStyles(w.document);
     stops = [styles.stop];
     w.document.addEventListener('click', (e) => {
@@ -106,6 +114,7 @@
     if (!w) return;
     other = undefined;
     undocked = false;
+    tell(false);
     stops.forEach((stop) => {
       stop();
     });
@@ -115,7 +124,7 @@
     w.close();
     // "Bring it back" is gone now: its focus goes to what opened the window, or into the part. Focus elsewhere stays there
     const back = opener;
-    if (!place?.contains(document.activeElement)) return;
+    if (!place?.contains(place.ownerDocument.activeElement)) return;
     void tick().then(() => {
       const first = 'button, a[href], input, select, textarea, [tabindex]';
       (back?.isConnected ? (back as HTMLElement) : place?.querySelector<HTMLElement>(first))?.focus();

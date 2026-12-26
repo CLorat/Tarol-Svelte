@@ -114,7 +114,9 @@ describe.runIf(run)('contract with samples/Sagas', () => {
   });
 
   it('pages a list with ETag revalidation and maps a bad limit', async () => {
-    const first = await bob.read<Page<AuctionRow>>('/auctions', { query: { limit: 2, count: true } });
+    // after what the tests above changed: the list follows them a moment later
+    const readAfter = alice.position ?? undefined;
+    const first = await bob.read<Page<AuctionRow>>('/auctions', { query: { limit: 2, count: true }, readAfter });
     expect(first).toMatchObject({ ok: true, status: 200 });
     const second = await bob.read<Page<AuctionRow>>('/auctions', { query: { limit: 2, count: true } });
     expect(second).toMatchObject({ ok: true, notModified: true });

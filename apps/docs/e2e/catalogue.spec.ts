@@ -99,3 +99,22 @@ test('UndockTabs: a panel stays in its window while the page shows another tab; 
   await closed;
   await expect(example.getByRole('tabpanel')).toHaveText('The details of the auction.');
 });
+
+test('PageWindows: a list stays in its window while the app goes on; a link followed there leads the app', async ({ page }) => {
+  await page.goto('/#/components/PageWindows');
+  const example = page.locator('[data-testid=example]');
+  await expect(example.getByRole('row')).not.toHaveCount(0);
+  const opens = page.waitForEvent('popup');
+  await example.getByRole('button', { name: 'Open this page in its own window' }).click();
+  const popup = await opens;
+  await expect(popup).toHaveTitle('Auctions');
+  await expect(example.getByText('This page is in its own window.')).toBeVisible();
+  await expectAccessible(popup);
+  await expectAccessible(page);
+  // the list stays, the record opens in the app's window
+  const record = popup.getByRole('row').nth(1).getByRole('link').first();
+  await record.click();
+  await expect(page).toHaveURL(/#\/components\/PageWindows\/auctions\/.+/);
+  await expect(example.getByRole('button', { name: 'Open this page in its own window' })).toBeVisible();
+  await expect(record).toBeVisible();
+});
