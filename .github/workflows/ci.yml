@@ -106,7 +106,11 @@ jobs:
           ARTFLOW_TOKEN_LIFETIME=30s ASPIRE_ALLOW_UNSECURED_TRANSPORT=true DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true \
             ASPNETCORE_URLS=http://localhost:18888 ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL=http://localhost:18890 \
             nohup dotnet bin/Debug/net11.0/ArtFlow.AppHost.dll > "$RUNNER_TEMP/apphost.log" 2>&1 &
-          for i in $(seq 120); do curl -sf http://localhost:5080/health/ready > /dev/null && exit 0; sleep 2; done
+          for i in $(seq 120); do
+            # ready is the host; its lists answer once their projections have read the feed
+            curl -sf http://localhost:5080/health/ready > /dev/null && exec node "$GITHUB_WORKSPACE/eng/sample-lists.mjs"
+            sleep 2
+          done
           tail -50 "$RUNNER_TEMP/apphost.log"; exit 1
 
       # the change history's host: MapAudit over the in-memory store (locally, history.setup.ts starts it)

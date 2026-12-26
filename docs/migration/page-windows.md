@@ -56,7 +56,13 @@ An app that doesn't pass `PageWindows` loads neither it nor `Undock` (4.73 kB). 
 * A component of the app's own that measures itself must use its element's window (`node.ownerDocument.defaultView`), not the
   global one: a `ResizeObserver` of the app's window reports nothing useful there.
 
-## 5. Skill evaluation checklist (`tarol-screens`)
+## 5. Two weak spots of CI, fixed on the way
+
+* The contract tests began while the sample's lists were still being built and got 503: `/health/ready` is the host's readiness,
+  not the lists' (Tarol-Net `ProjectionHosts`). The job now waits for a list too (`eng/sample-lists.mjs`, 3 tests).
+* tarol-codegen's tests that compile generated code ran over Vitest's 5 seconds beside the browser tests; they have 20.
+
+## 6. Skill evaluation checklist (`tarol-screens`)
 
 * Task: "let people put any page on their second screen" → `windows={PageWindows}`; no `Undock` around single pages, no
   `window.open`.
