@@ -68,7 +68,9 @@
 
   async function open(): Promise<void> {
     if (other) return;
-    const w = window.open('', '', `popup,width=${String(width)},height=${String(height)}`);
+    // the window the part is in: it may be another part's own, and only the one that was clicked in may open one
+    const here = place?.ownerDocument ?? document;
+    const w = (here.defaultView ?? window).open('', '', `popup,width=${String(width)},height=${String(height)}`);
     blocked = !w;
     if (!w) {
       undocked = false;
@@ -79,7 +81,7 @@
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only way to a standards-mode document here
     w.document.write('<!doctype html><title></title><body>');
     w.document.close();
-    opener = document.activeElement;
+    opener = here.activeElement;
     other = w;
     const styles = copyStyles(w.document);
     stops = [styles.stop];
@@ -115,7 +117,7 @@
     w.close();
     // "Bring it back" is gone now: its focus goes to what opened the window, or into the part. Focus elsewhere stays there
     const back = opener;
-    if (!place?.contains(document.activeElement)) return;
+    if (!place?.contains(place.ownerDocument.activeElement)) return;
     void tick().then(() => {
       const first = 'button, a[href], input, select, textarea, [tabindex]';
       (back?.isConnected ? (back as HTMLElement) : place?.querySelector<HTMLElement>(first))?.focus();

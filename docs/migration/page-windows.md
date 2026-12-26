@@ -20,12 +20,15 @@ in every app, and an app can't wrap ScreenApp's own pages. So ScreenApp offers i
   * Several pages can be in windows at the same time. They close with the app.
   * The button lies in the padding `AppShell` leaves around the page: it takes no room and covers nothing. It is not shown on touch
     screens, below 40rem and in print.
+* **Fixed:** a part (`Undock`, `UndockTabs`) of a page that is itself in a window opens its window from there. It asked the app's
+  window, which was not clicked, and the browser blocked it. A link in the second window still leads the app, and closing the first
+  one closes the second.
 * New texts in `en` and `de`: `ui.undockPage`, `ui.undockedPage`. An app with a catalogue of its own for another language adds them.
 
 ## 2. Tests
 
 **[verified]** in Chromium with real windows: `packages/tarol-components/test/screen-app.test.ts` ("pages in windows of their
-own", 6 tests, axe in both windows) and end to end on the production build of the docs app (`catalogue.spec.ts`). Each of 14
+own", 6 tests, axe in both windows) and end to end on the production build of the docs app (`catalogue.spec.ts`). `packages/tarol-design/test/undock.svelte.test.ts` tests a part of a page in a window. Each of 17
 deliberate breaks of the code made one of them fail.
 
 **[verified]** The 4 visual baselines (`PageWindows`) were made in the job's own image
@@ -41,7 +44,7 @@ deliberate breaks of the code made one of them fail.
 | `ScreenApp` brotli | 28.96 kB | 29.09 kB | 29.5 kB |
 | `PageWindows` (without tarol-design) | | 2.54 kB | 2.75 kB (new, SV-55) |
 
-An app that doesn't pass `PageWindows` loads neither it nor `Undock` (4.69 kB). As a switch of ScreenApp itself
+An app that doesn't pass `PageWindows` loads neither it nor `Undock` (4.73 kB). As a switch of ScreenApp itself
 (`undock={true}`) every app would load both; the first draft was that, and `ScreenApp` grew to 36.3 kB.
 
 ## 4. Limits

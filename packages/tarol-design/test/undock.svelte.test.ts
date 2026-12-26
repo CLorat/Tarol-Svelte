@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../dist/tokens.css';
 import { expectAccessible } from './axe.js';
 import Undocking from './fixtures/Undocking.svelte';
+import UndockingPage from './fixtures/UndockingPage.svelte';
 import UndockingTabs from './fixtures/UndockingTabs.svelte';
 
 // The windows are real ones: Playwright's Chromium opens them without a blocker (the blocked case is simulated).
@@ -260,5 +261,52 @@ describe('undock tabs', () => {
     await userEvent.keyboard('{End}{ArrowLeft}');
     await expect.element(page.getByRole('tab', { name: 'Bids' })).toHaveFocus();
     await expect.element(page.getByRole('tabpanel', { name: 'Bids' })).toBeInTheDocument();
+  });
+});
+
+describe('a part of a page that is in a window', () => {
+  it('opens from the window it was clicked in, leads the app, and closes with that window', async () => {
+    app = mount(UndockingPage, { target: document.body });
+    flushSync();
+    await page.getByRole('button', { name: 'Open page' }).click();
+    await vi.waitFor(() => {
+      expect(there('[data-testid=bids]')).not.toBeNull();
+    });
+    const outer = windows[0]!;
+    // a browser lets only the window that was clicked in open another one
+    const openThere = outer.open.bind(outer);
+    vi.spyOn(outer, 'open').mockImplementation((...args) => {
+      const w = openThere(...args);
+      if (w) windows.push(w);
+      return w;
+    });
+    const undockBids = () => outer.document.querySelector<HTMLElement>('.t-undock-tab')!;
+    undockBids().focus();
+    undockBids().click();
+    await vi.waitFor(() => {
+      expect(windows).toHaveLength(2);
+      expect(there('[data-testid=bids]')?.dataset['out']).toBe('true');
+    });
+    expect(opens).toHaveBeenCalledOnce();
+    expect(there('[data-testid=bids]', outer)).toBeNull();
+
+    there('a')?.click();
+    expect(location.hash).toBe('#/bids/1');
+
+    // brought back from the outer window: focus stays with the button there
+    [...outer.document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Bring it back')?.focus();
+    (outer.document.activeElement as HTMLElement).click();
+    await vi.waitFor(() => {
+      expect(windows[1]?.closed).toBe(true);
+      expect(outer.document.activeElement).toBe(undockBids());
+    });
+    undockBids().click();
+    await vi.waitFor(() => {
+      expect(windows).toHaveLength(3);
+    });
+    outer.close();
+    await vi.waitFor(() => {
+      expect(windows[2]?.closed).toBe(true);
+    });
   });
 });

@@ -39,6 +39,10 @@ of `0.8.0-beta.10`) and in lockstep with `@clorat/tarol` `0.8.0-beta.11`.
   window of its own. Links followed there lead the app's window; a link with `data-t-stay` changes the window's own page.
 - tarol-design: the texts `ui.undockPage` and `ui.undockedPage`; a catalogue of your own for another language needs them.
 
+### Fixed in 0.8.0-beta.12
+
+- tarol-design: a part of a page that is itself in a window can go into another window; the browser blocked it.
+
 ### Added in 0.8.0-beta.11 (docs/migration/undock.md)
 
 - tarol-design: `Undock` shows any part of a page in a browser window of its own, e.g. on a second screen, with the app's styles,
