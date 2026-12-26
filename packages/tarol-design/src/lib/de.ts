@@ -30,6 +30,8 @@ export const de: Catalogue = {
   'ui.scanFailed': 'Die Kamera ließ sich nicht öffnen. Geben Sie den Code stattdessen ein.',
   'ui.undockName': '„{name}“ in eigenem Fenster öffnen',
   'ui.undocked': 'Dieser Teil ist in einem eigenen Fenster.',
+  'ui.undockPage': 'Diese Seite in eigenem Fenster öffnen',
+  'ui.undockedPage': 'Diese Seite ist in einem eigenen Fenster.',
   'ui.undockShow': 'Zeigen',
   'ui.undockBlocked': 'Der Browser hat das Fenster blockiert. Erlauben Sie Pop-ups.',
   'ui.dock': 'Zurückholen',
