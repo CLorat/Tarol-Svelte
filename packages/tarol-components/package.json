@@ -64,7 +64,7 @@
     {
       "name": "ListScreen (with DataTable; tarol-design external)",
       "path": ".size/list.js",
-      "limit": "9 kB",
+      "limit": "9.25 kB",
       "gzip": true
     },
     {

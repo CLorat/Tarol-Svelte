@@ -25,6 +25,12 @@ export const en: Catalogue = {
   'ui.scan': 'Scan',
   'ui.scanning': 'Hold the camera over the code.',
   'ui.scanFailed': 'The camera could not be opened. Type the code instead.',
+  // the texts of Undock and UndockTabs, here for the same reason
+  'ui.undockName': 'Open “{name}” in its own window',
+  'ui.undocked': 'This part is in its own window.',
+  'ui.undockShow': 'Show it',
+  'ui.undockBlocked': 'The browser blocked the window. Allow pop-ups and try again.',
+  'ui.dock': 'Bring it back',
   // the list screen's texts (tarol-components ListScreen), here for the same reason
   'ui.search': 'Search',
   'ui.any': 'All',

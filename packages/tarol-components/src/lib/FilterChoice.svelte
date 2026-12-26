@@ -40,7 +40,7 @@
 
   function keydown(e: KeyboardEvent): void {
     const items = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLElement);
+    const at = items.indexOf(menu?.ownerDocument.activeElement as HTMLElement);
     const to =
       e.key === 'ArrowDown'
         ? (at + 1) % items.length

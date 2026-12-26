@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
+  import { on } from 'svelte/events';
 
   interface Props {
     /** The panel's heading, its accessible name. */
@@ -31,8 +32,10 @@
   let open = $state(false);
 
   function place(): void {
-    if (!button || !panel) return;
-    if (matchMedia('(max-width: 40rem)').matches) {
+    // the window the panel is in: a list can stand in a window of its own (Undock)
+    const view = panel?.ownerDocument.defaultView;
+    if (!button || !panel || !view) return;
+    if (view.matchMedia('(max-width: 40rem)').matches) {
       panel.style.removeProperty('top');
       panel.style.removeProperty('left');
       return;
@@ -40,8 +43,13 @@
     const r = button.getBoundingClientRect();
     const w = panel.offsetWidth;
     panel.style.top = `${String(Math.round(r.bottom + 4))}px`;
-    panel.style.left = `${String(Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8))))}px`;
+    panel.style.left = `${String(Math.round(Math.max(8, Math.min(r.left, view.innerWidth - w - 8))))}px`;
   }
+
+  $effect(() => {
+    const view = panel?.ownerDocument.defaultView;
+    return open && view ? on(view, 'resize', place) : undefined;
+  });
 
   async function toggled(e: ToggleEvent): Promise<void> {
     open = e.newState === 'open';
@@ -53,7 +61,10 @@
         .map((q) => panel?.querySelector<HTMLElement>(q))
         .find((e) => e != null);
       first?.focus();
-    } else if (panel?.contains(document.activeElement) || document.activeElement === document.body) button?.focus();
+    } else {
+      const at = button?.ownerDocument.activeElement ?? null;
+      if (panel?.contains(at) || at?.localName === 'body') button?.focus();
+    }
   }
 
   function close(): void {
@@ -61,12 +72,6 @@
     button?.focus();
   }
 </script>
-
-<svelte:window
-  onresize={() => {
-    if (open) place();
-  }}
-/>
 
 <button
   bind:this={button}

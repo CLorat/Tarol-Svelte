@@ -9,7 +9,7 @@ import { ComponentConstructorOptions } from 'svelte';
 import type { HTMLButtonAttributes } from 'svelte/elements';
 import type { HTMLInputAttributes } from 'svelte/elements';
 import type { HTMLSelectAttributes } from 'svelte/elements';
-import type { Snippet } from 'svelte';
+import { Snippet } from 'svelte';
 import { SvelteComponent } from 'svelte';
 
 // Warning: (ae-forgotten-export) The symbol "Props" needs to be exported by the entry point index.d.ts
@@ -204,32 +204,40 @@ export const Spinner: Component<Props_12, {}, "">;
 // @public
 export type Spinner = ReturnType<typeof Spinner>;
 
+// Warning: (ae-forgotten-export) The symbol "Props_13" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const SplitPane: Component<Props_13, {}, "size">;
+
+// @public
+export type SplitPane = ReturnType<typeof SplitPane>;
+
 // @public
 export interface TabItem {
     id: string;
     label: string;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Props_13" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Tabs: Component<Props_13, {}, "selected">;
+export const Tabs: Component<Props_14, {}, "selected">;
 
 // @public
 export type Tabs = ReturnType<typeof Tabs>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_14" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_15" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const TextField: Component<Props_14, {}, "value">;
+export const TextField: Component<Props_15, {}, "value">;
 
 // @public
 export type TextField = ReturnType<typeof TextField>;
 
-// Warning: (ae-forgotten-export) The symbol "Props_15" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Props_16" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ThemeRoot: Component<Props_15, {}, "">;
+export const ThemeRoot: Component<Props_16, {}, "">;
 
 // @public
 export type ThemeRoot = ReturnType<typeof ThemeRoot>;
@@ -269,6 +277,30 @@ export type Translate = ((id: string, params?: MessageParams) => string) & {
 
 // @public
 export function translator(...catalogues: Catalogue[]): Translate;
+
+// Warning: (ae-forgotten-export) The symbol "Props_17" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const Undock: Component<Props_17, {
+show: () => void;
+}, "undocked">;
+
+// @public
+export type Undock = ReturnType<typeof Undock>;
+
+// @public
+export interface UndockActions {
+    dock(): void;
+    show(): void;
+}
+
+// Warning: (ae-forgotten-export) The symbol "Props_18" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const UndockTabs: Component<Props_18, {}, "selected" | "undocked">;
+
+// @public
+export type UndockTabs = ReturnType<typeof UndockTabs>;
 
 // Warning: (ae-forgotten-export) The symbol "$$ComponentProps" needs to be exported by the entry point index.d.ts
 //

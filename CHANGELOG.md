@@ -4,6 +4,19 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (docs/migration/undock.md)
+
+- tarol-design: `Undock` shows any part of a page in a browser window of its own, e.g. on a second screen, with the app's styles,
+  theme, texts, contexts and state. Closing the window brings the part back.
+- tarol-design: `UndockTabs`, tabs whose panels can be opened in windows of their own.
+- tarol-design: `SplitPane`, two panes with a divider to drag, click or move with the keys.
+- tarol-design: `Tabs` takes `keep` (panels that keep their state while another tab is selected) and `actions` (buttons beside the
+  tabs).
+
+### Changed
+
+- tarol-components: lists, their filter chips and the table's keys work in another window (`Undock`).
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

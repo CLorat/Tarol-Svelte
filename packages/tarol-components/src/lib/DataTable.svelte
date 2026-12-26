@@ -120,7 +120,7 @@
   let focusWithin = false;
   $effect.pre(() => {
     // before every new set of rows is rendered (reading the rows tracks them)
-    focusWithin = rows.length > 0 && !!table?.contains(document.activeElement);
+    focusWithin = rows.length > 0 && !!table?.contains(table.ownerDocument.activeElement);
   });
   $effect(() => {
     const items = rows; // runs after every new set of rows; the active cell is read, not tracked
@@ -129,7 +129,7 @@
       const index = items.findIndex((r) => rowKey(r) === activeKey);
       const row = index < 0 ? Math.min(active.row, items.length) : index + 1;
       // moving a focused row's node blurs it: put focus back on the same row (or the same place when it is gone)
-      if (focusWithin && !table?.contains(document.activeElement)) void move(row, active.col);
+      if (focusWithin && !table?.contains(table.ownerDocument.activeElement)) void move(row, active.col);
       else if (row !== active.row) active = { row, col: active.col };
     });
   });

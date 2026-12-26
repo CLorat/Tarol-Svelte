@@ -799,10 +799,98 @@
       }
     ]
   },
+  "SplitPane": {
+    "package": "@clorat/tarol-design",
+    "name": "SplitPane",
+    "doc": "Two panes with a divider that can be moved (WAI-ARIA APG window splitter): by dragging it, by clicking it (the next of a quarter, half and three quarters), or from the keyboard: the arrow keys, Page Up/Down in larger steps, Home/End to the ends, Enter to the smallest first pane and back. `only` gives one pane the whole space, the other keeps its state. In a container narrower than `stackBelow` the panes of a row stand below each other, without a divider. It fills its container's height, and each pane scrolls in itself.",
+    "extends": "",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The divider's accessible name, e.g. \"Width of the list\" (already translated)."
+      },
+      {
+        "name": "size",
+        "type": "number",
+        "optional": true,
+        "bindable": true,
+        "default": "50",
+        "doc": "The first pane's share in percent (bindable). Default 50."
+      },
+      {
+        "name": "min",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "10",
+        "doc": "The first pane's smallest share in percent. Default 10."
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "90",
+        "doc": "The first pane's largest share in percent. Default 90."
+      },
+      {
+        "name": "direction",
+        "type": "'row' | 'column'",
+        "optional": true,
+        "bindable": false,
+        "default": "'row'",
+        "doc": "`row` (default): the panes stand side by side; `column`: one above the other."
+      },
+      {
+        "name": "stackBelow",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "480",
+        "doc": "Below this width of the container, in pixels, the panes of a row stand below each other. Default 480; 0: never."
+      },
+      {
+        "name": "only",
+        "type": "'start' | 'end'",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Shows only this pane; the other is hidden but keeps its state (e.g. an Undock whose part is in its own window)."
+      },
+      {
+        "name": "start",
+        "type": "Snippet",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The first pane."
+      },
+      {
+        "name": "end",
+        "type": "Snippet",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The second pane."
+      },
+      {
+        "name": "onresized",
+        "type": "((size: number) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Called with the size once a move is done (not while dragging), e.g. to store it."
+      }
+    ]
+  },
   "Tabs": {
     "package": "@clorat/tarol-design",
     "name": "Tabs",
-    "doc": "Tabs (WAI-ARIA APG tabs, automatic activation): one tab stop for the tab list; Arrow Left/Right move and select (wrapping), Home/End go to the first and last tab. Only the selected panel is rendered; it is focusable so its content can be reached with Tab. More tabs than fit scroll inside the tab list; the focused tab scrolls into view.",
+    "doc": "Tabs (WAI-ARIA APG tabs, automatic activation): one tab stop for the tab list; Arrow Left/Right move and select (wrapping), Home/End go to the first and last tab. Only the selected panel is rendered; it is focusable so its content can be reached with Tab. More tabs than fit scroll inside the tab list; the focused tab scrolls into view. Panels named in `keep` stay alive (hidden) while another tab is selected. For panels in windows of their own see UndockTabs.",
     "extends": "",
     "props": [
       {
@@ -836,6 +924,22 @@
         "bindable": false,
         "default": null,
         "doc": "Renders the selected panel; receives the selected id."
+      },
+      {
+        "name": "keep",
+        "type": "readonly string[]",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The ids of the panels that keep their state while they are not selected: they stay rendered, hidden. With `keep` each tab has a panel of its own; without it one panel shows the selected tab's content. Give an array from the start."
+      },
+      {
+        "name": "actions",
+        "type": "Snippet<[string]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Buttons beside the tabs, for the selected panel; receives the selected id."
       },
       {
         "name": "onchange",
@@ -973,6 +1077,142 @@
     "doc": "The notification region of a ThemeRoot (rendered by it). Errors are announced assertively, the others politely.",
     "extends": "",
     "props": []
+  },
+  "Undock": {
+    "package": "@clorat/tarol-design",
+    "name": "Undock",
+    "doc": "A part of a page that can stand in a browser window of its own, e.g. on a second screen. Set `undocked` in a click handler (a browser opens a window only for a click): the part is drawn there with the app's styles, theme, texts, contexts and state; closing the window, or setting `undocked` to false, brings it back. The app's page must stay open: leaving or reloading it closes the window. The part is created anew in the other window, so keep state that must survive outside it. A link followed there opens in the app's window. Needs a ThemeRoot (texts, theme), or `away` and `onblocked`.",
+    "extends": "",
+    "props": [
+      {
+        "name": "title",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The window's title (already translated)."
+      },
+      {
+        "name": "undocked",
+        "type": "boolean",
+        "optional": true,
+        "bindable": true,
+        "default": "false",
+        "doc": "Whether the part is in its own window (bindable). Set it to true in a click handler. Default false."
+      },
+      {
+        "name": "width",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "960",
+        "doc": "The window's width in pixels when it opens. Default 960."
+      },
+      {
+        "name": "height",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "720",
+        "doc": "The window's height in pixels when it opens. Default 720."
+      },
+      {
+        "name": "children",
+        "type": "Snippet<[boolean]>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The part; receives whether it is drawn in its own window."
+      },
+      {
+        "name": "away",
+        "type": "Snippet<[UndockActions]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "What stands in the part's place meanwhile. Default: a text with \"Show it\" and \"Bring it back\"."
+      },
+      {
+        "name": "onblocked",
+        "type": "(() => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Called when the browser blocked the window (`undocked` is false again). Default: a text above the part says so."
+      }
+    ]
+  },
+  "UndockTabs": {
+    "package": "@clorat/tarol-design",
+    "name": "UndockTabs",
+    "doc": "Tabs whose panels can be opened in windows of their own (see Undock): beside the tabs stands a button for the selected panel. A panel in its own window stays there while another tab is selected. The button is hidden on touch screens, which show one window at a time.",
+    "extends": "",
+    "props": [
+      {
+        "name": "tabs",
+        "type": "readonly TabItem[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The tabs, in order. A tab's label is also its window's title."
+      },
+      {
+        "name": "selected",
+        "type": "string",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The selected tab's id (bindable). Default: the first tab."
+      },
+      {
+        "name": "undocked",
+        "type": "readonly string[]",
+        "optional": true,
+        "bindable": true,
+        "default": "[]",
+        "doc": "The ids of the tabs that are in windows of their own (bindable). Add one in a click handler only."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The tab list's accessible name (already translated)."
+      },
+      {
+        "name": "width",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The windows' width in pixels when they open. Default 960."
+      },
+      {
+        "name": "height",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The windows' height in pixels when they open. Default 720."
+      },
+      {
+        "name": "children",
+        "type": "Snippet<[string, boolean]>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Renders a panel; receives the tab's id and whether it is drawn in its own window."
+      },
+      {
+        "name": "onchange",
+        "type": "((id: string) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Called after the selection changed."
+      }
+    ]
   },
   "VisuallyHidden": {
     "package": "@clorat/tarol-design",
