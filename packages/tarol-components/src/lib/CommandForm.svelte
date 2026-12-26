@@ -120,12 +120,12 @@
 
 <ChangeForm form={anyForm} submitLabel={text(ctx.texts, [`command.${Name}`], humanize(Name))} {actions}>
   {#each fields as [name, s] (name)}
-    {@const custom = overrideOf(ctx.overrides.inputs, command, name)}
-    {@const kind = fieldKind(s, hints[name], picker(s))}
+    {const custom = $derived(overrideOf(ctx.overrides.inputs, command, name))}
+    {const kind = $derived(fieldKind(s, hints[name], picker(s)))}
     {#if custom}
       {@render custom(form, name, label(name))}
     {:else if choices[name]}
-      {@const own = choices[name]}
+      {const own = $derived(choices[name])}
       <RadioGroup
         label={label(name)}
         options={own.map((o, i) => ({ value: String(i), label: o.label }))}
@@ -221,7 +221,7 @@
     {/if}
   {/each}
   {#each files as [name, f] (name)}
-    {@const custom = overrideOf(ctx.overrides.inputs, command, name)}
+    {const custom = $derived(overrideOf(ctx.overrides.inputs, command, name))}
     {#if custom}
       {@render custom(form, name, label(name))}
     {:else if f.types.every((type) => type.startsWith('image/'))}

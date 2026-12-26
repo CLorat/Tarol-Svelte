@@ -81,7 +81,7 @@
     {:else if read.value}
       <ul>
         {#each items as f (`${f.code}/${f.aggregate}/${f.id}`)}
-          {@const to = link(f)}
+          {const to = $derived(link(f))}
           <li data-severity={f.severity}>
             <span class="t-severity">{severity(f)}</span>
             {#if to}<a href={to}>{message(f)}</a>{:else}<span>{message(f)}</span>{/if}

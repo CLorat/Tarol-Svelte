@@ -95,7 +95,7 @@
       {t('admin.download', { count: download.count })}
     </a>{/if}
   {#if outcome}
-    <p role={outcome.alert ? 'alert' : 'status'} class:t-admin-error={outcome.alert}>
+    <p role={outcome.alert ? 'alert' : 'status'} class={{ 't-admin-error': outcome.alert }}>
       {outcome.text}
       {#if outcome.retry}<Button variant="secondary" onclick={() => void erase()}>{t('ui.retry')}</Button>{/if}
     </p>

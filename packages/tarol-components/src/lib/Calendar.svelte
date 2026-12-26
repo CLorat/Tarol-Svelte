@@ -217,8 +217,8 @@
         {#each monthGrid(date, firstDay) as days (days[0])}
           <tr>
             {#each days as d (d)}
-              {@const items = entries(d)}
-              <td aria-selected={d === date} class:t-other={d.slice(0, 7) !== date.slice(0, 7)}>
+              {const items = $derived(entries(d))}
+              <td aria-selected={d === date} class={{ 't-other': d.slice(0, 7) !== date.slice(0, 7) }}>
                 <button
                   type="button"
                   class="t-calendar-cell"
@@ -252,7 +252,7 @@
     <table class="t-calendar-week" role="grid" aria-labelledby={`${id}-title`} {onkeydown}>
       <tbody>
         {#each weekOf(date, firstDay) as d (d)}
-          {@const items = entries(d)}
+          {const items = $derived(entries(d))}
           <tr>
             <td aria-selected={d === date}>
               <button

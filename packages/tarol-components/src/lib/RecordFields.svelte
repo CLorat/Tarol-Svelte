@@ -62,8 +62,8 @@
     <div class="t-record-row" role="group" aria-label={multiple ? t('ui.entry', { n: i + 1 }) : undefined}>
       <div class="t-record-members">
         {#each members as [m, s] (m)}
-          {@const kind = fieldKind(s, undefined, picker(s))}
-          {@const p = `${prefix(i)}.${m}`}
+          {const kind = $derived(fieldKind(s, undefined, picker(s)))}
+          {const p = $derived(`${prefix(i)}.${m}`)}
           {#if kind === 'reference'}
             <ReferenceField
               {form}

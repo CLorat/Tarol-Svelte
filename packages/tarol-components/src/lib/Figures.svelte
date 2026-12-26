@@ -56,10 +56,10 @@
 <section class="t-figures" aria-label={label}>
   <ul>
     {#each items as { f, shape, read } (f.key)}
-      {@const route = listRoute(ctx.app.screens, f.request, f.tab)}
-      {@const total = read.value?.total}
-      {@const values = f.by ? (read.value?.facets?.[f.by] ?? []) : []}
-      {@const title = text(ctx.texts, [f.label], humanize(f.key))}
+      {const route = $derived(listRoute(ctx.app.screens, f.request, f.tab))}
+      {const total = $derived(read.value?.total)}
+      {const values = $derived(f.by ? (read.value?.facets?.[f.by] ?? []) : [])}
+      {const title = $derived(text(ctx.texts, [f.label], humanize(f.key)))}
       <li class="t-figure" aria-busy={!read.ready}>
         <svelte:element this={route ? 'a' : 'span'} class="t-figure-head" href={route ? ctx.link(route) : undefined}>
           <span class="t-figure-value">{total === undefined ? '…' : count(total)}</span>

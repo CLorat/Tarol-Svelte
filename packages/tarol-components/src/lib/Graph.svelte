@@ -169,10 +169,12 @@
             </marker>
           </defs>
           {#each placed.edges as p (p.index)}
-            {@const e = edges[p.index]}
+            {const e = $derived(edges[p.index])}
             {#if e}<path
-                class="t-graph-edge"
-                class:t-graph-edge-active={active !== null && (p.source === active || p.target === active)}
+                class={[
+                  't-graph-edge',
+                  { 't-graph-edge-active': active !== null && (p.source === active || p.target === active) },
+                ]}
                 data-edge="{p.source}>{p.target}"
                 d={graphEdgePath(p)}
                 stroke-width={width(e)}
@@ -183,15 +185,16 @@
           {/each}
         </svg>
         {#each placed.nodes as p (p.key)}
-          {@const n = byKey.get(p.key)}
-          {@const link = n === undefined ? undefined : href?.(n)}
-          {@const style = `left: ${String(p.x)}px; top: ${String(p.y)}px; width: ${String(nodeWidth)}px; height: ${String(nodeHeight)}px`}
+          {const n = $derived(byKey.get(p.key))}
+          {const link = $derived(n === undefined ? undefined : href?.(n))}
+          {const style = $derived(
+            `left: ${String(p.x)}px; top: ${String(p.y)}px; width: ${String(nodeWidth)}px; height: ${String(nodeHeight)}px`,
+          )}
           {#if n === undefined}
             <!-- not reached: every placed key is a node's -->
           {:else if link !== undefined}
             <a
-              class="t-graph-node"
-              class:t-graph-node-dimmed={dimmed?.(n)}
+              class={['t-graph-node', { 't-graph-node-dimmed': dimmed?.(n) }]}
               href={link}
               {style}
               onpointerenter={() => (active = p.key)}
@@ -204,8 +207,7 @@
           {:else if onselect}
             <button
               type="button"
-              class="t-graph-node"
-              class:t-graph-node-dimmed={dimmed?.(n)}
+              class={['t-graph-node', { 't-graph-node-dimmed': dimmed?.(n) }]}
               {style}
               onclick={() => {
                 onselect(n);
@@ -220,8 +222,7 @@
           {:else}
             <!-- svelte-ignore a11y_no_static_element_interactions (the pointer only marks the box's arrows, a visual aid; the arrows are also listed below) -->
             <div
-              class="t-graph-node"
-              class:t-graph-node-dimmed={dimmed?.(n)}
+              class={['t-graph-node', { 't-graph-node-dimmed': dimmed?.(n) }]}
               {style}
               onpointerenter={() => (active = p.key)}
               onpointerleave={() => (active = null)}

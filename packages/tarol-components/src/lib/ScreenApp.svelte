@@ -359,7 +359,7 @@
 {/snippet}
 
 {#snippet page(route: string, tab: string | undefined)}
-  {@const at = pageAt(route)}
+  {const at = $derived(pageAt(route))}
   {#key `${route}?${tab ?? ''}`}
     {#if at.extra?.params}
       {@render at.extra.render(at.extra.params)}
@@ -371,17 +371,18 @@
       <h1>{titleOf(at.figured)}</h1>
       {@render figures(at.figured)}
     {:else if at.match?.params}
-      {@const { screen, read, params } = at.match}
-      {@const own = pages?.[read.request]}
-      {@const first = read.route === screen.route}
-      {@const whole = first ? screens?.[screen.name] : undefined}
+      {const { screen, read } = $derived(at.match)}
+      {const params = $derived(at.match.params)}
+      {const own = $derived(pages?.[read.request])}
+      {const first = $derived(read.route === screen.route)}
+      {const whole = $derived(first ? screens?.[screen.name] : undefined)}
       {#if first && at.figured}{@render figures(at.figured)}{/if}
       {#if whole}
         {@render whole(screen)}
       {:else if own}
         {@render own(params)}
       {:else if read.kind === 'list'}
-        {@const lists = screen.reads.filter((r) => r.kind === 'list')}
+        {const lists = $derived(screen.reads.filter((r) => r.kind === 'list'))}
         {#if lists.length > 1}
           <nav class="t-screen-lists" aria-label={titleOf(screen)}>
             {#each lists as l (l.request)}
@@ -424,8 +425,8 @@
         {#if g.group === undefined}
           {#each g.entries as e (e.screen.name)}<li>{@render link(e)}</li>{/each}
         {:else}
-          {@const name = g.group}
-          {@const heading = text(texts, [`nav.${name}`], name)}
+          {const name = $derived(g.group)}
+          {const heading = $derived(text(texts, [`nav.${name}`], name))}
           <li class="t-nav-group">
             {#if navFold}
               <button
@@ -442,7 +443,7 @@
             {:else}
               <span class="t-nav-heading" id="{uid}-g{gi}">{heading}</span>
             {/if}
-            <ul id="{uid}-l{gi}" aria-labelledby="{uid}-g{gi}" class:t-nav-folded={navFold && !opened(name)}>
+            <ul id="{uid}-l{gi}" aria-labelledby="{uid}-g{gi}" class={{ 't-nav-folded': navFold && !opened(name) }}>
               {#each g.entries as e (e.screen.name)}<li>{@render link(e)}</li>{/each}
               {@render navGroups[name]?.()}
             </ul>

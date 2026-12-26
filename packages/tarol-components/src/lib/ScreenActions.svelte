@@ -109,8 +109,8 @@
   </MenuButton>
 {/if}
 {#if running}
-  {@const a = running}
-  {@const given = Object.keys(preset.fixed ?? {}).length + Object.keys(preset.choices ?? {}).length > 0}
+  {const a = $derived(running)}
+  {const given = $derived(Object.keys(preset.fixed ?? {}).length + Object.keys(preset.choices ?? {}).length > 0)}
   <Dialog bind:open title={label(a)}>
     {#if open}
       <CommandForm

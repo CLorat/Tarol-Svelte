@@ -194,8 +194,8 @@
 {/snippet}
 
 {#snippet side(c: Change, f: ChangedField, which: 'before' | 'after')}
-  {@const withheld = which === 'before' ? f.beforeWithheld : f.afterWithheld}
-  {@const v = which === 'before' ? f.before : f.after}
+  {const withheld = $derived(which === 'before' ? f.beforeWithheld : f.afterWithheld)}
+  {const v = $derived(which === 'before' ? f.before : f.after)}
   <span class="t-history-value">
     {#if valueSnippet}
       {@render valueSnippet(v, { change: c, field: f, side: which, withheld })}

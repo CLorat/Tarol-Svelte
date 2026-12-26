@@ -76,8 +76,7 @@
 <button
   bind:this={button}
   type="button"
-  class={['t-fp-trigger', triggerClass]}
-  class:t-fp-active={active}
+  class={['t-fp-trigger', triggerClass, { 't-fp-active': active }]}
   aria-haspopup="dialog"
   aria-expanded={open}
   aria-controls="{id}-panel"

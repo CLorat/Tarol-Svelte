@@ -221,7 +221,7 @@
     <thead>
       <tr aria-rowindex="1">
         {#each columns as c (c.key)}
-          {@const s = sortOf(c)}
+          {const s = $derived(sortOf(c))}
           <th
             scope="col"
             style:width={c.width}
@@ -264,7 +264,7 @@
       {#each visible as row, i (rowKey(row))}
         <tr aria-rowindex={first + i + 2} style:height={virtual ? `${String(rowHeight)}px` : undefined}>
           {#each columns as c (c.key)}
-            <td class:t-wrap={c.wrap} style:text-align={c.align === 'end' ? 'end' : undefined}>
+            <td class={{ 't-wrap': c.wrap }} style:text-align={c.align === 'end' ? 'end' : undefined}>
               {#if cell}{@render cell(row, c)}{:else}{c.text?.(row)}{/if}
             </td>
           {/each}

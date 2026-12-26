@@ -186,9 +186,9 @@
   bind:sort
 >
   {#snippet cell(row: Row, column: Column<Row>)}
-    {@const custom = overrideOf(ctx.overrides.cells, read.request, column.key)}
-    {@const ref = references[column.key]}
-    {@const via = copies[column.key]}
+    {const custom = $derived(overrideOf(ctx.overrides.cells, read.request, column.key))}
+    {const ref = $derived(references[column.key])}
+    {const via = $derived(copies[column.key])}
     {#if custom}
       {@render custom(row, column)}
     {:else if ref && typeof row[column.key] === 'string' && ctx.href(ref, String(row[column.key]))}

@@ -104,7 +104,7 @@
         {#key component}<Page page={component} />{/key}
       </Demo>
     {:else if guide}
-      {@const G = guide.page}
+      {const G = $derived(guide.page)}
       <G />
     {:else if parts[0] === 'tokens'}
       <Tokens />
