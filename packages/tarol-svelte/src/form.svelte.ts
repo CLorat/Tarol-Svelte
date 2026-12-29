@@ -67,7 +67,8 @@ export interface FormOptions<T, I = unknown> {
    * The server's current values of an edit form, usually the live view (`from: () => view.value`); only the input's own
    * top-level fields are read. Fields the user has not changed follow them; a field the user changed keeps the input and
    * reports {@link Form.conflict} when the server's value changes too. While a field is in conflict the submit sends the
-   * `expectedVersion` from before it (a 409 rather than a silent overwrite), else the newest one (SV-26).
+   * `expectedVersion` from before it (a 409 rather than a silent overwrite), else the newest one (SV-26). While an
+   * {@link FormOptions.optimistic} change waits for its answer the values are not compared.
    */
   readonly from?: () => Partial<I> | undefined;
   /**
@@ -258,9 +259,13 @@ export function changeForm<I extends object, T = undefined>(
     }
   };
   pin();
+  // the input of the last save, until the view is compared with the form again: coming back it is nobody else's change
+  let own: unknown;
   let conflicts = $state.raw<Readonly<Record<string, { readonly theirs: unknown }>>>({});
   if (from) {
     $effect.pre(() => {
+      // the view may hold the optimistic change, which is the input itself: compare once the answer is there
+      if (pending && options.optimistic) return;
       const next = from();
       const now = version();
       if (!next) return;
@@ -274,8 +279,9 @@ export function changeForm<I extends object, T = undefined>(
           if (found[k]) found = without(found, k); // the server has the user's value now (e.g. after the save)
         } else if (old === undefined || same(input[k], at(old, k)))
           input[k] = theirs; // untouched: follow
-        else if (!same(theirs, at(old, k))) found = { ...found, [k]: { theirs } };
+        else if (!same(theirs, at(old, k)) && !same(theirs, at(own, k))) found = { ...found, [k]: { theirs } };
       }
+      own = undefined;
       conflicts = found;
       base = $state.snapshot(next);
       // nothing waits for a decision: the input holds what the others changed, so it is based on their version
@@ -382,6 +388,7 @@ export function changeForm<I extends object, T = undefined>(
         rollback = undefined;
         if (r.ok) {
           forget();
+          own = input;
           if (!from) baseVersion = r.version;
           outdated = version();
           if (Number(outdated) >= Number(r.version)) outdated = undefined;

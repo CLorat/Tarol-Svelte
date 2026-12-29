@@ -119,7 +119,7 @@ it('takes the newer version while the user types, as long as no field is in conf
 });
 
 /** A server that refuses a change of another version than its own, and a form over a query of it. */
-function versioned(own: { title?: string } = {}) {
+function versioned(own: { title?: string } = {}, optimistic = false) {
   let server = { view: { id: 'a', bids: 0, title: 'Vase', reserve: 100 }, version: 3 };
   const f = fakeClient(() => okResult(server.view, { version: server.version }));
   f.answerChanges((r) => {
@@ -139,6 +139,7 @@ function versioned(own: { title?: string } = {}) {
         client: f.client,
         from: () => view.value,
         expectedVersion: () => view.version,
+        ...(optimistic && { optimistic: (i: Input) => view.patch((v) => ({ ...v, ...i })) }),
       },
     );
   });
@@ -342,6 +343,41 @@ it('a form whose values are not the record’s follows its version with an empty
   await form.submit();
   expect(form.values.amount).toBe(150);
   expect(f.changes[0]?.options?.expectedVersion).toBe(4);
+});
+
+it.each([
+  ['another field', {}],
+  ['the same field', { title: 'Green vase' }],
+])('with optimistic, a version conflict about %s keeps what the user typed', async (_, own) => {
+  const s = versioned(own, true);
+  await expect.poll(() => s.form().values.title).toBe('Vase');
+  s.form().values.title = 'Blue vase';
+  s.others();
+  const sending = s.form().submit();
+  flushSync();
+  expect(s.view().value?.title).toBe('Blue vase'); // the patch
+  expect((await sending)?.ok).toBe(false);
+  expect(s.form().values).toEqual({ title: 'Blue vase', reserve: 120 });
+  if ('title' in own) {
+    expect(s.form().conflict('title')).toEqual({ theirs: 'Green vase' });
+    expect((await s.form().submit())?.ok).toBe(false); // never a silent overwrite, and still the user's to decide
+    expect(s.form().conflict('title')).toEqual({ theirs: 'Green vase' });
+    s.form().resolve('title', 'mine');
+  }
+  expect((await s.form().submit())?.ok).toBe(true);
+  expect(s.f.changes.at(-1)?.request.body).toEqual({ title: 'Blue vase', reserve: 120 });
+});
+
+it('with optimistic, what the user types while the change is sent is no conflict with it', async () => {
+  const s = versioned({}, true);
+  await expect.poll(() => s.form().values.title).toBe('Vase');
+  s.form().values.title = 'Blue vase';
+  const sending = s.form().submit();
+  flushSync();
+  s.form().values.title = 'Blue vase, 1900';
+  expect((await sending)?.ok).toBe(true);
+  expect(s.form().conflict('title')).toBeUndefined();
+  expect(s.form().values.title).toBe('Blue vase, 1900');
 });
 
 it('after a version conflict reads only what is still on the page', async () => {
