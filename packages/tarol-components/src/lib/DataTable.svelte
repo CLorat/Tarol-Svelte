@@ -84,10 +84,15 @@
   // a header's sort state: undefined (not sortable), or whether it is the sort in use and its direction
   const sortOf = (c: (typeof columns)[number]): { on: boolean; direction: SortDirection } | undefined =>
     list
-      ? c.sort && { on: sort === c.sort.value, direction: c.sort.direction }
+      ? c.sort && {
+          on: !!sort && (sort === c.sort.value || sort === c.sort.reverse),
+          // the other way when the sort in use is the column's reverse one
+          direction:
+            (c.sort.direction === 'ascending') === (!!sort && sort === c.sort.reverse) ? 'descending' : 'ascending',
+        }
       : c.sortBy && { on: sort === c.key, direction: sort === c.key ? direction : (c.sortFirst ?? 'ascending') };
   function sortBy(c: (typeof columns)[number]): void {
-    if (list) sort = c.sort?.value;
+    if (list) sort = sort === c.sort?.value ? (c.sort?.reverse ?? sort) : c.sort?.value;
     else if (sort === c.key) sortDirection = direction === 'ascending' ? 'descending' : 'ascending';
     else {
       sort = c.key;

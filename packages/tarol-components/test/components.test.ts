@@ -56,6 +56,26 @@ describe('DataTable in QueryState and AppShell', () => {
     expect(f.reads.at(-1)?.query['after']).toBeUndefined(); // a new sort starts at page 1
   });
 
+  it('a second click on a header turns the sort around, when the list can sort both ways', async () => {
+    const f = fakeClient(3);
+    render(Table, { client: f.client });
+    const title = page.getByRole('columnheader', { name: /Title/ });
+    await title.getByRole('button').click();
+    await expect.element(title).toHaveAttribute('aria-sort', 'ascending');
+    await title.getByRole('button').click();
+    await expect.element(title).toHaveAttribute('aria-sort', 'descending');
+    await expect.element(title.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => f.reads.at(-1)?.query['sort']).toBe('TitleDown');
+    await title.getByRole('button').click();
+    await expect.element(title).toHaveAttribute('aria-sort', 'ascending');
+    // a column without the other way keeps its one
+    const bids = page.getByRole('columnheader', { name: /Bids/ });
+    await bids.getByRole('button').click();
+    await bids.getByRole('button').click();
+    await expect.element(bids).toHaveAttribute('aria-sort', 'descending');
+    await expect.element(page.getByTestId('sort')).toHaveTextContent('HighestBid');
+  });
+
   it('renders at most a window of rows above 200 (virtualization)', async () => {
     const f = fakeClient(1000);
     render(Table, { client: f.client, limit: 1000 });

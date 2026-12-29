@@ -13,9 +13,10 @@ export interface Column<T = unknown> {
   readonly header: string;
   /**
    * The backend sort this header selects in a table over a `list`: the `sort` enum member name of the list's query, and
-   * its fixed direction (Tarol's `[Descending]` sets the direction per member).
+   * its direction (Tarol's `[Descending]` sets the direction per member). `reverse` is the value that sorts the other way,
+   * when the list has one: a second click on the header then turns the sort around.
    */
-  readonly sort?: { readonly value: string; readonly direction: SortDirection };
+  readonly sort?: { readonly value: string; readonly direction: SortDirection; readonly reverse?: string | undefined };
   /**
    * The sort key of a row in a table over `rows`: numbers sort as numbers, text by the locale with numbers in it
    * (`a2` before `a10`), ignoring case. Ignored in a table over a `list` (the backend sorts).
