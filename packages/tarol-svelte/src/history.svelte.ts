@@ -16,13 +16,17 @@ export interface ChangeHistoryOptions extends QueryOptions {
   readonly limit?: number;
   /** Keep `Read` and `Denied` rows, for an access log. Default `false`: a change history shows changes only. */
   readonly access?: boolean;
+}
+
+/** {@link ChangeHistoryOptions} for a server whose audit read takes several kinds. */
+export interface ChangesOnlyOptions extends ChangeHistoryOptions {
   /**
    * Ask the server for changes only (`kind=Created&kind=Changed&kind=Removed`), so a page full of refused calls cannot hide
    * them. The server must take several kinds: then the generated audit query's `kind` is an array, else this does not
-   * compile (a server that knows one kind takes the last and would leave changes out). Default `false`: every kind is
-   * read, and reads and refusals are left out here.
+   * compile (a server that knows one kind takes the last and would leave changes out). Without it every kind is read, and
+   * reads and refusals are left out here.
    */
-  readonly changesOnly?: boolean;
+  readonly changesOnly: true;
 }
 
 /** What a history with `changesOnly` sends: the generated `TarolAuditQuery` accepts it when the server takes several kinds. */
@@ -82,16 +86,16 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
   targets: () => readonly string[] | null,
   options?: ChangeHistoryOptions & { readonly changesOnly?: false },
 ): ChangeHistory<R>;
-/** With {@link ChangeHistoryOptions.changesOnly}: `read` must take several kinds. */
+/** With {@link ChangesOnlyOptions.changesOnly}: `read` must take several kinds. */
 export function changeHistory<R extends HistoryRow = HistoryRow>(
   read: (query: ChangesQuery) => ReadRequest,
   targets: () => readonly string[] | null,
-  options: ChangeHistoryOptions,
+  options: ChangesOnlyOptions,
 ): ChangeHistory<R>;
 export function changeHistory<R extends HistoryRow = HistoryRow>(
   read: (query: ChangesQuery) => ReadRequest,
   targets: () => readonly string[] | null,
-  options: ChangeHistoryOptions = {},
+  options: ChangeHistoryOptions & { readonly changesOnly?: boolean } = {},
 ): ChangeHistory<R> {
   const tarol = options.tarol ?? getTarol();
   const bounds = options.limits?.limit;

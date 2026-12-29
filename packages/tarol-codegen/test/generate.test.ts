@@ -1696,6 +1696,15 @@ export const make = () => changeHistory(requests.tarolAudit, () => ['a'], ${opti
     const several = kind({ type: 'array', items: one });
     expect(typecheck({ 'api.ts': several, 'usage.ts': usage('{ changesOnly: true }') })).toEqual([]);
     expect(typecheck({ 'api.ts': several, 'usage.ts': usage('{ limit: 20 }') })).toEqual([]);
+    // the options as a variable, e.g. of an app's own wrapper
+    const wrapper = (type: string): string => `import { changeHistory, type ${type} } from '@clorat/tarol-svelte';
+import { requests } from './api.js';
+export const make = (ids: () => string[], options: ${type}) => changeHistory(requests.tarolAudit, ids, options);
+`;
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': wrapper('ChangeHistoryOptions') })).toEqual([]);
+    expect(typecheck({ 'api.ts': several, 'usage.ts': wrapper('ChangeHistoryOptions') })).toEqual([]);
+    expect(typecheck({ 'api.ts': several, 'usage.ts': wrapper('ChangesOnlyOptions') })).toEqual([]);
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': wrapper('ChangesOnlyOptions') })).not.toEqual([]);
     // the last of several values would win on this server: the history would silently miss changes
     expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ changesOnly: true }') })).not.toEqual([]);
     expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ limit: 20 }') })).toEqual([]);

@@ -113,15 +113,19 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: H
 }): ChangeHistory<R>;
 
 // @public
-export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: ChangesQuery) => ReadRequest, targets: () => readonly string[] | null, options: ChangeHistoryOptions): ChangeHistory<R>;
+export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: ChangesQuery) => ReadRequest, targets: () => readonly string[] | null, options: ChangesOnlyOptions): ChangeHistory<R>;
 
 // @public
 export interface ChangeHistoryOptions extends QueryOptions {
     readonly access?: boolean;
-    readonly changesOnly?: boolean;
     readonly limit?: number;
     readonly limits?: HistoryLimits;
     readonly maxTargets?: number;
+}
+
+// @public
+export interface ChangesOnlyOptions extends ChangeHistoryOptions {
+    readonly changesOnly: true;
 }
 
 // @public
