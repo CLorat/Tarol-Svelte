@@ -11,6 +11,15 @@ export type { DraftOptions, DraftStorage, Form, FormInput, FormOptions } from '.
 export { live } from './live.svelte.js';
 export type { Live, LiveOptions } from './live.svelte.js';
 export { all, list, query } from './query.svelte.js';
-export type { All, AllOptions, List, LiveTopic, Query, QueryOptions, ReadRequest } from './query.svelte.js';
+export type {
+  All,
+  AllOptions,
+  List,
+  ListOptions,
+  LiveTopic,
+  Query,
+  QueryOptions,
+  ReadRequest,
+} from './query.svelte.js';
 export { check, isEmail, rulePath } from './rules.js';
 export type { Rule, Rules } from './rules.js';

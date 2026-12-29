@@ -250,6 +250,42 @@ describe('records', () => {
     });
   });
 
+  it('shows a row of a list once when it moved between two pages', async () => {
+    const c = client();
+    const read = c.client.read.bind(c.client);
+    c.client.read = <T>(path: string, o?: ReadOptions) =>
+      path !== '/probes'
+        ? read<T>(path, o)
+        : Promise.resolve(
+            ok(
+              o?.query?.['after'] === undefined
+                ? {
+                    items: [
+                      { id: 'q1', serial: 'S-1' },
+                      { id: 'q2', serial: 'S-2' },
+                    ],
+                    next: 'c1',
+                  }
+                : {
+                    items: [
+                      { id: 'q3', serial: 'S-3' },
+                      { id: 'q1', serial: 'S-9' },
+                    ],
+                    next: null,
+                  },
+            ) as Result<T>,
+          );
+    render(c.client, '#/probes');
+    await page.getByRole('button', { name: 'Load more' }).click();
+    await expect.element(page.getByRole('gridcell', { name: 'S-3' })).toBeInTheDocument();
+    expect(
+      page
+        .getByRole('gridcell', { name: /^S-/ })
+        .elements()
+        .map((e) => e.textContent.trim()),
+    ).toEqual(['S-9', 'S-2', 'S-3']);
+  });
+
   it("offers a command on the rows that ask for it, with the row's values filled in and its values as the choice", async () => {
     const c = client();
     render(c.client, '#/trailers/t1');

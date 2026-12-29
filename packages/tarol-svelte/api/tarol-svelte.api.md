@@ -249,7 +249,12 @@ export interface List<T> {
 }
 
 // @public
-export function list<T>(request: () => ReadRequest | null, options?: QueryOptions): List<T>;
+export function list<T>(request: () => ReadRequest | null, options?: ListOptions<T>): List<T>;
+
+// @public
+export interface ListOptions<T> extends QueryOptions {
+    readonly key?: (row: T) => string;
+}
 
 // @public
 export interface Live<T> {

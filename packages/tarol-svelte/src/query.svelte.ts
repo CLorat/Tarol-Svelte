@@ -10,6 +10,7 @@ import {
 } from '@clorat/tarol-client';
 import type { PushClient } from '@clorat/tarol-client/push';
 import { getTarol } from './context.js';
+import { onceBy } from './rows.js';
 
 /** A read as the generated client describes it: a path and its query-string parameters. */
 export interface ReadRequest {
@@ -118,6 +119,15 @@ export interface List<T> {
    * `hasMore` says so.
    */
   refresh(): Promise<void>;
+}
+
+/** Settings of {@link list}. */
+export interface ListOptions<T> extends QueryOptions {
+  /**
+   * What identifies a row, usually its id: the `rowKey` of a DataTable. A row whose sort value somebody changed between
+   * two pages comes with both of them; with a key the list shows it once, in its first place with its newer value.
+   */
+  readonly key?: (row: T) => string;
 }
 
 /** Settings of {@link all}. */
@@ -391,9 +401,9 @@ const revalidatedPages = 20;
 /**
  * A reactive keyset-paged list. `request` may read `$state` (filters, sort); a change reads the first page again.
  * `more()` appends the next page. A revalidation (focus, an own change, a pushed message, `refresh()`) reads the pages
- * loaded so far again, so the rows a person loaded stay.
+ * loaded so far again, so the rows a person loaded stay. Pass `key` when the rows can change while a person pages.
  */
-export function list<T>(request: () => ReadRequest | null, options: QueryOptions = {}): List<T> {
+export function list<T>(request: () => ReadRequest | null, options: ListOptions<T> = {}): List<T> {
   const tarol = options.tarol ?? getTarol();
   let items = $state.raw<readonly T[]>([]);
   let next = $state<string | null>(null);
@@ -449,7 +459,7 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
     options,
     (r) => {
       if (r.ok) {
-        items = r.value.items;
+        items = onceBy(r.value.items, options.key);
         pages = got;
         ready = true;
         next = r.value.next;
@@ -510,8 +520,9 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
         if (r !== last || next !== after) return;
         if (page.ok) {
           pages++;
-          items = [...items, ...page.value.items];
+          items = onceBy([...items, ...page.value.items], options.key);
           next = page.value.next;
+          total = page.value.total ?? total; // the newer count, with rows added since the first page
           violation = undefined;
           requestId = undefined;
         } else {
