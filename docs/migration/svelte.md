@@ -91,8 +91,8 @@ Report: `packages/tarol-svelte/api/tarol-svelte.api.md` (generated). `setTarol`,
 | "Refresh when a bid comes in" | `list(…, { live: 'artflow.bid-placed' })` | polling with `setInterval` |
 | "Update the open auction when someone bids on it, not on other auctions" | `query(() => requests.auctionView({ auction: id }), { live: 'artflow.bid-placed' })` | `live()` + `$effect` comparing `subject`; a hand-written path without `subject` |
 | "Refresh on a topic whose messages are about another stream" | `live: { topic, subject: null }` | a subject filter that never matches |
-| "Edit with optimistic concurrency" | `changeForm(…, { expectedVersion: () => view.version })` | sending `If-Match` by hand |
-| "An edit form on a live page that must not overwrite another user's change" | `changeForm(…, { from: () => view.value, expectedVersion: () => view.version })`, `FormField` | `expectedVersion` alone (read at submit); copying `view.value` into `initial` by hand |
+| "Edit with optimistic concurrency" | `changeForm(…, { from: () => view.value, expectedVersion: () => view.version })` | sending `If-Match` by hand |
+| "An edit form on a live page that must not overwrite another user's change" | `changeForm(…, { from: () => view.value, expectedVersion: () => view.version })`, `FormField` | `expectedVersion` alone (since step 43 a 409 on every submit after another user's change); copying `view.value` into `initial` by hand |
 
 ## 8. Verification
 
@@ -142,7 +142,8 @@ Public API and behaviour changes (additive; without `from` nothing changes):
   (e.g. after the own save) is clean again.
 * With `from`, the submit sends the `expectedVersion` the current edit started from (the version of the last `from` value
   without edited fields), so a stale edit gets 409 `Stream.VersionConflict`; resolving every conflict moves it to the
-  current version. Since step 43 ([meridian-requests.md](meridian-requests.md)) it moves on whenever no field is in conflict.
+  current version. Step 43 proposes a change of this and waits for the owner's answer (SV-62,
+  [meridian-requests.md](meridian-requests.md#3-the-change-to-sv-26-waiting-for-the-owner)); it also ends the read at submit without `from`.
 * `Form.conflict(path)`, `Form.resolve(path, 'mine' | 'theirs')` (new); `reset()` also drops conflicts.
 * `@clorat/tarol-components` `FormField`: a `role="status"` region under the field shows `ui.changed` with two buttons,
   `ui.takeTheirs` and `ui.keepMine` (new message ids, de and en). The field and its region are one block

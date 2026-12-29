@@ -23,16 +23,29 @@ packages and reported ten faults. Each was reproduced by a test on `main` at `cb
 
 ### `@clorat/tarol-svelte`
 
-* **Behaviour**, `changeForm` with `from`: `expectedVersion` moves on with the view while the user types, as long as no edited field was
-  changed on the server too. Before, it stayed the version from before the first edit (SV-26). Nothing is overwritten unseen: untouched
-  fields already hold the other person's values, and a field changed by both keeps the old version until it is resolved.
+* **Behaviour**, `changeForm` with `from`: the `expectedVersion` it sends follows the view (section 3, SV-62: open).
+* **Behaviour**, `changeForm` with `expectedVersion` and without `from`: the version is that of the form's first values, no longer the one
+  read at submit. The values do not follow the view, so with a newer version they overwrote another person's change without a word: under a
+  live view always, and after a 409 on the second click on Save. Now each submit is refused until `reset(values)` takes newer values with
+  the current version. `reset()` goes back to the first values and keeps the version; a save goes on with the version it made (its `ETag`).
+  A form made before the view arrived takes the version once it is there. The function is now also called when the form is created, so
+  what it reads must be declared before the form.
+  **What an app must do**: a form whose values are not the record's (a bid under a live view) passes `from: () => ({})`, else the first bid
+  of somebody else refuses all of its own. A generated row action (its values are the row's) needs nothing: it is refused, and has the newer
+  row when it is opened again.
 * **Behaviour**, `changeForm`: a submit refused with `Stream.VersionConflict` reads every query and list of this client that is on the page
   again, and is `pending` until they answered. The refusal stays in `formError`.
+* **Behaviour**, `changeForm` with `optimistic` and `from`: the values are compared with the view once the answer is there. The patch made
+  the view equal to the input, so its rollback looked like another person's change of an untouched field and took what the user typed
+  away. What the user types while the change is sent is no conflict with that change.
 * **Behaviour**, `changeForm`: `initial` may hold `$state` proxies.
 * New `ListOptions<T>` (`QueryOptions` and `key?: (row: T) => string`) as the type of `list`'s options. With `key` a row is in `items` once,
   in its first place, with its newer value. There is no default: `id` is not always the row's own (a finding carries its aggregate's id).
+  Only a row of a later page replaces one of an earlier page: the same key twice inside one page is a wrong key, and the table still throws
+  `each_key_duplicate` for it.
 * **Behaviour**, `list`: `total` is the count of the newest page read, not of the first one.
-* New `ChangeHistoryOptions.changesOnly` and the type `ChangesQuery`; `changeHistory` has two overloads. The history then sends
+* New option `changesOnly: true` of `changeHistory` with the types `ChangesOnlyOptions` and `ChangesQuery`, as an overload of its own;
+  `ChangeHistoryOptions` is as before, also as the type of a variable. The history then sends
   `kind=Created&kind=Changed&kind=Removed`. It is not the default, and compiles only when the generated `TarolAuditQuery.kind` is an array: a
   server that knows one kind takes the last of a repeated key, and the history would miss changes without a word (BC-36).
 
@@ -54,15 +67,32 @@ packages and reported ten faults. Each was reproduced by a test on `main` at `cb
 * An object schema without members in a member, a parameter or an array is `Record<string, unknown>` (was `object`), also with
   `additionalProperties: {}` or `true`. A named schema without members (an empty command body) stays `object`. `JsonNode` changes with it:
   regenerate the client.
+* **What `Record<string, unknown>` refuses that `object` accepted**, in a value the app sends (checked with `tsc --strict`): a value whose
+  type is an `interface` or a class, a `Date` too (`Index signature for type 'string' is missing`: declare it with `type`, or spread it,
+  `{ ...value }`), and, where a map is expected, an array. In `JsonNode` an array of texts still fits, but not one with `null` in it
+  (`(string | null)[]`), a `readonly` one (copy it, `[...values]`) or one of `interface` values. `object` took all of them, because it is
+  every value that is no primitive.
 
-## 3. Tests **[verified]**
+## 3. The change to SV-26, waiting for the owner
+
+SV-26 is the owner's decision: "the submit sends the version the edit started from". This branch proposes a change to it, and builds it: the
+version follows the view while no field is in conflict; a field changed on both sides keeps the old one, so its submit is a 409 until the
+user decides.
+
+Why: kept from before the edit, the version makes every save after another person's change to **another** field a 409 for good, although the
+form already shows that change; nothing is overwritten unseen, because an untouched field takes the other person's value and a field both
+changed is a conflict.
+
+It waits for the owner's answer (SV-62 in [decisions.md](decisions.md)); until then SV-26 stands.
+
+## 4. Tests **[verified]**
 
 Each was seen failing without its fix, except the two marked *.
 
 | Test | Where |
 |---|---|
 | a form starts from reactive values with a list | `tarol-svelte/test/edit.svelte.test.ts`, `tarol-components/test/records.test.ts` |
-| the newer version while typing; the second save after a conflict, on another field and on the same one | `edit.svelte.test.ts`, `records.test.ts` |
+| the newer version while typing; the second save after a conflict, on another field and on the same one, with `optimistic` too | `edit.svelte.test.ts`, `records.test.ts` |
 | the server's bounds, one-sided too; an optional select back to nothing; a new line in a list of texts | `components.test.ts`, `records.test.ts` |
 | a detail with a record table at 390 px does not scroll sideways | `records.test.ts` |
 | a moved row once, with the newer value, and an honest total | `query.svelte.test.ts`, `records.test.ts` |
@@ -71,10 +101,16 @@ Each was seen failing without its fix, except the two marked *.
 | "Load more" over a page without changes | `tarol-components/test/history.test.ts` |
 | a second click turns the sort around; a column without `reverse` keeps its direction * | `components.test.ts` |
 | `Record<string, unknown>` | `generate.test.ts` |
+| without `from`: refused again after a conflict and under a live view, the version of a save, `reset()` and `reset(values)`; a form made before the view | `edit.svelte.test.ts` |
+| a row action on a row somebody else changed: refused twice, the newer row when opened again | `records.test.ts` |
+| what is typed while an optimistic change is sent is no conflict with it | `edit.svelte.test.ts` |
+| the same key twice inside one page stays, and the table refuses it | `query.svelte.test.ts`, `records.test.ts` |
+| `changeHistory` takes a variable of type `ChangeHistoryOptions` | `generate.test.ts` |
+| nothing is no choice in a required select; the server's newer entries in a list of texts; a closed page's queries are not read after a conflict | `components.test.ts`, `records.test.ts`, `edit.svelte.test.ts` |
 
 `changesOnly` ran against a client double, not against a Tarol-Net that takes several kinds. **[unverified]**
 
-## 4. Sizes
+## 5. Sizes
 
 gzip / brotli **[verified]**, no budget raised:
 
@@ -86,9 +122,12 @@ gzip / brotli **[verified]**, no budget raised:
 | `CommandForm` | 8.78 kB | 8.88 kB | 9 kB |
 | `ScreenApp` | 35.78 / 29.84 kB | 35.95 / 30.00 kB | 40 / 35 kB |
 
-The bindings and `ListScreen` (brotli) have about 10 bytes left: the next change there needs a decision about the budget.
+The bindings and `ListScreen` (brotli) have about 10 bytes left: the next change there needs a decision about the budget. The rules for
+the version and the optimistic change took 110 bytes more than that, so the code around them became smaller without a change of behaviour:
+one function for errors that no field shows and one that forgets the last submit, simpler checks in `rules.ts`, errors kept as
+`$state.raw`.
 
-## 5. Skill evaluation checklist
+## 6. Skill evaluation checklist
 
 | Skill | Task | Expected | Mistakes to avoid |
 |---|---|---|---|
@@ -97,7 +136,7 @@ The bindings and `ListScreen` (brotli) have about 10 bytes left: the next change
 | tarol-components | "Sort this list both ways from the header" | `sort: { value, direction, reverse }` | an own click handler, `sortBy` on a `list` table |
 | tarol-change-history | "The history is empty although the asset was changed" | `changesOnly: true` with a client generated from a server that takes several kinds | raising `limit`, a cast around the generated query |
 
-## 6. Left, and why
+## 7. Left, and why
 
 These belong to one larger design (tables over fields that no build knows), not to a fix:
 
@@ -106,6 +145,7 @@ These belong to one larger design (tables over fields that no build knows), not 
 
 Seen on the way, unchanged:
 
+* The text of `Stream.VersionConflict` says "Reload and try again". In a dialog that means: close it and open it again.
 * The "changed meanwhile" notice is `FormField`'s. In a `CommandForm` a conflict on a reference, a record, a list, a choice of several or a
   photo is not shown, so such a form is refused until it is opened again.
 * `ReferenceField`, `ScanField` and `PhotoField` still show the client rule's bounds for a server error.
