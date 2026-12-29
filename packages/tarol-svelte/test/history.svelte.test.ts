@@ -61,8 +61,10 @@ function server(all: HistoryRow[]) {
     }
     const limit = Number(q['limit']);
     const from = typeof q['after'] === 'string' ? Number(q['after']) : 0;
+    // Tarol.Audit: a repeated kind means any of them
+    const kinds = q['kind'] as readonly string[] | undefined;
     const mine = all
-      .filter((r) => targets.includes(r.target))
+      .filter((r) => targets.includes(r.target) && (!kinds || kinds.includes(r.kind)))
       .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : -1));
     const items = mine.slice(from, from + limit);
     const page: Page<HistoryRow> = { items, next: from + limit < mine.length ? String(from + limit) : null };
@@ -140,6 +142,26 @@ describe('changeHistory', () => {
     await expect.poll(() => h.ready).toBe(true);
     expect(h.items.map((c) => c.kind)).toEqual(['Changed']);
     expect(toChanges(rows, true).map((c) => c.kind)).toEqual(['Denied', 'Read', 'Changed']);
+  });
+
+  it('asks the server for changes only, so a page of refusals does not hide them', async () => {
+    const denied = Array.from({ length: 5 }, (_, i) => row('t1', 10 + i, 'x', undefined, null, null, 'Denied'));
+    const f = fakeClient(server([row('t1', 1, 'renamed', 'name'), ...denied]));
+    const read = (query: HistoryQuery & { readonly kind?: readonly string[] }) => ({ path: '/history', query });
+    const h = root(() =>
+      changeHistory(read, () => ['t1'], { tarol: { client: f.client }, limit: 2, changesOnly: true }),
+    );
+    await expect.poll(() => h.ready).toBe(true);
+    expect(f.reads[0]?.options?.query?.['kind']).toEqual(['Created', 'Changed', 'Removed']);
+    expect(h.items.map((c) => c.name)).toEqual(['renamed']);
+    expect(h.hasMore).toBe(false);
+  });
+
+  it('sends no kind by default: a server that knows only one kind would take the last', async () => {
+    const f = fakeClient(server([row('t1', 1, 'renamed', 'name')]));
+    const h = root(() => changeHistory(tarolAudit, () => ['t1'], { tarol: { client: f.client } }));
+    await expect.poll(() => h.items.length).toBe(1);
+    expect(f.reads[0]?.options?.query).not.toHaveProperty('kind');
   });
 
   it('groups one event into one change; a lifecycle step is a change without fields', () => {

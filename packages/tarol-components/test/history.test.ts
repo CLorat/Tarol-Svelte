@@ -199,6 +199,21 @@ describe('ChangeHistory', () => {
     expect(c.reads.map((r) => r.query?.['after'])).toEqual([undefined, '2', '4']);
   });
 
+  it('keeps Load more while there are older rows, also when a page holds nothing to show', async () => {
+    // a page of refused calls: they are no changes, and the changes are behind them
+    const refused = Array.from({ length: 4 }, (_, i) => row(50 - i, 'x', undefined, null, null, 'Denied'));
+    const c = client([...refused, row(2, 'renamed', 'name', 'a', 'b')]);
+    app = mount(History, { target: document.body, props: { client: c.client, targets: [item], limit: 2 } });
+    const more = page.getByRole('button', { name: 'Load more' });
+    await expect.element(more).toBeInTheDocument();
+    await expect.element(page.getByText('No changes yet.')).not.toBeInTheDocument(); // nobody knows that yet
+    await more.click();
+    await expect.poll(() => c.reads.length).toBe(2);
+    await more.click();
+    await expect.poll(items).toHaveLength(1);
+    await expect.element(more).not.toBeInTheDocument();
+  });
+
   it('shows a failure as an alert with the reference, and an empty history as empty', async () => {
     app = mount(History, { target: document.body, props: { client: client([], true).client, targets: [item] } });
     const alert = page.getByRole('alert');

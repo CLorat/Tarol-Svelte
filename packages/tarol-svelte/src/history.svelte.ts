@@ -3,7 +3,7 @@ import { getTarol } from './context.js';
 import { chunkTargets, mergePages, toChanges, type Change, type HistoryQuery, type HistoryRow } from './history.js';
 import { track, type QueryOptions, type ReadRequest } from './query.svelte.js';
 
-/** Settings of {@link changeHistory}: those of `query` and `list` (`live`, focus, own changes), and the paging. */
+/** Settings of {@link (changeHistory:1)}: those of `query` and `list` (`live`, focus, own changes), and the paging. */
 export interface ChangeHistoryOptions extends QueryOptions {
   /**
    * The bounds the server publishes for the audit read (Tarol-Net #164): tarol-codegen's `limits.tarolAudit`. Its
@@ -16,7 +16,17 @@ export interface ChangeHistoryOptions extends QueryOptions {
   readonly limit?: number;
   /** Keep `Read` and `Denied` rows, for an access log. Default `false`: a change history shows changes only. */
   readonly access?: boolean;
+  /**
+   * Ask the server for changes only (`kind=Created&kind=Changed&kind=Removed`), so a page full of refused calls cannot hide
+   * them. The server must take several kinds: then the generated audit query's `kind` is an array, else this does not
+   * compile (a server that knows one kind takes the last and would leave changes out). Default `false`: every kind is
+   * read, and reads and refusals are left out here.
+   */
+  readonly changesOnly?: boolean;
 }
+
+/** What a history with `changesOnly` sends: the generated `TarolAuditQuery` accepts it when the server takes several kinds. */
+export type ChangesQuery = HistoryQuery & { readonly kind?: readonly ('Created' | 'Changed' | 'Removed')[] };
 
 /** The bounds of the audit read's query values, as tarol-codegen's `limits.<read>` gives them. */
 export interface HistoryLimits {
@@ -26,7 +36,7 @@ export interface HistoryLimits {
   readonly limit?: { readonly minimum?: number; readonly maximum?: number };
 }
 
-/** The reactive state of {@link changeHistory}; `QueryState` reads it like a list. */
+/** The reactive state of {@link (changeHistory:1)}; `QueryState` reads it like a list. */
 export interface ChangeHistory<R extends HistoryRow = HistoryRow> {
   /** The changes loaded so far, newest first. */
   readonly items: readonly Change<R>[];
@@ -70,12 +80,24 @@ interface Chunk<R> {
 export function changeHistory<R extends HistoryRow = HistoryRow>(
   read: (query: HistoryQuery) => ReadRequest,
   targets: () => readonly string[] | null,
+  options?: ChangeHistoryOptions & { readonly changesOnly?: false },
+): ChangeHistory<R>;
+/** With {@link ChangeHistoryOptions.changesOnly}: `read` must take several kinds. */
+export function changeHistory<R extends HistoryRow = HistoryRow>(
+  read: (query: ChangesQuery) => ReadRequest,
+  targets: () => readonly string[] | null,
+  options: ChangeHistoryOptions,
+): ChangeHistory<R>;
+export function changeHistory<R extends HistoryRow = HistoryRow>(
+  read: (query: ChangesQuery) => ReadRequest,
+  targets: () => readonly string[] | null,
   options: ChangeHistoryOptions = {},
 ): ChangeHistory<R> {
   const tarol = options.tarol ?? getTarol();
   const bounds = options.limits?.limit;
   const limit = Math.max(bounds?.minimum ?? 1, Math.min(options.limit ?? 50, bounds?.maximum ?? Infinity));
   const size = options.maxTargets ?? options.limits?.target?.maxItems ?? 100;
+  const kinds: Pick<ChangesQuery, 'kind'> = options.changesOnly ? { kind: ['Created', 'Changed', 'Removed'] } : {};
   let chunks = $state.raw<readonly Chunk<R>[]>([]);
   let loading = $state(false);
   let ready = $state(false);
@@ -85,7 +107,7 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
   let generation = 0;
 
   const page = (ids: readonly string[], signal: AbortSignal, after?: string, readAfter?: string) => {
-    const r = read(after === undefined ? { target: ids, limit } : { target: ids, limit, after });
+    const r = read({ target: ids, limit, ...kinds, ...(after === undefined ? {} : { after }) });
     return tarol.client.read<Page<R>>(r.path, { ...(r.query ? { query: r.query } : {}), signal, readAfter });
   };
 

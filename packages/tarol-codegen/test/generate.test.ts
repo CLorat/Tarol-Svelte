@@ -1673,6 +1673,34 @@ export const make = () => changeHistory(requests.tarolAudit, () => ['a'], { limi
     expect(typecheck({ 'api.ts': code, 'usage.ts': usage })).toEqual([]);
   });
 
+  it('types a kind that takes several values, so changesOnly compiles only then', () => {
+    const kind = (schema: Schema): string => {
+      const paths = audit(ids, { type: 'integer' });
+      const get = paths?.['/history']?.['get'] as { readonly parameters: readonly object[] };
+      return generate(
+        doc(
+          { AuditRow: row },
+          {
+            '/history': {
+              get: { ...get, parameters: [...get.parameters, { name: 'kind', in: 'query', schema }] },
+            },
+          },
+        ),
+      );
+    };
+    const one: Schema = { type: 'string', enum: ['Created', 'Changed', 'Removed', 'Read', 'Denied'] };
+    const usage = (options: string): string => `import { changeHistory } from '@clorat/tarol-svelte';
+import { requests } from './api.js';
+export const make = () => changeHistory(requests.tarolAudit, () => ['a'], ${options});
+`;
+    const several = kind({ type: 'array', items: one });
+    expect(typecheck({ 'api.ts': several, 'usage.ts': usage('{ changesOnly: true }') })).toEqual([]);
+    expect(typecheck({ 'api.ts': several, 'usage.ts': usage('{ limit: 20 }') })).toEqual([]);
+    // the last of several values would win on this server: the history would silently miss changes
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ changesOnly: true }') })).not.toEqual([]);
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ limit: 20 }') })).toEqual([]);
+  });
+
   it('writes no limits without bounds, and refuses a bound that is not a number', () => {
     expect(generate(doc({ AuditRow: row }, audit(ids, { type: 'integer' })))).not.toContain('export const limits');
     expect(() => generate(doc({ AuditRow: row }, audit(ids, { type: 'integer', maximum: 'many' })))).toThrow(
