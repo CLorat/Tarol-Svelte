@@ -1,7 +1,7 @@
 // changeForm(…, { from }) (SV-26): an edit form under a live view.
 import { flushSync } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
-import { changeForm } from '../src/index.js';
+import { changeForm, query, type Query } from '../src/index.js';
 import { fakeClient, okResult } from './fakes.js';
 
 let cleanup: (() => void) | undefined;
@@ -119,6 +119,73 @@ it('without from, the expected version is read at submit (unchanged behaviour)',
   server.version = 4;
   await form.submit();
   expect(f.changes.at(-1)?.options?.expectedVersion).toBe(4);
+});
+
+it('takes the newer version while the user types, as long as no field is in conflict', async () => {
+  const server = $state<{ v: View | undefined; version: number | undefined }>({
+    v: { id: 'a', bids: 0, title: 'Vase', reserve: 100 },
+    version: 3,
+  });
+  const { f, form } = edit(server);
+  form().values.title = 'Blue vase';
+  server.v = { id: 'a', bids: 1, title: 'Vase', reserve: 120 }; // another user changed another field
+  server.version = 4;
+  flushSync();
+  await form().submit();
+  expect(f.changes.at(-1)?.request.body).toEqual({ title: 'Blue vase', reserve: 120 });
+  expect(f.changes.at(-1)?.options?.expectedVersion).toBe(4);
+});
+
+/** A server that refuses a change of another version than its own, and a form over a query of it. */
+function versioned(own: { title?: string } = {}) {
+  let server = { view: { id: 'a', bids: 0, title: 'Vase', reserve: 100 }, version: 3 };
+  const f = fakeClient(() => okResult(server.view, { version: server.version }));
+  f.answerChanges(() =>
+    f.changes.at(-1)?.options?.expectedVersion === server.version
+      ? okResult(undefined)
+      : { ok: false, status: 409, violation: { kind: 'error', code: 'Stream.VersionConflict' } },
+  );
+  let form!: ReturnType<typeof changeForm<Input>>;
+  let view!: Query<View>;
+  cleanup = $effect.root(() => {
+    view = query<View>(() => ({ path: '/a' }), { tarol: { client: f.client }, revalidateOnFocus: false });
+    form = changeForm<Input>(
+      (i) => ({ method: 'PUT', path: '/a', body: i }),
+      { title: '', reserve: 0 },
+      { client: f.client, from: () => view.value, expectedVersion: () => view.version },
+    );
+  });
+  return {
+    f,
+    form: () => form,
+    view: () => view,
+    others: () => (server = { view: { ...server.view, reserve: 120, ...own }, version: 4 }),
+  };
+}
+
+it('reads the view again after a version conflict, so the second save works and keeps what others changed', async () => {
+  const s = versioned();
+  await expect.poll(() => s.form().values.title).toBe('Vase');
+  s.form().values.title = 'Blue vase';
+  s.others();
+  await s.form().submit();
+  expect(s.form().formError).toMatchObject({ code: 'Stream.VersionConflict' });
+  expect(s.form().values).toEqual({ title: 'Blue vase', reserve: 120 });
+  expect(s.form().pending).toBe(false);
+  expect((await s.form().submit())?.ok).toBe(true);
+  expect(s.f.changes.at(-1)?.request.body).toEqual({ title: 'Blue vase', reserve: 120 });
+});
+
+it('after a version conflict about the same field the user decides before the second save works', async () => {
+  const s = versioned({ title: 'Green vase' });
+  await expect.poll(() => s.form().values.title).toBe('Vase');
+  s.form().values.title = 'Blue vase';
+  s.others();
+  await s.form().submit();
+  expect(s.form().conflict('title')).toEqual({ theirs: 'Green vase' });
+  expect((await s.form().submit())?.ok).toBe(false); // never a silent overwrite
+  s.form().resolve('title', 'mine');
+  expect((await s.form().submit())?.ok).toBe(true);
 });
 
 it('starts from the values of a reactive view, also a list, and resets to them', () => {

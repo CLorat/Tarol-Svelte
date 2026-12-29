@@ -33,7 +33,10 @@ export interface DraftOptions {
 export interface FormOptions<T, I = unknown> {
   /** Client rules per field path, generated from the backend's validation metadata (SV-5). */
   readonly rules?: Rules;
-  /** Extra settings of the change, e.g. the expected version of the aggregate being edited. */
+  /**
+   * The version of the aggregate being edited, usually the view's. After a 409 `Stream.VersionConflict` the client's
+   * queries read again before the submit ends, as after an own change, so the next one sends the newer version.
+   */
   readonly expectedVersion?: () => number | undefined;
   /**
    * Resolve a successful submit (and call `onSuccess`) only after the queries this change revalidates have read again, so
@@ -59,8 +62,8 @@ export interface FormOptions<T, I = unknown> {
   /**
    * The server's current values of an edit form, usually the live view (`from: () => view.value`); only the input's own
    * top-level fields are read. Fields the user has not changed follow them; a field the user changed keeps the input and
-   * reports {@link Form.conflict} when the server's value changes too. The submit sends the `expectedVersion` the edit
-   * started from (a 409 rather than a silent overwrite) until the user changes nothing or resolves every conflict (SV-26).
+   * reports {@link Form.conflict} when the server's value changes too. While a field is in conflict the submit sends the
+   * `expectedVersion` from before it (a 409 rather than a silent overwrite), else the newest one (SV-26).
    */
   readonly from?: () => Partial<I> | undefined;
   /**
@@ -253,7 +256,6 @@ export function changeForm<I extends object, T = undefined>(
       if (next === undefined) return;
       const old = base;
       const input = values as Record<string, unknown>;
-      let dirty = false;
       let found = conflicts;
       for (const k of Object.keys(input)) {
         if (!(k in next)) continue;
@@ -262,14 +264,12 @@ export function changeForm<I extends object, T = undefined>(
           if (k in found) found = without(found, k); // the server has the user's value now (e.g. after the save)
         } else if (old === undefined || same(input[k], at(old, k)))
           input[k] = theirs; // untouched: follow
-        else {
-          dirty = true;
-          if (!same(theirs, at(old, k))) found = { ...found, [k]: { theirs } };
-        }
+        else if (!same(theirs, at(old, k))) found = { ...found, [k]: { theirs } };
       }
       conflicts = found;
       base = $state.snapshot(next);
-      if (!dirty) baseVersion = version;
+      // nothing waits for a decision: the input holds what the others changed, so it is based on their version
+      if (Object.keys(found).length === 0) baseVersion = version;
     });
   }
 
@@ -405,6 +405,8 @@ export function changeForm<I extends object, T = undefined>(
             serverErrors = { [path]: [r.violation.code] };
             serverDetails = {};
           }
+          // show what the others changed, so that the next save can work
+          if (r.violation.code === 'Stream.VersionConflict') await revalidated(client, true);
         }
         return r;
       } finally {
