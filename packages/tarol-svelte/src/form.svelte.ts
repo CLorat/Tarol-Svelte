@@ -205,7 +205,9 @@ export function changeForm<I extends object, T = undefined>(
 ): Form<I, T> {
   const client = options.client ?? getTarol().client;
   const rules = options.rules ?? {};
-  let values = $state(structuredClone(initial));
+  // structuredClone refuses a reactive value (a list out of a query's value)
+  const copy = (v: object): I => $state.snapshot(v) as I;
+  let values = $state(copy(initial));
   // option `draft` (TS-20): restore, keep while the user types, drop on success and reset
   const draft = typeof options.draft === 'string' ? { key: options.draft } : options.draft;
   const store = draft ? (draft.storage ?? (globalThis as { localStorage?: DraftStorage }).localStorage) : undefined;
@@ -462,7 +464,7 @@ export function changeForm<I extends object, T = undefined>(
     },
     reset(next) {
       dropDraft();
-      values = structuredClone(next ?? initial);
+      values = copy(next ?? initial);
       conflicts = {};
       base = undefined; // the next `from` value is taken as it is
       clientErrors = {};

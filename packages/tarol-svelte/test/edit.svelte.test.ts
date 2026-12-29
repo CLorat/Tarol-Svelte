@@ -120,3 +120,20 @@ it('without from, the expected version is read at submit (unchanged behaviour)',
   await form.submit();
   expect(f.changes.at(-1)?.options?.expectedVersion).toBe(4);
 });
+
+it('starts from the values of a reactive view, also a list, and resets to them', () => {
+  // a proxy, which structuredClone refuses
+  const view = $state({ tags: ['a', 'b'] });
+  let form!: ReturnType<typeof changeForm<{ tags: string[] }>>;
+  cleanup = $effect.root(() => {
+    form = changeForm<{ tags: string[] }>(
+      (i) => ({ method: 'PUT', path: '/a', body: i }),
+      { tags: view.tags },
+      { client: fakeClient(() => okResult(undefined)).client },
+    );
+  });
+  form.values.tags.push('c');
+  expect(view.tags).toEqual(['a', 'b']); // a copy
+  form.reset({ tags: view.tags });
+  expect(form.values.tags).toEqual(['a', 'b']);
+});
