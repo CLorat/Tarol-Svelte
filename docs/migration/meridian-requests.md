@@ -146,11 +146,12 @@ Seen on the way, unchanged:
 
 ## 8. Open: a version for a form without `from`
 
-A question for the owner. The hazard is older than this step and unchanged by it. **[verified]**
+A question for the owner. The hazard is older than this step. New is one more way to it: another form's version conflict reads the page
+again, as its save already did. **[verified]**
 
 A form with `expectedVersion: () => view.version` and without `from` sends the version the view has at the submit, but its values stay as
-they were. When the view reads again meanwhile (a `live` topic, the focus, another form's save or version conflict on the same page), old
-values go with the newer version, and another person's change is overwritten without a word. A generated row action is such a form: its
+they were. When the view reads again meanwhile (a `live` topic, the focus, the rollback of a
+patch, another form's save or version conflict on the same page), old values go with the newer version, and another person's change is overwritten without a word. A generated row action is such a form: its
 values are those of the row at the click. For a form whose values are not the record's (a bid) the same behaviour is right.
 
 The form cannot keep the first version by itself, because it does not know which version its values are of: after a save, and after
