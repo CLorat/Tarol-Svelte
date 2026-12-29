@@ -16,7 +16,8 @@ description: >-
    above them, plus `import '@clorat/tarol-design/tokens.css'` once.
 2. `DataTable` takes `list` (a `list(...)` result) **or** `rows` (an array the app computed), `columns`, `rowKey`, a
    `caption` (accessible name) and a `cell` snippet (default: the column's `text(row)`). Over a list a column's
-   `sort: { value, direction }` names the backend's `sort` member; `bind:sort` to a `$state` the list's request reads;
+   `sort: { value, direction, reverse? }` names the backend's `sort` member (`reverse`: the member of the other direction,
+   for a second click); `bind:sort` to a `$state` the list's request reads;
    paging is "load more". Over rows a column's `sortBy(row)` sorts in the browser (`sortFirst`, a second click
    reverses; `bind:sort` is the column key, `bind:sortDirection`). Above 200 rows only visible rows render. `filter`
    narrows the shown rows in the browser; paging stays the list's. `wrap: true` lets a column's text break.
@@ -40,7 +41,7 @@ description: >-
    messages show the bounds, else they come from the server's 400. Coded refusals (403, 409) appear above the submit
    button with their reference and `reasons`; a warning (TN-37) gets a Confirm button. `type`: text, number, email,
    password, tel, url, `checkbox` (boolean), `select`/`radio` with `options={[{ value, label }]}` (an enum member, `null`
-   until chosen; `placeholder` for a select), `date` (`YYYY-MM-DD`) and `time` (`HH:mm`), both `null` when empty. A row of
+   until chosen; `placeholder` for a select; without `required` a select can go back to `null`), `date` (`YYYY-MM-DD`) and `time` (`HH:mm`), both `null` when empty. A row of
    a list is a path too: `path="windows[{i}].to"` gets the server's `windows[3].to` error.
    With `changeForm(…, { from: () => view.value })`, a field changed on the server while being edited shows "Use the
    new value" / "Keep mine".

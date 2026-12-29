@@ -18,6 +18,7 @@ description: >-
    read `$state`; when that changes the rune reads again (a list restarts at page 1). Return `null` to read nothing.
 3. Lists are keyset-paged: `items`, `hasMore`, `more()`. Never compute offsets. A revalidation (focus, own change, push,
    `refresh()`) reads the loaded pages again (at most 20) and keeps them; don't reload them yourself.
+   Rows that others change: `list(…, { key: (r) => r.id })`, else a row that moved between two pages is there twice.
 3a. Every row (a graph, a join or a sum in the browser): `const hosts = all<HostRow>(() => requests.hosts())`. It follows
    the pages to the end, at most `max` rows (default 5000). Compute on `hosts.items` once `hosts.complete`; when
    `hosts.truncated` the list is longer than `max`: say so on the page. A table uses `list`.
@@ -53,7 +54,8 @@ description: >-
    view.version })`. The form takes the view's values for its own fields; fields the user has not touched follow the
    server, an edited field keeps the input and `form.conflict('title')` gives `{ theirs }` when the server changed it
    too (`FormField` shows it with "Use the new value" / "Keep mine"; or call `form.resolve(path, 'mine' | 'theirs')`).
-   The submit sends the version the edit started from, so a stale edit gets a 409 instead of overwriting.
+   The submit sends the version the form's values are based on: it follows the view while no field is in conflict. After a
+   409 `Stream.VersionConflict` the form reads the view again by itself; the user saves again, after deciding a conflict.
 6c. A button without a form (choose, delete): `const main = action(requests.chooseMain)` at init, then
    `main.run({ location }, { expectedVersion })`; show `main.pending` and `t(main.code)` (the refusal's or first field's code).
 7. Codes are not messages: map `form.error(path)` and `violation.code` to text through the message catalogue
@@ -98,6 +100,7 @@ description: >-
 | an edit form with `expectedVersion: () => view.version` but no `from` under a live view | the version is read at submit, after the live view moved on: an edit made on old values **overwrites** another user's change silently |
 | `from` with nested fields (`lines[1].quantity`) | only top-level fields are compared; a nested object counts as one value |
 | `query(() => requests.hosts({ limit: 200 }))` to get "all" rows | one page: past 200 rows the result is wrong and nothing says so; use `all` |
+| a table keyed by the id over a `list` without `key` | Svelte throws `each_key_duplicate` once a row moved between two pages |
 | `optimistic` without `expectedVersion` | a concurrent change is not detected (no 409), so the patch may show a value that never existed |
 
 ## Notes

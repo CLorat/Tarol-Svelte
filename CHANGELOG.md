@@ -4,6 +4,28 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (docs/migration/meridian-requests.md)
+
+- tarol-svelte: `list(…, { key: (row) => row.id })` shows a row once when its sort value changed between two pages.
+- tarol-svelte: `changeHistory(…, { changesOnly: true })` asks the server for changes only, so a page of refused calls cannot hide them. It
+  needs a Tarol-Net whose audit list takes several kinds, and a client generated from it.
+- tarol-components: `Column.sort.reverse` names the list's sort in the other direction; a second click on the header turns the sort around.
+
+### Changed
+
+- tarol-codegen: a map of any JSON is `Record<string, unknown>` instead of `object`, and `additionalProperties: {}` is no longer refused.
+  Regenerate the client.
+- tarol-svelte: a form with `from` moves on to the newer version while the user types, as long as no field was changed on both sides. A
+  list's `total` is the count of the newest page.
+- tarol-components: an optional `FormField type="select"` has an empty first choice, which is `null`.
+
+### Fixed
+
+- tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
+- tarol-svelte: after `Stream.VersionConflict` a form reads the page's data again, so the second save works.
+- tarol-components: `FormField` shows the server's bounds; `CommandForm` keeps a new line in a list of texts; a record table no longer
+  widens a detail on a phone; `ChangeHistory` keeps "Load more" while there are older rows.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
