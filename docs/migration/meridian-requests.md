@@ -110,7 +110,7 @@ gzip / brotli **[verified]**, no budget raised:
 | Bundle | Before | After | Limit |
 |---|---|---|---|
 | tarol-svelte bindings | 5.15 / 4.61 kB | 5.25 / 4.71 kB | 5.25 kB |
-| `changeHistory` | 2.85 / 2.54 kB | 2.90 / 2.60 kB | 3.25 kB |
+| `changeHistory` | 2.85 / 2.54 kB | 2.88 / 2.58 kB | 3.25 kB |
 | `ListScreen` | 9.03 / 7.95 kB | 9.07 / 7.99 kB | 9.25 / 8 kB |
 | `CommandForm` | 8.78 kB | 8.88 kB | 9 kB |
 | `ScreenApp` | 35.78 / 29.84 kB | 35.95 / 30.00 kB | 40 / 35 kB |
