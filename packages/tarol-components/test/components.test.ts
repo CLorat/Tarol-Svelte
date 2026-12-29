@@ -324,6 +324,13 @@ describe('ChangeForm and FormField', () => {
       .toHaveAccessibleDescription('Enter a value between 1 and 1000000.');
   });
 
+  it('offers nothing as a choice only in a select that is not required', async () => {
+    render(ChoiceForm, { client: fakeClient(0).client });
+    const nothing = (name: RegExp) => page.getByRole('combobox', { name }).getByRole('option', { name: 'Choose' });
+    await expect.element(nothing(/^State/)).toBeEnabled();
+    await expect.element(nothing(/^Country/)).toBeDisabled();
+  });
+
   it("shows the server's bounds, not those of the client rule, when the server refuses the value", async () => {
     let detail = '10..500';
     const f = fakeClient(0, () => ({
