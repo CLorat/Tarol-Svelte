@@ -382,6 +382,20 @@ describe('list', () => {
     expect(l.items.map((r) => r.id)).toEqual(['a', 'c', 'd', 'b']);
   });
 
+  it('leaves rows with the same key inside one page as they are, for the table to report', async () => {
+    const f = fakeClient((_, o) =>
+      okResult(o?.query?.['after'] === undefined ? { items: [1, 1, 2], next: 'c1' } : { items: [3, 3, 2], next: null }),
+    );
+    const l = root(() =>
+      list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false, key: String }),
+    );
+    await expect.poll(() => l.items).toEqual([1, 1, 2]);
+    await l.more();
+    expect(l.items).toEqual([1, 1, 2, 3, 3]);
+    await l.refresh();
+    expect(l.items).toEqual([1, 1, 2, 3, 3]);
+  });
+
   it('shows a row once when it moved to a later page while a revalidation read the pages', async () => {
     let read = 0;
     const f = fakeClient((_, o) =>
