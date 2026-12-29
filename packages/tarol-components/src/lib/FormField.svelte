@@ -1,9 +1,10 @@
 <!--
   @component
   One field of a `changeForm(...)`, bound by its backend field path (`reserve`, `lines[1].quantity`). The error shown is
-  the client rule's or the server's code, as a message from the catalogue with the bounds of the client rule, or of the
-  server's detail (`errorDetails`, `1..1000000`) when the field has no client rule for the code. When the form has the option `from`, a value that changes on the server while the user edits the field shows a polite notice with "Use the new
-  value" / "Keep mine"; the input and the focus stay as they are.
+  the client rule's or the server's code, as a message from the catalogue with the bounds of the server's detail
+  (`errorDetails`, `1..1000000`), else of the client rule. A select that is not `required` can go back to nothing. When the
+  form has the option `from`, a value that changes on the server while the user edits the field shows a polite notice with
+  "Use the new value" / "Keep mine"; the input and the focus stay as they are.
 -->
 <script lang="ts">
   import {
@@ -50,7 +51,7 @@
     /** The choices of a `select` or `radio` field: the backend's value (an enum member) and its text. */
     options?:
       readonly { readonly value: string; readonly label: string; readonly hint?: string | undefined }[] | undefined;
-    /** The empty first entry of a `select` (e.g. "Choose …"). */
+    /** The empty first entry of a `select` (e.g. "Choose …"); it can be chosen again (`null`) unless the field is `required`. */
     placeholder?: string | undefined;
     /** The field's rules: their bounds fill the message (`Enter between {min} and {max} characters.`). */
     rules?: readonly Rule[] | undefined;
@@ -74,14 +75,15 @@
   const t = getMessages();
   const code = $derived(form.error(path));
   const rule = $derived(rules.find((r) => r.code === code));
-  // the backend writes a generated rule's bounds as `<min>..<max>` (a paging check writes words: no bounds then)
-  const bounds = $derived(/^(-?[\d.]+)\.\.(-?[\d.]+)$/.exec(form.detail(path) ?? ''));
+  // the backend writes bounds as `<min>..<max>`, `<min>..` or `..<max>` (a paging check writes words: no bounds then); they
+  // win over the client rule's, which may be older than the server's
+  const bounds = $derived(/^(-?\d+(?:\.\d+)?)?\.\.(-?\d+(?:\.\d+)?)?$/.exec(form.detail(path) ?? ''));
   const error = $derived(
     code === undefined
       ? undefined
-      : rule
-        ? t(code, { min: rule.min, max: rule.max })
-        : t(code, { min: bounds?.[1], max: bounds?.[2] }),
+      : bounds
+        ? t(code, { min: bounds[1], max: bounds[2] })
+        : t(code, { min: rule?.min, max: rule?.max }),
   );
   // the field binds a text or a number input, so the server's value is a string, a number or null
   const conflict = $derived(form.conflict(path));
@@ -119,7 +121,7 @@
       {error}
       {required}
       {options}
-      {placeholder}
+      {...type === 'radio' ? {} : required ? { placeholder } : { anyLabel: placeholder ?? '' }}
       bind:value={
         () => (at(form.values, path) as string | null | undefined) ?? null,
         (v) => {

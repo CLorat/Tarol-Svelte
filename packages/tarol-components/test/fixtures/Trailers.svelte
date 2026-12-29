@@ -49,10 +49,11 @@
       minimum: { type: 'integer' },
       suggested: { type: 'integer', nullable: true },
       outdated: { type: 'boolean' },
+      labels: { type: 'list', of: { type: 'text' } },
     },
   };
   const shapes = {
-    enums: { SensorKind: ['Air', 'Door'] },
+    enums: { SensorKind: ['Air', 'Door'], DoorKind: ['Roller', 'Swing'] },
     changes: {
       defineTrailer: {
         kind: 'creation',
@@ -66,12 +67,21 @@
       renameTrailer: {
         kind: 'change',
         params: { trailer: { type: 'id', id: 'Trailer' } },
-        fields: { name: { type: 'text' }, probe: { type: 'id', id: 'ProbeType' } },
+        fields: {
+          name: { type: 'text' },
+          probe: { type: 'id', id: 'ProbeType' },
+          door: { type: 'enum', enum: 'DoorKind', nullable: true as const },
+          notes: { type: 'list', of: { type: 'text' } },
+        },
       },
       adjustCompartment: {
         kind: 'change',
         params: { trailer: { type: 'id', id: 'Trailer' } },
-        fields: { probe: { type: 'id', id: 'ProbeType' }, minimum: { type: 'integer' } },
+        fields: {
+          probe: { type: 'id', id: 'ProbeType' },
+          minimum: { type: 'integer' },
+          labels: { type: 'list', of: { type: 'text' } },
+        },
       },
     },
     reads: {
@@ -87,6 +97,8 @@
           id: { type: 'uuid' },
           name: { type: 'text' },
           probe: { type: 'id', id: 'ProbeType' },
+          door: { type: 'enum', enum: 'DoorKind', nullable: true as const },
+          notes: { type: 'list', of: { type: 'text' } },
           policies: { type: 'list', of: policy },
           compartments: { type: 'list', of: compartment },
         },
@@ -207,7 +219,7 @@
             field: 'compartments',
             request: 'adjustCompartment',
             when: 'outdated',
-            fill: { probe: 'probe' },
+            fill: { probe: 'probe', labels: 'labels' },
             choose: { minimum: ['minimum', 'suggested'] },
           },
         ],

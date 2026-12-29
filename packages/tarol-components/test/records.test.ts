@@ -1,6 +1,6 @@
 // Records in the default screens (S-6, S-7, S-12), the findings page (S-10) and the navigation's group headings (S-8),
 // over a small hand-written model (fixtures/Trailers.svelte) and a client double.
-import type { ChangeRequest, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
+import type { ChangeOptions, ChangeRequest, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
 import type { PushClient, PushedMessage } from '@clorat/tarol-client/push';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -20,17 +20,21 @@ afterEach(async () => {
   location.hash = '';
 });
 
-const ok = <T>(value: T): Result<T> => ({
+const ok = <T>(value: T, version?: number): Result<T> => ({
   ok: true,
   value,
   status: 200,
   replayed: false,
   stale: false,
   notModified: false,
+  ...(version === undefined ? {} : { version }),
 });
 
 function client() {
   const changes: ChangeRequest[] = [];
+  // the version each change names, and the trailer's own: a change based on an older one is refused
+  const versions: (number | undefined)[] = [];
+  let trailer = { version: 1, door: 'Roller' };
   const reads: { path: string; query: Readonly<Record<string, unknown>>; readAfter?: string | undefined }[] = [];
   const probes = [
     { id: 'p1', name: 'PT-100' },
@@ -97,24 +101,36 @@ function client() {
       }
       if (path === '/trailers/t1')
         return Promise.resolve(
-          ok({
-            id: 't1',
-            name: 'T-17',
-            probe: 'p2',
-            policies: [
-              { kind: 'Air', minimum: 2, probe: 'p1' },
-              { kind: 'Door', minimum: 0, probe: 'p2' },
-            ],
-            compartments: [
-              { probe: 'p1', minimum: 2, suggested: 4, outdated: true },
-              { probe: 'p2', minimum: 0, suggested: null, outdated: false },
-            ],
-          }) as Result<T>,
+          ok(
+            {
+              id: 't1',
+              name: 'T-17',
+              probe: 'p2',
+              door: trailer.door,
+              notes: ['new tyres'],
+              policies: [
+                { kind: 'Air', minimum: 2, probe: 'p1' },
+                { kind: 'Door', minimum: 0, probe: 'p2' },
+              ],
+              compartments: [
+                { probe: 'p1', minimum: 2, suggested: 4, outdated: true, labels: ['front', 'cooled'] },
+                { probe: 'p2', minimum: 0, suggested: null, outdated: false, labels: [] },
+              ],
+            },
+            trailer.version,
+          ) as Result<T>,
         );
       return Promise.resolve(ok({ id: 'p1', name: 'PT-100' }) as Result<T>);
     },
-    change<T>(r: ChangeRequest) {
+    change<T>(r: ChangeRequest, o?: ChangeOptions) {
       changes.push(r);
+      versions.push(o?.expectedVersion);
+      if (o?.expectedVersion !== undefined && o.expectedVersion !== trailer.version)
+        return Promise.resolve<Result<T>>({
+          ok: false,
+          status: 409,
+          violation: { kind: 'error', code: 'Stream.VersionConflict' },
+        });
       return Promise.resolve(ok({ id: 't2', version: 1 }) as Result<T>);
     },
     url: (p) => p,
@@ -123,7 +139,8 @@ function client() {
     onChange: () => () => undefined,
     position: null,
   };
-  return { client: c, changes, reads, findings };
+  const others = () => (trailer = { version: 2, door: 'Swing' });
+  return { client: c, changes, versions, others, reads, findings };
 }
 
 /** A push connection the test drives: `emit` delivers a message to the topic's handlers, `reconnect` as after a drop. */
@@ -190,6 +207,16 @@ describe('records', () => {
     await expectAccessible();
   });
 
+  it('scrolls a wide table of records on a phone, not the page', async () => {
+    await page.viewport(390, 844);
+    render(client().client, '#/trailers/t1');
+    const table = page.getByRole('table', { name: 'Compartments' });
+    await expect.element(table).toBeInTheDocument();
+    expect(document.documentElement.scrollWidth).toBe(390);
+    const scroller = table.element().parentElement;
+    expect(scroller?.scrollWidth).toBeGreaterThan(scroller?.clientWidth ?? 0);
+  });
+
   it('names a reference inside the records of a list column, as a detail does', async () => {
     render(client().client, '#/trailers');
     await expect
@@ -237,7 +264,7 @@ describe('records', () => {
     await expectAccessible();
     await table.getByRole('button', { name: 'Adjust' }).click();
     const dialog = page.getByRole('dialog', { name: 'Adjust' });
-    // the probe comes from the row and isn't asked for; the lowest is one of the row's two values
+    // the probe and the list of labels come from the row and aren't asked for; the lowest is one of the row's two values
     expect(dialog.getByRole('combobox', { name: /^Probe/ }).elements()).toHaveLength(0);
     const choice = dialog.getByRole('radiogroup', { name: /New lowest/ });
     await expect.element(choice.getByRole('radio', { name: 'Lowest: 2' })).not.toBeChecked();
@@ -245,7 +272,10 @@ describe('records', () => {
     await expectAccessible();
     await dialog.getByRole('button', { name: 'Adjust' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
-    expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/compartments', body: { probe: 'p1', minimum: 4 } });
+    expect(c.changes[0]).toMatchObject({
+      path: '/trailers/t1/compartments',
+      body: { probe: 'p1', minimum: 4, labels: ['front', 'cooled'] },
+    });
   });
 
   it("checks a record member's client rule at its row", async () => {
@@ -480,6 +510,57 @@ describe("the model's commands on a page of one's own (Tarol Atlas 8)", () => {
     await page.getByRole('dialog', { name: 'Rename' }).getByRole('button', { name: 'Rename' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
     expect(c.changes[0]).toMatchObject({ path: '/trailers/t1/name', body: { name: 'T-17b', probe: 'p2' } });
+  });
+});
+
+describe('the form of a generated command', () => {
+  async function rename(c: ReturnType<typeof client>) {
+    render(c.client, '#/trailers/t1');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    return page.getByRole('dialog', { name: 'Rename' });
+  }
+
+  it('keeps a new line of a list of texts while typing, and sends the entries', async () => {
+    const c = client();
+    const dialog = await rename(c);
+    const notes = dialog.getByRole('textbox', { name: 'Notes' });
+    await expect.element(notes).toHaveValue('new tyres');
+    await notes.click();
+    await userEvent.keyboard('{Control>}{End}{/Control}{Enter}washed {Enter}');
+    await expect.element(notes).toHaveValue('new tyres\nwashed \n');
+    await dialog.getByRole('button', { name: 'Rename' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]?.body).toMatchObject({ notes: ['new tyres', 'washed'] });
+  });
+
+  it('sets an optional choice back to nothing', async () => {
+    const c = client();
+    const dialog = await rename(c);
+    const door = dialog.getByRole('combobox', { name: 'Door' });
+    await expect.element(door).toHaveValue('Roller');
+    await userEvent.selectOptions(door, 'Choose …');
+    await expectAccessible();
+    await dialog.getByRole('button', { name: 'Rename' }).click();
+    await expect.poll(() => c.changes.length).toBe(1);
+    expect(c.changes[0]?.body).toMatchObject({ door: null });
+  });
+
+  it('saves the second time after somebody else changed the record', async () => {
+    const c = client();
+    const dialog = await rename(c);
+    const name = dialog.getByRole('textbox', { name: /^Name/ });
+    await expect.element(name).toHaveValue('T-17');
+    await name.fill('T-17b');
+    c.others();
+    const save = dialog.getByRole('button', { name: 'Rename' });
+    await save.click();
+    await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
+    await expect.element(dialog.getByRole('combobox', { name: 'Door' })).toHaveValue('Swing');
+    await save.click();
+    await expect.poll(() => c.versions).toEqual([1, 2]);
+    expect(c.changes.at(-1)?.body).toMatchObject({ name: 'T-17b', door: 'Swing' });
+    await expect.poll(() => page.getByRole('dialog', { name: 'Rename' }).query()).toBeNull();
   });
 });
 

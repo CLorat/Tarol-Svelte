@@ -304,6 +304,27 @@ describe('ChangeForm and FormField', () => {
       .toHaveAccessibleDescription('Enter a value between 1 and 1000000.');
   });
 
+  it("shows the server's bounds, not those of the client rule, when the server refuses the value", async () => {
+    let detail = '10..500';
+    const f = fakeClient(0, () => ({
+      ok: false,
+      status: 400,
+      violation: { kind: 'invalid', errors: { reserve: ['Range'] }, details: { reserve: [{ code: 'Range', detail }] } },
+    }));
+    render(BidForm, { client: f.client }); // its own rule says 1..1000000
+    const reserve = page.getByLabelText('Reserve');
+    await userEvent.type(page.getByLabelText(/Title/), 'Irises');
+    await userEvent.type(reserve, '900{Enter}');
+    await expect.element(reserve).toHaveAccessibleDescription('Enter a value between 10 and 500.');
+    detail = '..500';
+    await userEvent.type(reserve, '1{Enter}');
+    await expect.element(reserve).toHaveAccessibleDescription('Enter a value of at most 500.');
+    // the client rule's own error keeps its bounds
+    await userEvent.fill(reserve, '0');
+    await userEvent.tab();
+    await expect.element(reserve).toHaveAccessibleDescription('Enter a value between 1 and 1000000.');
+  });
+
   it('shows the request id of a refusal as its reference', async () => {
     const f = fakeClient(0, () => ({
       ok: false,

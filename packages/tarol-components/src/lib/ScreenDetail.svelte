@@ -248,7 +248,7 @@
   }
   .t-fields {
     display: grid;
-    grid-template-columns: minmax(8rem, max-content) 1fr;
+    grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
     gap: var(--t-space-2) var(--t-space-4);
     margin: 0;
   }
