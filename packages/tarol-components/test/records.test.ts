@@ -34,7 +34,7 @@ function client() {
   const changes: ChangeRequest[] = [];
   // the version each change names, and the trailer's own: a change based on an older one is refused
   const versions: (number | undefined)[] = [];
-  let trailer = { version: 1, door: 'Roller' };
+  let trailer = { version: 1, door: 'Roller', notes: ['new tyres'], labels: ['front', 'cooled'] };
   const reads: { path: string; query: Readonly<Record<string, unknown>>; readAfter?: string | undefined }[] = [];
   const probes = [
     { id: 'p1', name: 'PT-100' },
@@ -107,13 +107,13 @@ function client() {
               name: 'T-17',
               probe: 'p2',
               door: trailer.door,
-              notes: ['new tyres'],
+              notes: trailer.notes,
               policies: [
                 { kind: 'Air', minimum: 2, probe: 'p1' },
                 { kind: 'Door', minimum: 0, probe: 'p2' },
               ],
               compartments: [
-                { probe: 'p1', minimum: 2, suggested: 4, outdated: true, labels: ['front', 'cooled'] },
+                { probe: 'p1', minimum: 2, suggested: 4, outdated: true, labels: trailer.labels },
                 { probe: 'p2', minimum: 0, suggested: null, outdated: false, labels: [] },
               ],
             },
@@ -139,7 +139,7 @@ function client() {
     onChange: () => () => undefined,
     position: null,
   };
-  const others = () => (trailer = { version: 2, door: 'Swing' });
+  const others = () => (trailer = { version: 2, door: 'Swing', notes: ['sold'], labels: ['rear'] });
   return { client: c, changes, versions, others, reads, findings };
 }
 
@@ -286,6 +286,36 @@ describe('records', () => {
     ).toEqual(['S-9', 'S-2', 'S-3']);
   });
 
+  it('leaves two rows of one page with the same id to the table, which refuses them', async () => {
+    const c = client();
+    const read = c.client.read.bind(c.client);
+    c.client.read = <T>(path: string, o?: ReadOptions) =>
+      path !== '/probes'
+        ? read<T>(path, o)
+        : Promise.resolve(
+            ok({
+              items: [
+                { id: 'q1', serial: 'S-1' },
+                { id: 'q1', serial: 'S-2' },
+              ],
+              next: null,
+            }) as Result<T>,
+          );
+    const errors: string[] = [];
+    const onError = (e: ErrorEvent): void => {
+      errors.push(e.message);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('error', onError, { capture: true });
+    try {
+      render(c.client, '#/probes');
+      await expect.poll(() => errors.join()).toContain('each_key_duplicate');
+    } finally {
+      window.removeEventListener('error', onError, { capture: true });
+    }
+  });
+
   it("offers a command on the rows that ask for it, with the row's values filled in and its values as the choice", async () => {
     const c = client();
     render(c.client, '#/trailers/t1');
@@ -312,6 +342,31 @@ describe('records', () => {
       path: '/trailers/t1/compartments',
       body: { probe: 'p1', minimum: 4, labels: ['front', 'cooled'] },
     });
+  });
+
+  it("never sends a row's old values with the version of somebody else's change", async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const open = page.getByRole('table', { name: 'Compartments' }).getByRole('button', { name: 'Adjust' });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Adjust' });
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    c.others();
+    const save = dialog.getByRole('button', { name: 'Adjust' });
+    await save.click();
+    await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
+    // the page shows the newer record behind the dialog, which still holds the old row
+    await expect.element(page.getByText('Swing')).toBeInTheDocument();
+    await save.click();
+    await expect.poll(() => c.versions).toEqual([1, 1]);
+    // opened again it has the newer row
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await open.click();
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    await save.click();
+    await expect.poll(() => c.versions).toEqual([1, 1, 2]);
+    expect(c.changes.at(-1)?.body).toMatchObject({ labels: ['rear'] });
+    await expect.poll(() => page.getByRole('dialog', { name: 'Adjust' }).query()).toBeNull();
   });
 
   it("checks a record member's client rule at its row", async () => {
@@ -568,6 +623,19 @@ describe('the form of a generated command', () => {
     await dialog.getByRole('button', { name: 'Rename' }).click();
     await expect.poll(() => c.changes.length).toBe(1);
     expect(c.changes[0]?.body).toMatchObject({ notes: ['new tyres', 'washed'] });
+  });
+
+  it("shows the server's newer entries in a list of texts whose text was typed in but not changed", async () => {
+    const c = client();
+    const dialog = await rename(c);
+    const notes = dialog.getByRole('textbox', { name: 'Notes' });
+    await expect.element(notes).toHaveValue('new tyres');
+    await notes.click();
+    await userEvent.keyboard('{Control>}{End}{/Control}{Enter}');
+    await expect.element(notes).toHaveValue('new tyres\n');
+    c.others();
+    await dialog.getByRole('button', { name: 'Rename' }).click();
+    await expect.element(notes).toHaveValue('sold');
   });
 
   it('sets an optional choice back to nothing', async () => {

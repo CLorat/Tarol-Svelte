@@ -46,16 +46,19 @@ description: >-
    `(await form.submit())?.value.id` is typed (`ChangeRequest<Created>`), no `changeForm<I, Created>`.
    A required enum or number with nothing chosen yet: `changeForm(allowNull(requests.x), { state: null }, { rules })`.
    `draft: 'child-new'` keeps an unfinished creation form in `localStorage` (restored on return, cleared on success/reset).
-6a. Optimistic changes are opt-in per form: `changeForm(bid, initial, { expectedVersion: () => view.version,
+6a. Optimistic changes are opt-in per form: `changeForm(bid, initial, { from: () => ({}), expectedVersion: () => view.version,
    optimistic: (input) => view.patch((a) => ({ ...a, highest: input.amount })) })`. The patch shows at once; any failure
    (409 `Stream.VersionConflict`, 400, 403, a throw) rolls it back and reads again; success keeps it until the own-change
-   revalidation replaces it. Return the rollback from `optimistic`, i.e. the result of `patch`.
+   revalidation replaces it. Return the rollback from `optimistic`, i.e. the result of `patch`. The input stays as typed.
 6b. Edit forms over a live view: `changeForm(rename, { title: '' }, { from: () => view.value, expectedVersion: () =>
    view.version })`. The form takes the view's values for its own fields; fields the user has not touched follow the
    server, an edited field keeps the input and `form.conflict('title')` gives `{ theirs }` when the server changed it
    too (`FormField` shows it with "Use the new value" / "Keep mine"; or call `form.resolve(path, 'mine' | 'theirs')`).
    The submit sends the version the form's values are based on: it follows the view while no field is in conflict. After a
    409 `Stream.VersionConflict` the form reads the view again by itself; the user saves again, after deciding a conflict.
+   Without `from` the values do not follow, so the form keeps the version of its first values: after somebody else's change
+   every submit is a 409 until `form.reset(newerValues)`; an own save goes on with its version. A form whose values are
+   not the record's (a bid) passes `from: () => ({})`: then the version follows the view.
 6c. A button without a form (choose, delete): `const main = action(requests.chooseMain)` at init, then
    `main.run({ location }, { expectedVersion })`; show `main.pending` and `t(main.code)` (the refusal's or first field's code).
 7. Codes are not messages: map `form.error(path)` and `violation.code` to text through the message catalogue
@@ -72,7 +75,7 @@ description: >-
   const bid = changeForm(
     (i: { amount: number }) => ({ method: 'POST', path: `/auctions/${id}/bids`, body: i }),
     { amount: 0 },
-    { rules: { amount: [{ rule: 'Range', code: 'Range', min: 1 }] }, expectedVersion: () => auction.version },
+    { rules: { amount: [{ rule: 'Range', code: 'Range', min: 1 }] }, from: () => ({}), expectedVersion: () => auction.version },
   );
 </script>
 
@@ -97,7 +100,8 @@ description: >-
 | refetching after `submit()` | unnecessary: queries revalidate after own changes (with `Tarol-Read-After`); to show "Saved" only once they did, pass `awaitRevalidation: true` |
 | `{@html}` of server text | never; render text |
 | changing `view.value` by hand for an optimistic UI | `value` is read-only; use `view.patch(update)` and return its rollback from `optimistic` |
-| an edit form with `expectedVersion: () => view.version` but no `from` under a live view | the version is read at submit, after the live view moved on: an edit made on old values **overwrites** another user's change silently |
+| an edit form with `expectedVersion: () => view.version` but no `from` | after another user's change every submit is a 409 `Stream.VersionConflict` (never a silent overwrite) until `reset(newerValues)`: pass `from: () => view.value` |
+| `from: () => ({})` on a form that shows the record's own values | the version follows the view and the values do not: an edit made on old values **overwrites** another user's change silently |
 | `from` with nested fields (`lines[1].quantity`) | only top-level fields are compared; a nested object counts as one value |
 | `query(() => requests.hosts({ limit: 200 }))` to get "all" rows | one page: past 200 rows the result is wrong and nothing says so; use `all` |
 | a table keyed by the id over a `list` without `key` | Svelte throws `each_key_duplicate` once a row moved between two pages |
