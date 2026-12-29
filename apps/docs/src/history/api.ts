@@ -46,7 +46,7 @@ export interface AuditRow {
 export type ItemKind = "Light" | "Furniture";
 
 /** Any JSON value */
-export type JsonNode = string | number | boolean | object | JsonNode[];
+export type JsonNode = string | number | boolean | Record<string, unknown> | JsonNode[];
 
 export interface OpenItem {
   name: string;

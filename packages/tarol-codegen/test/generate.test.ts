@@ -160,6 +160,10 @@ describe('schema constructs', () => {
         lines: { type: 'array', items: { $ref: '#/components/schemas/Line' }, minItems: 1, maxItems: 50 },
         status: { enum: ['Open', 'Closed'] },
         tags: { type: 'object', additionalProperties: { type: 'string' } },
+        // a map of any JSON (`IReadOnlyDictionary<string, JsonElement>`), as documents write it
+        values: { type: 'object' },
+        extra: { type: ['null', 'object'], additionalProperties: {} },
+        more: { type: 'object', additionalProperties: true },
         payment: { oneOf: [{ $ref: '#/components/schemas/Card' }, { $ref: '#/components/schemas/Invoice' }] },
         owner: { type: 'string', format: 'uuid', 'x-tarol-id': 'Customer' },
       },
@@ -179,6 +183,9 @@ describe('schema constructs', () => {
     expect(code).toContain('  lines: Line[];');
     expect(code).toContain('  status?: "Open" | "Closed";');
     expect(code).toContain('  tags?: Record<string, string>;');
+    expect(code).toContain('  values?: Record<string, unknown>;');
+    expect(code).toContain('  extra?: Record<string, unknown> | null;');
+    expect(code).toContain('  more?: Record<string, unknown>;');
     expect(code).toContain('  payment?: Card | Invoice;');
     expect(code).toContain('export type Invoice = Card & {');
     expect(code).toContain('  quantity: number;');
