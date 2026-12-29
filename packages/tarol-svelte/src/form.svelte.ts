@@ -257,8 +257,9 @@ export function changeForm<I extends object, T = undefined>(
   let conflicts = $state<Readonly<Record<string, { readonly theirs: unknown }>>>({});
   if (from) {
     $effect.pre(() => {
-      // the view may hold the optimistic change, which is the input itself: compare once the answer is there
-      if (pending && options.optimistic) return;
+      // the view may hold the optimistic change, which is the input itself: compare once the answer is there. `optimistic` first: a form
+      // without it must not run this when the submit ends, before the view was read again
+      if (options.optimistic && pending) return;
       const next = from();
       const version = options.expectedVersion?.();
       if (next === undefined) return;

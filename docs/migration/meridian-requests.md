@@ -30,7 +30,9 @@ packages and reported ten faults. Each was reproduced by a test on `main` at `cb
   the other person's change (section 8).
 * **Behaviour**, `changeForm` with `optimistic` and `from`: the values are compared with the view once the answer is there. The patch made
   the view equal to the input, so its rollback looked like another person's change of an untouched field and took what the user typed
-  away. What the user types while the change is sent is no conflict with that change.
+  away.
+* **Behaviour**, `changeForm` with `from`, with `optimistic` or without: what the user types while a change is sent is no conflict with that
+  change. It was one, and the next submit was refused with `Stream.VersionConflict`.
 * **Behaviour**, `changeForm`: `initial` may hold `$state` proxies.
 * New `ListOptions<T>` (`QueryOptions` and `key?: (row: T) => string`) as the type of `list`'s options. With `key` a row is in `items` once,
   in its first place, with its newer value. There is no default: `id` is not always the row's own (a finding carries its aggregate's id).
@@ -96,7 +98,7 @@ Each was seen failing without its fix, except the two marked *.
 | `Record<string, unknown>` | `generate.test.ts` |
 | without `from`: a second submit after a conflict is refused again and the page is not read for it; a row action too, until it is opened on the newer row | `edit.svelte.test.ts`, `records.test.ts` |
 | unchanged without `from` (seen failing on a form that remembers a version): the version is read at submit, `reset(values)` for another record sends that record's, a form without `expectedVersion` never sends one, an effect that saves on every change of the values ends | `edit.svelte.test.ts` |
-| what is typed while an optimistic change is sent is no conflict with it | `edit.svelte.test.ts` |
+| what is typed while a change is sent is no conflict with it, with `optimistic` and without | `edit.svelte.test.ts` |
 | the same key twice inside one page stays, and the table refuses it | `query.svelte.test.ts`, `records.test.ts` |
 | `changeHistory` takes a variable of type `ChangeHistoryOptions` | `generate.test.ts` |
 | nothing is no choice in a required select; the server's newer entries in a list of texts; a closed page's queries are not read after a conflict | `components.test.ts`, `records.test.ts`, `edit.svelte.test.ts` |

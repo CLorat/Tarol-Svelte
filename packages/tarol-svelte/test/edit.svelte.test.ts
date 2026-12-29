@@ -137,9 +137,12 @@ it('takes the newer version while the user types, as long as no field is in conf
 });
 
 /** A server that refuses a change of another version than its own, and a form over a query of it. */
-function versioned(own: { title?: string } = {}, optimistic = false) {
+function versioned(own: { title?: string } = {}, optimistic = false, readMs = 0) {
   let server = { view: { id: 'a', bids: 0, title: 'Vase', reserve: 100 }, version: 3 };
-  const f = fakeClient(() => okResult(server.view, { version: server.version }));
+  const f = fakeClient(async () => {
+    if (readMs > 0) await new Promise((done) => setTimeout(done, readMs));
+    return okResult(server.view, { version: server.version });
+  });
   f.answerChanges((r) => {
     if (f.changes.at(-1)?.options?.expectedVersion !== server.version)
       return { ok: false, status: 409, violation: { kind: 'error', code: 'Stream.VersionConflict' } };
@@ -338,17 +341,24 @@ it.each([
   expect(s.f.changes.at(-1)?.request.body).toEqual({ title: 'Blue vase', reserve: 120 });
 });
 
-it('with optimistic, what the user types while the change is sent is no conflict with it', async () => {
-  const s = versioned({}, true);
-  await expect.poll(() => s.form().values.title).toBe('Vase');
-  s.form().values.title = 'Blue vase';
-  const sending = s.form().submit();
-  flushSync();
-  s.form().values.title = 'Blue vase, 1900';
-  expect((await sending)?.ok).toBe(true);
-  expect(s.form().conflict('title')).toBeUndefined();
-  expect(s.form().values.title).toBe('Blue vase, 1900');
-});
+it.each([true, false])(
+  'what the user types while the change is sent is no conflict with it (optimistic: %s)',
+  async (optimistic) => {
+    const s = versioned({}, optimistic, 20); // the view is read again after the submit has ended
+    await expect.poll(() => s.form().values.title).toBe('Vase');
+    s.form().values.title = 'Blue vase';
+    const sending = s.form().submit();
+    flushSync();
+    s.form().values.title = 'Blue vase, 1900';
+    expect((await sending)?.ok).toBe(true);
+    expect(s.form().conflict('title')).toBeUndefined();
+    await expect.poll(() => s.view().version).toBe(4);
+    flushSync();
+    expect(s.form().conflict('title')).toBeUndefined();
+    expect(s.form().values.title).toBe('Blue vase, 1900');
+    expect((await s.form().submit())?.ok).toBe(true);
+  },
+);
 
 it('after a version conflict reads only what is still on the page', async () => {
   const f = fakeClient(() => okResult(1));

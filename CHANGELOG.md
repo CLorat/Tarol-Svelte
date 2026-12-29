@@ -26,6 +26,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
 - tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
 - tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.
+- tarol-svelte: with `from`, what the user types while a save is sent is no longer reported as a conflict with that save.
 - tarol-components: `FormField` shows the server's bounds; `CommandForm` keeps a new line in a list of texts; a record table no longer
   widens a detail on a phone; `ChangeHistory` keeps "Load more" while there are older rows.
 
