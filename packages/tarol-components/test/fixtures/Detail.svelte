@@ -18,7 +18,6 @@
     (i: { amount: number | null }) => ({ method: 'POST', path: '/auctions/a/bids', body: i }),
     { amount: 150 },
     {
-      from: () => ({}),
       expectedVersion: () => view.version,
       optimistic: (input) => view.patch((a) => ({ ...a, highest: input.amount ?? a.highest })),
     },

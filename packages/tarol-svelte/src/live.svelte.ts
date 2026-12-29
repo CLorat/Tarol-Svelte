@@ -51,13 +51,13 @@ export function live<T = unknown>(
   $effect(() => {
     const given = topic();
     if (given === null) return;
-    const t = typeof given === 'string' ? { topic: given } : given;
-    if (t.keyed && !settings.key)
-      throw new TypeError(`tarol-svelte: ${t.topic} is keyed: live(topic, { key: () => id })`);
-    if (!settings.key) return p.subscribe<T>(t.topic, on);
+    const t = typeof given === 'string' ? given : given.topic;
+    if (typeof given !== 'string' && given.keyed === true && !settings.key)
+      throw new TypeError(`tarol-svelte: ${t} is keyed: live(topic, { key: () => id })`);
+    if (!settings.key) return p.subscribe<T>(t, on);
     const key = settings.key();
     if (key == null) return;
-    return p.subscribe<T>(t.topic, key, on);
+    return p.subscribe<T>(t, key, on);
   });
   return {
     get message() {

@@ -1,5 +1,4 @@
 // changeForm(…, { from }) (SV-26): an edit form under a live view.
-import type { ChangeOptions, ChangeRequest } from '@clorat/tarol-client';
 import { flushSync } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
 import { changeForm, query, type Query } from '../src/index.js';
@@ -103,6 +102,25 @@ it('reset drops the conflicts', () => {
   expect(form().conflict('title')).toBeUndefined();
 });
 
+it('without from, the expected version is read at submit (unchanged behaviour)', async () => {
+  const f = fakeClient(() => okResult(undefined));
+  const server = $state({ version: 3 });
+  let form!: ReturnType<typeof changeForm<Input>>;
+  cleanup = $effect.root(() => {
+    form = changeForm<Input>(
+      (i) => ({ method: 'PUT', path: '/a', body: i }),
+      { title: 'Vase', reserve: 100 },
+      {
+        client: f.client,
+        expectedVersion: () => server.version,
+      },
+    );
+  });
+  server.version = 4;
+  await form.submit();
+  expect(f.changes.at(-1)?.options?.expectedVersion).toBe(4);
+});
+
 it('takes the newer version while the user types, as long as no field is in conflict', async () => {
   const server = $state<{ v: View | undefined; version: number | undefined }>({
     v: { id: 'a', bids: 0, title: 'Vase', reserve: 100 },
@@ -193,18 +211,10 @@ it('starts from the values of a reactive view, also a list, and resets to them',
   expect(form.values.tags).toEqual(['a', 'b']);
 });
 
-/** A server that holds one record and refuses a change of another version, and a form without `from` over its view. */
-function withoutFrom(options: { start?: 'loaded' | 'loading'; onSuccess?: () => void } = {}) {
+/** A form without `from` over a query of a server that refuses a change of another version than its own. */
+async function withoutFrom() {
   let server = { view: { id: 'a', bids: 0, title: 'Vase', reserve: 100 }, version: 3 };
-  // a read answers later than the change that started it
-  const f = fakeClient(
-    () =>
-      new Promise((answer) => {
-        setTimeout(() => {
-          answer(okResult(server.view, { version: server.version }));
-        }, 10);
-      }),
-  );
+  const f = fakeClient(() => okResult(server.view, { version: server.version }));
   f.answerChanges((r) => {
     if (f.changes.at(-1)?.options?.expectedVersion !== server.version)
       return { ok: false, status: 409, violation: { kind: 'error', code: 'Stream.VersionConflict' } };
@@ -213,136 +223,96 @@ function withoutFrom(options: { start?: 'loaded' | 'loading'; onSuccess?: () => 
   });
   let form!: ReturnType<typeof changeForm<Input>>;
   let view!: Query<View>;
-  const open = () => {
-    form = changeForm<Input>(
-      (i) => ({ method: 'PUT', path: '/a', body: i }),
-      { title: view.value?.title ?? '', reserve: view.value?.reserve ?? 0 },
-      { client: f.client, expectedVersion: () => view.version, onSuccess: () => options.onSuccess?.() },
-    );
-  };
   cleanup = $effect.root(() => {
     view = query<View>(() => ({ path: '/a' }), { tarol: { client: f.client }, revalidateOnFocus: false });
-    if (options.start === 'loading') open();
+    form = changeForm<Input>(
+      (i) => ({ method: 'PUT', path: '/a', body: i }),
+      { title: 'Vase', reserve: 100 },
+      { client: f.client, expectedVersion: () => view.version },
+    );
   });
+  await expect.poll(() => view.version).toBe(3);
   return {
-    client: f.client,
-    form: () => form,
-    view: () => view,
-    /** Opens the form once the view is there, as an app does. */
-    async loaded() {
-      await expect.poll(() => view.version).toBe(3);
-      if (options.start !== 'loading') open();
-      return form;
-    },
-    others: () => (server = { view: { ...server.view, reserve: 120 }, version: server.version + 1 }),
+    f,
+    form,
+    view,
+    others: () => (server = { view: { ...server.view, reserve: 120 }, version: 4 }),
     server: () => server,
-    versions: () => f.changes.map((c) => c.options?.expectedVersion),
   };
 }
 
-it('without from, a version conflict says so again: old values never go with a newer version', async () => {
-  const s = withoutFrom();
-  const form = await s.loaded();
-  form.values.title = 'Blue vase';
+it('without from, a submit after a version conflict is refused again: the page is not read for it', async () => {
+  const s = await withoutFrom();
+  s.form.values.title = 'Blue vase';
   s.others();
-  expect((await form.submit())?.ok).toBe(false);
-  expect(s.view().version).toBe(4); // the page shows the newer state
-  expect((await form.submit())?.ok).toBe(false);
-  expect(s.versions()).toEqual([3, 3]);
-  expect(s.server().view.reserve).toBe(120);
-  // back to the first values: still those of version 3
-  form.reset();
-  expect((await form.submit())?.ok).toBe(false);
-  // the values of the newer state, and its version
-  form.reset({ title: 'Blue vase', reserve: s.view().value?.reserve ?? 0 });
-  expect((await form.submit())?.ok).toBe(true);
-  expect(s.server().view).toMatchObject({ title: 'Blue vase', reserve: 120 });
+  expect((await s.form.submit())?.ok).toBe(false);
+  expect(s.f.reads).toHaveLength(1);
+  expect((await s.form.submit())?.ok).toBe(false);
+  expect(s.f.changes.map((c) => c.options?.expectedVersion)).toEqual([3, 3]);
+  expect(s.server().view.reserve).toBe(120); // not overwritten
 });
 
-it('without from, a live view that moves on does not take the form with it', async () => {
-  const s = withoutFrom();
-  const form = await s.loaded();
-  s.others();
-  await s.view().refresh();
-  expect(s.view().version).toBe(4);
-  expect((await form.submit())?.ok).toBe(false);
-  expect(s.versions()).toEqual([3]);
-});
-
-it('without from, a form made before the view arrived takes the version the view arrives with', async () => {
-  const s = withoutFrom({ start: 'loading' });
-  const form = await s.loaded();
-  Object.assign(form.values, { title: 'Vase', reserve: 100 }); // the app copies the view
-  s.others();
-  await s.view().refresh();
-  expect((await form.submit())?.ok).toBe(false);
-  expect(s.versions()).toEqual([3]);
-});
-
-it('without from, a save moves on to its own version, not to that of another person’s later change', async () => {
-  const s = withoutFrom();
-  const form = await s.loaded();
-  form.values.title = 'Blue vase';
-  expect((await form.submit())?.ok).toBe(true);
-  form.values.title = 'Red vase';
-  expect((await form.submit())?.ok).toBe(true); // at once, before the view was read again
-  s.others();
-  await s.view().refresh();
-  form.values.title = 'Black vase';
-  expect((await form.submit())?.ok).toBe(false);
-  expect(s.versions()).toEqual([3, 4, 5]);
-});
-
-it('without from, values set on success go with the version of the save, before the view is read again', async () => {
-  const s = withoutFrom({
-    onSuccess: () => {
-      s.form().reset({ title: 'Next', reserve: 1 });
-    },
-  });
-  const form = await s.loaded();
-  expect((await form.submit())?.ok).toBe(true);
-  await expect.poll(() => s.view().version).toBe(4);
-  expect((await form.submit())?.ok).toBe(true);
-  expect(s.versions()).toEqual([3, 4]);
-});
-
-it('without from, values of a view that is newer than the save go with the version of the view', async () => {
-  const s = withoutFrom({
-    onSuccess: () => {
-      s.form().reset({ title: 'Blue vase', reserve: s.view().value?.reserve ?? 0 });
-    },
-  });
-  const form = await s.loaded();
-  const change = s.client.change.bind(s.client);
-  s.client.change = async <T>(request: ChangeRequest, options?: ChangeOptions) => {
-    const r = await change<T>(request, options);
-    s.client.change = change;
-    s.others(); // read before the answer of the save is there
-    await s.view().refresh();
-    return r;
-  };
-  expect((await form.submit())?.ok).toBe(true);
-  expect((await form.submit())?.ok).toBe(true);
-  expect(s.versions()).toEqual([3, 5]);
-  expect(s.server().view.reserve).toBe(120);
-});
-
-it('a form whose values are not the record’s follows its version with an empty from', async () => {
-  const server = $state({ version: 3 });
+it('a form without expectedVersion never sends a version', async () => {
+  let version = 0;
   const f = fakeClient(() => okResult(undefined));
-  let form!: ReturnType<typeof changeForm<{ amount: number }>>;
+  f.answerChanges(() => okResult(undefined, { version: ++version }));
+  let form!: ReturnType<typeof changeForm<{ title: string }>>;
   cleanup = $effect.root(() => {
-    form = changeForm<{ amount: number }>(
-      (i) => ({ method: 'POST', path: '/a/bids', body: i }),
-      { amount: 150 },
-      { client: f.client, from: () => ({}), expectedVersion: () => server.version },
+    form = changeForm((i) => ({ method: 'POST', path: '/a', body: i }), { title: 'Vase' }, { client: f.client });
+  });
+  await form.submit();
+  await form.submit();
+  form.reset({ title: 'Bowl' });
+  await form.submit();
+  expect(f.changes.map((c) => c.options?.expectedVersion)).toEqual([undefined, undefined, undefined]);
+});
+
+it('reset(values) for another record sends that record’s version, also right after a save', async () => {
+  const f = fakeClient(() => okResult(undefined));
+  f.answerChanges(() => okResult(undefined, { version: 2 }));
+  const view = $state<{ version: number | undefined }>({ version: 1 });
+  let form!: ReturnType<typeof changeForm<Input>>;
+  cleanup = $effect.root(() => {
+    form = changeForm<Input>(
+      (i) => ({ method: 'PUT', path: '/a', body: i }),
+      { title: 'Vase', reserve: 100 },
+      { client: f.client, expectedVersion: () => view.version },
     );
   });
-  server.version = 4;
-  flushSync();
+  await form.submit(); // the next record has the version this one had: the view still says 1
+  form.reset({ title: 'Bowl', reserve: 50 });
   await form.submit();
-  expect(form.values.amount).toBe(150);
-  expect(f.changes[0]?.options?.expectedVersion).toBe(4);
+  view.version = undefined; // a third one, still loading when the form takes it
+  form.reset({ title: 'Cup', reserve: 10 });
+  view.version = 7;
+  await form.submit();
+  expect(f.changes.map((c) => c.options?.expectedVersion)).toEqual([1, 1, 7]);
+});
+
+it.each([true, false])('an effect that saves on every change of the values ends (from: %s)', async (follows) => {
+  const s = await withoutFrom();
+  let form = s.form;
+  const stop = $effect.root(() => {
+    if (follows)
+      form = changeForm<Input>(
+        (i) => ({ method: 'PUT', path: '/a', body: i }),
+        { title: 'Vase', reserve: 100 },
+        { client: s.f.client, from: () => s.view.value, expectedVersion: () => s.view.version },
+      );
+    $effect(() => {
+      if (JSON.stringify(form.values) === JSON.stringify({ title: 'Vase', reserve: 100 })) return;
+      const later = setTimeout(() => void form.submit(), 5);
+      return () => {
+        clearTimeout(later);
+      };
+    });
+  });
+  flushSync();
+  form.values.title = 'Blue vase';
+  await expect.poll(() => s.view.version).toBe(4); // saved, and the view has read the newer version
+  await new Promise((done) => setTimeout(done, 100));
+  stop();
+  expect(s.f.changes).toHaveLength(1);
 });
 
 it.each([
@@ -387,7 +357,11 @@ it('after a version conflict reads only what is still on the page', async () => 
   let form!: ReturnType<typeof changeForm<{ title: string }>>;
   cleanup = $effect.root(() => {
     query(() => ({ path: '/shown' }), options);
-    form = changeForm((i) => ({ method: 'PUT', path: '/a', body: i }), { title: 'Vase' }, { client: f.client });
+    form = changeForm(
+      (i) => ({ method: 'PUT', path: '/a', body: i }),
+      { title: 'Vase' },
+      { client: f.client, from: () => ({}) },
+    );
   });
   await expect.poll(() => f.reads.length).toBe(2);
   leave();

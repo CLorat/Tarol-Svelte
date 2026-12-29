@@ -19,15 +19,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   map, and in `JsonNode` an array with `null` in it or a `readonly` one.
 - tarol-svelte: a form with `from` moves on to the newer version while the user types, as long as no field was changed on both sides
   (proposed in SV-62, waiting for the owner). A list's `total` is the count of the newest page.
-- tarol-svelte: a form with `expectedVersion` and without `from` keeps the version of its first values until `reset(values)` or a save; it was
-  read at submit, so old values could overwrite another person's change. A form whose values are not the record's (a bid under a live
-  view) passes `from: () => ({})` to follow the version.
 - tarol-components: an optional `FormField type="select"` has an empty first choice, which is `null`.
 
 ### Fixed
 
 - tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
-- tarol-svelte: after `Stream.VersionConflict` a form reads the page's data again, so the second save of a form with `from` works.
+- tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
 - tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.
 - tarol-components: `FormField` shows the server's bounds; `CommandForm` keeps a new line in a list of texts; a record table no longer
   widens a detail on a phone; `ChangeHistory` keeps "Load more" while there are older rows.

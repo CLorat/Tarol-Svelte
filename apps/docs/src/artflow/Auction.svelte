@@ -18,7 +18,6 @@
     { auction: id, amount: null },
     {
       rules: rules.placeBid,
-      from: () => ({}), // a bid holds nothing of the auction's: the version follows the view
       expectedVersion: () => view.version,
       // the bid counts at once; a refusal (403, 409 …) takes it back
       optimistic: () => view.patch((a) => ({ ...a, bids: a.bids + 1 })),

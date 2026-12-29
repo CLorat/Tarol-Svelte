@@ -11,7 +11,6 @@
     { amount: null },
     {
       rules: rules.placeBid,
-      from: () => ({}), // a bid holds nothing of the auction's: the version follows the view
       expectedVersion: () => view.version,
       optimistic: () => view.patch((a) => ({ ...a, bids: a.bids + 1 })),
     },

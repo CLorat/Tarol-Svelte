@@ -344,7 +344,7 @@ describe('records', () => {
     });
   });
 
-  it("never sends a row's old values with the version of somebody else's change", async () => {
+  it("refuses a row's command again after somebody else's change, until it is opened on the newer row", async () => {
     const c = client();
     render(c.client, '#/trailers/t1');
     const open = page.getByRole('table', { name: 'Compartments' }).getByRole('button', { name: 'Adjust' });
@@ -355,12 +355,13 @@ describe('records', () => {
     const save = dialog.getByRole('button', { name: 'Adjust' });
     await save.click();
     await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
-    // the page shows the newer record behind the dialog, which still holds the old row
-    await expect.element(page.getByText('Swing')).toBeInTheDocument();
+    // the dialog holds the old row, so the page behind it does not read the newer version for the next click
     await save.click();
     await expect.poll(() => c.versions).toEqual([1, 1]);
-    // opened again it has the newer row
+    await expect.element(page.getByText('Roller')).toBeInTheDocument();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    window.dispatchEvent(new Event('focus'));
+    await expect.element(page.getByText('Swing')).toBeInTheDocument();
     await open.click();
     await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
     await save.click();

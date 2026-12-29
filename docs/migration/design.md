@@ -243,7 +243,7 @@ on the option would be dead code (it was, as a no-op, in the first build).
 
 | Task | Expected API | Mistakes to avoid |
 |---|---|---|
-| "Show the bid immediately" | `changeForm(…, { from: () => ({}), expectedVersion, optimistic: (i) => view.patch(…) })` | assigning `view.value`; no rollback |
+| "Show the bid immediately" | `changeForm(…, { expectedVersion, optimistic: (i) => view.patch(…) })` | assigning `view.value`; no rollback |
 | "An auction's page with actions" | `<DetailLayout query title>` + `actions` snippet with `MenuButton` | an own `h1` and loading code around it |
 | "A search box in the header" | `<SearchBox label onselect>` | `{@html}` of snippets; polling; no debounce |
 | "Keyboard access to the table" | nothing: `DataTable` is a grid | own `keydown` handlers; two buttons in a cell |

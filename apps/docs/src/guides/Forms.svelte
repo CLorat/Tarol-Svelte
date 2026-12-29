@@ -17,7 +17,6 @@
   code={`const bid = changeForm(requests.placeBid, { auction: id, amount: 0 }, {
   rules: rules.placeBid,
   expectedVersion: () => view.version,                       // If-Match: a concurrent change is a 409
-  from: () => ({}),                                          // no value is the auction's: the version follows the view
   optimistic: (i) => view.patch((a) => ({ ...a, bids: a.bids + 1 })), // shown at once, rolled back on failure
 });`}
 />

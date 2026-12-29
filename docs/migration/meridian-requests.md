@@ -24,17 +24,10 @@ packages and reported ten faults. Each was reproduced by a test on `main` at `cb
 ### `@clorat/tarol-svelte`
 
 * **Behaviour**, `changeForm` with `from`: the `expectedVersion` it sends follows the view (section 3, SV-62: open).
-* **Behaviour**, `changeForm` with `expectedVersion` and without `from`: the version is that of the form's first values, no longer the one
-  read at submit. The values do not follow the view, so with a newer version they overwrote another person's change without a word: under a
-  live view always, and after a 409 on the second click on Save. Now each submit is refused until `reset(values)` takes newer values with
-  the current version. `reset()` goes back to the first values and keeps the version; a save goes on with the version it made (its `ETag`).
-  A form made before the view arrived takes the version once it is there. The function is now also called when the form is created, so
-  what it reads must be declared before the form.
-  **What an app must do**: a form whose values are not the record's (a bid under a live view) passes `from: () => ({})`, else the first bid
-  of somebody else refuses all of its own. A generated row action (its values are the row's) needs nothing: it is refused, and has the newer
-  row when it is opened again.
-* **Behaviour**, `changeForm`: a submit refused with `Stream.VersionConflict` reads every query and list of this client that is on the page
-  again, and is `pending` until they answered. The refusal stays in `formError`.
+* **Behaviour**, `changeForm` with `from`: a submit refused with `Stream.VersionConflict` reads every query and list of this client that is
+  on the page again, and is `pending` until they answered. The refusal stays in `formError`. Without `from` nothing is read again and the
+  version is the one at submit, as before: the values are still the old ones, so a newer version would only make the second click overwrite
+  the other person's change (section 8).
 * **Behaviour**, `changeForm` with `optimistic` and `from`: the values are compared with the view once the answer is there. The patch made
   the view equal to the input, so its rollback looked like another person's change of an untouched field and took what the user typed
   away. What the user types while the change is sent is no conflict with that change.
@@ -101,8 +94,8 @@ Each was seen failing without its fix, except the two marked *.
 | "Load more" over a page without changes | `tarol-components/test/history.test.ts` |
 | a second click turns the sort around; a column without `reverse` keeps its direction * | `components.test.ts` |
 | `Record<string, unknown>` | `generate.test.ts` |
-| without `from`: refused again after a conflict and under a live view, the version of a save, `reset()` and `reset(values)`; a form made before the view | `edit.svelte.test.ts` |
-| a row action on a row somebody else changed: refused twice, the newer row when opened again | `records.test.ts` |
+| without `from`: a second submit after a conflict is refused again and the page is not read for it; a row action too, until it is opened on the newer row | `edit.svelte.test.ts`, `records.test.ts` |
+| unchanged without `from` (seen failing on a form that remembers a version): the version is read at submit, `reset(values)` for another record sends that record's, a form without `expectedVersion` never sends one, an effect that saves on every change of the values ends | `edit.svelte.test.ts` |
 | what is typed while an optimistic change is sent is no conflict with it | `edit.svelte.test.ts` |
 | the same key twice inside one page stays, and the table refuses it | `query.svelte.test.ts`, `records.test.ts` |
 | `changeHistory` takes a variable of type `ChangeHistoryOptions` | `generate.test.ts` |
@@ -116,16 +109,15 @@ gzip / brotli **[verified]**, no budget raised:
 
 | Bundle | Before | After | Limit |
 |---|---|---|---|
-| tarol-svelte bindings | 5.15 / 4.61 kB | 5.24 / 4.70 kB | 5.25 kB |
+| tarol-svelte bindings | 5.15 / 4.61 kB | 5.25 / 4.71 kB | 5.25 kB |
 | `changeHistory` | 2.85 / 2.54 kB | 2.90 / 2.60 kB | 3.25 kB |
 | `ListScreen` | 9.03 / 7.95 kB | 9.07 / 7.99 kB | 9.25 / 8 kB |
 | `CommandForm` | 8.78 kB | 8.88 kB | 9 kB |
 | `ScreenApp` | 35.78 / 29.84 kB | 35.95 / 30.00 kB | 40 / 35 kB |
 
-The bindings and `ListScreen` (brotli) have about 10 bytes left: the next change there needs a decision about the budget. The rules for
-the version and the optimistic change took 110 bytes more than that, so the code around them became smaller without a change of behaviour:
-one function for errors that no field shows and one that forgets the last submit, simpler checks in `rules.ts`, errors kept as
-`$state.raw`.
+The bindings have 3 bytes left and `ListScreen` (brotli) about 10: the next change there needs a decision about the budget. To fit, `form`
+has one function for errors that no field shows and one that forgets the last submit, and `query` reads the `live` option in one line; none
+of them changes behaviour.
 
 ## 6. Skill evaluation checklist
 
@@ -151,3 +143,22 @@ Seen on the way, unchanged:
 * `ReferenceField`, `ScanField` and `PhotoField` still show the client rule's bounds for a server error.
 * `all()` and `readAll` have no `key`: a row that moves between two of their pages may be there twice.
 * `ScreenList` cannot use `sort.reverse`: the document does not say which member sorts the other way (BC-31).
+
+## 8. Open: a version for a form without `from`
+
+A question for the owner. The hazard is older than this step and unchanged by it. **[verified]**
+
+A form with `expectedVersion: () => view.version` and without `from` sends the version the view has at the submit, but its values stay as
+they were. When the view reads again meanwhile (a `live` topic, the focus, another form's save or version conflict on the same page), old
+values go with the newer version, and another person's change is overwritten without a word. A generated row action is such a form: its
+values are those of the row at the click. For a form whose values are not the record's (a bid) the same behaviour is right.
+
+The form cannot keep the first version by itself, because it does not know which version its values are of: after a save, and after
+`reset(values)` for another record, it would have to guess, and a wrong guess is an overwrite or a 409 that never ends.
+
+Proposed: the app says it, and nothing changes for a form that does not. `expectedVersion` also takes a number, the version `initial` is
+of, which is sent as it is; `reset(values, version)` brings the next pair; after a save the app passes the version of its result.
+`ScreenActions` then notes the view's version when a row's command is opened and passes it, so the command is refused until it is opened
+on the newer row. The bindings have 3 bytes left (section 5), so it needs a decision about the budget too. **[unverified]**
+
+**May `changeForm` get this, and may the generated row actions use it?** Until then the skill says: an edit form over a view passes `from`.

@@ -38,8 +38,14 @@ const empty = (v: unknown): boolean => v === null || v === undefined || (typeof 
  * value), or `null`. An empty optional value passes every rule except `Required`/`NotEmpty`.
  */
 export function check(value: unknown, rules: readonly Rule[]): string | null {
-  for (const r of rules)
-    if (empty(value) ? r.rule === 'Required' || r.rule === 'NotEmpty' : !passes(r, value)) return r.code;
+  for (const r of rules) {
+    if (r.rule === 'Required' || r.rule === 'NotEmpty') {
+      if (empty(value)) return r.code;
+      continue;
+    }
+    if (empty(value)) continue;
+    if (!passes(r, value)) return r.code;
+  }
   return null;
 }
 
@@ -71,10 +77,10 @@ function passes(r: Rule, v: unknown): boolean {
   }
 }
 
-/** The decimal places of a number as JSON writes it (`0.30000000000000004` has 17, `1e-7` has 7, `1e21` less than 0). */
+/** The decimal places of a number as JSON writes it (`0.30000000000000004` has 17, `1e-7` has 7). */
 function places(v: number): number {
-  const [mantissa = '', exponent = '0'] = String(v).split('e');
-  return (mantissa.split('.')[1]?.length ?? 0) - Number(exponent);
+  const [mantissa = '', exponent = '0'] = String(Math.abs(v)).split('e');
+  return Math.max(0, (mantissa.split('.')[1]?.length ?? 0) - Number(exponent));
 }
 
 /**
@@ -93,7 +99,13 @@ export function isEmail(v: string): boolean {
   const at = v.indexOf('@');
   if (v.length > 254 || /\s/.test(v) || at < 1 || at > 64 || at !== v.lastIndexOf('@')) return false;
   const domain = v.slice(at + 1);
-  return domain.length <= 253 && domain.includes('.') && !/^\.|\.\.|\.$/.test(domain);
+  return (
+    domain.length <= 253 &&
+    domain.includes('.') &&
+    !domain.startsWith('.') &&
+    !domain.endsWith('.') &&
+    !domain.includes('..')
+  );
 }
 
 /** The rules key of a concrete path: indexes become `[]` (`lines[1].quantity` → `lines[].quantity`). */
