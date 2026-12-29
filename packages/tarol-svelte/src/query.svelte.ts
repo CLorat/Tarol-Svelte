@@ -285,7 +285,7 @@ export function track<T>(
         const spec: LiveTopic = typeof t === 'string' ? { topic: t } : t;
         offs.push(
           tarol.push.subscribe(spec.topic, (m) => {
-            const other = spec.stream && current?.stream && spec.stream !== current.stream;
+            const other = spec.stream !== undefined && current?.stream !== undefined && spec.stream !== current.stream;
             const subject = spec.subject === undefined ? (other ? null : current?.subject) : spec.subject;
             if (subject != null && m.subject !== subject) return;
             if (spec.subject === undefined && m.subject != null && current?.accepts && !current.accepts(m.subject))
@@ -315,8 +315,8 @@ export function query<T>(request: () => ReadRequest | null, options: QueryOption
   let value = $state<T | undefined>();
   let loading = $state(false);
   let ready = $state(false);
-  let violation = $state.raw<Violation | undefined>();
-  let requestId = $state.raw<string | undefined>();
+  let violation = $state<Violation | undefined>();
+  let requestId = $state<string | undefined>();
   let version = $state<number | undefined>();
   let stale = $state(false);
 
@@ -328,9 +328,9 @@ export function query<T>(request: () => ReadRequest | null, options: QueryOption
         ? {
             subject: r.subject,
             stream: r.stream,
-            known: (revision) => revision <= (version ?? -1),
+            known: (revision) => version !== undefined && revision <= version,
             load: (signal, readAfter) =>
-              tarol.client.read<T>(r.path, { ...(r.query && { query: r.query }), signal, readAfter }),
+              tarol.client.read<T>(r.path, { ...(r.query ? { query: r.query } : {}), signal, readAfter }),
           }
         : null;
     },
@@ -402,8 +402,8 @@ export function list<T>(request: () => ReadRequest | null, options: ListOptions<
   let total = $state<number | undefined>();
   let loading = $state(false);
   let ready = $state(false);
-  let violation = $state.raw<Violation | undefined>();
-  let requestId = $state.raw<string | undefined>();
+  let violation = $state<Violation | undefined>();
+  let requestId = $state<string | undefined>();
   let stale = $state(false);
   let last: ReadRequest | null = null;
   // the pages in `items` (the first and one per more()), and the pages the last revalidation read
@@ -540,8 +540,8 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
   let complete = $state(false);
   let loading = $state(false);
   let ready = $state(false);
-  let violation = $state.raw<Violation | undefined>();
-  let requestId = $state.raw<string | undefined>();
+  let violation = $state<Violation | undefined>();
+  let requestId = $state<string | undefined>();
   let stale = $state(false);
   let shown: ReadRequest | null = null;
   let last: ReadRequest | null = null;
@@ -555,7 +555,7 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
             subject: r.subject,
             load: async (signal, readAfter) => {
               const rows = await readAll<T>(tarol.client, r.path, {
-                ...(r.query && { query: r.query }),
+                ...(r.query ? { query: r.query } : {}),
                 ...(options.max === undefined ? {} : { max: options.max }),
                 signal,
                 readAfter,
