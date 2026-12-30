@@ -111,6 +111,19 @@
   const fields = Object.entries(shape.fields).filter(([name]) => !(name in fixed));
   // a change's files: a photo field for images; another file (a PDF) has no input yet
   const files = Object.entries(shape.files ?? {});
+  // a list of texts as typed: read back from the entries, a new line or a space at the end would be gone at once
+  let typed = $state<Record<string, string>>({});
+  const entries = (text: string): string[] =>
+    text
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean);
+  const lines = (name: string): string => {
+    const now = ((at(form.values, name) as string[] | null) ?? []).join('\n');
+    const text = typed[name] ?? '';
+    // the entries changed otherwise (the server's newer value): those
+    return entries(text).join('\n') === now ? text : now;
+  };
   // a radio button's value is the choice's position: the values themselves may be dates or ids
   const chosen = (name: string): string | null => {
     const i = (choices[name] ?? []).findIndex((o) => o.value === at(form.values, name));
@@ -177,16 +190,10 @@
         hint={t('ui.onePerLine')}
         error={form.error(name) === undefined ? undefined : t(form.error(name) ?? '')}
         bind:value={
-          () => ((at(form.values, name) as string[] | null) ?? []).join('\n'),
+          () => lines(name),
           (v) => {
-            setAt(
-              form.values,
-              name,
-              v
-                .split('\n')
-                .map((x) => x.trim())
-                .filter(Boolean),
-            );
+            typed[name] = v;
+            setAt(form.values, name, entries(v));
           }
         }
         onblur={() => {

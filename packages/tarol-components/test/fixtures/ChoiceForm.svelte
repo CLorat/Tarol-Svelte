@@ -7,6 +7,7 @@
 
   interface Setup {
     state: 'HH' | 'SH' | null;
+    country: 'HH' | 'SH' | null;
     setting: 'Home' | 'Rooms' | null;
     start: string | null;
     windows: { from: string | null; to: string | null }[];
@@ -14,6 +15,7 @@
   const props: { client: TarolClient } = $props();
   const start: Setup = {
     state: null,
+    country: null,
     setting: null,
     start: null,
     windows: [
@@ -38,6 +40,7 @@
   <main>
     <ChangeForm {form} submitLabel="Save">
       <FormField {form} path="state" label="State" type="select" options={states} placeholder="Choose" />
+      <FormField {form} path="country" label="Country" type="select" options={states} placeholder="Choose" required />
       <FormField {form} path="setting" label="Setting" type="radio" options={settings} />
       <FormField {form} path="start" label="Start" type="date" />
       {#each form.values.windows as _, i (i)}

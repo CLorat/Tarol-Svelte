@@ -142,7 +142,8 @@ Public API and behaviour changes (additive; without `from` nothing changes):
   (e.g. after the own save) is clean again.
 * With `from`, the submit sends the `expectedVersion` the current edit started from (the version of the last `from` value
   without edited fields), so a stale edit gets 409 `Stream.VersionConflict`; resolving every conflict moves it to the
-  current version.
+  current version. Step 43 changed this: the version follows the view while no field is in conflict (SV-62,
+  [meridian-requests.md](meridian-requests.md#3-the-change-to-sv-26)).
 * `Form.conflict(path)`, `Form.resolve(path, 'mine' | 'theirs')` (new); `reset()` also drops conflicts.
 * `@clorat/tarol-components` `FormField`: a `role="status"` region under the field shows `ui.changed` with two buttons,
   `ui.takeTheirs` and `ui.keepMine` (new message ids, de and en). The field and its region are one block

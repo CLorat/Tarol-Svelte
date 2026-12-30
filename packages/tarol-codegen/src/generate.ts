@@ -351,9 +351,10 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
         case 'object':
         case undefined:
           if (s.properties) out = objectType(s, pointer, '');
-          else if (s.additionalProperties && typeof s.additionalProperties === 'object')
+          else if (typeof s.additionalProperties === 'object' && Object.keys(s.additionalProperties).length > 0)
             out = `Record<string, ${ts(s.additionalProperties, `${pointer}/additionalProperties`)}>`;
-          else if (rest[0] === 'object') out = 'object';
+          // a map whose values may be any JSON: the document names no members and no type for them
+          else if (rest[0] === 'object') out = 'Record<string, unknown>';
           else throw new GenerateError(pointer, 'a schema without a type');
           break;
         default:

@@ -56,6 +56,26 @@ describe('DataTable in QueryState and AppShell', () => {
     expect(f.reads.at(-1)?.query['after']).toBeUndefined(); // a new sort starts at page 1
   });
 
+  it('a second click on a header turns the sort around, when the list can sort both ways', async () => {
+    const f = fakeClient(3);
+    render(Table, { client: f.client });
+    const title = page.getByRole('columnheader', { name: /Title/ });
+    await title.getByRole('button').click();
+    await expect.element(title).toHaveAttribute('aria-sort', 'ascending');
+    await title.getByRole('button').click();
+    await expect.element(title).toHaveAttribute('aria-sort', 'descending');
+    await expect.element(title.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => f.reads.at(-1)?.query['sort']).toBe('TitleDown');
+    await title.getByRole('button').click();
+    await expect.element(title).toHaveAttribute('aria-sort', 'ascending');
+    // a column without the other way keeps its one
+    const bids = page.getByRole('columnheader', { name: /Bids/ });
+    await bids.getByRole('button').click();
+    await bids.getByRole('button').click();
+    await expect.element(bids).toHaveAttribute('aria-sort', 'descending');
+    await expect.element(page.getByTestId('sort')).toHaveTextContent('HighestBid');
+  });
+
   it('renders at most a window of rows above 200 (virtualization)', async () => {
     const f = fakeClient(1000);
     render(Table, { client: f.client, limit: 1000 });
@@ -302,6 +322,34 @@ describe('ChangeForm and FormField', () => {
     await expect
       .element(page.getByLabelText('Reserve'))
       .toHaveAccessibleDescription('Enter a value between 1 and 1000000.');
+  });
+
+  it('offers nothing as a choice only in a select that is not required', async () => {
+    render(ChoiceForm, { client: fakeClient(0).client });
+    const nothing = (name: RegExp) => page.getByRole('combobox', { name }).getByRole('option', { name: 'Choose' });
+    await expect.element(nothing(/^State/)).toBeEnabled();
+    await expect.element(nothing(/^Country/)).toBeDisabled();
+  });
+
+  it("shows the server's bounds, not those of the client rule, when the server refuses the value", async () => {
+    let detail = '10..500';
+    const f = fakeClient(0, () => ({
+      ok: false,
+      status: 400,
+      violation: { kind: 'invalid', errors: { reserve: ['Range'] }, details: { reserve: [{ code: 'Range', detail }] } },
+    }));
+    render(BidForm, { client: f.client }); // its own rule says 1..1000000
+    const reserve = page.getByLabelText('Reserve');
+    await userEvent.type(page.getByLabelText(/Title/), 'Irises');
+    await userEvent.type(reserve, '900{Enter}');
+    await expect.element(reserve).toHaveAccessibleDescription('Enter a value between 10 and 500.');
+    detail = '..500';
+    await userEvent.type(reserve, '1{Enter}');
+    await expect.element(reserve).toHaveAccessibleDescription('Enter a value of at most 500.');
+    // the client rule's own error keeps its bounds
+    await userEvent.fill(reserve, '0');
+    await userEvent.tab();
+    await expect.element(reserve).toHaveAccessibleDescription('Enter a value between 1 and 1000000.');
   });
 
   it('shows the request id of a refusal as its reference', async () => {

@@ -21,7 +21,9 @@ description: >-
   follows every request's `next` (`after`). `limit` is 1 … 200, default 50.
 * One change per event: `{ at, actor { kind, id, onBehalfOf? }, streamType, target, event, name, created, removed,
   fields: [{ field, before, after, beforeWithheld, afterWithheld }] }`. A lifecycle step has no fields.
-* `Read` and `Denied` rows are left out; pass `access: true` for an access log.
+* `Read` and `Denied` rows are left out; pass `access: true` for an access log. Pass `changesOnly: true` when the generated
+  `TarolAuditQuery.kind` is an array: the server then sends changes only, and refused calls cannot fill the page. With a
+  single `kind` it does not compile; do not cast (that server takes the last kind and leaves changes out).
 * It revalidates on focus, after this client's own changes (with `Tarol-Read-After`) and on `live` topics' messages
   about one of the ids or a stream already shown.
 * Labels come from the messages only: `event.<Stream>[.<Entity>].<Event>` (the stored alias in PascalCase:

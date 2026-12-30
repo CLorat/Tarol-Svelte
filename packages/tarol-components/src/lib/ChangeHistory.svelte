@@ -243,9 +243,6 @@
       </li>
     {/each}
   </ol>
-  {#if history.hasMore}
-    <Button variant="secondary" disabled={history.loading} onclick={() => history.more()}>{t('ui.more')}</Button>
-  {/if}
   {#snippet loading()}
     <div class="t-history-loading">
       <span class="t-visually-hidden" role="status">{t('ui.loading')}</span>
@@ -253,9 +250,16 @@
     </div>
   {/snippet}
   {#snippet empty()}
-    {#if emptySnippet}{@render emptySnippet()}{:else}<p class="t-history-empty">{t('ui.historyEmpty')}</p>{/if}
+    <!-- older pages may hold changes: nobody can say yet that there are none -->
+    {#if history.hasMore}{:else if emptySnippet}{@render emptySnippet()}{:else}
+      <p class="t-history-empty">{t('ui.historyEmpty')}</p>
+    {/if}
   {/snippet}
 </QueryState>
+<!-- outside: a page may hold only rows that are no changes, and the changes are behind it -->
+{#if history.hasMore}
+  <Button variant="secondary" disabled={history.loading} onclick={() => history.more()}>{t('ui.more')}</Button>
+{/if}
 
 <style>
   .t-history {

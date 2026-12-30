@@ -10,6 +10,7 @@ import {
 } from '@clorat/tarol-client';
 import type { PushClient } from '@clorat/tarol-client/push';
 import { getTarol } from './context.js';
+import { append } from './rows.js';
 
 /** A read as the generated client describes it: a path and its query-string parameters. */
 export interface ReadRequest {
@@ -120,6 +121,15 @@ export interface List<T> {
   refresh(): Promise<void>;
 }
 
+/** Settings of {@link list}. */
+export interface ListOptions<T> extends QueryOptions {
+  /**
+   * What identifies a row, usually its id: the `rowKey` of a DataTable. A row whose sort value somebody changed between
+   * two pages comes with both of them; with a key the list shows it once, in its first place with its newer value.
+   */
+  readonly key?: (row: T) => string;
+}
+
 /** Settings of {@link all}. */
 export interface AllOptions extends QueryOptions {
   /** The most rows to read, default 5000 (`readAll` of `@clorat/tarol-client`). A longer list is {@link All.truncated}. */
@@ -167,24 +177,22 @@ export interface Source<T> {
   accepts?(subject: string): boolean;
 }
 
-// the revalidations each client's own changes started, so a form can wait for them (TS-14); created on first use
-let revalidations: WeakMap<TarolClient, Promise<void>[]> | undefined;
-
-function revalidating(client: TarolClient, read: Promise<void>): void {
-  const map = (revalidations ??= new WeakMap());
-  const reads = map.get(client) ?? [];
-  map.set(client, reads);
-  reads.push(read);
-  const done = (): void => {
-    void reads.splice(reads.indexOf(read), 1);
-  };
-  read.then(done, done);
+/** A read that follows its client's changes, and the last time it did. */
+interface Follower {
+  readonly run: () => Promise<void>;
+  last: Promise<unknown>;
 }
+// created on first use
+let followers: WeakMap<TarolClient, Follower[]> | undefined;
 
-/** Resolves when the reads that this client's own changes started so far have answered (or failed). */
-export function revalidated(client: TarolClient): Promise<void> {
-  const reads = revalidations?.get(client) ?? [];
-  return Promise.allSettled([...reads]).then(() => undefined);
+const follow = (f: Follower): Promise<unknown> => (f.last = Promise.allSettled([f.run()]));
+
+/**
+ * Resolves when the reads that this client's own changes started so far have answered (or failed), so a form can wait for
+ * them (TS-14); with `again` it starts them, for a change that was refused.
+ */
+export function revalidated(client: TarolClient, again = false): Promise<unknown> {
+  return Promise.all((followers?.get(client) ?? []).map((f) => (again ? follow(f) : f.last)));
 }
 
 /** Runs the shared loop: re-read on argument change, focus, own change and push topic; abort the previous read. */
@@ -248,12 +256,17 @@ export function track<T>(
 
   $effect(() => {
     const offs: (() => void)[] = [];
-    if (options.revalidateOnChange !== false)
+    if (options.revalidateOnChange !== false) {
+      const map = (followers ??= new WeakMap());
+      const reads = map.get(tarol.client) ?? [];
+      map.set(tarol.client, reads);
+      const own: Follower = { run, last: Promise.resolve() };
+      reads.push(own);
       offs.push(
-        tarol.client.onChange(() => {
-          revalidating(tarol.client, run());
-        }),
+        tarol.client.onChange(() => void follow(own)),
+        () => reads.splice(reads.indexOf(own), 1),
       );
+    }
     if (options.revalidateOnFocus !== false) {
       const onFocus = (): void => void run();
       const onVisible = (): void => {
@@ -266,15 +279,7 @@ export function track<T>(
         document.removeEventListener('visibilitychange', onVisible);
       });
     }
-    const live = options.live;
-    const topics: readonly (string | LiveTopic)[] =
-      live === undefined
-        ? []
-        : typeof live === 'object' && 'topic' in live
-          ? [live]
-          : typeof live === 'string'
-            ? [live]
-            : live;
+    const topics: readonly (string | LiveTopic)[] = [options.live ?? []].flat();
     if (tarol.push && topics.length > 0) {
       for (const t of topics) {
         const spec: LiveTopic = typeof t === 'string' ? { topic: t } : t;
@@ -388,9 +393,9 @@ const revalidatedPages = 20;
 /**
  * A reactive keyset-paged list. `request` may read `$state` (filters, sort); a change reads the first page again.
  * `more()` appends the next page. A revalidation (focus, an own change, a pushed message, `refresh()`) reads the pages
- * loaded so far again, so the rows a person loaded stay.
+ * loaded so far again, so the rows a person loaded stay. Pass `key` when the rows can change while a person pages.
  */
-export function list<T>(request: () => ReadRequest | null, options: QueryOptions = {}): List<T> {
+export function list<T>(request: () => ReadRequest | null, options: ListOptions<T> = {}): List<T> {
   const tarol = options.tarol ?? getTarol();
   let items = $state.raw<readonly T[]>([]);
   let next = $state<string | null>(null);
@@ -431,7 +436,7 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
           for (; n < Math.min(pages, revalidatedPages) && cursor !== null; n++) {
             const page = await read(r, signal, cursor, readAfter);
             if (!page.ok) return page;
-            rows = [...rows, ...page.value.items];
+            rows = append(rows, page.value.items, options.key);
             cursor = page.value.next;
             anyStale ||= page.stale;
             notModified &&= page.notModified;
@@ -507,8 +512,9 @@ export function list<T>(request: () => ReadRequest | null, options: QueryOptions
         if (r !== last || next !== after) return;
         if (page.ok) {
           pages++;
-          items = [...items, ...page.value.items];
+          items = append(items, page.value.items, options.key);
           next = page.value.next;
+          total = page.value.total ?? total; // the newer count, with rows added since the first page
           violation = undefined;
           requestId = undefined;
         } else {

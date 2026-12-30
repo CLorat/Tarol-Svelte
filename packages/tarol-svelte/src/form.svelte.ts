@@ -33,7 +33,12 @@ export interface DraftOptions {
 export interface FormOptions<T, I = unknown> {
   /** Client rules per field path, generated from the backend's validation metadata (SV-5). */
   readonly rules?: Rules;
-  /** Extra settings of the change, e.g. the expected version of the aggregate being edited. */
+  /**
+   * The version of the aggregate being edited, usually the view's. It is read at submit; with {@link FormOptions.from} it is
+   * the version the values are based on. Without `from` the values do not follow the view, so once the view has read again
+   * (a live topic, the focus, a change elsewhere on the page) old values go with the newer version and overwrite another
+   * person's change: an edit form over a view needs `from`.
+   */
   readonly expectedVersion?: () => number | undefined;
   /**
    * Resolve a successful submit (and call `onSuccess`) only after the queries this change revalidates have read again, so
@@ -59,8 +64,10 @@ export interface FormOptions<T, I = unknown> {
   /**
    * The server's current values of an edit form, usually the live view (`from: () => view.value`); only the input's own
    * top-level fields are read. Fields the user has not changed follow them; a field the user changed keeps the input and
-   * reports {@link Form.conflict} when the server's value changes too. The submit sends the `expectedVersion` the edit
-   * started from (a 409 rather than a silent overwrite) until the user changes nothing or resolves every conflict (SV-26).
+   * reports {@link Form.conflict} when the server's value changes too. While a field is in conflict the submit sends the
+   * `expectedVersion` from before it (a 409 rather than a silent overwrite), else the newest one (SV-62: proposed,
+   * open). After a 409 `Stream.VersionConflict` the client's queries read again before the submit ends, as after an own
+   * change. While an {@link FormOptions.optimistic} change waits for its answer the values are not compared.
    */
   readonly from?: () => Partial<I> | undefined;
   /**
@@ -205,7 +212,9 @@ export function changeForm<I extends object, T = undefined>(
 ): Form<I, T> {
   const client = options.client ?? getTarol().client;
   const rules = options.rules ?? {};
-  let values = $state(structuredClone(initial));
+  // structuredClone refuses a reactive value (a list out of a query's value)
+  const copy = (v: object): I => $state.snapshot(v) as I;
+  let values = $state(copy(initial));
   // option `draft` (TS-20): restore, keep while the user types, drop on success and reset
   const draft = typeof options.draft === 'string' ? { key: options.draft } : options.draft;
   const store = draft ? (draft.storage ?? (globalThis as { localStorage?: DraftStorage }).localStorage) : undefined;
@@ -243,15 +252,19 @@ export function changeForm<I extends object, T = undefined>(
   const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
   let base: unknown;
   let baseVersion: number | undefined;
+  // the input of the last save, until the view is compared with the form again: coming back it is nobody else's change
+  let own: unknown;
   let conflicts = $state<Readonly<Record<string, { readonly theirs: unknown }>>>({});
   if (from) {
     $effect.pre(() => {
+      // the view may hold the optimistic change, which is the input itself: compare once the answer is there. `optimistic` first: a form
+      // without it must not run this when the submit ends, before the view was read again
+      if (options.optimistic && pending) return;
       const next = from();
       const version = options.expectedVersion?.();
       if (next === undefined) return;
       const old = base;
       const input = values as Record<string, unknown>;
-      let dirty = false;
       let found = conflicts;
       for (const k of Object.keys(input)) {
         if (!(k in next)) continue;
@@ -260,21 +273,13 @@ export function changeForm<I extends object, T = undefined>(
           if (k in found) found = without(found, k); // the server has the user's value now (e.g. after the save)
         } else if (old === undefined || same(input[k], at(old, k)))
           input[k] = theirs; // untouched: follow
-        else {
-          dirty = true;
-          if (!same(theirs, at(old, k))) found = { ...found, [k]: { theirs } };
-        }
+        else if (!same(theirs, at(old, k)) && !same(theirs, at(own, k))) found = { ...found, [k]: { theirs } };
       }
+      own = undefined;
       conflicts = found;
       base = $state.snapshot(next);
-      if (!dirty) baseVersion = version;
-    });
-  }
-
-  /** Drops the stored draft; the next change of the values (a new input after a success) starts a new one. */
-  function dropDraft(): void {
-    attempt((s) => {
-      s.removeItem(draftKey);
+      // nothing waits for a decision: the input holds what the others changed, so it is based on their version
+      if (Object.keys(found).length === 0) baseVersion = version;
     });
   }
 
@@ -282,9 +287,16 @@ export function changeForm<I extends object, T = undefined>(
   let codeFor = $state<string>();
   let codeSent = $state<{ readonly id: string; readonly sentTo: string }>();
   let typed: string | undefined;
-  const forgetCode = (): void => {
-    codeFor = codeSent = typed = undefined;
-  };
+
+  /** Forgets the last submit, after a success or for a reset, and the stored draft: the next change of the values starts one. */
+  function forget(): void {
+    attempt((s) => {
+      s.removeItem(draftKey);
+    });
+    sent = codeFor = codeSent = typed = requestId = formError = undefined;
+    serverErrors = {};
+    serverDetails = {};
+  }
 
   const checkPath = (path: string): void => {
     const code = check(at(values, path), rules[rulePath(path)] ?? []);
@@ -334,15 +346,11 @@ export function changeForm<I extends object, T = undefined>(
       if (pending) return undefined;
       if (!this.validate()) {
         // no field shows these paths (TS-12): say so instead of blocking the submit silently
-        const orphans = Object.entries(clientErrors).filter(([p]) => !shown[p] && at(values, p) === undefined);
-        formError =
-          orphans.length > 0
-            ? {
-                kind: 'invalid',
-                errors: Object.fromEntries(orphans),
-                details: Object.fromEntries(orphans.map(([p, codes]) => [p, codes.map((code) => ({ code }))])),
-              }
-            : undefined;
+        formError = orphaned(
+          clientErrors,
+          (p) => !shown[p] && at(values, p) === undefined,
+          (_, codes) => codes.map((code) => ({ code })),
+        );
         return undefined;
       }
       // the input as JSON is what the backend gets and fingerprints with the key, so compare and send exactly that
@@ -364,33 +372,25 @@ export function changeForm<I extends object, T = undefined>(
             ...(typed && { 'tarol-sign-in-code': typed }),
           },
         });
-        if (!r.ok) rollback?.();
+        if (!r.ok) {
+          rollback?.();
+          requestId = r.requestId;
+        }
         rollback = undefined;
-        requestId = r.ok ? undefined : r.requestId;
         if (r.ok) {
-          sent = undefined;
-          forgetCode();
-          dropDraft();
-          serverErrors = {};
-          serverDetails = {};
+          forget();
+          own = input;
           if (options.awaitRevalidation === true) await revalidated(client);
           options.onSuccess?.(r);
         } else if (r.violation.kind === 'invalid') {
           serverErrors = r.violation.errors;
           serverDetails = r.violation.details;
           // paths no field of this input can show ('' is the whole body, e.g. malformed JSON) go to formError
-          const orphans = Object.entries(r.violation.errors).filter(
-            ([p]) => p === '' || (at(input, p) === undefined && !(rulePath(p) in rules)),
+          formError = orphaned(
+            serverErrors,
+            (p) => p === '' || (at(input, p) === undefined && !(rulePath(p) in rules)),
+            (p) => serverDetails[p] ?? [],
           );
-          const details = r.violation.details;
-          formError =
-            orphans.length > 0
-              ? {
-                  kind: 'invalid',
-                  errors: Object.fromEntries(orphans),
-                  details: Object.fromEntries(orphans.map(([p]) => [p, details[p] ?? []])),
-                }
-              : undefined;
         } else {
           if (r.violation.signIn) {
             typed = undefined;
@@ -403,6 +403,8 @@ export function changeForm<I extends object, T = undefined>(
             serverErrors = { [path]: [r.violation.code] };
             serverDetails = {};
           }
+          // show what the others changed, so that the next save can work; without `from` the old values would overwrite it
+          if (from && r.violation.code === 'Stream.VersionConflict') await revalidated(client, true);
         }
         return r;
       } finally {
@@ -461,19 +463,29 @@ export function changeForm<I extends object, T = undefined>(
       if (Object.keys(conflicts).length === 0) baseVersion = options.expectedVersion?.();
     },
     reset(next) {
-      dropDraft();
-      values = structuredClone(next ?? initial);
+      forget();
+      values = copy(next ?? initial);
       conflicts = {};
       base = undefined; // the next `from` value is taken as it is
       clientErrors = {};
-      serverErrors = {};
-      serverDetails = {};
-      requestId = undefined;
-      formError = undefined;
-      sent = undefined;
-      forgetCode();
     },
   };
+}
+
+/** The errors no field shows (`lost`) as a violation of the form, or `undefined` when there is none. */
+function orphaned(
+  errors: Readonly<Record<string, readonly string[]>>,
+  lost: (path: string) => boolean,
+  details: (path: string, codes: readonly string[]) => readonly FieldError[],
+): Violation | undefined {
+  const found = Object.entries(errors).filter(([p]) => lost(p));
+  return found.length > 0
+    ? {
+        kind: 'invalid',
+        errors: Object.fromEntries(found),
+        details: Object.fromEntries(found.map(([p, codes]) => [p, details(p, codes)])),
+      }
+    : undefined;
 }
 
 const withoutFiles = (_: string, v: unknown): unknown => (v instanceof Blob ? undefined : v);

@@ -46,6 +46,7 @@ description: >-
    `@clorat/tarol-client` (it throws on a non-UUID). The 201 of a creation is a plain `string` id for now (backend BC-19).
 8. Nullable members are `T | null`: `oneOf`/`anyOf` of `{type: "null"}` and one schema (`PersonName?`, `Gender?`,
    `Option<PostalAddress>`) and a type array with `"null"` (`["null", "object"]` with members is `type X = {…} | null`). A
+   map of any JSON (`IReadOnlyDictionary<string, JsonElement>`) is `Record<string, unknown>`: check a value before use. A
    nullable member has no `Required` rule; the rules of a nullable record's members are skipped while it is `null`.
 9. Types and constants no operation uses come from the backend's document root: `x-tarol-types` (schema names; each is
    exported as a type, an unknown name is a `GenerateError`) and `x-tarol-constants` (`export const Name = <literal> as

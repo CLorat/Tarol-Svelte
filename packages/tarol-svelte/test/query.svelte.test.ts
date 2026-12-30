@@ -352,6 +352,68 @@ describe('list', () => {
     await expect.poll(() => l.items).toEqual([9]);
   });
 
+  it('shows a row once, in its place and with its newer value, when its sort value changed between the pages', async () => {
+    interface R {
+      id: string;
+      size: number;
+    }
+    let moved = false;
+    const f = fakeClient((_, o) =>
+      okResult(
+        o?.query?.['after'] === undefined
+          ? { items: [{ id: 'a', size: 1 }, moved ? { id: 'c', size: 3 } : { id: 'b', size: 2 }], next: 'c1', total: 3 }
+          : {
+              // somebody set b to 9 after the first page was read, and added d
+              items: [...(moved ? [] : [{ id: 'c', size: 3 }]), { id: 'd', size: 4 }, { id: 'b', size: 9 }],
+              next: null,
+              total: 4,
+            },
+      ),
+    );
+    const l = root(() =>
+      list<R>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false, key: (r) => r.id }),
+    );
+    await expect.poll(() => l.items.map((r) => r.id)).toEqual(['a', 'b']);
+    await l.more();
+    expect(l.items.map((r) => `${r.id}${String(r.size)}`)).toEqual(['a1', 'b9', 'c3', 'd4']);
+    expect(l.total).toBe(4); // counted with the newest page: never "4 of 3"
+    moved = true;
+    await l.refresh(); // the pages read again, in the backend's order
+    expect(l.items.map((r) => r.id)).toEqual(['a', 'c', 'd', 'b']);
+  });
+
+  it('leaves rows with the same key inside one page as they are, for the table to report', async () => {
+    const f = fakeClient((_, o) =>
+      okResult(o?.query?.['after'] === undefined ? { items: [1, 1, 2], next: 'c1' } : { items: [3, 3, 2], next: null }),
+    );
+    const l = root(() =>
+      list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false, key: String }),
+    );
+    await expect.poll(() => l.items).toEqual([1, 1, 2]);
+    await l.more();
+    expect(l.items).toEqual([1, 1, 2, 3, 3]);
+    await l.refresh();
+    expect(l.items).toEqual([1, 1, 2, 3, 3]);
+  });
+
+  it('shows a row once when it moved to a later page while a revalidation read the pages', async () => {
+    let read = 0;
+    const f = fakeClient((_, o) =>
+      okResult(
+        o?.query?.['after'] === undefined
+          ? { items: [1, 2], next: 'c1' }
+          : { items: ++read === 1 ? [3, 4] : [3, 2], next: null },
+      ),
+    );
+    const l = root(() =>
+      list<number>(() => ({ path: '/n' }), { tarol: { client: f.client }, revalidateOnFocus: false, key: String }),
+    );
+    await expect.poll(() => l.items).toEqual([1, 2]);
+    await l.more();
+    await l.refresh();
+    expect(l.items).toEqual([1, 2, 3]);
+  });
+
   describe('a revalidation after more() (SVC-4)', () => {
     /** A list of numbers in pages of two; `after` is the index the page starts at. `rows` can change between reads. */
     function paged(rows: () => readonly number[]) {

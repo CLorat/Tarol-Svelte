@@ -153,7 +153,8 @@
     if (sort) q['sort'] = sort;
     return q;
   });
-  const rows = list<Row>(() => build?.(query) ?? null);
+  const rowKey = (r: Row): string => String(r['id']);
+  const rows = list<Row>(() => build?.(query) ?? null, { key: rowKey });
   // the names of the users the page shows, in one call (S-15)
   $effect(() => {
     if (users.length > 0) ctx.wantUsers?.(rows.items.flatMap((r) => users.flatMap((u) => userIds(r[u]))));
@@ -178,7 +179,7 @@
   {columns}
   {filters}
   list={rows}
-  rowKey={(r: Row) => String(r['id'])}
+  {rowKey}
   {tabs}
   tabText={(x: ListTabModel) => text(ctx.texts, [x.label], humanize(x.key))}
   bind:tab

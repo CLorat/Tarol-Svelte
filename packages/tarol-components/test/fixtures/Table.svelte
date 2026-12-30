@@ -12,7 +12,7 @@
   let sort = $state<string | undefined>('HighestBid');
   const auctions = list<Row>(() => ({ path: '/auctions', query: { sort, limit: untrack(() => props.limit ?? 2) } }));
   const columns: Column<Row>[] = [
-    { key: 'title', header: 'Title', sort: { value: 'Title', direction: 'ascending' } },
+    { key: 'title', header: 'Title', sort: { value: 'Title', direction: 'ascending', reverse: 'TitleDown' } },
     {
       key: 'bids',
       header: 'Bids',

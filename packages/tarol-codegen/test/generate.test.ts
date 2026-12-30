@@ -160,6 +160,10 @@ describe('schema constructs', () => {
         lines: { type: 'array', items: { $ref: '#/components/schemas/Line' }, minItems: 1, maxItems: 50 },
         status: { enum: ['Open', 'Closed'] },
         tags: { type: 'object', additionalProperties: { type: 'string' } },
+        // a map of any JSON (`IReadOnlyDictionary<string, JsonElement>`), as documents write it
+        values: { type: 'object' },
+        extra: { type: ['null', 'object'], additionalProperties: {} },
+        more: { type: 'object', additionalProperties: true },
         payment: { oneOf: [{ $ref: '#/components/schemas/Card' }, { $ref: '#/components/schemas/Invoice' }] },
         owner: { type: 'string', format: 'uuid', 'x-tarol-id': 'Customer' },
       },
@@ -179,6 +183,9 @@ describe('schema constructs', () => {
     expect(code).toContain('  lines: Line[];');
     expect(code).toContain('  status?: "Open" | "Closed";');
     expect(code).toContain('  tags?: Record<string, string>;');
+    expect(code).toContain('  values?: Record<string, unknown>;');
+    expect(code).toContain('  extra?: Record<string, unknown> | null;');
+    expect(code).toContain('  more?: Record<string, unknown>;');
     expect(code).toContain('  payment?: Card | Invoice;');
     expect(code).toContain('export type Invoice = Card & {');
     expect(code).toContain('  quantity: number;');
@@ -1664,6 +1671,43 @@ import { limits, requests } from './api.js';
 export const make = () => changeHistory(requests.tarolAudit, () => ['a'], { limits: limits.tarolAudit });
 `;
     expect(typecheck({ 'api.ts': code, 'usage.ts': usage })).toEqual([]);
+  });
+
+  it('types a kind that takes several values, so changesOnly compiles only then', () => {
+    const kind = (schema: Schema): string => {
+      const paths = audit(ids, { type: 'integer' });
+      const get = paths?.['/history']?.['get'] as { readonly parameters: readonly object[] };
+      return generate(
+        doc(
+          { AuditRow: row },
+          {
+            '/history': {
+              get: { ...get, parameters: [...get.parameters, { name: 'kind', in: 'query', schema }] },
+            },
+          },
+        ),
+      );
+    };
+    const one: Schema = { type: 'string', enum: ['Created', 'Changed', 'Removed', 'Read', 'Denied'] };
+    const usage = (options: string): string => `import { changeHistory } from '@clorat/tarol-svelte';
+import { requests } from './api.js';
+export const make = () => changeHistory(requests.tarolAudit, () => ['a'], ${options});
+`;
+    const several = kind({ type: 'array', items: one });
+    expect(typecheck({ 'api.ts': several, 'usage.ts': usage('{ changesOnly: true }') })).toEqual([]);
+    expect(typecheck({ 'api.ts': several, 'usage.ts': usage('{ limit: 20 }') })).toEqual([]);
+    // the options as a variable, e.g. of an app's own wrapper
+    const wrapper = (type: string): string => `import { changeHistory, type ${type} } from '@clorat/tarol-svelte';
+import { requests } from './api.js';
+export const make = (ids: () => string[], options: ${type}) => changeHistory(requests.tarolAudit, ids, options);
+`;
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': wrapper('ChangeHistoryOptions') })).toEqual([]);
+    expect(typecheck({ 'api.ts': several, 'usage.ts': wrapper('ChangeHistoryOptions') })).toEqual([]);
+    expect(typecheck({ 'api.ts': several, 'usage.ts': wrapper('ChangesOnlyOptions') })).toEqual([]);
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': wrapper('ChangesOnlyOptions') })).not.toEqual([]);
+    // the last of several values would win on this server: the history would silently miss changes
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ changesOnly: true }') })).not.toEqual([]);
+    expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ limit: 20 }') })).toEqual([]);
   });
 
   it('writes no limits without bounds, and refuses a bound that is not a number', () => {

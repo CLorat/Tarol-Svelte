@@ -160,6 +160,7 @@ export interface Column<T = unknown> {
     readonly sort?: {
         readonly value: string;
         readonly direction: SortDirection;
+        readonly reverse?: string | undefined;
     };
     sortBy?(row: T): string | number;
     readonly sortFirst?: SortDirection;

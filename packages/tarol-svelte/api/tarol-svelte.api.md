@@ -108,7 +108,12 @@ export interface ChangeHistory<R extends HistoryRow = HistoryRow> {
 }
 
 // @public
-export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: HistoryQuery) => ReadRequest, targets: () => readonly string[] | null, options?: ChangeHistoryOptions): ChangeHistory<R>;
+export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: HistoryQuery) => ReadRequest, targets: () => readonly string[] | null, options?: ChangeHistoryOptions & {
+    readonly changesOnly?: false;
+}): ChangeHistory<R>;
+
+// @public
+export function changeHistory<R extends HistoryRow = HistoryRow>(read: (query: ChangesQuery) => ReadRequest, targets: () => readonly string[] | null, options: ChangesOnlyOptions): ChangeHistory<R>;
 
 // @public
 export interface ChangeHistoryOptions extends QueryOptions {
@@ -117,6 +122,16 @@ export interface ChangeHistoryOptions extends QueryOptions {
     readonly limits?: HistoryLimits;
     readonly maxTargets?: number;
 }
+
+// @public
+export interface ChangesOnlyOptions extends ChangeHistoryOptions {
+    readonly changesOnly: true;
+}
+
+// @public
+export type ChangesQuery = HistoryQuery & {
+    readonly kind?: readonly ('Created' | 'Changed' | 'Removed')[];
+};
 
 // @public
 export function check(value: unknown, rules: readonly Rule[]): string | null;
@@ -249,7 +264,12 @@ export interface List<T> {
 }
 
 // @public
-export function list<T>(request: () => ReadRequest | null, options?: QueryOptions): List<T>;
+export function list<T>(request: () => ReadRequest | null, options?: ListOptions<T>): List<T>;
+
+// @public
+export interface ListOptions<T> extends QueryOptions {
+    readonly key?: (row: T) => string;
+}
 
 // @public
 export interface Live<T> {

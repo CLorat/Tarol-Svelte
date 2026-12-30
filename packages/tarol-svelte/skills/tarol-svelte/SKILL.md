@@ -18,6 +18,7 @@ description: >-
    read `$state`; when that changes the rune reads again (a list restarts at page 1). Return `null` to read nothing.
 3. Lists are keyset-paged: `items`, `hasMore`, `more()`. Never compute offsets. A revalidation (focus, own change, push,
    `refresh()`) reads the loaded pages again (at most 20) and keeps them; don't reload them yourself.
+   Rows that others change: `list(…, { key: (r) => r.id })`, else a row that moved between two pages is there twice.
 3a. Every row (a graph, a join or a sum in the browser): `const hosts = all<HostRow>(() => requests.hosts())`. It follows
    the pages to the end, at most `max` rows (default 5000). Compute on `hosts.items` once `hosts.complete`; when
    `hosts.truncated` the list is longer than `max`: say so on the page. A table uses `list`.
@@ -48,12 +49,14 @@ description: >-
 6a. Optimistic changes are opt-in per form: `changeForm(bid, initial, { expectedVersion: () => view.version,
    optimistic: (input) => view.patch((a) => ({ ...a, highest: input.amount })) })`. The patch shows at once; any failure
    (409 `Stream.VersionConflict`, 400, 403, a throw) rolls it back and reads again; success keeps it until the own-change
-   revalidation replaces it. Return the rollback from `optimistic`, i.e. the result of `patch`.
+   revalidation replaces it. Return the rollback from `optimistic`, i.e. the result of `patch`. The input stays as typed.
 6b. Edit forms over a live view: `changeForm(rename, { title: '' }, { from: () => view.value, expectedVersion: () =>
    view.version })`. The form takes the view's values for its own fields; fields the user has not touched follow the
    server, an edited field keeps the input and `form.conflict('title')` gives `{ theirs }` when the server changed it
    too (`FormField` shows it with "Use the new value" / "Keep mine"; or call `form.resolve(path, 'mine' | 'theirs')`).
-   The submit sends the version the edit started from, so a stale edit gets a 409 instead of overwriting.
+   The submit sends the version the form's values are based on: it follows the view while no field is in conflict. After a
+   409 `Stream.VersionConflict` the form reads the view again by itself; the user saves again, after deciding a conflict.
+   Without `from` neither happens: the version is read at submit, so it is for values that are not the record's (a bid).
 6c. A button without a form (choose, delete): `const main = action(requests.chooseMain)` at init, then
    `main.run({ location }, { expectedVersion })`; show `main.pending` and `t(main.code)` (the refusal's or first field's code).
 7. Codes are not messages: map `form.error(path)` and `violation.code` to text through the message catalogue
@@ -95,9 +98,10 @@ description: >-
 | refetching after `submit()` | unnecessary: queries revalidate after own changes (with `Tarol-Read-After`); to show "Saved" only once they did, pass `awaitRevalidation: true` |
 | `{@html}` of server text | never; render text |
 | changing `view.value` by hand for an optimistic UI | `value` is read-only; use `view.patch(update)` and return its rollback from `optimistic` |
-| an edit form with `expectedVersion: () => view.version` but no `from` under a live view | the version is read at submit, after the live view moved on: an edit made on old values **overwrites** another user's change silently |
+| an edit form with `expectedVersion: () => view.version` but no `from` under a view that reads again (`live`, focus, another form's save or version conflict) | the version is read at submit, after the view moved on: an edit made on old values **overwrites** another user's change silently; pass `from: () => view.value` |
 | `from` with nested fields (`lines[1].quantity`) | only top-level fields are compared; a nested object counts as one value |
 | `query(() => requests.hosts({ limit: 200 }))` to get "all" rows | one page: past 200 rows the result is wrong and nothing says so; use `all` |
+| a table keyed by the id over a `list` without `key` | Svelte throws `each_key_duplicate` once a row moved between two pages |
 | `optimistic` without `expectedVersion` | a concurrent change is not detected (no 409), so the patch may show a value that never existed |
 
 ## Notes
