@@ -42,6 +42,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   opened.
 - tarol-svelte: while the server builds a list (`Projection.Building`), `query`, `list`, `all` and `changeHistory` ask again every 5 seconds;
   nobody has to load the page again. `refresh()` reads nothing after its component is gone.
+- tarol-codegen, tarol-components: a generated form no longer marks an optional text of a `notEmpty` type, or a yes/no, as "(required)", and
+  sends an empty optional text as `null` inside a record too. Regenerate the client. A form of your own has to send `null` for such a text:
+  the browser no longer refuses `''` there, the server does.
+- tarol-components: the links of a generated list, detail, record table and findings page have the accent colour, no longer the
+  browser's blue.
 - tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
 - tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
 - tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.

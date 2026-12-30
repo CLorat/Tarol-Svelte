@@ -107,7 +107,8 @@ What the defaults do:
   `setTarol`) re-reads both on each message; keep `refresh`, findings only the clock changes send none.
 * **Form** per command, from `shapes.changes.<request>`: an input per field kind (a reference is a `Combobox` over the
   aggregate's picker list; a record one input per member, a list of records a row per entry), the backend's rules
-  checked in the browser. A 400's field error and a code the model maps (`errorFields`) appear at the field; other
+  checked in the browser. "(required)" stands at what must be filled in, never at a yes/no; an empty optional text is sent as
+  `null`. A 400's field error and a code the model maps (`errorFields`) appear at the field; other
   refusals above the button; a warning offers "Confirm".
 
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),

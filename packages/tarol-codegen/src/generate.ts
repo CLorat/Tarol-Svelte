@@ -1130,7 +1130,9 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       const inner = nonNull(raw);
       const p = raw['x-tarol-rules'] ? raw : resolve(inner);
       const nullable = inner !== raw || isNullable(p) || isNullable(resolve(inner));
-      const list = fieldRules(p, required.has(name) && !nullable, `${pointer}/properties/${pointerPart(name)}`);
+      const own = fieldRules(p, required.has(name) && !nullable, `${pointer}/properties/${pointerPart(name)}`);
+      // and no NotEmpty: a form sends a blank text as null there, so it asks for none
+      const list = nullable ? own.filter((r) => r.rule !== 'NotEmpty') : own;
       if (list.length) out.push(`    ${JSON.stringify(path)}: [${list.map((r) => JSON.stringify(r)).join(', ')}],`);
       const refName = inner.$ref ?? p.items?.$ref ?? '';
       if (refName && seen.has(refName)) continue; // a recursive schema: one level is enough for the fields of a form

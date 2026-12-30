@@ -1335,6 +1335,40 @@ describe('nullable schemas (TS-9, Tatalu FB-3, FB-F01.1-4, FB-F17.3-3, FB-F02.1-
     expect(r).not.toContain('"moved": [');
   });
 
+  it('asks for no text in a nullable member: blank is null there, also when the value type may not be empty', () => {
+    const c = generate(
+      doc(
+        {
+          Label: { type: 'string', minLength: 1 },
+          Marked: {
+            type: 'string',
+            'x-tarol-rules': [
+              { rule: 'Length', code: 'Length', min: 1, max: 80 },
+              { rule: 'NotEmpty', code: 'Required' },
+            ],
+          },
+          In: {
+            type: 'object',
+            required: ['label', 'other', 'marked', 'second'],
+            properties: {
+              label: { $ref: '#/components/schemas/Label' },
+              other: { oneOf: [nul, { $ref: '#/components/schemas/Label' }] },
+              marked: { $ref: '#/components/schemas/Marked' },
+              second: { oneOf: [nul, { $ref: '#/components/schemas/Marked' }] },
+            },
+          },
+        },
+        { '/x': post('Name', 'In') },
+      ),
+    );
+    expect(c).toContain('"label": [{"rule":"Required","code":"Required"}, {"rule":"NotEmpty","code":"Required"}]');
+    expect(c).not.toContain('"other": [');
+    expect(c).toContain(
+      '"marked": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":80}, {"rule":"NotEmpty","code":"Required"}]',
+    );
+    expect(c).toContain('"second": [{"rule":"Length","code":"Length","min":1,"max":80}]');
+  });
+
   it('compiles, and null is accepted where the backend sends or accepts it', () => {
     const usage = `
 import { tarol, type ChildView, type RegisterChildInput } from './api.js';

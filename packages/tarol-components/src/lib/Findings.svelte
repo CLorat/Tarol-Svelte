@@ -93,6 +93,9 @@
 </section>
 
 <style>
+  a {
+    color: var(--t-color-accent);
+  }
   .t-findings ul {
     display: grid;
     gap: var(--t-space-2);

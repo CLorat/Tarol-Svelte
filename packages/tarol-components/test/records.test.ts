@@ -247,6 +247,7 @@ describe('records', () => {
       name: 'T-18',
       policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }],
       spares: [],
+      cooled: false,
     });
   });
 
@@ -482,6 +483,24 @@ describe('tabs and related lists', () => {
     location.hash = '#/probes';
     await expect.element(page.getByRole('columnheader', { name: 'On trailer' })).toBeInTheDocument();
     await expect.element(page.getByRole('columnheader', { name: 'Home' })).toBeInTheDocument();
+  });
+});
+
+describe('links', () => {
+  // not in the browser's blue, which no theme changes
+  it.each([
+    ['a list', '#/trailers', 'T-17'],
+    ["a detail's value", '#/trailers/t1', 'Door switch'],
+    ["a record's row", '#/trailers/t1', 'PT-100'],
+    ['a finding', '#/attention', /the door is open since/],
+  ])('are in the accent colour: %s', async (_, hash, name) => {
+    render(client().client, hash, true);
+    const link = page.getByRole('main').getByRole('link', { name }).first();
+    await expect.element(link).toBeInTheDocument();
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--t-color-accent)';
+    link.element().after(probe);
+    expect(getComputedStyle(link.element()).color).toBe(getComputedStyle(probe).color);
   });
 });
 
@@ -746,6 +765,16 @@ describe('reference pickers (Tarol Atlas 11, 13)', () => {
     await probe.click();
     await expect.element(page.getByRole('option', { name: 'T-17' })).toBeInTheDocument();
     await expect.element(page.getByRole('option', { name: 'p1' })).toBeInTheDocument();
+  });
+
+  it('does not mark a yes/no as required: off is an answer', async () => {
+    render(client().client, '#/trailers');
+    await page.getByRole('button', { name: 'Define trailer' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Define trailer' });
+    const cooled = dialog.getByRole('checkbox', { name: /^Cooled/ });
+    await expect.element(cooled).toBeInTheDocument();
+    expect(cooled.element().getAttribute('aria-required')).toBeNull();
+    expect(cooled.element().closest('.t-form-field')?.textContent).not.toContain('required');
   });
 
   it('lists the chosen references after the label, and an empty list is not required', async () => {

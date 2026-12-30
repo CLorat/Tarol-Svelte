@@ -62,6 +62,7 @@
           name: { type: 'text' },
           policies: { type: 'list', of: policy },
           spares: { type: 'list', of: { type: 'id', id: 'ProbeType' } },
+          cooled: { type: 'boolean' },
         },
       },
       renameTrailer: {
@@ -289,6 +290,8 @@
         'policies[].minimum': [{ rule: 'Range' as const, code: 'Range', min: 0, max: 50 }],
         // a required list may be empty: Required only asks for the member (as tarol-codegen writes it)
         spares: [{ rule: 'Required' as const, code: 'Required' }],
+        // a yes/no is answered from the start: the box is off, not empty
+        cooled: [{ rule: 'Required' as const, code: 'Required' }],
       },
     },
     shapes,

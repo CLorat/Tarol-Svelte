@@ -24,6 +24,7 @@ import {
   referencedAggregates,
   routesOf,
   sortOf,
+  type ChangeShape,
   type FieldShape,
 } from '../src/lib/screens.js';
 
@@ -83,6 +84,26 @@ describe('the input of a form', () => {
   it('sends an empty optional text as null and keeps an empty required text for the backend to refuse', () => {
     expect(cleanInput(change('startRental'), { bike: 'B-1', note: '  ' })).toEqual({ bike: 'B-1', note: null });
     expect(cleanInput(change('startRental'), { bike: '', note: null })).toEqual({ bike: '', note: null });
+  });
+
+  it('sends an empty optional text inside a record, and inside each of a list, as null too', () => {
+    const line: FieldShape = {
+      type: 'record',
+      fields: { sku: { type: 'text' }, note: { type: 'text', nullable: true }, tag: { type: 'text', optional: true } },
+    };
+    const shape: ChangeShape = {
+      kind: 'creation',
+      params: {},
+      fields: { first: line, lines: { type: 'list', of: line }, texts: { type: 'list', of: { type: 'text' } } },
+    };
+    const typed = { sku: '', note: '', tag: ' ' };
+    const sent = { sku: '', note: null };
+    expect(cleanInput(shape, { first: typed, lines: [typed, { ...typed, sku: 'A' }], texts: ['a', ''] })).toEqual({
+      first: sent,
+      lines: [sent, { ...sent, sku: 'A' }],
+      texts: ['a', ''],
+    });
+    expect(typed.note).toBe(''); // the form's own input stays as typed
   });
 
   it('finds the path value that names the aggregate', () => {

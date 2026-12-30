@@ -243,6 +243,9 @@
 {#snippet asideOf(v: View)}{@render aside?.(v)}{/snippet}
 
 <style>
+  a {
+    color: var(--t-color-accent);
+  }
   .t-related {
     margin-top: var(--t-space-6);
   }
