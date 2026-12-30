@@ -23,7 +23,7 @@ packages and reported ten faults. Each was reproduced by a test on `main` at `cb
 
 ### `@clorat/tarol-svelte`
 
-* **Behaviour**, `changeForm` with `from`: the `expectedVersion` it sends follows the view (section 3, SV-62: open).
+* **Behaviour**, `changeForm` with `from`: the `expectedVersion` it sends follows the view (section 3, SV-62).
 * **Behaviour**, `changeForm` with `from`: a submit refused with `Stream.VersionConflict` reads every query and list of this client that is
   on the page again, and is `pending` until they answered. The refusal stays in `formError`. Without `from` nothing is read again and the
   version is the one at submit, as before: the values are still the old ones, so a newer version would only make the second click overwrite
@@ -68,17 +68,15 @@ packages and reported ten faults. Each was reproduced by a test on `main` at `cb
   (`(string | null)[]`), a `readonly` one (copy it, `[...values]`) or one of `interface` values. `object` took all of them, because it is
   every value that is no primitive.
 
-## 3. The change to SV-26, waiting for the owner
+## 3. The change to SV-26
 
-SV-26 is the owner's decision: "the submit sends the version the edit started from". This branch proposes a change to it, and builds it: the
-version follows the view while no field is in conflict; a field changed on both sides keeps the old one, so its submit is a 409 until the
+SV-26 said: "the submit sends the version the edit started from". The owner changed that on 2026-12-29 (SV-62 in
+[decisions.md](decisions.md)): the version follows the view while no field is in conflict; a field changed on both sides keeps the old one, so its submit is a 409 until the
 user decides.
 
 Why: kept from before the edit, the version makes every save after another person's change to **another** field a 409 for good, although the
 form already shows that change; nothing is overwritten unseen, because an untouched field takes the other person's value and a field both
 changed is a conflict.
-
-It waits for the owner's answer (SV-62 in [decisions.md](decisions.md)); until then SV-26 stands.
 
 ## 4. Tests **[verified]**
 

@@ -18,7 +18,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   Regenerate the client. It refuses some values that `object` took: one typed as an `interface` (use `type`, or spread it), an array for a
   map, and in `JsonNode` an array with `null` in it or a `readonly` one.
 - tarol-svelte: a form with `from` moves on to the newer version while the user types, as long as no field was changed on both sides
-  (proposed in SV-62, waiting for the owner). A list's `total` is the count of the newest page.
+  (SV-62). A list's `total` is the count of the newest page.
 - tarol-components: an optional `FormField type="select"` has an empty first choice, which is `null`.
 
 ### Fixed
