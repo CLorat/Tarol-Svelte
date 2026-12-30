@@ -23,6 +23,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Fixed
 
+- tarol-client: the version of a view is read from a tag with more behind it, too: `"5-<hash>"` of a view built for its reader, and
+  `"5-zstd"` or `"5-gzip"`, which Caddy makes of `"5"` when it compresses the answer. Without the version an edit form sent no
+  `If-Match`, and a save overwrote another person's change without a word (docs/migration/version-tags.md). **Update soon if a
+  compressing proxy is in front of your app.**
 - tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
 - tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
 - tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.

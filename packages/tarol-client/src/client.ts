@@ -506,9 +506,12 @@ function isBuilding(body: unknown): boolean {
   return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'Projection.Building';
 }
 
-/** A strong `ETag: "<n>"` is the aggregate's version; weak list tags are not versions. */
+/**
+ * A strong `ETag: "<n>"` is the aggregate's version, also with more behind it: `"<n>-<hash>"` of a view built for its reader,
+ * `"<n>-zstd"` from a proxy that compresses (Caddy). Weak list tags are not versions.
+ */
 function versionOf(r: Response): number | undefined {
-  const m = /^"(\d+)"$/.exec(r.headers.get('etag') ?? '');
+  const m = /^"(\d+)(?:-[^"]*)?"$/.exec(r.headers.get('etag') ?? '');
   return m?.[1] === undefined ? undefined : Number(m[1]);
 }
 

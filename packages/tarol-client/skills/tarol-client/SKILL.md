@@ -37,7 +37,8 @@ description: >-
    page through a list to count it.
    A set filter takes an array: `query: { tags: ['a', 'b'] }` sends `?tags=a&tags=b` (one key per element, in order;
    `[]` sends nothing). Never join values yourself (`'a,b'` is one value) and never pass objects.
-6. Reads revalidate by ETag automatically (`notModified: true` on a 304). After your own change the next read sends
+6. Reads revalidate by ETag automatically (`notModified: true` on a 304). A view's `version` comes from its tag; pass it as
+   `expectedVersion`, never read the `ETag` yourself (a proxy may add to it). After your own change the next read sends
    `Tarol-Read-After`; do not sleep or poll to see your write.
 7. Push: `connectPush({ url, tokens })` from `@clorat/tarol-client/push`. Subscriptions survive reconnects. The hub has no
    replay, so refetch in `onReconnect`. Topics are `<system>.<name>`. A refused `Subscribe` or `publish` gives a

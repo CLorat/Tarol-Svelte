@@ -65,9 +65,9 @@ export interface FormOptions<T, I = unknown> {
    * The server's current values of an edit form, usually the live view (`from: () => view.value`); only the input's own
    * top-level fields are read. Fields the user has not changed follow them; a field the user changed keeps the input and
    * reports {@link Form.conflict} when the server's value changes too. While a field is in conflict the submit sends the
-   * `expectedVersion` from before it (a 409 rather than a silent overwrite), else the newest one (SV-62: proposed,
-   * open). After a 409 `Stream.VersionConflict` the client's queries read again before the submit ends, as after an own
-   * change. While an {@link FormOptions.optimistic} change waits for its answer the values are not compared.
+   * `expectedVersion` from before it (a 409 rather than a silent overwrite), else the newest one (SV-62). After a 409
+   * `Stream.VersionConflict` the client's queries read again before the submit ends, as after an own change. While an
+   * {@link FormOptions.optimistic} change waits for its answer the values are not compared.
    */
   readonly from?: () => Partial<I> | undefined;
   /**
