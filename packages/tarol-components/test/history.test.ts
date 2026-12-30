@@ -3,7 +3,7 @@ import type { Page, ReadOptions, Result, TarolClient } from '@clorat/tarol-clien
 import type { HistoryRow } from '@clorat/tarol-svelte';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { de } from '@clorat/tarol-design';
 import { batchLabels, changeEventId, changeFieldId, readableName } from '../src/lib/index.js';
@@ -197,6 +197,29 @@ describe('ChangeHistory', () => {
     await expect.poll(items).toHaveLength(5);
     await expect.element(more).not.toBeInTheDocument();
     expect(c.reads.map((r) => r.query?.['after'])).toEqual([undefined, '2', '4']);
+  });
+
+  it('keeps the focus on Load more while the next page is read', async () => {
+    const c = client(Array.from({ length: 6 }, (_, i) => row(50 - i, 'renamed', 'name', 'a', String(i))));
+    let answer: (() => void) | undefined;
+    const slow: TarolClient = {
+      ...c.client,
+      read: async <T>(path: string, o?: ReadOptions) => {
+        if (o?.query?.['after'] === '2') await new Promise<void>((resolve) => (answer = resolve));
+        return c.client.read<T>(path, o);
+      },
+    };
+    app = mount(History, { target: document.body, props: { client: slow, targets: [item], limit: 2 } });
+    const more = page.getByRole('button', { name: 'Load more' });
+    await expect.element(more).toBeInTheDocument();
+    more.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => answer).toBeDefined();
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+    expect(document.activeElement).toBe(more.element());
+    answer?.();
+    await expect.poll(items).toHaveLength(3);
+    expect(document.activeElement).toBe(more.element());
   });
 
   it('keeps Load more while there are older rows, also when a page holds nothing to show', async () => {

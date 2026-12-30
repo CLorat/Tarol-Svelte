@@ -20,6 +20,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-svelte: a form with `from` moves on to the newer version while the user types, as long as no field was changed on both sides
   (SV-62). A list's `total` is the count of the newest page.
 - tarol-components: an optional `FormField type="select"` has an empty first choice, which is `null`.
+- tarol-design: a `Button` is `aria-disabled` while `loading`, no longer `disabled`: it does nothing and looks the same, but keeps the focus. A
+  selector on `:disabled` does not match it any more (docs/migration/meridian-requests-2.md).
+- tarol-design: a `Dialog` starts at the first input of its body (of radio buttons at the chosen one), not at the button that closes it;
+  `autofocus` wins, and an input further down than the window does not count.
 
 ### Fixed
 
@@ -32,6 +36,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-design: an Escape that closes the list of a `Combobox` or empties its text no longer closes the dialog around it. In a
   box that was not used since it got the focus, Escape no longer takes the choice away.
 - tarol-design, tarol-components: a long word in the heading of a `Dialog` or a `DetailLayout` breaks instead of widening the page.
+- tarol-components: "Load more" of a `ChangeHistory` keeps the focus while the next page is read.
 - tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
 - tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
 - tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.

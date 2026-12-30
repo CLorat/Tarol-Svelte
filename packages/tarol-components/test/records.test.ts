@@ -613,6 +613,20 @@ describe('the form of a generated command', () => {
     return page.getByRole('dialog', { name: 'Rename' });
   }
 
+  it('starts at its first input, and keeps the focus on its button when the change is refused', async () => {
+    const c = client();
+    const dialog = await rename(c);
+    const name = dialog.getByRole('textbox', { name: /^Name/ });
+    await expect.poll(() => document.activeElement).toBe(name.element());
+    await name.fill('T-17b');
+    c.others();
+    const save = dialog.getByRole('button', { name: 'Rename' });
+    save.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
+    expect(document.activeElement).toBe(save.element());
+  });
+
   it('keeps a new line of a list of texts while typing, and sends the entries', async () => {
     const c = client();
     const dialog = await rename(c);

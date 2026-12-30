@@ -30,11 +30,14 @@ description: >-
    `placeholder`) and `RadioGroup` (a fieldset named by its legend, 44 px options) take `options={[{ value, label }]}` and
    bind the value or `null`; `TextField type="time"` binds `HH:mm`. A filter's `Select` takes `anyLabel="All"`: a first
    entry that can be chosen again and sets `null`. Your `onchange` on a `Select` runs after the bound value is set.
-5. Dialogs: `<Dialog bind:open title>` on the native `<dialog>`: focus moves in, Escape and backdrop close it (unless
+5. Dialogs: `<Dialog bind:open title>` on the native `<dialog>`: it starts at the body's first input, of a `RadioGroup` at
+   the chosen button (`autofocus` on another element wins; without an input, or with one below the window, at its first
+   button), Escape and backdrop close it (unless
    `dismissible={false}`), focus returns to the opener. Put actions in the `footer` snippet.
 6. Toasts: `getToasts().show(text, { kind: 'success' | 'info' | 'error' })` inside a ThemeRoot; errors stay until dismissed
    and are announced assertively.
-7. Buttons are `type="button"` unless you say `type="submit"`; `loading` disables and sets `aria-busy`.
+7. Buttons are `type="button"` unless you say `type="submit"`; `loading` sets `aria-busy` and
+   `aria-disabled`: a click, Enter or Space does nothing, and the focus stays on the button.
 8. Choosing one value from many: `<Combobox label options={[{ value, label }]} bind:value>` (`value` is `string | null`).
    An `item(option)` snippet renders an option's content (e.g. a second line); render text, never `{@html}`.
    In a dialog the first Escape closes the list, the second empties the text, the third closes the dialog; in a box that was
@@ -92,6 +95,7 @@ description: >-
 | Tailwind's preflight in the app | resets elements globally; tarol-design needs none |
 | `<Combobox bind:value>` read as the typed text | `value` is the chosen option's `value` or `null`; a half-typed text is reset on blur |
 | `Combobox` with server results but without `filter={false}` | the server's results are filtered again by label and may vanish |
+| `disabled={busy}` on the button that was pressed | it loses the focus, and a keyboard starts again at the top of the page; use `loading={busy}` |
 | `<select>` or `Combobox` for actions | use `MenuButton`; a menu runs commands, a combobox chooses a value |
 | `undocked = true` in an effect, on load or after an `await` | the browser blocks the window; the text above the part says so (`onblocked`) and `undocked` is false again |
 | `document` or `window` in a component used in an `Undock` | that is the app's window; use `node.ownerDocument` and its `defaultView` (also for a `ResizeObserver`) |

@@ -1,7 +1,7 @@
 <!--
   @component
-  A button. `type` defaults to `button` (never an accidental submit); `loading` disables it, shows a spinner and sets
-  `aria-busy`.
+  A button. `type` defaults to `button` (never an accidental submit). While `loading` it shows a spinner (`aria-busy`) and does
+  nothing (`aria-disabled`), but keeps the focus: a disabled one would lose it.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -11,12 +11,12 @@
   interface Props extends HTMLButtonAttributes {
     /** `primary` (default), `secondary`, `danger` or `ghost`. */
     variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | undefined;
-    /** Shows a spinner and disables the button. */
+    /** Shows a spinner; the button does nothing and keeps the focus. */
     loading?: boolean | undefined;
     children: Snippet;
   }
 
-  let { variant = 'primary', loading = false, type = 'button', disabled, children, ...rest }: Props = $props();
+  let { variant = 'primary', loading = false, type = 'button', children, ...rest }: Props = $props();
 </script>
 
 <button
@@ -24,8 +24,15 @@
   {type}
   class="t-button"
   data-variant={variant}
-  disabled={(disabled ?? false) || loading}
+  aria-disabled={loading || rest['aria-disabled']}
   aria-busy={loading || undefined}
+  onclickcapture={(e) => {
+    if (loading) {
+      // before anybody hears of the click: no submit, no handler of the app
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    } else rest.onclickcapture?.(e);
+  }}
 >
   {#if loading}<Spinner size="1em" />{/if}
   {@render children()}
@@ -49,7 +56,7 @@
     color: var(--t-color-accent-fg);
     transition: background var(--t-duration-fast) var(--t-ease);
   }
-  .t-button:hover:not(:disabled) {
+  .t-button:hover:not(:disabled, [aria-busy]) {
     background: var(--t-color-accent-hover);
   }
   .t-button[data-variant='secondary'] {
@@ -57,22 +64,22 @@
     color: var(--t-color-fg);
     border-color: var(--t-color-border-strong);
   }
-  .t-button[data-variant='secondary']:hover:not(:disabled),
-  .t-button[data-variant='ghost']:hover:not(:disabled) {
+  .t-button[data-variant='secondary']:hover:not(:disabled, [aria-busy]),
+  .t-button[data-variant='ghost']:hover:not(:disabled, [aria-busy]) {
     background: var(--t-color-bg-muted);
   }
   .t-button[data-variant='danger'] {
     background: var(--t-color-danger);
     color: var(--t-color-danger-fg);
   }
-  .t-button[data-variant='danger']:hover:not(:disabled) {
+  .t-button[data-variant='danger']:hover:not(:disabled, [aria-busy]) {
     background: var(--t-color-danger-hover);
   }
   .t-button[data-variant='ghost'] {
     background: transparent;
     color: var(--t-color-fg);
   }
-  .t-button:disabled {
+  .t-button:is(:disabled, [aria-busy]) {
     opacity: 0.55;
     cursor: not-allowed;
   }

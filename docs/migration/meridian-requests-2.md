@@ -11,6 +11,8 @@ Tarol Meridian carried workarounds for faults of these packages after step 43. E
 | 2 | The menu of a `MenuButton` with 40 entries was longer than the window (1,591 of 768 px) and did not scroll | it is less than half the window high and scrolls |
 | 3 | An Escape that closed the list of a `Combobox`, or emptied its text, closed the dialog around it too: everything typed there was gone | that Escape stays in the box; the next one closes the dialog |
 | 4 | A long word in the heading of a `Dialog` or a `DetailLayout` made it wider than a phone (904 of 320 px) | it breaks inside the word |
+| 5 | A `Button` was disabled while `loading`, and a disabled button loses the focus: after "Save" a keyboard started again at the top of the page. So did "Load more" of `ChangeHistory` | it is `aria-disabled` while it loads: it does nothing, looks the same and keeps the focus |
+| 6 | A `Dialog` started at the button that closes it, before the first input of its form | it starts at the first input, unless that is further down than the window |
 
 ## 2. Every public API and behaviour change
 
@@ -26,10 +28,19 @@ No new API.
 * **Behaviour**, `MenuButton`: at most `min(24rem, 50vh − control height)` high. Meridian's own rule, `min(24rem, 60vh)`, was still cut off
   with the button in the middle of a low window (389 of 330 px): neither side has 60vh there.
 * **Behaviour**, `Dialog`: the heading has `overflow-wrap: anywhere`.
+* **Behaviour**, `Button` while `loading`: `aria-disabled="true"` instead of `disabled`. A click, Enter and Space reach nobody: the submit and
+  every handler on the button and around it are stopped in the capture phase. A selector on `:disabled` no longer matches it;
+  `toBeDisabled()` of Playwright and Vitest does, and a Playwright `click()` still waits for it. `disabled` itself is unchanged.
+* **Behaviour**, `Dialog`: opens with the focus on the first `input`, `select` or `textarea` of its body that is not disabled, hidden or out of
+  the tab order (the file inputs of a `PhotoInput`). Of a `RadioGroup` (any `role="radiogroup"`) it is the
+  chosen button, where the arrow keys go on from. An element with `autofocus` wins. Without an input, or with one that can be seen only after
+  scrolling, the browser says where, as before: a long text is read from its heading. On a phone the keyboard comes up with the focus
+  **[unverified]**.
 
 ### `@clorat/tarol-components`
 
 * **Behaviour**, `DetailLayout`: the heading has `overflow-wrap: anywhere`.
+* **Behaviour**, `ChangeHistory`: "Load more" shows the spinner while the history is read, as `DataTable`'s does.
 
 ## 3. Tests **[verified]**
 
@@ -38,22 +49,31 @@ In Chromium, the only browser of the suites; Firefox and Safari were not tried *
 | Test | Where |
 |---|---|
 | the active option in view, the list above, below and in a window of 330 px; the three Escapes, and the one in a box that was not used; 40 menu entries at seven places; the dialog's heading at 320 px | `tarol-design/test/small-window.test.ts` |
+| the focus on a loading button and through its answer, with nothing called by click, Enter or Space; an app's own `onclickcapture` and `aria-disabled`; the first input of a dialog, `autofocus`, a photo, radio buttons, a text longer than the window, no input | `tarol-design/test/focus.test.ts` |
+| "Load more" keeps the focus; a generated form starts at its first input, and its button keeps the focus when the change is refused | `tarol-components/test/history.test.ts`, `records.test.ts` |
 | the detail's heading at 320 px | `tarol-components/test/detail.test.ts` |
 
 ## 4. Sizes
 
-gzip **[verified]**, no budget raised:
+gzip **[verified]**, before and with everything in this note. The owner allowed the budgets to rise once, as far as measured (SV-63 in
+[decisions.md](decisions.md)); a raised one is in bold.
 
 | Bundle | Before | After | Limit |
 |---|---|---|---|
 | `Combobox` | 3.29 kB | 3.52 kB | 4.8 kB |
 | `MenuButton` | 1.71 kB | 1.80 kB | 2 kB |
-| `Dialog` | 1.93 kB | 1.95 kB | 2 kB |
-| tarol-design, everything | 21.43 kB | 21.68 kB | 22 kB |
+| `Dialog` | 1.93 kB | 2.10 kB | **2 → 2.1 kB** |
+| `Button` | 1.35 kB | 1.44 kB | 2 kB |
+| `PhotoInput` (with `Button`) | 3.94 kB | 4.01 kB | **4 → 4.05 kB** |
+| `ScanInput` (with `Button`, `Dialog`) | 5.24 kB | 5.46 kB | 5.5 kB |
+| `Undock` / `UndockTabs` (with `Button`) | 4.82 / 6.75 kB | 4.88 / 6.81 kB | 5 / 7 kB |
+| tarol-design, everything | 21.43 kB | 21.87 kB | 22 kB |
 
 ## 5. Skill evaluation checklist
 
 | Skill | Task | Expected | Mistakes to avoid |
 |---|---|---|---|
 | tarol-design | "A picker in a dialog; Escape must not close the dialog while the list is open" | `Combobox` in `Dialog`, nothing else | an own key handler, `dismissible={false}` |
+| tarol-design | "Show that the change is being saved" | `<Button loading={busy}>` | `disabled={busy}`, an own handler that gives the focus back |
+| tarol-design | "The rename dialog should start in the second field" | `autofocus` on that input | `setTimeout(() => el.focus())` after `open = true` |
 | tarol-design | "A menu of thirty commands" | `MenuButton` with all items | an own `max-height` on `.t-menu` |

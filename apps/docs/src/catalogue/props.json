@@ -2,7 +2,7 @@
   "Button": {
     "package": "@clorat/tarol-design",
     "name": "Button",
-    "doc": "A button. `type` defaults to `button` (never an accidental submit); `loading` disables it, shows a spinner and sets `aria-busy`.",
+    "doc": "A button. `type` defaults to `button` (never an accidental submit). While `loading` it shows a spinner (`aria-busy`) and does nothing (`aria-disabled`), but keeps the focus: a disabled one would lose it.",
     "extends": "HTMLButtonAttributes",
     "props": [
       {
@@ -19,7 +19,7 @@
         "optional": true,
         "bindable": false,
         "default": "false",
-        "doc": "Shows a spinner and disables the button."
+        "doc": "Shows a spinner; the button does nothing and keeps the focus."
       },
       {
         "name": "children",
@@ -250,7 +250,7 @@
   "Dialog": {
     "package": "@clorat/tarol-design",
     "name": "Dialog",
-    "doc": "A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. Focus returns to the element that opened it. A click on the backdrop closes it unless `dismissible` is false.",
+    "doc": "A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with one only further down than the window, the browser says where). Focus returns to the element that opened it. A click on the backdrop closes it unless `dismissible` is false.",
     "extends": "",
     "props": [
       {

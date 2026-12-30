@@ -1,7 +1,9 @@
 <!--
   @component
-  A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. Focus
-  returns to the element that opened it. A click on the backdrop closes it unless `dismissible` is false.
+  A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at
+  the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with
+  one only further down than the window, the browser says where). Focus returns to the element that opened it. A click
+  on the backdrop closes it unless `dismissible` is false.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -34,6 +36,14 @@
     if (open && !d.open) {
       opener = d.ownerDocument.activeElement; // the window the dialog is in (Undock)
       d.showModal();
+      // the browser starts at the button that closes it; whoever came to type starts at the first input, of radio buttons at
+      // the chosen one, as Tab does
+      const start = d.querySelector<HTMLElement>(
+        '.t-dialog-body :is(input, select, textarea):not(:disabled, [type=hidden], [tabindex="-1"], [role=radiogroup]:has(:checked) :not(:checked))',
+      );
+      // not at one further down: the heading and the text would be out of sight before anybody read them
+      const bottom = (e: Element): number => e.getBoundingClientRect().bottom;
+      if (start && !d.querySelector('[autofocus]') && bottom(start) <= bottom(d)) start.focus();
     } else if (!open && d.open) d.close();
   });
 
