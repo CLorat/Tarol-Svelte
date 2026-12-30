@@ -728,6 +728,27 @@ describe('reads', () => {
     expect(await c.read(`/auctions/${id}`)).toMatchObject({ version: 4, notModified: true });
   });
 
+  it.each(['"5-9f3a1c2b7d4e8f60"', '"5-zstd"', '"5-9f3a1c2b7d4e8f60-gzip"'])(
+    'reads the version from a tag with more behind it: %s',
+    async (etag) => {
+      const b = backend(ok(200, { id }, { etag }), new Response(null, { status: 304, headers: { etag } }));
+      const c = client(b);
+      expect(await c.read(`/auctions/${id}`)).toMatchObject({ version: 5 });
+      expect(await c.read(`/auctions/${id}`)).toMatchObject({ version: 5, notModified: true });
+      expect(b.calls[1]?.headers['if-none-match']).toBe(etag);
+    },
+  );
+
+  it.each(['W/"5"', 'W/"5-zstd"', '"5f3a1c2b"', '"-5"', '"zstd-5"', '5-zstd'])(
+    'takes no version from a tag that names none: %s',
+    async (etag) => {
+      const b = backend(ok(200, { id }, { etag }));
+      const r = await client(b).read(`/auctions/${id}`);
+      expect(r.ok).toBe(true);
+      expect(r).not.toHaveProperty('version');
+    },
+  );
+
   it('never shares a cache entry between tenants', async () => {
     let tenant = 'a';
     const b = backend(ok(200, page, { etag: 'W/"1"' }), ok(200, page, { etag: 'W/"2"' }));
