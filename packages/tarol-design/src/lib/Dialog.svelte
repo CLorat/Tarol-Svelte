@@ -102,6 +102,7 @@
   h2 {
     margin: 0;
     font-size: var(--t-text-lg);
+    overflow-wrap: anywhere;
   }
   .t-dialog-close {
     display: inline-flex;

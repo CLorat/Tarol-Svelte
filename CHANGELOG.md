@@ -27,6 +27,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   `"5-zstd"` or `"5-gzip"`, which Caddy makes of `"5"` when it compresses the answer. Without the version an edit form sent no
   `If-Match`, and a save overwrote another person's change without a word (docs/migration/version-tags.md). **Update soon if a
   compressing proxy is in front of your app.**
+- tarol-design: the list of a `Combobox` and the menu of a `MenuButton` fit the window: they open where there is room and scroll, the list to
+  the option the arrow keys are at (docs/migration/meridian-requests-2.md).
+- tarol-design: an Escape that closes the list of a `Combobox` or empties its text no longer closes the dialog around it. In a
+  box that was not used since it got the focus, Escape no longer takes the choice away.
+- tarol-design, tarol-components: a long word in the heading of a `Dialog` or a `DetailLayout` breaks instead of widening the page.
 - tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
 - tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
 - tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.

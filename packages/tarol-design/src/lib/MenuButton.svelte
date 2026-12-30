@@ -166,6 +166,9 @@
     left: anchor(left);
     position-try-fallbacks: flip-block, flip-inline;
     min-width: max(10rem, anchor-size(width));
+    /* less than half the window beside the button: it fits above or below, wherever the button is */
+    max-height: min(24rem, calc(50vh - var(--t-control-height)));
+    overflow-y: auto;
     margin: var(--t-space-1) 0 0;
     padding: var(--t-space-1);
     border: 1px solid var(--t-color-border);

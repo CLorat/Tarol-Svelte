@@ -24,7 +24,7 @@ const ok = <T>(value: T, version?: number): Result<T> => ({
 });
 
 function detailClient() {
-  const server = { highest: 100, version: 1 };
+  const server = { title: 'Irises', highest: 100, version: 1 };
   const searches: { q: unknown; types: unknown; snippets: unknown; aborted: () => boolean }[] = [];
   let answer: (r: ChangeRequest) => Promise<Result<unknown>> = () => Promise.resolve(ok(undefined));
   const listeners = new Set<() => void>();
@@ -58,7 +58,9 @@ function detailClient() {
         ];
         return Promise.resolve(ok({ items, next: null }) as Result<T>);
       }
-      return Promise.resolve(ok({ id: 'a', title: 'Irises', highest: server.highest }, server.version) as Result<T>);
+      return Promise.resolve(
+        ok({ id: 'a', title: server.title, highest: server.highest }, server.version) as Result<T>,
+      );
     },
     change<T>(r: ChangeRequest) {
       return answer(r).then((x) => {
@@ -104,6 +106,21 @@ describe('DetailLayout', () => {
     await page.getByRole('menuitem', { name: 'Settle' }).click();
     await expect.element(page.getByTestId('action')).toHaveTextContent('settle');
     await expectAccessible();
+  });
+
+  it('breaks a long heading inside a word instead of leaving a phone', async () => {
+    await page.viewport(320, 640);
+    try {
+      const d = detailClient();
+      d.server.title = 'Informationssicherheitsbeauftragte'.repeat(3).slice(0, 80);
+      render(d.client);
+      const heading = page.getByRole('heading', { level: 1 });
+      await expect.element(heading).toHaveTextContent(d.server.title);
+      expect(heading.element().getBoundingClientRect().right).toBeLessThanOrEqual(320);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    } finally {
+      await page.viewport(1024, 768);
+    }
   });
 });
 

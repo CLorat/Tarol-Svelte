@@ -2,10 +2,11 @@
   @component
   A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options
   and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter
-  chooses it, Escape closes the list and a second Escape clears the text, Alt+Arrow Down opens without moving. Leaving the
-  field restores the chosen option's label. The text follows the value however it is set (bound by another input, or
-  chosen before its options arrived) while the user isn't typing. With `filter={false}` the app supplies `options` for the text it gets in
-  `onquery` (a server search).
+  chooses it, Escape closes the list and a second Escape clears the text (neither closes a dialog around it; an Escape
+  in a box that was not used since it got the focus does nothing), Alt+Arrow Down opens without moving. The list opens
+  above the input where there is no room below it. Leaving the field restores the chosen option's label. The text
+  follows the value however it is set (bound by another input, or chosen before its options arrived) while the user
+  isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).
 -->
 <script module lang="ts">
   /** One option. */
@@ -75,6 +76,8 @@
     shownFor = [value, label];
   });
   let open = $state(false);
+  // since the box got the focus its list was open: an Escape before that is not meant for the text
+  let used = false;
   let active = $state(-1);
   let list = $state<HTMLDivElement>();
 
@@ -90,9 +93,12 @@
     if (open && !l.matches(':popover-open')) l.showPopover();
     else if (!open && l.matches(':popover-open')) l.hidePopover();
   });
+  $effect(() => {
+    if (active >= 0) list?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' });
+  });
 
   function show(): void {
-    open = true;
+    open = used = true;
   }
 
   function hide(): void {
@@ -134,9 +140,10 @@
         e.preventDefault();
         choose(option);
       }
-    } else if (e.key === 'Escape') {
+    } else if (e.key === 'Escape' && (open || (used && text !== ''))) {
+      e.preventDefault(); // used here: a dialog around the box stays open
       if (open) hide();
-      else if (text !== '') {
+      else {
         text = '';
         input();
         hide();
@@ -146,6 +153,7 @@
 
   function blur(): void {
     hide();
+    used = false;
     // the text always shows the chosen option; a half-typed text is not a value
     text = labelOf(value);
   }
@@ -220,6 +228,7 @@
     inset: auto;
     top: anchor(bottom);
     left: anchor(left);
+    position-try-fallbacks: flip-block;
     width: anchor-size(width);
     max-height: 16rem;
     overflow-y: auto;
@@ -230,6 +239,15 @@
     background: var(--t-color-bg);
     color: var(--t-color-fg);
     box-shadow: var(--t-shadow-3);
+  }
+  /* too low for the whole list on either side of the input: it takes the roomier one and scrolls */
+  @media (height < 40rem) {
+    .t-listbox {
+      inset: auto;
+      position-area: block-end span-inline-end;
+      position-try-order: most-height;
+      max-height: min(16rem, calc(100% - var(--t-space-1)));
+    }
   }
   .t-option,
   .t-option-empty:not([hidden]) {

@@ -82,7 +82,7 @@
   "Combobox": {
     "package": "@clorat/tarol-design",
     "name": "Combobox",
-    "doc": "A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter chooses it, Escape closes the list and a second Escape clears the text, Alt+Arrow Down opens without moving. Leaving the field restores the chosen option's label. The text follows the value however it is set (bound by another input, or chosen before its options arrived) while the user isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).",
+    "doc": "A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter chooses it, Escape closes the list and a second Escape clears the text (neither closes a dialog around it; an Escape in a box that was not used since it got the focus does nothing), Alt+Arrow Down opens without moving. The list opens above the input where there is no room below it. Leaving the field restores the chosen option's label. The text follows the value however it is set (bound by another input, or chosen before its options arrived) while the user isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).",
     "extends": "",
     "props": [
       {
