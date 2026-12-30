@@ -195,7 +195,13 @@ export function revalidated(client: TarolClient, again = false): Promise<unknown
   return Promise.all((followers?.get(client) ?? []).map((f) => (again ? follow(f) : f.last)));
 }
 
-/** Runs the shared loop: re-read on argument change, focus, own change and push topic; abort the previous read. */
+/** How long after "the list is being built" a read asks again, in milliseconds. */
+const buildingAgain = 5000;
+
+/**
+ * Runs the shared loop: re-read on argument change, focus, own change and push topic, and while the server builds the list;
+ * abort the previous read.
+ */
 export function track<T>(
   tarol: { readonly client: TarolClient; readonly push?: PushClient },
   source: () => Source<T> | null,
@@ -205,16 +211,22 @@ export function track<T>(
 ): () => Promise<void> {
   let current: Source<T> | null = null;
   let controller: AbortController | undefined;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
 
   const run = async (readAfter?: string): Promise<void> => {
     const s = current;
     if (!s) return;
     controller?.abort();
+    clearTimeout(waiting);
     const c = (controller = new AbortController());
     setLoading(true);
     try {
       const r = await s.load(c.signal, readAfter);
-      if (!c.signal.aborted) apply(r);
+      if (c.signal.aborted) return;
+      apply(r);
+      // the client has waited already, a few times: whoever looks at the page need not load it again
+      if (!r.ok && r.violation.kind === 'error' && r.violation.code === 'Projection.Building')
+        waiting = setTimeout(() => void run(readAfter), buildingAgain);
     } catch (error) {
       if (!c.signal.aborted) throw error;
     } finally {
@@ -251,7 +263,11 @@ export function track<T>(
   $effect(() => {
     current = source(); // reads the caller's $state: a filter change re-runs this effect
     void run();
-    return () => controller?.abort();
+    return () => {
+      current = null; // nothing is read for a page that is gone
+      controller?.abort();
+      clearTimeout(waiting);
+    };
   });
 
   $effect(() => {
@@ -308,7 +324,8 @@ export function track<T>(
 
 /**
  * A reactive read of a view (or any single resource). Call it during component initialisation. `request` may read
- * `$state`; when it changes, the query reads again. Return `null` to read nothing (e.g. no id selected yet).
+ * `$state`; when it changes, the query reads again. Return `null` to read nothing (e.g. no id selected yet). While the server
+ * builds the list (`Projection.Building`) it asks again every 5 seconds, as {@link list} and {@link all} do.
  */
 export function query<T>(request: () => ReadRequest | null, options: QueryOptions = {}): Query<T> {
   const tarol = options.tarol ?? getTarol();

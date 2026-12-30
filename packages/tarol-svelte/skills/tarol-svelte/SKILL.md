@@ -25,6 +25,8 @@ description: >-
 4. A read failure does not throw: check `violation` (`{ kind: 'error', code }` or `{ kind: 'invalid', errors }`). The last
    good `value`/`items` stay visible while revalidating. `loading` is `true` on every revalidation (focus, own change,
    push); `ready` turns `true` with the first value and stays so: gate "create the edit form once" on `ready`.
+   While the server builds a list anew (`Projection.Building`, after an update), every read asks again every 5 s until it is
+   there: show `violation` (`QueryState` does) and write no timer.
 5. Live data: `query(() => requests.auctionView({ auction: id }), { live: topics.bidPlaced })` (the generated `topics`)
    revalidates only for messages whose `subject` is this auction (the generated request carries `subject` and `stream`),
    and skips a message whose `revision` it already has (its own change). A `list(…, { live })` revalidates on every

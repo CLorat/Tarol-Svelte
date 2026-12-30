@@ -408,10 +408,15 @@ export function initialInput(
 
 /**
  * The body as the backend reads it: an empty text is `null` where null is a value and left out where the member may be
- * absent; an absent member stays absent; a required text stays `''` so the backend answers `Required` too.
+ * absent; an absent member stays absent; a required text stays `''` so the backend answers `Required` too. The members of
+ * a record, and of each record in a list, are sent the same way.
  */
 export function cleanInput(change: ChangeShape, input: Readonly<Record<string, unknown>>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  const record = (shape: FieldShape | undefined, v: unknown): unknown =>
+    shape?.fields && v !== null && typeof v === 'object'
+      ? cleanInput({ ...change, fields: shape.fields }, v as Record<string, unknown>)
+      : v;
   for (const [name, v] of Object.entries(input)) {
     const shape = change.fields[name];
     const empty = v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
@@ -420,7 +425,7 @@ export function cleanInput(change: ChangeShape, input: Readonly<Record<string, u
       else if (!shape.optional) out[name] = v ?? null;
       continue;
     }
-    out[name] = v;
+    out[name] = Array.isArray(v) ? v.map((x) => record(shape?.of, x)) : record(shape, v);
   }
   return out;
 }

@@ -163,3 +163,6 @@ of, which is sent as it is; `reset(values, version)` brings the next pair; after
 on the newer row. The bindings have 3 bytes left (section 5), so it needs a decision about the budget too. **[unverified]**
 
 **May `changeForm` get this, and may the generated row actions use it?** Until then the skill says: an edit form over a view passes `from`.
+
+Step 45 closed it for the generated row actions without a new API: `ScreenActions` notes the version when it opens the form and passes a
+function that returns it ([meridian-requests-2.md](meridian-requests-2.md)). The question about `changeForm` itself is still open.

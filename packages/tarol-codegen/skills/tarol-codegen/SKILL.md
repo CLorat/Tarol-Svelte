@@ -79,6 +79,7 @@ if (created.ok) {
 
 | Mistake | What happens |
 |---|---|
+| `''` for a member that may be `null` and whose text may not be blank | the generated rules ask for nothing there, the server refuses `''`: send `null` (a generated form does) |
 | `auctionSearch({ offset: 10 })` | TypeScript error: `offset` does not exist (keyset paging only) |
 | `auctionSearch({ sort: 'Price' })` | TypeScript error: only the backend's sort members are allowed |
 | an OpenAPI 3.0 document | `GenerateError: #/openapi: OpenAPI 3.0.x is not supported (3.1 or later)` |

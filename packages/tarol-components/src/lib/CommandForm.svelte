@@ -223,7 +223,7 @@
         options={options(s)}
         placeholder={kind === 'select' ? t('ui.choose') : undefined}
         rules={rules[name]}
-        required={required(name)}
+        required={kind !== 'checkbox' && required(name)}
       />
     {/if}
   {/each}

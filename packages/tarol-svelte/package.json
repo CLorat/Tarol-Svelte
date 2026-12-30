@@ -45,7 +45,7 @@
     {
       "name": "svelte bindings (compiled, without svelte and tarol-client)",
       "path": ".size/bundle.js",
-      "limit": "5.25 kB",
+      "limit": "5.35 kB",
       "gzip": true
     },
     {

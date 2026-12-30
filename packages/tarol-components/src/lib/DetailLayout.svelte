@@ -73,6 +73,7 @@
     margin: 0;
     font-size: var(--t-text-xl);
     line-height: 1.25;
+    overflow-wrap: anywhere;
   }
   .t-detail-meta {
     margin-top: var(--t-space-1);

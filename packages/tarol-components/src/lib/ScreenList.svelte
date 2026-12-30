@@ -203,3 +203,9 @@
     {/if}
   {/snippet}
 </ListScreen>
+
+<style>
+  a {
+    color: var(--t-color-accent);
+  }
+</style>

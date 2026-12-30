@@ -258,7 +258,7 @@
 </QueryState>
 <!-- outside: a page may hold only rows that are no changes, and the changes are behind it -->
 {#if history.hasMore}
-  <Button variant="secondary" disabled={history.loading} onclick={() => history.more()}>{t('ui.more')}</Button>
+  <Button variant="secondary" loading={history.loading} onclick={() => history.more()}>{t('ui.more')}</Button>
 {/if}
 
 <style>

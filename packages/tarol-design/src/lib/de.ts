@@ -144,7 +144,7 @@ export const de: Catalogue = {
   AlreadyExists: 'Diesen Eintrag gibt es schon.',
   'Stream.VersionConflict': 'Jemand anderes hat dies inzwischen geändert. Laden Sie neu und versuchen Sie es erneut.',
   'Idempotency.KeyReused': 'Diese Anfrage wurde bereits mit anderem Inhalt gesendet.',
-  'Projection.Building': 'Die Liste wird neu aufgebaut. Versuchen Sie es gleich noch einmal.',
+  'Projection.Building': 'Die Liste wird neu aufgebaut. Das kann einen Moment dauern.',
   'DataProtection.SubjectErased': 'Die Daten dieser Person wurden gelöscht.',
   'File.TooLarge': 'Die Datei ist zu groß (höchstens {max}).',
   'File.TypeNotAllowed': 'Diese Art von Datei ist hier nicht erlaubt.',

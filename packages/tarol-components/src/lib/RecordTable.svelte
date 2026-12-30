@@ -74,6 +74,9 @@
 {/if}
 
 <style>
+  a {
+    color: var(--t-color-accent);
+  }
   .t-record-table {
     overflow-x: auto;
   }

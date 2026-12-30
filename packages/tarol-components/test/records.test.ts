@@ -247,6 +247,7 @@ describe('records', () => {
       name: 'T-18',
       policies: [{ kind: 'Air', minimum: 3, probe: 'p1' }],
       spares: [],
+      cooled: false,
     });
   });
 
@@ -355,19 +356,64 @@ describe('records', () => {
     const save = dialog.getByRole('button', { name: 'Adjust' });
     await save.click();
     await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
-    // the dialog holds the old row, so the page behind it does not read the newer version for the next click
+    // the page behind it has read the newer row, the dialog still holds the old one
+    await expect.element(page.getByText('Swing')).toBeInTheDocument();
     await save.click();
     await expect.poll(() => c.versions).toEqual([1, 1]);
-    await expect.element(page.getByText('Roller')).toBeInTheDocument();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
-    window.dispatchEvent(new Event('focus'));
-    await expect.element(page.getByText('Swing')).toBeInTheDocument();
     await open.click();
     await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
     await save.click();
     await expect.poll(() => c.versions).toEqual([1, 1, 2]);
     expect(c.changes.at(-1)?.body).toMatchObject({ labels: ['rear'] });
     await expect.poll(() => page.getByRole('dialog', { name: 'Adjust' }).query()).toBeNull();
+  });
+
+  it("refuses a row's command when the page behind it has read somebody else's change meanwhile", async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const open = page.getByRole('table', { name: 'Compartments' }).getByRole('button', { name: 'Adjust' });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Adjust' });
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    c.others();
+    window.dispatchEvent(new Event('focus'));
+    await expect.element(page.getByText('Swing')).toBeInTheDocument();
+    // the form has the values of the old row, so it says so: the newer version would overwrite the change without a word
+    const save = dialog.getByRole('button', { name: 'Adjust' });
+    await save.click();
+    await expect.poll(() => c.versions).toEqual([1]);
+    expect(c.changes[0]?.body).toMatchObject({ labels: ['front', 'cooled'] });
+    await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
+    // opened again, it starts from the newer row
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await open.click();
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    await save.click();
+    await expect.poll(() => c.versions).toEqual([1, 2]);
+    expect(c.changes.at(-1)?.body).toMatchObject({ labels: ['rear'] });
+    await expect.poll(() => page.getByRole('dialog', { name: 'Adjust' }).query()).toBeNull();
+  });
+
+  it('says of a command refused because a list is being built only what is true: it is not sent again', async () => {
+    const c = client();
+    const building: TarolClient = {
+      ...c.client,
+      change: (r) => {
+        c.changes.push(r);
+        const violation = { kind: 'error', code: 'Projection.Building' } as const;
+        return Promise.resolve({ ok: false, status: 503, violation });
+      },
+    };
+    render(building, '#/trailers/t1');
+    await page.getByRole('table', { name: 'Compartments' }).getByRole('button', { name: 'Adjust' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Adjust' });
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    await dialog.getByRole('button', { name: 'Adjust' }).click();
+    await expect
+      .element(dialog.getByRole('alert'))
+      .toHaveTextContent('The list is being rebuilt. This takes a moment.');
+    expect(c.changes).toHaveLength(1);
   });
 
   it("checks a record member's client rule at its row", async () => {
@@ -437,6 +483,24 @@ describe('tabs and related lists', () => {
     location.hash = '#/probes';
     await expect.element(page.getByRole('columnheader', { name: 'On trailer' })).toBeInTheDocument();
     await expect.element(page.getByRole('columnheader', { name: 'Home' })).toBeInTheDocument();
+  });
+});
+
+describe('links', () => {
+  // not in the browser's blue, which no theme changes
+  it.each([
+    ['a list', '#/trailers', 'T-17'],
+    ["a detail's value", '#/trailers/t1', 'Door switch'],
+    ["a record's row", '#/trailers/t1', 'PT-100'],
+    ['a finding', '#/attention', /the door is open since/],
+  ])('are in the accent colour: %s', async (_, hash, name) => {
+    render(client().client, hash, true);
+    const link = page.getByRole('main').getByRole('link', { name }).first();
+    await expect.element(link).toBeInTheDocument();
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--t-color-accent)';
+    link.element().after(probe);
+    expect(getComputedStyle(link.element()).color).toBe(getComputedStyle(probe).color);
   });
 });
 
@@ -613,6 +677,20 @@ describe('the form of a generated command', () => {
     return page.getByRole('dialog', { name: 'Rename' });
   }
 
+  it('starts at its first input, and keeps the focus on its button when the change is refused', async () => {
+    const c = client();
+    const dialog = await rename(c);
+    const name = dialog.getByRole('textbox', { name: /^Name/ });
+    await expect.poll(() => document.activeElement).toBe(name.element());
+    await name.fill('T-17b');
+    c.others();
+    const save = dialog.getByRole('button', { name: 'Rename' });
+    save.element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
+    expect(document.activeElement).toBe(save.element());
+  });
+
   it('keeps a new line of a list of texts while typing, and sends the entries', async () => {
     const c = client();
     const dialog = await rename(c);
@@ -687,6 +765,16 @@ describe('reference pickers (Tarol Atlas 11, 13)', () => {
     await probe.click();
     await expect.element(page.getByRole('option', { name: 'T-17' })).toBeInTheDocument();
     await expect.element(page.getByRole('option', { name: 'p1' })).toBeInTheDocument();
+  });
+
+  it('does not mark a yes/no as required: off is an answer', async () => {
+    render(client().client, '#/trailers');
+    await page.getByRole('button', { name: 'Define trailer' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Define trailer' });
+    const cooled = dialog.getByRole('checkbox', { name: /^Cooled/ });
+    await expect.element(cooled).toBeInTheDocument();
+    expect(cooled.element().getAttribute('aria-required')).toBeNull();
+    expect(cooled.element().closest('.t-form-field')?.textContent).not.toContain('required');
   });
 
   it('lists the chosen references after the label, and an empty list is not required', async () => {

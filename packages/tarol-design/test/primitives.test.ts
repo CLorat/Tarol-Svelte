@@ -58,11 +58,12 @@ describe('fields and buttons', () => {
     expect(values()['reserve']).toBeNull();
   });
 
-  it('a button is type=button by default and loading disables it with aria-busy', async () => {
+  it('a button is type=button by default and loading makes it aria-disabled with aria-busy, not disabled', async () => {
     render(Form, { loading: true });
     const save = page.getByRole('button', { name: 'Save' });
     await expect.element(save).toHaveAttribute('type', 'button');
-    await expect.element(save).toBeDisabled();
+    await expect.element(save).toBeDisabled(); // aria-disabled counts
+    expect((save.element() as HTMLButtonElement).disabled).toBe(false);
     await expect.element(save).toHaveAttribute('aria-busy', 'true');
   });
 

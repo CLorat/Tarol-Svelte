@@ -4,8 +4,9 @@
   read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an "Actions"
   menu (without those the model puts on a record's rows). The caller's roles decide which are offered. Each opens its
   form (`CommandForm`) in a Dialog: a change with the view's id (`id`) and values, sending the version the edit starts
-  from (`view`); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere
-  (a button on a row) with values it fixes or offers. Needs a ScreenApp.
+  from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the
+  app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes
+  or offers. Needs a ScreenApp.
 -->
 <script module lang="ts">
   /** Values a form opened by ScreenActions' `start` takes (a row's): inputs sent as given and inputs offered as a choice. */
@@ -59,6 +60,8 @@
   const menu = $derived(allowed.filter((a) => !ctx.app.reads[read]?.rowActions?.some((r) => r.request === a.request)));
   let running = $state<ScreenActionModel | undefined>();
   let preset = $state<ScreenActionPreset>({});
+  // the version the row's values are of: the view may read a newer one while the form is open
+  let noted = $state<number | undefined>();
   let open = $state(false);
   const label = (a: ScreenActionModel): string => text(ctx.texts, [a.label], humanize(a.request));
   const ids = (a: ScreenActionModel): Record<string, string> => {
@@ -70,6 +73,7 @@
   /** Opens a command's form (one the roles may run), with the values a row fixes or offers. */
   export function start(request: string, values: ScreenActionPreset = {}): void {
     preset = values;
+    noted = view?.version;
     running = allowed.find((a) => a.request === request);
     open = running !== undefined;
   }
@@ -113,11 +117,12 @@
   {const given = $derived(Object.keys(preset.fixed ?? {}).length + Object.keys(preset.choices ?? {}).length > 0)}
   <Dialog bind:open title={label(a)}>
     {#if open}
+      <!-- a row's form follows nothing, but its `from` makes the page read the newer row after a refusal -->
       <CommandForm
         command={a.request}
         ids={ids(a)}
-        from={view && !given ? () => view.value as Readonly<Record<string, unknown>> | undefined : undefined}
-        version={view ? () => view.version : undefined}
+        from={given ? () => ({}) : view ? () => view.value as Readonly<Record<string, unknown>> | undefined : undefined}
+        version={given ? () => noted : view ? () => view.version : undefined}
         fixed={preset.fixed}
         choices={preset.choices}
         photos={view && !given ? photos : undefined}
