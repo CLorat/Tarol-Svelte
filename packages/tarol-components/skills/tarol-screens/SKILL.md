@@ -68,7 +68,8 @@ What the defaults do:
   links by name, a record or a list of records as a table (`field.<Record>.<member>` headers, references inside linked by
   name), the screen's changing commands in an "Actions" menu; each form starts from the view and sends its version.
   A command on a list of records' rows (`rowActions`) is a button on each row whose `when` member is true, its form
-  filled from the row.
+  filled from the row. It sends the version of the row it was opened on: after another person's change it is refused, the
+  page reads the newer row, and the command is opened again there.
   A view's `related` lists (`related Sensors by linkedAssets` in the model) follow the fields: the list filtered by this
   record, headed `related.<View>.<List>`, for the roles `app.may` allows, without the column it is fixed by.
 * **Tabs** of a list (`tab "unlinked" Sensors where openLink = false` → the read's `tabs`): "All" and each tab; a tab sends

@@ -355,17 +355,41 @@ describe('records', () => {
     const save = dialog.getByRole('button', { name: 'Adjust' });
     await save.click();
     await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
-    // the dialog holds the old row, so the page behind it does not read the newer version for the next click
+    // the page behind it has read the newer row, the dialog still holds the old one
+    await expect.element(page.getByText('Swing')).toBeInTheDocument();
     await save.click();
     await expect.poll(() => c.versions).toEqual([1, 1]);
-    await expect.element(page.getByText('Roller')).toBeInTheDocument();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
-    window.dispatchEvent(new Event('focus'));
-    await expect.element(page.getByText('Swing')).toBeInTheDocument();
     await open.click();
     await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
     await save.click();
     await expect.poll(() => c.versions).toEqual([1, 1, 2]);
+    expect(c.changes.at(-1)?.body).toMatchObject({ labels: ['rear'] });
+    await expect.poll(() => page.getByRole('dialog', { name: 'Adjust' }).query()).toBeNull();
+  });
+
+  it("refuses a row's command when the page behind it has read somebody else's change meanwhile", async () => {
+    const c = client();
+    render(c.client, '#/trailers/t1');
+    const open = page.getByRole('table', { name: 'Compartments' }).getByRole('button', { name: 'Adjust' });
+    await open.click();
+    const dialog = page.getByRole('dialog', { name: 'Adjust' });
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    c.others();
+    window.dispatchEvent(new Event('focus'));
+    await expect.element(page.getByText('Swing')).toBeInTheDocument();
+    // the form has the values of the old row, so it says so: the newer version would overwrite the change without a word
+    const save = dialog.getByRole('button', { name: 'Adjust' });
+    await save.click();
+    await expect.poll(() => c.versions).toEqual([1]);
+    expect(c.changes[0]?.body).toMatchObject({ labels: ['front', 'cooled'] });
+    await expect.element(dialog.getByText(/^Someone else changed this/)).toBeInTheDocument();
+    // opened again, it starts from the newer row
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await open.click();
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    await save.click();
+    await expect.poll(() => c.versions).toEqual([1, 2]);
     expect(c.changes.at(-1)?.body).toMatchObject({ labels: ['rear'] });
     await expect.poll(() => page.getByRole('dialog', { name: 'Adjust' }).query()).toBeNull();
   });

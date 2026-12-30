@@ -2680,7 +2680,7 @@
   "ScreenActions": {
     "package": "@clorat/tarol-components",
     "name": "ScreenActions",
-    "doc": "The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an \"Actions\" menu (without those the model puts on a record's rows). The caller's roles decide which are offered. Each opens its form (`CommandForm`) in a Dialog: a change with the view's id (`id`) and values, sending the version the edit starts from (`view`); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes or offers. Needs a ScreenApp.",
+    "doc": "The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an \"Actions\" menu (without those the model puts on a record's rows). The caller's roles decide which are offered. Each opens its form (`CommandForm`) in a Dialog: a change with the view's id (`id`) and values, sending the version the edit starts from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes or offers. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {

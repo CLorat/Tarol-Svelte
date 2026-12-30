@@ -14,6 +14,7 @@ Tarol Meridian carried workarounds for faults of these packages after step 43. E
 | 5 | A `Button` was disabled while `loading`, and a disabled button loses the focus: after "Save" a keyboard started again at the top of the page. So did "Load more" of `ChangeHistory` | it is `aria-disabled` while it loads: it does nothing, looks the same and keeps the focus |
 | 6 | A `Dialog` started at the button that closes it, before the first input of its form | it starts at the first input, unless that is further down than the window |
 | 7 | After an update the server builds a list anew and answers 503 `Projection.Building`. The client tries four times, then the page showed "Try again in a moment" (a generated list showed no row and no message, section 6) until somebody loaded it again | it asks again every 5 seconds until the list is there |
+| 8 | A command on a row has the row's values of the moment it was opened, but sent the version the view had at the submit. When the page read another person's change meanwhile (the focus is enough), old values went with the newer version and overwrote it without a word ([meridian-requests.md](meridian-requests.md#8-open-a-version-for-a-form-without-from), section 8) | it sends the version of the row it was opened on and is refused with `Stream.VersionConflict`; the page then reads the newer row, so the command opened again works |
 
 ## 2. Every public API and behaviour change
 
@@ -53,6 +54,9 @@ No new API.
 
 * **Behaviour**, `DetailLayout`: the heading has `overflow-wrap: anywhere`.
 * **Behaviour**, `ChangeHistory`: "Load more" shows the spinner while the history is read, as `DataTable`'s does.
+* **Behaviour**, `ScreenActions` (and so `ScreenDetail`): a form opened with `fixed` or `choices` sends the version `view` had at `start`, a
+  409 where it overwrote before. After that refusal the client's queries read again, as for a form with `from`; the form
+  that is open keeps its row and stays refused. A form without them follows the view as before (SV-62).
 
 ## 3. Tests **[verified]**
 
@@ -65,6 +69,7 @@ In Chromium, the only browser of the suites; Firefox and Safari were not tried *
 | building twice, then the rows, for `list`, `all` and `changeHistory`; a read in between, another request, a page that is gone, another refusal, the position of a pushed message | `tarol-svelte/test/building.svelte.test.ts` |
 | the message at a refused command | `tarol-components/test/records.test.ts` |
 | "Load more" keeps the focus; a generated form starts at its first input, and its button keeps the focus when the change is refused | `tarol-components/test/history.test.ts`, `records.test.ts` |
+| a row's command after another person's change that the page has read meanwhile: refused, and saved once opened on the newer row; without that read, the refusal brings the newer row | `records.test.ts` |
 | the detail's heading at 320 px | `tarol-components/test/detail.test.ts` |
 
 ## 4. Sizes
@@ -93,4 +98,5 @@ gzip **[verified]**, before and with everything in this note. The owner allowed 
 | tarol-design | "Show that the change is being saved" | `<Button loading={busy}>` | `disabled={busy}`, an own handler that gives the focus back |
 | tarol-design | "The rename dialog should start in the second field" | `autofocus` on that input | `setTimeout(() => el.focus())` after `open = true` |
 | tarol-svelte | "After an update the page says the list is being rebuilt" | nothing: it appears by itself | `setInterval(() => rows.refresh())`, a reload |
+| tarol-screens | "A row's command says that somebody else changed the record" | cancel and open it again: it starts from the newer row | sending it again, or without a version |
 | tarol-design | "A menu of thirty commands" | `MenuButton` with all items | an own `max-height` on `.t-menu` |
