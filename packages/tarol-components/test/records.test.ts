@@ -370,6 +370,27 @@ describe('records', () => {
     await expect.poll(() => page.getByRole('dialog', { name: 'Adjust' }).query()).toBeNull();
   });
 
+  it('says of a command refused because a list is being built only what is true: it is not sent again', async () => {
+    const c = client();
+    const building: TarolClient = {
+      ...c.client,
+      change: (r) => {
+        c.changes.push(r);
+        const violation = { kind: 'error', code: 'Projection.Building' } as const;
+        return Promise.resolve({ ok: false, status: 503, violation });
+      },
+    };
+    render(building, '#/trailers/t1');
+    await page.getByRole('table', { name: 'Compartments' }).getByRole('button', { name: 'Adjust' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Adjust' });
+    await dialog.getByRole('radio', { name: 'Suggested: 4' }).click();
+    await dialog.getByRole('button', { name: 'Adjust' }).click();
+    await expect
+      .element(dialog.getByRole('alert'))
+      .toHaveTextContent('The list is being rebuilt. This takes a moment.');
+    expect(c.changes).toHaveLength(1);
+  });
+
   it("checks a record member's client rule at its row", async () => {
     const c = client();
     render(c.client, '#/trailers');

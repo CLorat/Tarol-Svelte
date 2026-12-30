@@ -134,7 +134,7 @@ export const en: Catalogue = {
   AlreadyExists: 'This item exists already.',
   'Stream.VersionConflict': 'Someone else changed this in the meantime. Reload and try again.',
   'Idempotency.KeyReused': 'This request was already sent with different content.',
-  'Projection.Building': 'The list is being rebuilt. Try again in a moment.',
+  'Projection.Building': 'The list is being rebuilt. This takes a moment.',
   'DataProtection.SubjectErased': 'This person’s data has been erased.',
   'File.TooLarge': 'The file is too large (at most {max}).',
   'File.TypeNotAllowed': 'This kind of file is not allowed here.',

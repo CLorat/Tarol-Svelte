@@ -13,6 +13,7 @@ Tarol Meridian carried workarounds for faults of these packages after step 43. E
 | 4 | A long word in the heading of a `Dialog` or a `DetailLayout` made it wider than a phone (904 of 320 px) | it breaks inside the word |
 | 5 | A `Button` was disabled while `loading`, and a disabled button loses the focus: after "Save" a keyboard started again at the top of the page. So did "Load more" of `ChangeHistory` | it is `aria-disabled` while it loads: it does nothing, looks the same and keeps the focus |
 | 6 | A `Dialog` started at the button that closes it, before the first input of its form | it starts at the first input, unless that is further down than the window |
+| 7 | After an update the server builds a list anew and answers 503 `Projection.Building`. The client tries four times, then the page showed "Try again in a moment" (a generated list showed no row and no message, section 6) until somebody loaded it again | it asks again every 5 seconds until the list is there |
 
 ## 2. Every public API and behaviour change
 
@@ -37,6 +38,17 @@ No new API.
   scrolling, the browser says where, as before: a long text is read from its heading. On a phone the keyboard comes up with the focus
   **[unverified]**.
 
+* The message of `Projection.Building` says that the list is being rebuilt and that this takes a moment, no longer to try again (en, de). A
+  refused command shows it too: Tarol-Net answers so when a change reads a list that is being built. That command is not sent again by
+  itself, so the text promises nothing.
+
+### `@clorat/tarol-svelte`
+
+* **Behaviour**, `query`, `list`, `all` and `changeHistory`: 5 seconds after an answer `Projection.Building` they read again. Any other read
+  of them in between (the focus, an own change, `refresh()`, another request) takes its place. `violation` stays until an answer without it;
+  another refusal is not asked again. `more()` is not repeated: its page is asked for with the next click.
+* **Behaviour**: `refresh()` after the component is gone reads nothing. It read a value that nobody shows, and would now have gone on asking.
+
 ### `@clorat/tarol-components`
 
 * **Behaviour**, `DetailLayout`: the heading has `overflow-wrap: anywhere`.
@@ -50,6 +62,8 @@ In Chromium, the only browser of the suites; Firefox and Safari were not tried *
 |---|---|
 | the active option in view, the list above, below and in a window of 330 px; the three Escapes, and the one in a box that was not used; 40 menu entries at seven places; the dialog's heading at 320 px | `tarol-design/test/small-window.test.ts` |
 | the focus on a loading button and through its answer, with nothing called by click, Enter or Space; an app's own `onclickcapture` and `aria-disabled`; the first input of a dialog, `autofocus`, a photo, radio buttons, a text longer than the window, no input | `tarol-design/test/focus.test.ts` |
+| building twice, then the rows, for `list`, `all` and `changeHistory`; a read in between, another request, a page that is gone, another refusal, the position of a pushed message | `tarol-svelte/test/building.svelte.test.ts` |
+| the message at a refused command | `tarol-components/test/records.test.ts` |
 | "Load more" keeps the focus; a generated form starts at its first input, and its button keeps the focus when the change is refused | `tarol-components/test/history.test.ts`, `records.test.ts` |
 | the detail's heading at 320 px | `tarol-components/test/detail.test.ts` |
 
@@ -67,6 +81,8 @@ gzip **[verified]**, before and with everything in this note. The owner allowed 
 | `PhotoInput` (with `Button`) | 3.94 kB | 4.01 kB | **4 → 4.05 kB** |
 | `ScanInput` (with `Button`, `Dialog`) | 5.24 kB | 5.46 kB | 5.5 kB |
 | `Undock` / `UndockTabs` (with `Button`) | 4.82 / 6.75 kB | 4.88 / 6.81 kB | 5 / 7 kB |
+| tarol-svelte bindings | 5.25 kB | 5.32 kB | **5.25 → 5.35 kB** |
+| `changeHistory` / `all` | 2.88 / 1.55 kB | 2.97 / 1.63 kB | 3.25 / 2 kB |
 | tarol-design, everything | 21.43 kB | 21.87 kB | 22 kB |
 
 ## 5. Skill evaluation checklist
@@ -76,4 +92,5 @@ gzip **[verified]**, before and with everything in this note. The owner allowed 
 | tarol-design | "A picker in a dialog; Escape must not close the dialog while the list is open" | `Combobox` in `Dialog`, nothing else | an own key handler, `dismissible={false}` |
 | tarol-design | "Show that the change is being saved" | `<Button loading={busy}>` | `disabled={busy}`, an own handler that gives the focus back |
 | tarol-design | "The rename dialog should start in the second field" | `autofocus` on that input | `setTimeout(() => el.focus())` after `open = true` |
+| tarol-svelte | "After an update the page says the list is being rebuilt" | nothing: it appears by itself | `setInterval(() => rows.refresh())`, a reload |
 | tarol-design | "A menu of thirty commands" | `MenuButton` with all items | an own `max-height` on `.t-menu` |

@@ -37,6 +37,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   box that was not used since it got the focus, Escape no longer takes the choice away.
 - tarol-design, tarol-components: a long word in the heading of a `Dialog` or a `DetailLayout` breaks instead of widening the page.
 - tarol-components: "Load more" of a `ChangeHistory` keeps the focus while the next page is read.
+- tarol-svelte: while the server builds a list (`Projection.Building`), `query`, `list`, `all` and `changeHistory` ask again every 5 seconds;
+  nobody has to load the page again. `refresh()` reads nothing after its component is gone.
 - tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
 - tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
 - tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.
