@@ -23,7 +23,7 @@ describe('the pictures in RTF', () => {
   });
 
   it('may hold bytes that look like braces', async () => {
-    expect(await read('{\\rtf1{\\pict\\wmetafile8\\bin4 }}}}}{\\pict\\pngblip 05}}')).toEqual([
+    expect(await read('{\\rtf1{\\pict\\wmetafile8\\bin4 {{{{}{\\pict\\pngblip 05}}')).toEqual([
       undefined,
       'image/png 5',
     ]);

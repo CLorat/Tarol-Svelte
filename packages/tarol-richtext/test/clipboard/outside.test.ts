@@ -56,8 +56,10 @@ describe('words from outside', () => {
 
   it('keep raised and lowered numbers as signs of their own', () => {
     expect(
-      read('<p>m<sup>2</sup> CO<sub>2</sub> 10<sup>-3</sup> x<span style="vertical-align:super">4</span></p>'),
-    ).toEqual(['m² CO₂ 10⁻³ x⁴']);
+      read(
+        '<p>m<sup>2</sup> CO<sub>2</sub> 10<sup>-3</sup> 2<sup>10</sup> x<span style="vertical-align:super">4</span></p>',
+      ),
+    ).toEqual(['m² CO₂ 10⁻³ 2¹⁰ x⁴']);
   });
 
   it('stay where a heading, a list or a table is not allowed, and it is said', () => {
@@ -142,6 +144,7 @@ describe('pictures', () => {
     expect(got?.pictures).toEqual([]);
     expect(got?.slice.parts.map((p) => p.kind)).toEqual(['table']);
     expect(got?.lost).not.toHaveProperty('pictures');
+    expect(readIn({ html: '<p><b>a</b></p>', files: [png('image.png')] })).toMatchObject({ pictures: [], lost: {} });
   });
 
   it('of Word are taken from its RTF only if both have as many', () => {
