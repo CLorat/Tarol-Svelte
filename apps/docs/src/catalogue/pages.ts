@@ -7,6 +7,14 @@ import Figures from './examples/Figures.svelte';
 import FiguresSource from './examples/Figures.svelte?raw';
 import Findings from './examples/Findings.svelte';
 import FindingsSource from './examples/Findings.svelte?raw';
+import FormattedField from './examples/FormattedField.svelte';
+import FormattedFieldSource from './examples/FormattedField.svelte?raw';
+import FormattedTextComparison from './examples/FormattedTextComparison.svelte';
+import FormattedTextComparisonSource from './examples/FormattedTextComparison.svelte?raw';
+import FormattedTextEditor from './examples/FormattedTextEditor.svelte';
+import FormattedTextEditorSource from './examples/FormattedTextEditor.svelte?raw';
+import FormattedTextView from './examples/FormattedTextView.svelte';
+import FormattedTextViewSource from './examples/FormattedTextView.svelte?raw';
 import RecordFields from './examples/RecordFields.svelte';
 import RecordFieldsSource from './examples/RecordFields.svelte?raw';
 import RecordTable from './examples/RecordTable.svelte';
@@ -384,4 +392,36 @@ export const pages: readonly CataloguePage[] = [
   { name: 'RecordTable', example: RecordTable, source: RecordTableSource, keys: [['Tab', 'the links of the references']] },
   { name: 'Findings', example: Findings, source: FindingsSource, keys: [['Tab', 'the link of each finding']] },
   { name: 'Figures', example: Figures, source: FiguresSource, keys: [['Tab', 'the link of each figure']] },
+  {
+    name: 'FormattedTextEditor',
+    example: FormattedTextEditor,
+    source: FormattedTextEditorSource,
+    keys: [
+      ['Tab', 'to the toolbar (one stop), then to the text; within a list it indents, in a table it goes to the next cell'],
+      ['Alt+F10', 'to the toolbar; Arrow keys move in it, Escape goes back to the text'],
+      ['Ctrl+B, Ctrl+I, Ctrl+K', 'bold, italic, web address'],
+      ['Alt+0 to Alt+3', 'text, heading 1 to 3'],
+      ['@', 'what the text leads to; Arrow keys and Enter choose, Escape closes the list'],
+      ['More → Keys', 'all of them, as the field allows them'],
+    ],
+  },
+  {
+    name: 'FormattedTextView',
+    example: FormattedTextView,
+    source: FormattedTextViewSource,
+    keys: [
+      ['Tab', 'links, pictures and tables (a wide one is moved with the arrows)'],
+      ['Enter on a picture', 'shows it as large as the window; Escape closes it'],
+    ],
+  },
+  {
+    name: 'FormattedTextComparison',
+    example: FormattedTextComparison,
+    source: FormattedTextComparisonSource,
+    keys: [
+      ['Tab', '"Only changes", the arrows from change to change, then what is folded'],
+      ['Enter on an arrow', 'goes to the next or previous change'],
+    ],
+  },
+  { name: 'FormattedField', example: FormattedField, source: FormattedFieldSource, keys: [['as FormattedTextEditor', 'in the text']] },
 ];

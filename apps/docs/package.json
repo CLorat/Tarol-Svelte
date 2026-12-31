@@ -21,6 +21,7 @@
     "@clorat/tarol-components": "workspace:*",
     "@clorat/tarol-design": "workspace:*",
     "@clorat/tarol-oidc": "workspace:*",
+    "@clorat/tarol-richtext": "workspace:*",
     "@clorat/tarol-svelte": "workspace:*"
   },
   "devDependencies": {

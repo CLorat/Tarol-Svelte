@@ -104,6 +104,9 @@ importers:
       '@clorat/tarol-oidc':
         specifier: workspace:*
         version: link:../../packages/tarol-oidc
+      '@clorat/tarol-richtext':
+        specifier: workspace:*
+        version: link:../../packages/tarol-richtext
       '@clorat/tarol-svelte':
         specifier: workspace:*
         version: link:../../packages/tarol-svelte

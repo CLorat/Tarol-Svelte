@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates src/catalogue/props.json: for every component of tarol-design, tarol-components and tarol-admin, its `@component` doc and
+// Generates src/catalogue/props.json: for every component of tarol-design, tarol-components, tarol-admin and tarol-richtext, its `@component` doc and
 // its props (name, type, optional, default, doc), read with the TypeScript compiler from the component's own `Props`
 // interface (or `<Name>Props`). The docs app's props tables come from here, never from hand-written lists.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,12 @@ import ts from 'typescript';
 
 const root = new URL('../../../packages/', import.meta.url).pathname;
 const out = new URL('../src/catalogue/props.json', import.meta.url).pathname;
-const packages = ['tarol-design', 'tarol-components', 'tarol-admin'];
+const packages = {
+  'tarol-design': 'src/lib',
+  'tarol-components': 'src/lib',
+  'tarol-admin': 'src/lib',
+  'tarol-richtext': 'src/lib/svelte',
+};
 
 function flatten(type, inUnion) {
   if (ts.isParenthesizedTypeNode(type)) return flatten(type.type, inUnion);
@@ -54,14 +59,14 @@ function component(file) {
 }
 
 const result = {};
-for (const pkg of packages) {
-  const dir = join(root, pkg, 'src/lib');
+for (const [pkg, folder] of Object.entries(packages)) {
+  const dir = join(root, pkg, folder);
   // the package's public components only (its index exports them); internal parts get no page
   const index = readFileSync(join(dir, 'index.ts'), 'utf8');
   const exported = (f) => index.includes(`from './${f}'`);
   for (const f of readdirSync(dir).filter((f) => f.endsWith('.svelte') && exported(f)).sort()) {
     const c = component(join(dir, f));
-    result[c.name] = { package: `@clorat/${pkg}`, ...c };
+    result[c.name] = { package: `@clorat/${pkg}${folder.endsWith('/svelte') ? '/svelte' : ''}`, ...c };
   }
 }
 const text = `${JSON.stringify(result, null, 2)}\n`;
