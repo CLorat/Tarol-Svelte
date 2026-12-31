@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { demo } from '../../lab/demo.js';
-import { drawsOf, kindsOf } from '../../src/lib/extension.js';
+import { drawsOf, kindsOf, type Extension } from '../../src/lib/extension.js';
 import type { Part } from '../../src/lib/form/types.js';
 import { Session } from '../../src/lib/model/session.js';
 import { View } from '../../src/lib/view/view.js';
@@ -104,6 +104,71 @@ describe('what is drawn', () => {
     editor.names = { role: { r1: 'Truck driver' } };
     expect(part('a').querySelector('[data-target]')?.textContent).toBe('Truck driver');
     expect(editor.names).toEqual({ role: { r1: 'Truck driver' } });
+  });
+
+  it('a target and an own sign in a cell are the same as in a line: a new name, and an end', () => {
+    let alive = 0;
+    const counted: Extension = {
+      name: 'counted',
+      inlines: [
+        {
+          kind: 'counted.sign',
+          draw() {
+            alive++;
+            return { update: () => undefined, destroy: () => alive-- };
+          },
+        },
+      ],
+    };
+    const runs = [
+      { target: 'role', id: 'r1' },
+      { inline: 'counted.sign', alt: 'x' },
+    ];
+    const table: Part = {
+      id: 'a',
+      kind: 'table',
+      columns: [{ id: 'c' }],
+      rows: [{ id: 'r', cells: [{ lines: [{ kind: 'paragraph', runs }] }] }],
+    };
+    const { editor, part } = open([table, { id: 'b', kind: 'paragraph', runs }], { extensions: [counted] });
+    const said = (id: string) => part(id).querySelector('[data-target]')?.textContent;
+    expect([said('a'), said('b'), alive]).toEqual(['Driver', 'Driver', 2]);
+    editor.names = { role: { r1: 'Truck driver' } };
+    expect([said('a'), said('b'), alive]).toEqual(['Truck driver', 'Truck driver', 2]);
+    editor.destroy();
+    expect(alive).toBe(0);
+  });
+
+  it('beside a picture is one place in the page before and one behind it, and its hidden line stays the same one', () => {
+    const picture: Part = { id: 'b', kind: 'image', image: 'p1' };
+    const parts = [p('a', 'one'), picture, { ...picture, id: 'c' }];
+    const session = new Session({ text: { v: 1, parts }, rules: { images: true } });
+    const root = document.createElement('div');
+    const view = new View(root, {
+      draws,
+      kinds: {},
+      names: () => ({}),
+      editing: () => true,
+      write: () => undefined,
+      error: () => undefined,
+    });
+    view.draw(session.state.parts);
+    for (const part of ['b', 'c'])
+      for (const at of [0, 1]) {
+        const [node, offset] = view.placeAt({ part, at })!;
+        expect(view.pointAt(node, offset, at ? 'end' : 'start')).toEqual({ part, at });
+      }
+    view.haunt([{ part: 'b', at: 1 }]);
+    const [ghost] = root.querySelectorAll('[data-ghost]');
+    expect(ghost?.previousElementSibling).toBe(view.element('b'));
+    expect(view.placeAt({ part: 'b', at: 1 })).toEqual([ghost, 0]);
+    expect(view.pointAt(ghost!, 0, 'caret')).toEqual({ part: 'b', at: 1 });
+    view.haunt([{ part: 'b', at: 1 }]);
+    expect([...root.querySelectorAll('[data-ghost]')]).toEqual([ghost]);
+    view.haunt([{ part: 'b', at: 0 }]);
+    expect(root.querySelector('[data-ghost]')?.nextElementSibling).toBe(view.element('b'));
+    view.haunt([]);
+    expect(root.querySelector('[data-ghost]')).toBeNull();
   });
 
   it('a part of a newer version says what it is, and nobody can write in it', () => {
