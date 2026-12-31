@@ -2,7 +2,7 @@ import { check, type TextError, type TextRules } from './form/check.js';
 import { drawsOf, guarded, kindsOf, type Extension } from './extension.js';
 import type { FormattedText, Names, Part, Run } from './form/types.js';
 import { nothingLost, type Lost } from './model/allowed.js';
-import type { Change } from './model/change.js';
+import { isLine, type Change } from './model/change.js';
 import type { commands } from './model/commands.js';
 import { type On } from './model/commands.js';
 import { keys, type KeyCommand } from './model/keys.js';
@@ -248,6 +248,9 @@ export function createEditor(o: EditorOptions): Editor {
 
   // --- "@"
 
+  const textIn = (parts: readonly Part[], { at, to }: { readonly at: Point; readonly to: Point }): string =>
+    textOfRuns(lineAt(parts, at)?.runs ?? []).slice(at.at, to.at);
+
   const close = (): void => {
     question?.release();
     question = undefined;
@@ -314,14 +317,20 @@ export function createEditor(o: EditorOptions): Editor {
   const prepare = (): void => {
     page?.finish();
     page?.flush();
+    // what a key selected right before is told late
+    page?.read();
   };
   const finish = (scroll = false): void => {
     if (page) page.render(scroll);
     else done();
   };
   const run = (name: string, arg?: unknown): boolean => {
+    page?.flush();
+    const asking = name === 'insertTarget' ? open() : undefined;
     prepare();
-    const answered = name === 'insertTarget' ? open() : undefined;
+    // a composition ends when the focus goes for a moment, and who hears of that may close the question
+    const { parts } = session.state;
+    const answered = asking && textIn(parts, asking) === `@${asking.words}` ? asking : undefined;
     let did: boolean;
     if (answered) {
       const { state } = session;
@@ -489,10 +498,15 @@ export function createEditor(o: EditorOptions): Editor {
     },
     focus: () => page?.focus(),
     goTo(path) {
-      const [part = ''] = path.split('/');
-      if (!run('select', caret({ part, at: 0 }))) return;
+      const [part = '', row, column] = path.split('/');
+      const place = row !== undefined && column !== undefined ? { part, row, column, line: 0 } : { part };
+      const { parts, setting } = session.state;
+      const there = parts.find((p) => p.id === part);
+      // a picture, or a table as a whole, is selected: there is nowhere in it to write
+      const whole = row === undefined && there && !isLine(there, setting);
+      if (!run('select', whole ? { kind: 'part', part } : caret({ ...place, at: 0 }))) return;
       page?.focus();
-      page?.view.element(part)?.scrollIntoView({ block: 'center' });
+      (page?.view.line(place) ?? page?.view.element(part))?.scrollIntoView({ block: 'center', inline: 'nearest' });
     },
     flush() {
       page?.flush();

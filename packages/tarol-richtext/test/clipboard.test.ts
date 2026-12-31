@@ -8,6 +8,7 @@ import { nothingLost } from '../src/lib/model/allowed.js';
 import { changeOf } from '../src/lib/model/change.js';
 import { Session } from '../src/lib/model/session.js';
 import { demo } from './demo.js';
+import { grid } from './grid.js';
 import { names } from './play.js';
 import { Dice, randomParts, randomRules } from './random.js';
 
@@ -334,5 +335,43 @@ describe('a line that becomes another kind', () => {
     expect(as(picture, { kind: 'demo.check', level: 1 })).toEqual(picture);
     expect(as(part('aaaaaa', 'paragraph', 'x'), { kind: 'image' })?.kind).toBe('paragraph');
     expect(as(part('aaaaaa', 'paragraph', 'x'), { kind: 'demo.assets', alt: 'All' })?.kind).toBe('paragraph');
+  });
+});
+
+describe('in the words of a step', () => {
+  const steps = [
+    part('o', 'number', 'outer', { level: 1 }),
+    part('a', 'number', 'one', { level: 2 }),
+    part('b', 'paragraph', '', { level: 2 }),
+    part('c', 'number', 'two', { level: 2 }),
+  ];
+  const table = grid('a ¦ b', {}, '');
+  /** What stands behind the outer step, in short. */
+  const put = (id: string, at: number, parts: Part[]): string => {
+    const s = session(steps);
+    select(s, id, at);
+    s.commit(pasteSlice(s.state, { parts, open: [false, false] }, false, nothingLost())!);
+    return s.state.parts
+      .slice(1)
+      .map((p) => `${p.kind}${String(p.level ?? '')}`)
+      .join(' ');
+  };
+  it('a table belongs to the step: between its words, below it, and in the place of an empty line', () => {
+    expect(put('a', 1, [table])).toBe('number2 table2 number2 paragraph2 number2');
+    expect(put('a', 3, [table])).toBe('number2 table2 paragraph2 number2');
+    expect(put('b', 0, [table])).toBe('number2 table2 number2');
+  });
+  it('what comes with steps of its own keeps its depth', () => {
+    const own = [part('s', 'number', 's', { level: 1 }), { ...table, level: 1 }, table];
+    expect(put('b', 0, own)).toBe('number2 number1 table1 table number1');
+  });
+  it('a heading behind an item keeps its rank, and what stands under it its place', () => {
+    const more = [
+      part('s', 'bullet', 's', { level: 1 }),
+      { ...table, level: 1 },
+      part('h', 'heading', 'H', { level: 2 }),
+      table,
+    ];
+    expect(put('a', 3, more)).toBe('number2 table2 heading2 table paragraph number1');
   });
 });

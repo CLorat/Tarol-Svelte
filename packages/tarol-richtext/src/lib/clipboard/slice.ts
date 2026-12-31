@@ -129,7 +129,7 @@ export function takeIn(state: State, all: readonly Part[], keep: boolean, lost: 
  * version can only be moved like this, never copied.
  */
 export function pasteSlice(state: State, { parts: all, open }: Slice, keep: boolean, lost: Lost): Change | undefined {
-  const parts = takeIn(state, all, keep, lost);
+  const parts = [...takeIn(state, all, keep, lost)];
   const [first] = parts;
   let last = parts.at(-1);
   if (!first || !last) return undefined;
@@ -147,6 +147,13 @@ export function pasteSlice(state: State, { parts: all, open }: Slice, keep: bool
     return runs;
   }
   change.origin = 'paste';
+  // a table or a picture in the words of a step belongs to the step, unless what comes has steps of its own
+  const depth = here && line(here) ? levelOf(here) : 0;
+  if (depth)
+    for (const [n, p] of parts.entries()) {
+      if (isItem(p)) break;
+      if (!p.runs && !levelOf(p)) parts[n] = { ...p, level: depth };
+    }
   let after = point.at ? point.part : (change.parts[i - 1]?.id ?? null);
   if (!line(here)) return end(change, parts, after);
 
@@ -166,9 +173,13 @@ export function pasteSlice(state: State, { parts: all, open }: Slice, keep: bool
   if (upper && line(first)) {
     mid.shift();
     change.text({ part: upper.id }, point.at, point.at, first.runs);
-    // what was under the first item stays under it
+    // what was under the first item stays under it; a heading ends the list, and has a rank, not a level
     const by = isItem(upper) && isItem(first) ? levelOf(upper) - levelOf(first) : 0;
-    if (by) mid.forEach((p, n) => (mid[n] = { ...p, level: Math.max(isItem(p) ? 1 : 0, levelOf(p) + by) }));
+    if (by)
+      for (const [n, p] of mid.entries()) {
+        if (p.kind === 'heading') break;
+        mid[n] = { ...p, level: Math.max(isItem(p) ? 1 : 0, levelOf(p) + by) };
+      }
   }
   last = mid.at(-1);
   if (!lower || !line(last)) {

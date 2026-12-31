@@ -55,6 +55,24 @@ describe('a table in the page', () => {
       { text: 'y', bold: true },
     ]);
   });
+  it('is gone to by the path of a check: to its cell, or to all of it', () => {
+    const { editor, at, td } = open([
+      p('aaaaaa', 'above'),
+      grid(Array(80).fill('a ¦ b').join('‖')),
+      p('bbbbbb', 'below'),
+    ]);
+    editor.goTo(`tttttt/${row(70)}/${column(1)}`);
+    expect(editor.selection()).toEqual(caret(inCell(70, 1)));
+    const { top, bottom } = td(70, 1).getBoundingClientRect();
+    expect(top).toBeGreaterThan(0);
+    expect(bottom).toBeLessThan(innerHeight);
+    editor.goTo('tttttt');
+    expect(editor.selection()).toEqual({ kind: 'part', part: 'tttttt' });
+    // the check is older than the text: the part is still there
+    editor.goTo(`tttttt/${row(99)}/${column(1)}`);
+    expect(at()).toBe('0,1:0');
+    editor.goTo(`gone/${row(1)}/${column(1)}`);
+  });
   it('keeps the elements of cells whose rows and columns move', () => {
     const { editor, td } = open(nine, caret(inCell(1, 1)));
     const [e, line] = [td(1, 1), td(1, 1).firstElementChild];

@@ -269,7 +269,10 @@ export class Uploads {
 
   /** Lets those go on that can. */
   private go(): void {
-    const waiting = this.items.filter((i) => i.state === 'waiting' && i.preview);
+    const there = this.items.filter((i) => i.state === 'waiting' && i.file);
+    // who chose three pictures sees them come in that order: looking at one takes a moment, and not the same for each
+    const first = there.findIndex((i) => !i.preview);
+    const waiting = first < 0 ? there : there.slice(0, first);
     const ready = waiting.filter((i) => i.small);
     const free = Math.max(0, lanes - this.items.filter((i) => i.state === 'sending').length);
     for (const item of ready.splice(0, free)) void this.send(item);

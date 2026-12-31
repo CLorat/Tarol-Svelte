@@ -1,7 +1,7 @@
 import { refused } from './letters.js';
 import { builtin, byId, isItem, isOwn, levelOf, without } from './lists.js';
 import { members, normal, partJson, sorted, toJson, unknownIn } from './normal.js';
-import type { Data, FormattedText, Json, Line, Part, Run } from './types.js';
+import type { Data, FormattedText, Json, Line, Part, Row, Run } from './types.js';
 import { lengthOf, runsOf } from './words.js';
 
 /** What a field allows. What is missing isn't allowed; a member that this version doesn't know is ignored. */
@@ -122,6 +122,18 @@ function strange(p: Part): string | undefined {
   ].find((name) => name !== undefined);
 }
 
+/** Whether something that this version doesn't know is in a part. */
+const isOdd = (p: Part): boolean =>
+  strange(p) !== undefined ||
+  runsOf(p).some((r) => r.text === undefined && r.target === undefined && r.inline === undefined);
+const rows = new WeakMap<Row, boolean>();
+/** The same for a row: after a letter in one cell nobody looks through the other rows again. */
+function isOddRow(r: Row): boolean {
+  let yes = rows.get(r);
+  if (yes === undefined) rows.set(r, (yes = isOdd({ id: '', kind: 'table', rows: [r] })));
+  return yes;
+}
+
 const newers = new WeakMap<Kinds, WeakMap<Part, boolean>>();
 /** Whether a newer version wrote a part, or an application's kind that isn't registered: it can stay, move or go. */
 export function isNewer(p: Part, kinds: Kinds): boolean {
@@ -131,8 +143,8 @@ export function isNewer(p: Part, kinds: Kinds): boolean {
   if (yes === undefined) {
     yes =
       (!builtin.includes(p.kind) && !blockOf(kinds, p)) ||
-      strange(p) !== undefined ||
-      runsOf(p).some((r) => r.text === undefined && r.target === undefined && r.inline === undefined);
+      isOdd(p.rows ? { ...p, rows: [] } : p) ||
+      !!p.rows?.some(isOddRow);
     known.set(p, yes);
   }
   return yes;

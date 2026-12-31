@@ -178,7 +178,16 @@ export function makeRoom(state: State): Change {
 const insertText = (state: State, arg: unknown): Change | undefined => {
   const typed = clean(text(argOf(arg)['text']) ?? '');
   if (!typed) return undefined;
-  return typeRuns(state, ({ link, ...look }) => [{ text: typed, ...look, ...(link ? { link } : {}) }], 'type');
+  // a word that a keyboard put right: it looks as the one that it took out right before, and one undo gives that back
+  const like = argOf(arg)['like'] as (Look & Pick<Run, 'link'>) | undefined;
+  return typeRuns(
+    state,
+    (now) => {
+      const { link, ...look } = like ?? now;
+      return [{ text: typed, ...look, ...(link ? { link } : {}) }];
+    },
+    like ? 'delete' : 'type',
+  );
 };
 
 function enter(state: State): Change | undefined {

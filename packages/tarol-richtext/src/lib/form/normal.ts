@@ -119,8 +119,15 @@ const isBlank = (p: Part): boolean => p.kind === 'paragraph' && p.runs?.length =
 
 const jsons = new WeakMap<object, string>();
 const orders = { runs: 'run', columns: 'column', rows: 'row', cells: 'cell', lines: 'line' } as const;
-/** A normal object as JSON: known members in their order, unknown ones and data sorted inside. */
+/** A normal object as JSON. A row is written once: after a change of one cell the others needn't be written again. */
 function write(value: object, level: keyof typeof members): string {
+  if (level !== 'row') return inOrder(value, level);
+  let json = jsons.get(value);
+  if (json === undefined) jsons.set(value, (json = inOrder(value, level)));
+  return json;
+}
+/** Known members in their order, unknown ones and data sorted inside. */
+function inOrder(value: object, level: keyof typeof members): string {
   const known: readonly string[] = members[level];
   return `{${Object.keys(value)
     .filter((name) => known.includes(name))

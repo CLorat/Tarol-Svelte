@@ -70,3 +70,27 @@ export async function keys(what: string): Promise<void> {
   await userEvent.keyboard(what);
   await settled();
 }
+
+/** What an input method does: it shows some words one after the other, and leaves the last ones there. */
+export async function compose(shows: readonly string[], leaves?: string): Promise<void> {
+  for (const text of shows) {
+    await send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+    await settled();
+  }
+  if (leaves === undefined) return;
+  await send('Input.insertText', { text: leaves });
+  await settled();
+}
+/** A keyboard of a phone puts a word right: the letters go, and another word comes with nothing between. */
+export async function putRight(letters: number, word: string): Promise<void> {
+  const node = document.getSelection()!;
+  const { focusNode, focusOffset } = node;
+  if (focusNode) node.setBaseAndExtent(focusNode, focusOffset - letters, focusNode, focusOffset);
+  const key = { key: 'Unidentified', code: '', windowsVirtualKeyCode: 229 };
+  await Promise.all([
+    send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key, commands: ['DeleteBackward'] }),
+    send('Input.insertText', { text: word }),
+    send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }),
+  ]);
+  await settled();
+}
