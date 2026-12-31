@@ -17,6 +17,7 @@
   import KeysDialog from './KeysDialog.svelte';
   import LinkDialog from './LinkDialog.svelte';
   import PictureBar from './PictureBar.svelte';
+  import { measured } from './measured.js';
   import { linkHere, type LinkHere } from './place.js';
   import { sayLost, sayProblem } from './problems.js';
   import { wordsOf } from './say.js';
@@ -474,7 +475,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   bind:this={root}
-  bind:clientWidth={width}
+  {@attach measured((now) => (width = now))}
   class={['t-writing', { 't-phone': phone.current, 't-disabled': disabled }]}
   onfocusout={(e) => {
     if (!(e.relatedTarget instanceof Node && root?.contains(e.relatedTarget))) editor?.closeAsked();

@@ -6,6 +6,7 @@
   import { MenuButton, type MenuItem } from '@clorat/tarol-design';
   import Icon from './Icon.svelte';
   import { icons } from './icons.js';
+  import { measured } from './measured.js';
   import type { Say } from './say.js';
   import { underMore, type Tool, type ToolItem } from './tools.js';
 
@@ -115,7 +116,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_interactive_supports_focus -->
 <div
   bind:this={bar}
-  bind:clientWidth={width}
+  {@attach measured((now) => (width = now))}
   class={['t-bar', { 't-compact': compact, 't-below': below }]}
   role="toolbar"
   aria-label={say('toolbar')}
