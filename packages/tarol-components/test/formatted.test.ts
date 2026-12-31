@@ -106,12 +106,30 @@ describe('a form', () => {
   });
 
   it('while a picture is on its way it can’t be sent', async () => {
-    const { changes } = render({ richtext: { upload: () => new Promise(() => undefined) } });
+    let stored!: (id: string) => void;
+    const { changes } = render({ richtext: { upload: () => new Promise((done) => (stored = done)) } });
     await write();
-    const field = document.querySelector<HTMLInputElement>('dialog input[type=file]')!;
-    expect(field).not.toBeNull();
-    await expect.element(page.getByRole('button', { name: 'Picture' })).toBeVisible();
+    await endOf('aaaaa2');
+    const canvas = new OffscreenCanvas(40, 20);
+    canvas.getContext('2d');
+    const chosen = new DataTransfer();
+    chosen.items.add(new File([await canvas.convertToBlob()], 'dock.png', { type: 'image/png' }));
+    const input = document.querySelector<HTMLInputElement>('dialog input[type=file]')!;
+    input.files = chosen.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await expect.element(page.getByRole('progressbar', { name: 'Sending dock.png' })).toBeVisible();
+    // the button waits, and so does Enter
+    await expect.element(send()).toHaveAttribute('aria-busy', 'true');
+    document.querySelector('dialog form')!.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
+    await vi.waitFor(() => {
+      stored('new1');
+    });
+    await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
     expect(changes).toHaveLength(0);
+    await send().click();
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    expect(changes).toHaveLength(1);
+    expect((changes[0]?.body as { text: FormattedText }).text.parts[2]?.image).toBe('new1');
   });
 
   it('is wide, and neither Escape in the text nor a click beside it closes it', async () => {
