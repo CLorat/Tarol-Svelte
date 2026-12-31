@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import type { Extension, FormattedText } from '../../src/lib/editor.js';
+import type { Extension, FormattedText, Part } from '../../src/lib/editor.js';
 import { field, frame, inText, p, select, shownTools, text, tool } from './field.js';
 
 const partOf = (value: FormattedText | undefined, id: string) => value?.parts.find((x) => x.id === id);
@@ -395,5 +395,20 @@ describe('by keys alone', () => {
     await userEvent.keyboard('{ArrowDown}{Enter}');
     expect(partOf(shown.editor.stored(), 'a')).toMatchObject({ kind: 'heading', level: 1 });
     inText(shown);
+  });
+
+  it.each(['de', 'en'] as const)('no kind is cut on its button: %s', async (lang) => {
+    const kinds: Partial<Part>[] = [
+      {},
+      { kind: 'number', level: 1 },
+      { kind: 'bullet', level: 1 },
+      ...[1, 2, 3].map((level) => ({ kind: 'heading', level })),
+    ];
+    const { editor } = await field({ value: text(...kinds.map((k, i) => p(`k${String(i)}`, 'x', k))) }, { lang });
+    for (const [i] of kinds.entries()) {
+      await select(editor, `k${String(i)}`, 0);
+      const words = document.querySelector<HTMLElement>('[role=toolbar] .t-words')!;
+      expect(words.scrollWidth, words.textContent).toBeLessThanOrEqual(words.clientWidth);
+    }
   });
 });

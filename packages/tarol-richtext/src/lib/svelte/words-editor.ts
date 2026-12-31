@@ -204,7 +204,7 @@ export const editorWords: Words = {
     'richtext.bold': 'Fett',
     'richtext.italic': 'Kursiv',
     'richtext.textStyle': 'Stil',
-    'richtext.number': 'Nummerierte Liste',
+    'richtext.number': 'Nummerierung',
     'richtext.bullet': 'Aufzählung',
     'richtext.outdent': 'Weniger einrücken',
     'richtext.indent': 'Weiter einrücken',

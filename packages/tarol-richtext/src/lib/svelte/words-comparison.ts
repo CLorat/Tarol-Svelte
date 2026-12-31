@@ -102,7 +102,7 @@ export const comparisonWords: Words = {
     'richtext.compare.kind.heading': 'Überschrift {level}',
     'richtext.compare.kind.paragraph': 'Text',
     'richtext.compare.kind.bullet': 'Aufzählung',
-    'richtext.compare.kind.number': 'Nummerierte Liste',
+    'richtext.compare.kind.number': 'Nummerierung',
     'richtext.compare.yes': 'ja',
     'richtext.compare.no': 'nein',
     'richtext.compare.leads': 'führt zu {address}',
