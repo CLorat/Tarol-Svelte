@@ -2048,7 +2048,7 @@
   "FormattedField": {
     "package": "@clorat/tarol-components",
     "name": "FormattedField",
-    "doc": "A formatted text of a `changeForm(...)`, bound by its field path: the editor of `@clorat/tarol-richtext` with what the model allows (the manifest's `texts`), loaded only where such a field is shown. What the server refuses in the text stands among its things to do. Without rules the text can only be read, and the form says so. Needs a ScreenApp, whose `richtext` gives the search for \"@\", the pictures and the names.",
+    "doc": "A formatted text of a `changeForm(...)`, bound by its field path: the editor of `@clorat/tarol-richtext` with what the model allows (the manifest's `texts`), loaded only where such a field is shown. What the server refuses in the text stands among its things to do. Without rules the text can only be read, and the form says so. Needs a ScreenApp, whose `richtext` gives the search for what a text leads to, the pictures and the names.",
     "extends": "",
     "props": [
       {
@@ -3384,7 +3384,7 @@
   "FormattedTextEditor": {
     "package": "@clorat/tarol-richtext/svelte",
     "name": "FormattedTextEditor",
-    "doc": "An editor for a formatted text, as a field of a form: a toolbar (on a phone above the keyboard), \"@\" for what the text leads to, pictures and tables within the steps of a list. It offers only what `rules` allow. `value` is set whenever the text changes, in the form it is stored in; what would keep it from being saved is told below the text. The engine is loaded when the component is mounted, until then the text can be read. `busy` says that a picture is still on its way: wait with saving.",
+    "doc": "An editor for a formatted text, as a field of a form: a toolbar (on a phone above the keyboard), `@` for what the text leads to, pictures and tables within the steps of a list. It offers only what `rules` allow. `value` is set whenever the text changes, in the form it is stored in; what would keep it from being saved is told below the text. The engine is loaded when the component is mounted, until then the text can be read. `busy` says that a picture is still on its way: wait with saving.",
     "extends": "",
     "props": [
       {

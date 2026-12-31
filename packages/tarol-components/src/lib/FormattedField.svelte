@@ -3,7 +3,7 @@
   A formatted text of a `changeForm(...)`, bound by its field path: the editor of `@clorat/tarol-richtext` with what the
   model allows (the manifest's `texts`), loaded only where such a field is shown. What the server refuses in the text stands
   among its things to do. Without rules the text can only be read, and the form says so. Needs a ScreenApp, whose `richtext`
-  gives the search for "@", the pictures and the names.
+  gives the search for what a text leads to, the pictures and the names.
 -->
 <script lang="ts">
   import type { FormattedText, TextRules } from '@clorat/tarol-richtext/editor';

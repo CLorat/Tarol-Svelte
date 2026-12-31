@@ -1,7 +1,7 @@
 <!--
   @component
-  An editor for a formatted text, as a field of a form: a toolbar (on a phone above the keyboard), "@" for what the text leads
-  to, pictures and tables within the steps of a list. It offers only what `rules` allow. `value` is set whenever the text
+  An editor for a formatted text, as a field of a form: a toolbar (on a phone above the keyboard), `@` for what the text
+  leads to, pictures and tables within the steps of a list. It offers only what `rules` allow. `value` is set whenever the text
   changes, in the form it is stored in; what would keep it from being saved is told below the text. The engine is loaded when
   the component is mounted, until then the text can be read. `busy` says that a picture is still on its way: wait with saving.
 -->
