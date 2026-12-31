@@ -46,6 +46,22 @@ describe('what one undo takes back', () => {
     s.run('undo');
     expect(words(s)).toBe('');
   });
+  test('a word that is composed, however long it takes; and long typing in pieces of words', () => {
+    const s = begin(texts(line('aaaaaa', '')));
+    for (const sign of 'abc') {
+      clock += 5_000;
+      s.run('insertText', { text: sign }, 'compose');
+    }
+    s.history.close();
+    s.run('insertText', { text: 'd' }, 'compose');
+    s.run('undo');
+    expect(words(s)).toBe('abc');
+    s.run('undo');
+    expect(words(s)).toBe('');
+    type(s, 'one two three four five six seven');
+    s.run('undo');
+    expect(words(s)).toBe('one two three four five ');
+  });
   test('moving the caret away and back begins anew', () => {
     const s = begin(texts(line('aaaaaa', ''), line('bbbbbb', '')));
     type(s, 'ab');
@@ -82,9 +98,9 @@ describe('another text, and the one that was saved', () => {
     s.run('bold');
     type(s, 'x');
     const now = s.stored();
+    s.rules({});
     s.saved(now);
     expect(s.last).toEqual(now);
-    s.rules({});
     type(s, 'y');
     expect(s.state.parts[0]?.runs).toEqual([{ text: 'xy', bold: true }]);
     expect(s.can('undo')).toBe(true);

@@ -190,3 +190,53 @@ describe('bringing a change to its end', () => {
     expect(out({ do: 'columns', columns: [{ column: { id: 'cccccc' }, cells: [] }] })).toEqual(['aaaaaa']);
   });
 });
+
+describe('a stored part that is changed in a field that allows none of it any more', () => {
+  const had: Part = {
+    id: 'aaaaaa',
+    kind: 'paragraph',
+    style: 'note',
+    runs: [
+      { text: 'ab', bold: true, style: 'term' },
+      { text: 'link', link: 'https://example.org' },
+      { target: 'role', id: 'r1' },
+      { inline: 'demo.formula', data: { source: 'a' }, alt: 'a' },
+    ],
+  };
+  const change = (parts: Part[], part: string, at: number): readonly Part[] => {
+    const s = new Session({ text: { v: 1, parts }, rules: {}, kinds: demo, names });
+    s.select(caret({ part, at }));
+    s.run('insertText', { text: 'X' });
+    return s.state.parts;
+  };
+  test('keeps all it had', () => {
+    const [part] = change([had], 'aaaaaa', 1);
+    expect(part).toEqual({ ...had, runs: [{ text: 'aXb', bold: true, style: 'term' }, ...had.runs!.slice(1)] });
+  });
+  test('its new half has the words alone', () => {
+    const s = new Session({ text: { v: 1, parts: [had] }, rules: {}, kinds: demo, names });
+    s.select(caret({ part: 'aaaaaa', at: 0 }));
+    s.run('enter');
+    s.select(caret({ part: s.state.parts[1]!.id, at: 7 }));
+    s.run('enter');
+    const lines = s.state.parts.map((p) => [p.style, p.runs]);
+    expect(lines).toEqual([
+      [undefined, []],
+      ['note', had.runs!.slice(0, 3)],
+      [undefined, [{ text: 'a' }]],
+    ]);
+  });
+  test('so do the lines of a table, and what is pasted into it anew has the words alone', () => {
+    const table = (id: string): Part => ({
+      id,
+      kind: 'table',
+      columns: [{ id: 'cccccc' }],
+      rows: [{ id: 'rrrrrr', cells: [{ lines: [without(had, 'id')] }] }],
+    });
+    const paste = pasted([table('tttttt'), line('cccccc', 'end')], { tables: true }) as { parts: Part[]; lost: object };
+    expect(paste.parts[0]?.rows?.[0]?.cells[0]?.lines).toEqual([
+      { kind: 'paragraph', runs: [{ text: 'ablinkDrivera' }] },
+    ]);
+    expect(paste.lost).toEqual({ styles: 2, links: 2, newer: 1 });
+  });
+});

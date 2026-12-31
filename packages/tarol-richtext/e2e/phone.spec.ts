@@ -28,4 +28,49 @@ test.describe('phone', () => {
       await robot.page.setViewportSize(size);
     }
   });
+  test('Backspace within a line is left to the browser: a keyboard whose key is refused lets go of it', async ({
+    robot,
+  }) => {
+    await robot.load('p one|\np two');
+    const refused = await robot.page.evaluate(() => {
+      const text = document.querySelector('[data-testid=text]')!;
+      const node = document.querySelector('[data-part]')!.firstChild!;
+      const ask = (from: number, to: number, inputType: string): boolean => {
+        const targetRanges = [
+          new StaticRange({ startContainer: node, startOffset: from, endContainer: node, endOffset: to }),
+        ];
+        const e = new InputEvent('beforeinput', { inputType, targetRanges, bubbles: true, cancelable: true });
+        return !text.dispatchEvent(e);
+      };
+      return [ask(2, 3, 'deleteContentBackward'), ask(0, 3, 'deleteContentBackward'), ask(0, 3, 'deleteWordBackward')];
+    });
+    // the last letters of a line, and more than one, are taken out by a command
+    expect(refused).toEqual([false, true, true]);
+  });
+  test('while somebody drags the handles, the selection stays where the browser has it', async ({ robot }) => {
+    await robot.load('p on|e\nimg pic1 "Hall"\np two');
+    const ends = () =>
+      robot.page.evaluate(() => {
+        const { anchorNode, focusNode, focusOffset } = getSelection()!;
+        return [
+          anchorNode?.nodeName,
+          focusNode?.nodeName,
+          focusOffset,
+          document.querySelector('[data-part] img') !== null,
+        ];
+      });
+    await robot.page.evaluate(() => {
+      const one = document.querySelector('[data-part]')!.firstChild!;
+      const picture = document.querySelector('[data-part] img')!.closest('[data-part]')!;
+      const { parentNode } = picture;
+      getSelection()!.setBaseAndExtent(one, 1, parentNode!, [...parentNode!.childNodes].indexOf(picture) + 1);
+    });
+    await robot.page.waitForTimeout(100);
+    const dragged = await ends();
+    expect(dragged.slice(0, 2)).toEqual(['#text', 'DIV']);
+    await robot.page.waitForTimeout(500);
+    // nobody drags any more: it ends in the hidden line behind the picture, where a letter can be written
+    expect((await ends())[1]).not.toBe('DIV');
+    expect(await robot.wrong()).toEqual([]);
+  });
 });
