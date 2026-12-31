@@ -64,6 +64,17 @@ describe('every button', () => {
     await expect.element(tool('Kind of paragraph: Mixed')).toBeVisible();
   });
 
+  it('a phone with no room for its tools has each of them once under "More"', async () => {
+    await page.viewport(110, 700);
+    const { editor } = await field();
+    // with letters selected bold is a tool of its own, and stands within "Text look" too
+    await select(editor, 'a', 0, 5);
+    const { bar, more } = await shownTools();
+    expect(bar).toHaveLength(2);
+    expect(more.filter((name) => name === 'Bold')).toHaveLength(1);
+    expect(new Set(more).size).toBe(more.length);
+  });
+
   it('a style of letters is on or off', async () => {
     const { editor } = await field();
     await select(editor, 'a', 0, 5);

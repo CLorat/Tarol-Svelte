@@ -34,13 +34,13 @@ const short = (parts: readonly Part[]): string[] =>
 describe('plain text with the signs of a list', () => {
   it('is a list again after a keyboard brought it back as words', () => {
     // as it came from a phone
-    const text = '1. Check the lorry\n   - the engine is off\n- both wheels are blocked\n1. Open, because goods \n2. ';
+    const text = '1. Close the gate\n   - the lamp is red\n- nobody stands behind it\n1. Lift the \n2. ';
     const parts = paste(text);
     expect(short(parts)).toEqual([
-      'number1 Check the lorry',
-      'bullet2 the engine is off',
-      'bullet1 both wheels are blocked',
-      'number1 Open, because goods ',
+      'number1 Close the gate',
+      'bullet2 the lamp is red',
+      'bullet1 nobody stands behind it',
+      'number1 Lift the ',
       'number1 ',
     ]);
     expect(plain({ parts })).toBe(text);

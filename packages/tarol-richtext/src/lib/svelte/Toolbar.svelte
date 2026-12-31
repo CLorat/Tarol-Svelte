@@ -49,10 +49,14 @@
   const separated = (items: readonly ToolItem[], yes: boolean): ToolItem[] =>
     items.map((x, i) => (i || !yes ? x : { ...x, separator: true }));
   const shown = $derived(tools.slice(0, fitting));
-  const rest = $derived([
-    ...tools.slice(fitting).flatMap((t) => underMore(t, onescape)),
-    ...separated(more, fitting < tools.length),
-  ]);
+  const rest = $derived.by(() => {
+    const all = [
+      ...tools.slice(fitting).flatMap((t) => underMore(t, onescape)),
+      ...separated(more, fitting < tools.length),
+    ];
+    // a phone has bold within "Text look", and as a tool of its own beside it while letters are selected
+    return all.filter(({ id }, i) => all.findIndex((x) => x.id === id) === i);
+  });
   const stop = $derived(shown.some((t) => t.id === current) || current === 'more' ? current : shown[0]?.id);
 
   const choose = (items: readonly ToolItem[], id: string): void => items.find((x) => x.id === id)?.run();

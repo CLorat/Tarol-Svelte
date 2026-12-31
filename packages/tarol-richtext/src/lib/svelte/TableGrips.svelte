@@ -70,9 +70,14 @@
 {/each}
 
 <style>
+  /* its own box stays over the first cell, beside the button: a press there is for the text */
   .t-grip {
     position: absolute;
     z-index: 1;
+    pointer-events: none;
+  }
+  .t-grip > :global(*) {
+    pointer-events: auto;
   }
   .t-grip > :global(button) {
     display: grid;
