@@ -20,7 +20,7 @@ function installed(packages) {
   return dir;
 }
 
-test('the publishable packages of the repository are the 7 @clorat/tarol-* packages', () => {
+test('the publishable packages of the repository are the 8 @clorat/tarol-* packages', () => {
   assert.deepEqual(packageNames(), [
     '@clorat/tarol-admin',
     '@clorat/tarol-client',
@@ -28,6 +28,7 @@ test('the publishable packages of the repository are the 7 @clorat/tarol-* packa
     '@clorat/tarol-components',
     '@clorat/tarol-design',
     '@clorat/tarol-oidc',
+    '@clorat/tarol-richtext',
     '@clorat/tarol-svelte',
   ]);
 });

@@ -12,6 +12,7 @@ export const graph = {
   '@clorat/tarol-svelte': ['@clorat/tarol-client'],
   '@clorat/tarol-codegen': [],
   '@clorat/tarol-design': [],
+  '@clorat/tarol-richtext': [],
   '@clorat/tarol-components': ['@clorat/tarol-svelte', '@clorat/tarol-design', '@clorat/tarol-client'],
   '@clorat/tarol-admin': [
     '@clorat/tarol-components',

@@ -4,6 +4,7 @@ coverage/
 *.tsbuildinfo
 .vite/
 test-results/
+lab-dist/
 playwright-report/
 docs/migration/measurements/dist/
 docs/migration/measurements/tw/out.css

@@ -13,6 +13,7 @@ export default ts.config(
       '**/.size/**',
       '**/.svelte-kit/**',
       '**/.vitest/**',
+      '**/lab-dist/**',
       'apps/docs/e2e/history-host/bin/**', // dotnet build output of the history host
       'apps/docs/e2e/history-host/obj/**',
       'docs/migration/measurements/**',
@@ -87,7 +88,7 @@ export default ts.config(
   },
   {
     // e2e tests are not public API either (see the package tests above)
-    files: ['apps/*/e2e/**'],
+    files: ['apps/*/e2e/**', 'packages/*/e2e/**', 'packages/*/lab/**'],
     rules: { '@typescript-eslint/explicit-module-boundary-types': 'off' },
   },
   {
