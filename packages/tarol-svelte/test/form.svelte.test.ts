@@ -241,7 +241,9 @@ describe('changeForm', () => {
         details: { 'text.aaaaa1': [{ code: 'Text.NotAllowed', detail: 'bold' }] },
       },
     } as const;
-    const { client } = fakeClient(() => refusal as never);
+    const f = fakeClient(() => okResult(1));
+    f.answerChanges(() => refusal);
+    const client = f.client;
     const form = root(() =>
       changeForm((body: { text: object }) => ({ method: 'POST', path: '/x', body }), { text: {} }, { client }),
     );
