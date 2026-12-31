@@ -299,10 +299,6 @@ export function changeForm<I extends object, T = undefined>(
     serverDetails = {};
   }
 
-  /** Whether a field shows all that is below its path (`text.*`), and this is. */
-  const within = (path: string): boolean =>
-    Object.keys(shown).some((k) => k.endsWith('.*') && (shown[k] ?? 0) > 0 && path.startsWith(k.slice(0, -1)));
-
   const checkPath = (path: string): void => {
     const code = check(at(values, path), rules[rulePath(path)] ?? []);
     const rest = without(clientErrors, path);
@@ -393,7 +389,12 @@ export function changeForm<I extends object, T = undefined>(
           // paths no field of this input can show ('' is the whole body, e.g. malformed JSON) go to formError
           formError = orphaned(
             serverErrors,
-            (p) => p === '' || (at(input, p) === undefined && !(rulePath(p) in rules) && !within(p)),
+            (p) =>
+              p === '' ||
+              (at(input, p) === undefined &&
+                !(rulePath(p) in rules) &&
+                // nor one that shows all below its path (`text.*`)
+                !Object.keys(shown).some((k) => shown[k] && k.endsWith('*') && p.startsWith(k.slice(0, -1)))),
             (p) => serverDetails[p] ?? [],
           );
         } else {
