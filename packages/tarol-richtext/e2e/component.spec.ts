@@ -350,7 +350,7 @@ test.describe('the editor with its toolbar', () => {
     await robot.do(press('F2'));
     await expect(c.dialog).toBeVisible();
     await c.dialog.getByRole('textbox').fill('The gate');
-    await c.dialog.getByRole('textbox').press('Enter');
+    await c.dialog.getByRole('button', { name: 'Apply' }).click();
     await expect(c.dialog).toBeHidden();
     expect(await robot.written()).toBe(canonical('# one\n>img1 up1 "The gate"\n# two'));
     expect(await c.inText()).toBe(true);
@@ -360,6 +360,15 @@ test.describe('the editor with its toolbar', () => {
     expect(await robot.written()).toBe(canonical('# one\n>img1 up1 50% "The gate"\n# two'));
     await choose(() => c.page.getByRole('button', { name: 'Replace', exact: true }).click(), 'two.png');
     expect(await robot.written()).toMatch(/\nimg1 up2 50% "The gate"\n|\n>img1 up2 50% "The gate"\n/);
+    expect(await robot.wrong()).toEqual([]);
+  });
+  test('a description of two lines passes the check', async ({ c, robot }) => {
+    await robot.load('p a\n>img pic1');
+    await robot.do(press('F2'));
+    await c.dialog.getByRole('textbox').fill('The gate\nof the yard');
+    await c.dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(c.dialog).toBeHidden();
+    expect((await robot.state()).parts[1]!.alt).toMatch(/^The gate\sof the yard$/);
     expect(await robot.wrong()).toEqual([]);
   });
   test('a picture without a description says so', async ({ c, robot }) => {
@@ -506,8 +515,12 @@ test.describe('the editor with its toolbar', () => {
   test('what a paste left out is said with its number, and can be closed', async ({ c, robot }) => {
     await robot.load('p a|', { rules: { ...everything, images: false } });
     await robot.do({ outside: { files: [{}, {}] } });
-    const said = c.page.getByRole('status').filter({ hasText: /2 pictures/ });
+    // for the eyes, and for a screen reader
+    await expect(c.page.getByRole('status').filter({ hasText: /2 pictures/ })).toHaveCount(1);
+    const said = c.page.getByText(/2 pictures/).filter({ visible: true });
     await expect(said.first()).toBeVisible();
+    await c.page.getByRole('button', { name: 'Close' }).filter({ visible: true }).click();
+    await expect(c.page.getByRole('button', { name: 'Close' }).filter({ visible: true })).toHaveCount(0);
   });
   test('how full the text is, from 80 percent on', async ({ c, robot }) => {
     await robot.load(`p ${'x'.repeat(70)}|`, { rules: { max: 100 } });
