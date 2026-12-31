@@ -66,10 +66,10 @@ export class Robot {
     await this.other?.close();
   }
 
-  async open(query = ''): Promise<void> {
+  async open(query = '', page = 'lab'): Promise<void> {
     // a slow phone: RICHTEXT_CPU=6 makes the page six times as slow
     if (slow > 1) await (await this.cdp()).send('Emulation.setCPUThrottlingRate', { rate: slow });
-    await this.page.goto(`/lab.html${query}`);
+    await this.page.goto(`/${page}.html${query}`);
     await this.page.evaluate(() => {
       for (const [name, on] of [
         ['compositionstart', 'yes'],

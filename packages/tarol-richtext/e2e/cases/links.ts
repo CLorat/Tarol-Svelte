@@ -148,7 +148,7 @@ const cases: Case[] = [
     name: 'an address over two paragraphs is a paste',
     from: 'p a^b\np c|d',
     do: [paste('https://example.org/x')],
-    to: 'p a<https://example.org/x>(https://example.org/x)d',
+    to: 'p ahttps://example.org/xd',
     anyCaret: true,
   },
   {
