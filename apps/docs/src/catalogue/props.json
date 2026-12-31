@@ -1480,7 +1480,7 @@
   "ChangeHistory": {
     "package": "@clorat/tarol-components",
     "name": "ChangeHistory",
-    "doc": "The change history of `changeHistory(...)` (`@clorat/tarol-svelte`): an ordered list, newest first, one item per event with its time, actor (and on whose behalf), event and the fields it set, before → after. Every label comes from the messages (`event.<Stream>.<Event>`, `field.<Owner>.<field>`, `enum.<Type>.<Value>`), falling back to a readable name; ids are named by `label`; dates and numbers follow `locale`; a value the server withheld is shown as withheld. Loading, empty and error states come from QueryState, older changes from \"Load more\".",
+    "doc": "The change history of `changeHistory(...)` (`@clorat/tarol-svelte`): an ordered list, newest first, one entry per event with its time, actor (and on whose behalf), event and the fields it set, before → after. An event about an item of a list inside the object starts with that item (`height: Field relabelled`): its key, or its name for an id. Every label comes from the messages (`event.<Stream>.<Event>`, `field.<Owner>.<field>`, `enum.<Type>.<Value>`), falling back to a readable name; ids are named by `label`; dates and numbers follow `locale`; a value the server withheld is shown as withheld. Loading, empty and error states come from QueryState, older changes from \"Load more\".",
     "extends": "",
     "props": [
       {
@@ -1497,7 +1497,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "Names an id (a target, a reference in a value, an actor): sync, async, or batched with `batchLabels`. `undefined` shows the id itself. Each id is asked once."
+        "doc": "Names an id (a target, an item that is an id, a reference in a value, an actor): sync, async, or batched with `batchLabels`. `undefined` shows the id itself. Each id is asked once."
       },
       {
         "name": "enums",

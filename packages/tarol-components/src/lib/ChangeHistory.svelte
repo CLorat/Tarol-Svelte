@@ -1,7 +1,8 @@
 <!--
   @component
-  The change history of `changeHistory(...)` (`@clorat/tarol-svelte`): an ordered list, newest first, one item per event
-  with its time, actor (and on whose behalf), event and the fields it set, before → after. Every label comes from the
+  The change history of `changeHistory(...)` (`@clorat/tarol-svelte`): an ordered list, newest first, one entry per event
+  with its time, actor (and on whose behalf), event and the fields it set, before → after. An event about an item of a list
+  inside the object starts with that item (`height: Field relabelled`): its key, or its name for an id. Every label comes from the
   messages (`event.<Stream>.<Event>`, `field.<Owner>.<field>`, `enum.<Type>.<Value>`), falling back to a readable name; ids
   are named by `label`; dates and numbers follow `locale`; a value the server withheld is shown as withheld. Loading, empty
   and error states come from QueryState, older changes from "Load more".
@@ -21,6 +22,8 @@
     readonly time: string;
     /** The target's name (`label`, else its id). */
     readonly target: string;
+    /** The item of a list the event is about (its key; the name for an id), or `null` for the object itself. */
+    readonly item: string | null;
     /** A field's label. */
     field(name: string): string;
   }
@@ -42,8 +45,8 @@
     /** The history, from `changeHistory(...)`. */
     history: HistoryState;
     /**
-     * Names an id (a target, a reference in a value, an actor): sync, async, or batched with `batchLabels`. `undefined`
-     * shows the id itself. Each id is asked once.
+     * Names an id (a target, an item that is an id, a reference in a value, an actor): sync, async, or batched with
+     * `batchLabels`. `undefined` shows the id itself. Each id is asked once.
      */
     label?: ((id: string) => string | null | undefined | Promise<string | null | undefined>) | undefined;
     /**
@@ -110,6 +113,7 @@
       out[c.target] = true;
       out[c.actor.id] = true;
       if (c.actor.onBehalfOf) out[c.actor.onBehalfOf] = true;
+      ids(c.item, out);
       for (const f of c.fields) {
         ids(f.before, out);
         ids(f.after, out);
@@ -144,11 +148,13 @@
     c.actor.onBehalfOf
       ? t('ui.historyOnBehalfOf', { actor: named(c.actor.id), user: named(c.actor.onBehalfOf) })
       : named(c.actor.id);
+  const itemText = (c: Change): string | null => (c.item !== null && uuid.test(c.item) ? named(c.item) : c.item);
   const texts = (c: Change): ChangeTexts => ({
     event: eventText(c),
     actor: actorText(c),
     time: time.format(new Date(c.at)),
     target: named(c.target),
+    item: itemText(c),
     field: (n) => fieldText(c, n),
   });
 
@@ -218,9 +224,12 @@
             <time datetime={c.at}>{time.format(new Date(c.at))}</time>
             <span class="t-history-actor">{actorText(c)}</span>
           </p>
+          {const about = $derived(
+            [showTarget ? named(c.target) : null, itemText(c)].filter((x) => x !== null).join(' · '),
+          )}
           <p class="t-history-what">
             <strong>
-              {showTarget ? t('ui.historyTarget', { target: named(c.target), event: eventText(c) }) : eventText(c)}
+              {about ? t('ui.historyTarget', { target: about, event: eventText(c) }) : eventText(c)}
             </strong>
             {#if c.created}<span class="t-history-tag">{t('ui.historyCreated')}</span>{/if}
             {#if c.removed}<span class="t-history-tag">{t('ui.historyRemoved')}</span>{/if}
@@ -276,6 +285,9 @@
   .t-history-when,
   .t-history-what {
     margin: 0;
+  }
+  .t-history-what {
+    overflow-wrap: anywhere; /* an item's key may be long */
   }
   .t-history-when,
   .t-history-empty,

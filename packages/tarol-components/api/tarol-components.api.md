@@ -128,6 +128,7 @@ export interface ChangeTexts {
     readonly actor: string;
     readonly event: string;
     field(name: string): string;
+    readonly item: string | null;
     readonly target: string;
     readonly time: string;
 }

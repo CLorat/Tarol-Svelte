@@ -3,7 +3,7 @@
   import { ThemeRoot, en, type Catalogue } from '@clorat/tarol-design';
   import { changeHistory, setTarol, type Change, type HistoryQuery } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
-  import { ChangeHistory, type ChangeHistoryProps } from '../../src/lib/index.js';
+  import { ChangeHistory, type ChangeHistoryProps, type ChangeTexts } from '../../src/lib/index.js';
 
   interface Props {
     client: TarolClient;
@@ -25,7 +25,9 @@
   });
 </script>
 
-{#snippet diff(c: Change, t: { event: string })}<span data-testid="custom">{t.event}: {c.fields.length}</span>{/snippet}
+{#snippet diff(c: Change, t: ChangeTexts)}
+  <span data-testid="custom">{t.event}: {c.fields.length}{t.item === null ? '' : ` ${t.item}`}</span>
+{/snippet}
 
 <ThemeRoot locale={props.locale ?? 'en'} messages={props.messages ? [props.messages, en] : en}>
   <main>

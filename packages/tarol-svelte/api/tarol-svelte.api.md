@@ -72,6 +72,7 @@ export interface Change<R extends HistoryRow = HistoryRow> {
     readonly created: boolean;
     readonly event: string;
     readonly fields: readonly ChangedField[];
+    readonly item: string | null;
     readonly key: string;
     readonly kind: string;
     readonly name: string;
@@ -238,6 +239,7 @@ export interface HistoryRow {
     readonly event?: string | null | undefined;
     readonly field?: string | null | undefined;
     readonly id: string;
+    readonly item?: string | null | undefined;
     readonly kind: string;
     readonly stream: string;
     readonly streamType: string;

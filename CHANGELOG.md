@@ -19,6 +19,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-components: `FieldConflict`, the "changed meanwhile" notice of a form with `from` for an input of your own. `FormField` had it alone;
   `ReferenceField`, `RecordFields`, `ScanField` and `CommandForm`'s lists and choices have it now too.
 
+### Added (docs/migration/items-and-search.md)
+
+- tarol-svelte: `Change.item`, the item of a list inside the object that an event is about (`[AuditItem]` of Tarol.Audit), or `null`.
+  tarol-components: `ChangeHistory` starts the entry with it, and `ChangeTexts.item` has it for a `change` snippet.
+
 ### Changed
 
 - tarol-design: Enter in a `Combobox` with a text that is typed and not chosen no longer sends the form. It chooses the option of exactly that
@@ -28,6 +33,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Fixed
 
+- tarol-svelte: two items of a list that one save changed were one change with every field twice, and `ChangeHistory` broke at it.
 - tarol-design: with `filter={false}` a text typed after a choice was wiped by the server's answer to it, in `SearchBox` too.
 - tarol-components: a generated form whose reference, record, list, choices or scanned text somebody else had changed too was refused until it was
   closed. It asks now which value counts, and saves.

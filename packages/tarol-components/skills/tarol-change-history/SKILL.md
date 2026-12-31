@@ -19,8 +19,12 @@ description: >-
   (without `limits`: 100, `AuditQuery.MaxTargets`) and the pages are merged newest first.
 * A change appears only when no request with more pages could still hold a newer row; `more()` (the "Load more" button)
   follows every request's `next` (`after`). `limit` is 1 … 200, default 50.
-* One change per event: `{ at, actor { kind, id, onBehalfOf? }, streamType, target, event, name, created, removed,
+* One change per event: `{ at, actor { kind, id, onBehalfOf? }, streamType, target, item, event, name, created, removed,
   fields: [{ field, before, after, beforeWithheld, afterWithheld }] }`. A lifecycle step has no fields.
+* `item` is the key of the list entry the event is about (Tarol.Audit's `[AuditItem]`, e.g. a field an administrator defined), `null`
+  for the object itself. `created` and `removed` are then about the item. ChangeHistory starts the entry with it
+  (`height: Field relabelled`). To show the entry's name instead of its key, look `c.item` up in a `change` snippet. The history of
+  one item: `changeHistory((q) => requests.tarolAudit({ ...q, item: key }), () => [id], …)`.
 * `Read` and `Denied` rows are left out; pass `access: true` for an access log. Pass `changesOnly: true` when the generated
   `TarolAuditQuery.kind` is an array: the server then sends changes only, and refused calls cannot fill the page. With a
   single `kind` it does not compile; do not cast (that server takes the last kind and leaves changes out).
@@ -30,7 +34,7 @@ description: >-
   `item.marked_overdue` → `event.Item.MarkedOverdue`), `field.<Owner>.<field>` (the entity of an entity event, else the
   aggregate), `enum.<Type>.<Value>` with `enums` (`fieldEnums` of Tarol-Language's `messages.ts`). A missing message
   shows a readable name (`marked overdue`), never the raw id.
-* Ids (targets, actors, ids in values) are named by `label(id)`: sync, async, or `batchLabels(load)` for one request
+* Ids (targets, actors, items that are ids, ids in values) are named by `label(id)`: sync, async, or `batchLabels(load)` for one request
   per tick. Each id is asked once.
 
 ## Example
@@ -53,7 +57,7 @@ description: >-
 Several objects (a system and its components): `changeHistory(requests.tarolAudit, () => [system.id, ...componentIds])`
 and `<ChangeHistory {history} {label} showTarget />` ("Webshop/shop-api: Renamed").
 
-Snippets: `change(c, texts)` replaces one item (`texts.event`, `actor`, `time`, `target`, `field(name)`),
+Snippets: `change(c, texts)` replaces one entry (`texts.event`, `actor`, `time`, `target`, `item`, `field(name)`),
 `value(v, { change, field, side, withheld })` one value, `empty()` the empty text. `title` names the list,
 `locale` formats dates and numbers (default: the user's).
 
@@ -66,11 +70,12 @@ Snippets: `change(c, texts)` replaces one item (`texts.event`, `actor`, `time`, 
 | Sorting rows by their `at` text | `11:00+01:00` sorts after `10:30Z`; `mergePages` orders by the instant, then id |
 | Showing a whole page of each request | rows of another request may belong between them; `changeHistory` waits for them |
 | Keys like `history.renamed` | not found: the component asks `event.Item.Renamed` (`changeEventId`) |
+| The item read from a field (`fields.find((f) => f.field === 'key')`) | the key is no field: `c.item` |
 | `label` that fetches per id | N requests; wrap the bulk read in `batchLabels` |
 | A `null` before or after read as "withheld" | `null` is no value (`—`); only `withheld: ['before'\|'after']` (Tarol-Svelte BC-28) shows "withheld" |
 | A history without `ready` and `violation` handling | not needed: `ChangeHistory` renders loading, empty and error (with the reference) through QueryState |
 
 ## AOT and size
 
-No reflection, no runtime dependency. `changeHistory` adds about 2.8 kB gzip over `setTarol`; ChangeHistory is about
-4.5 kB gzip (QueryState and the design's Button included).
+No reflection, no runtime dependency. `changeHistory` adds about 3 kB gzip over `setTarol`; ChangeHistory is about
+4.7 kB gzip (QueryState and the design's Button included).
