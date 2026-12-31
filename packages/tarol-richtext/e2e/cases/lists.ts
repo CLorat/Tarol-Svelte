@@ -190,4 +190,23 @@ export const lists: Case[] = [
     rules: { headings: [1, 2] },
     to: 'p a|',
   },
+
+  {
+    name: 'Enter at the start of a ticked item: the new one above is not ticked',
+    from: '[x] |one',
+    do: [press('Enter')],
+    to: '[ ]\n[x] |one',
+  },
+  {
+    name: 'Enter in the middle of a ticked item: the new one below is not ticked',
+    from: '[x] on|e',
+    do: [press('Enter')],
+    to: '[x] on\n[ ] |e',
+  },
+  {
+    name: 'numbers for a line and a list that begins at 5: it still does',
+    from: '#@5 ^a\np b|',
+    do: [run('kind', { kind: 'number' })],
+    to: '#@5 ^a\n# b|',
+  },
 ];

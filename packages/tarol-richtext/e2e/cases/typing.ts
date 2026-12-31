@@ -234,4 +234,17 @@ export const typing: Case[] = [
     do: [run('bold'), press('ArrowLeft'), press('ArrowRight'), type('c')],
     to: 'p abc|',
   },
+
+  {
+    name: 'type over a selection from the end of a bold line',
+    from: 'p a*b^*\np c|d',
+    do: [type('x')],
+    to: 'p a*bx|*d',
+  },
+  {
+    name: 'type over a selection from the start of a bold word into the next line',
+    from: 'p a^*b*\np c|d',
+    do: [type('x')],
+    to: 'p a*x|*d',
+  },
 ];

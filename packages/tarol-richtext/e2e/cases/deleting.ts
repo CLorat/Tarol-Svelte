@@ -218,4 +218,24 @@ export const deleting: Case[] = [
     do: [press('Delete')],
     to: '# a\n# |d\n-- e',
   },
+
+  {
+    name: 'Delete in an empty line of an item above another item: that one stays an item',
+    from: '- a\np1 |\n- b',
+    do: [press('Delete')],
+    to: '- a\n- |b',
+  },
+  {
+    name: 'Backspace with an empty line of an item above a line that belongs to none',
+    from: '- a\np1\np |b',
+    do: [press('Backspace')],
+    to: '- a\np |b',
+    why: 'the line stays what it is, as in Word',
+  },
+  {
+    name: 'Backspace at the start of an item that is deeper than the one above',
+    from: '- a\n-- |b',
+    do: [press('Backspace')],
+    to: '- a\np1 |b',
+  },
 ];

@@ -196,7 +196,7 @@ function meet(state: State, upper: number): Change | undefined {
   if (!isLine(below, state.setting)) return change.select({ kind: 'part', part: below.id });
   const at = lengthOfRuns(above.runs);
   // an empty paragraph goes as a whole: what stands below it stays what it is
-  if (at === 0 && above.kind === 'paragraph' && (!levelOf(above) || below.kind === 'heading'))
+  if (at === 0 && above.kind === 'paragraph')
     return change.remove(upper).caret(below.id, 0);
   change.join(above.id);
   const joined = change.parts[upper];
