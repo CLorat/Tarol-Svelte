@@ -1,5 +1,6 @@
 import { expect, test as base, type BrowserContextOptions, type Page } from '@playwright/test';
 import type { Case } from './case.ts';
+import { later } from './later.ts';
 import { canonical, read, write } from './notation.ts';
 import { Robot } from './robot.ts';
 
@@ -45,6 +46,8 @@ export function play(cases: readonly Case[]): void {
         browserName !== 'chromium' && c.do.some((a) => 'compose' in a || 'phone' in a),
         'compositions need the debugging protocol of Chromium',
       );
+      const waits = later(...(c.needs ?? []));
+      test.skip(!!waits, waits);
       await robot.load(c.from, { ...(c.rules ? { rules: c.rules } : {}), ...(c.kinds ? { kinds: c.kinds } : {}) });
       expect(await robot.written(), 'the text before').toBe(canonical(c.from));
       for (const a of c.do) await robot.do(a);

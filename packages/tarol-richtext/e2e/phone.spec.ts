@@ -1,7 +1,20 @@
-import { phone } from './cases/phone.ts';
+import { phone, without } from './cases/phone.ts';
 import { gboard, letters, run } from './lib/actions.ts';
+import type { Case } from './lib/case.ts';
 import { expect, play, test } from './lib/test.ts';
 
+/** The same cases on a keyboard that composes nothing: what a person wants is the same. Those of the three keyboards become one. */
+const alone = new Map<string, Case>();
+for (const c of phone)
+  if (c.do.some((a) => 'phone' in a)) {
+    const same = { ...c, do: c.do.map((a) => ('phone' in a ? { ...a, phone: 'direct' as const } : a)) };
+    const key = JSON.stringify([same.from, same.do]);
+    if (!alone.has(key)) alone.set(key, same);
+  }
+
+test.describe('a keyboard without compositions', () => {
+  play([...alone.values(), ...without]);
+});
 test.describe('phone', () => {
   play(phone);
   test('bold from the toolbar is seen while the word is composed', async ({ robot }) => {

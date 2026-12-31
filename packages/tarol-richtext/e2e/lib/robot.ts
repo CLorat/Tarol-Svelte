@@ -212,8 +212,11 @@ export class Robot {
         else if (/^.$/u.test(c)) await page.keyboard.type(c);
         // a flag or a family comes whole; its halves one by one would join a flag beside them, in any field of Chromium
         else await page.keyboard.insertText(c);
-    } else if ('run' in a) await this.run(a.run, a.arg);
-    else if ('select' in a)
+    } else if ('run' in a) {
+      // a button is pressed later than the key before it: the browser has told where the selection is
+      await page.evaluate(() => new Promise((done) => setTimeout(done)));
+      await this.run(a.run, a.arg);
+    } else if ('select' in a)
       await page.evaluate(
         ({ lab, s }) => {
           window[lab]!.select(s);

@@ -7,7 +7,8 @@ export interface Where {
   side?: 'start' | 'middle' | 'end';
   of?: number;
 }
-export type Keyboard = 'gboard' | 'samsung' | 'swiftkey';
+/** `direct` composes nothing: every letter is an `insertText` of its own, as one real phone was seen to do. */
+export type Keyboard = 'gboard' | 'samsung' | 'swiftkey' | 'direct';
 export type Action =
   | { key: string; times?: number }
   | { type: string }
@@ -45,6 +46,8 @@ export type PhoneKey =
   | { correct: string }
   /** a tap on a suggestion */
   | { suggestion: string }
+  /** Backspace that is held down: as many, one right behind the other */
+  | { held: number }
   | { swipe: string }
   | { voice: string[] }
   /** the caret was put into a word: the keyboard marks it as composed and leaves it as it is */
@@ -59,6 +62,7 @@ export const compose = (shown: string[], commit = shown.at(-1)!): Action => ({ c
 export const gboard = (...keys: PhoneKey[]): Action => ({ phone: 'gboard', keys });
 export const samsung = (...keys: PhoneKey[]): Action => ({ phone: 'samsung', keys });
 export const swiftkey = (...keys: PhoneKey[]): Action => ({ phone: 'swiftkey', keys });
+export const direct = (...keys: PhoneKey[]): Action => ({ phone: 'direct', keys });
 export const paste = (data: Record<string, string> | string, plain = false): Action => ({
   paste: typeof data === 'string' ? { 'text/plain': data } : data,
   ...(plain ? { plain } : {}),

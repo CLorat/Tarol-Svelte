@@ -2,6 +2,8 @@
 // back into words that are already there. Chromium's debugging protocol runs the same code as the phone from the renderer's side on
 // (ImeSetComposition with a replaced range, ImeCommitText). What each keyboard sends is written from what is known of them [unverified on a phone]:
 // see docs/migration/richtext.md, "Recording a real phone".
+// "direct" is written from such a recording (one phone, WebView 159): no compositions at all. A letter is keydown 229 and insertText. A correction is one
+// deletion of the word, with its range, and then an insertText of the other word and a blank, with nothing between them. Backspace and Enter are real keys.
 import type { CDPSession, Page } from '@playwright/test';
 import type { Keyboard, PhoneKey } from './actions.ts';
 
@@ -23,6 +25,10 @@ export class Phone {
   ) {}
 
   async press(keyboard: Keyboard, keys: readonly PhoneKey[]): Promise<void> {
+    if (keyboard === 'direct') {
+      await this.direct(keys);
+      return;
+    }
     if (this.word) await this.lookAgain();
     for (const k of keys) {
       if (pace) await this.page.waitForTimeout(pace);
@@ -41,6 +47,7 @@ export class Phone {
       else if (k === 'touchWord') await this.touchWord();
       else if ('letters' in k)
         for (const c of k.letters) await (c === ' ' ? this.space(keyboard, this.word) : this.letter(c, keyboard));
+      else if ('held' in k) for (let i = 0; i < k.held; i++) await this.backspace(keyboard);
       else if ('correct' in k) await this.space(keyboard, k.correct);
       else if ('suggestion' in k) await this.suggestion(k.suggestion);
       else if ('enterWith' in k) {
@@ -52,6 +59,95 @@ export class Phone {
       } else if ('swipe' in k) await this.swipe(k.swipe, keyboard);
       else await this.voice(k.voice);
     }
+  }
+
+  /** A keyboard that composes nothing. What another one keeps to itself until the word is done is in the text at once here. */
+  private async direct(keys: readonly PhoneKey[]): Promise<void> {
+    const write = (text: string) => this.key229(() => this.cdp.send('Input.insertText', { text }));
+    // what a composing keyboard left open is done
+    if (this.word) await this.lookAgain();
+    const only = (word: string, behind = '') =>
+      this.instead(async () => (await this.wordBefore()).length, word + behind);
+    for (const k of keys) {
+      if (pace) await this.page.waitForTimeout(pace);
+      if (k === 'space') await write(' ');
+      else if (k === 'backspace') await this.page.keyboard.press('Backspace');
+      else if (k === 'enter' || k === 'enterInside') await this.page.keyboard.press('Enter');
+      else if (k === 'fullStop') await this.instead(() => 1, '. ');
+      else if (k === 'done' || k === 'touchWord') continue;
+      else if ('held' in k) {
+        // the keys of a held one don't wait for the page
+        const one = { key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 };
+        await Promise.all(
+          Array.from({ length: k.held }, (_, i) => [
+            this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...one, autoRepeat: i > 0 }),
+            this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...one }),
+          ]).flat(),
+        );
+      } else if ('letters' in k)
+        for (const c of k.letters) {
+          if (pace) await this.page.waitForTimeout(pace);
+          await write(c);
+        }
+      else if ('correct' in k) await only(k.correct, ' ');
+      else if ('suggestion' in k) await only(k.suggestion, ' ');
+      else if ('enterWith' in k) {
+        await only(k.enterWith);
+        await this.page.keyboard.press('Enter');
+      } else if ('lines' in k) await write(k.lines);
+      else if ('swipe' in k) {
+        const { before } = await this.around();
+        await write(/[\p{L}\p{N},.!?]$/u.test(before) ? ` ${k.swipe}` : k.swipe);
+      } else {
+        // what it heard so far goes and the longer one comes
+        let was = '';
+        for (const heard of k.voice) {
+          await this.instead(() => was.length, heard);
+          was = heard;
+        }
+      }
+    }
+  }
+
+  private async wordBefore(): Promise<string> {
+    await this.settle();
+    const { before, selected } = await this.around();
+    return selected ? '' : /[\p{L}\p{M}\p{N}'’]*$/u.exec(before)![0];
+  }
+
+  /** Some letters before the caret go in one deletion, and the text comes: four events of the keyboard right behind each other. */
+  private async instead(letters: () => number | Promise<number>, text: string): Promise<void> {
+    const key = { windowsVirtualKeyCode: 229, key: 'Unidentified', code: '' };
+    const many = await letters();
+    const sent: Promise<unknown>[] = [];
+    if (many) {
+      // Android's keyboard asks for the deletion of a range. The protocol has only the key, so the range is selected behind the page's own listeners.
+      await this.page.evaluate((many) => {
+        window.addEventListener(
+          'keydown',
+          () => {
+            const s = document.getSelection()!;
+            const to = s.toString().length + many;
+            while (s.toString().length < to) {
+              const was = s.toString().length;
+              s.modify('extend', 'backward', 'character');
+              if (s.toString().length === was) break;
+            }
+          },
+          { once: true },
+        );
+      }, many);
+      sent.push(
+        this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key, commands: ['DeleteBackward'] }),
+        this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }),
+      );
+    }
+    sent.push(
+      this.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key }),
+      this.cdp.send('Input.insertText', { text }),
+      this.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }),
+    );
+    await Promise.all(sent);
   }
 
   /** A keyboard hears where the selection is. If it isn't in the word any more, the word is finished, and the selection stays where it is. */

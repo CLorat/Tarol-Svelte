@@ -1,5 +1,6 @@
 import type { Action } from './actions.ts';
 import type { Rules } from './lab.ts';
+import type { Builder } from './later.ts';
 
 export interface Case {
   readonly name: string;
@@ -16,4 +17,6 @@ export interface Case {
   readonly anyCaret?: boolean;
   /** Undo can't lead back to the start, for example because the case undoes more than it did. */
   readonly noUndo?: boolean;
+  /** What has to be there before it can run. */
+  readonly needs?: readonly Builder[];
 }

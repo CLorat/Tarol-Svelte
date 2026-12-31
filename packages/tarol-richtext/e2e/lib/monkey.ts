@@ -78,7 +78,7 @@ export function next(d: Dice, now: State, phone: boolean): Action {
   const word = seen(d, now.parts);
   const side = () => d.one(['start', 'middle', 'end'] as const);
   const wordOr = (f: (w: string) => Action): Action => (word ? f(word) : key('End'));
-  const keyboard = d.one(['gboard', 'samsung', 'swiftkey'] as const satisfies readonly Keyboard[]);
+  const keyboard = d.one(['gboard', 'samsung', 'swiftkey', 'direct'] as const satisfies readonly Keyboard[]);
   const phoneKeys = (): PhoneKey[] =>
     Array.from({ length: 1 + d.upTo(5) }, () =>
       d.one<() => PhoneKey>([
@@ -95,6 +95,7 @@ export function next(d: Dice, now: State, phone: boolean): Action {
         () => 'enterInside',
         () => ({ enterWith: 'right' }),
         () => ({ lines: 'x\ny' }),
+        () => ({ held: 1 + d.upTo(9) }),
         () => 'fullStop',
       ])(),
     );
