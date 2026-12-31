@@ -28,6 +28,7 @@ function typecheck(files: Record<string, string>): string[] {
       paths: {
         '@clorat/tarol-client': [new URL('../../tarol-client/dist/index.d.ts', import.meta.url).pathname],
         '@clorat/tarol-client/push': [new URL('../../tarol-client/dist/push.d.ts', import.meta.url).pathname],
+        '@clorat/tarol-richtext': [new URL('../../tarol-richtext/dist/index.d.ts', import.meta.url).pathname],
         '@clorat/tarol-svelte': [new URL('../../tarol-svelte/dist/index.d.ts', import.meta.url).pathname],
       },
     },
@@ -1886,5 +1887,65 @@ describe('shapes: the inputs and reads as data for default screens and forms (Ta
     expect(generate(doc(schemas, paths))).toContain(
       '"name": [{"rule":"Required","code":"Required"}, {"rule":"Length","code":"Length","min":1,"max":80}],',
     );
+  });
+});
+
+describe('a formatted text (x-tarol-type, S-28)', () => {
+  const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
+  const formatted: Record<string, Schema> = {
+    FormattedText: { type: 'object', 'x-tarol-type': 'FormattedText' },
+    TextPart: { type: 'object', 'x-tarol-type': 'TextPart' },
+    TextRun: { type: 'object', 'x-tarol-type': 'TextRun' },
+    TextPartChange: {
+      type: 'object',
+      required: ['op', 'after'],
+      properties: {
+        op: { type: 'string' },
+        after: { oneOf: [{ type: 'null' }, ref('TextPart')] },
+        runs: { type: 'array', items: ref('TextRun') },
+      },
+    },
+    WriteGuide: {
+      type: 'object',
+      required: ['text', 'note'],
+      properties: { text: ref('FormattedText'), note: { oneOf: [{ type: 'null' }, ref('FormattedText')] } },
+    },
+  };
+  const code = generate(doc(formatted, { '/guides/write': post('WriteGuide', 'WriteGuide') }));
+
+  it('has the types of @clorat/tarol-richtext, under the names of the document', () => {
+    expect(code).toContain(
+      "import type { FormattedText, Part as TextPart, Run as TextRun } from '@clorat/tarol-richtext';",
+    );
+    expect(code).toContain('export type { FormattedText, TextPart, TextRun };');
+    expect(code).not.toContain('FormattedText = object');
+    expect(code).toContain('note: FormattedText | null;');
+  });
+
+  it('compiles, takes a text and refuses what is none', () => {
+    const app = (text: string) => ({
+      'api.ts': code,
+      'app.ts': `import type { FormattedText, TextPartChange, WriteGuide } from './api.js';
+import type { FormattedText as Theirs } from '@clorat/tarol-richtext';
+export const input: WriteGuide = { text: ${text}, note: null };
+export const same: Theirs = input.text;
+export const back: FormattedText = same;
+export const change: TextPartChange = { op: 'added', after: same.parts[0] ?? null, runs: [{ text: 'x' }] };`,
+    });
+    expect(typecheck(app("{ v: 1, parts: [{ id: 'abc123', kind: 'paragraph' }] }"))).toEqual([]);
+    expect(typecheck(app('{ words: 1 }')).join()).toContain('words');
+  });
+
+  it('says so in the shapes, for the form and the detail', () => {
+    expect(code).toMatch(/text: \{\s*type: "formatted",\s*\}/);
+    expect(code).toMatch(/note: \{\s*type: "formatted",\s*nullable: true,\s*\}/);
+  });
+
+  it('of a type that it doesn’t know it writes what the document says', () => {
+    const other = generate(
+      doc({ Later: { type: 'object', 'x-tarol-type': 'Later', properties: { a: { type: 'string' } } } }),
+    );
+    expect(other).toContain('export interface Later {');
+    expect(other).not.toContain('tarol-richtext');
   });
 });

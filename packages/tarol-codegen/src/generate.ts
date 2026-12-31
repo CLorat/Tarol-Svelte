@@ -144,6 +144,8 @@ export interface Schema {
   readonly pattern?: string;
   /** The aggregate an `Id<T>` belongs to, e.g. `Auction`. */
   readonly 'x-tarol-id'?: string;
+  /** A type that a package of Tarol has: `FormattedText`, `TextPart` and `TextRun` of `@clorat/tarol-richtext` (S-28). */
+  readonly 'x-tarol-type'?: string;
   /** The backend's rules with their codes. */
   readonly 'x-tarol-rules'?: readonly GeneratedRule[];
   /** The exact semantics of the backend's e-mail check, in words (it must be the one `isEmail` implements). */
@@ -206,6 +208,13 @@ const fileCodes = { tooLarge: 'File.TooLarge', empty: 'File.Empty', type: 'File.
 
 /** The schema of every problem answer: the client reads it as its `Violation`, so no type is generated for it. */
 const problemSchema = 'TarolProblem';
+
+/** What the types of a formatted text (`x-tarol-type`) are called in `@clorat/tarol-richtext`. */
+const richtextTypes: ReadonlyMap<string, string> = new Map([
+  ['FormattedText', 'FormattedText'],
+  ['TextPart', 'Part'],
+  ['TextRun', 'Run'],
+]);
 
 interface Op {
   readonly name: string;
@@ -471,10 +480,17 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     out.push('/** Backend constants (x-tarol-constants). */', ...lines, '');
   }
 
+  // a formatted text has its types in its package; the document says only which one it is (S-28)
+  const richtext: { readonly name: string; readonly from: string }[] = [];
   // schema types (not the problem schema: the client maps problems to its Violation)
   for (const [name, s] of Object.entries(schemas)) {
     if (name === problemSchema) continue;
     const pointer = `#/components/schemas/${pointerPart(name)}`;
+    const from = richtextTypes.get(s['x-tarol-type'] ?? '');
+    if (from) {
+      richtext.push({ name: typeName(name), from });
+      continue;
+    }
     const t =
       s.properties || (types(s).includes('object') && !s.additionalProperties) ? objectType(s, pointer, '') : null;
     // `Option<Record>` is `type: ["null", "object"]` with the record's members: a type alias `{…} | null` (TS-9)
@@ -811,6 +827,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       }
       return { type: 'enum', values, ...flags };
     }
+    if (r['x-tarol-type'] === 'FormattedText') return { type: 'formatted', ...flags };
     const t = types(r).filter((x) => x !== 'null');
     if (t.length === 2 && t.includes('string') && (t.includes('number') || t.includes('integer')))
       return { type: t.includes('integer') ? 'integer' : 'number', ...flags };
@@ -1034,6 +1051,13 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       ? `import { fileLink, ${imported.map((n) => `type ${n}`).join(', ')} } from '@clorat/tarol-client';`
       : `import type { ${imported.join(', ')} } from '@clorat/tarol-client';`,
     ...(topicDoc.length ? ["import type { Topic } from '@clorat/tarol-client/push';"] : []),
+    ...(richtext.length
+      ? [
+          `import type { ${richtext.map((x) => (x.name === x.from ? x.name : `${x.from} as ${x.name}`)).join(', ')} } from '@clorat/tarol-richtext';`,
+          '',
+          `export type { ${richtext.map((x) => x.name).join(', ')} };`,
+        ]
+      : []),
     ...intro,
     ...(idTypes.length ? [...idTypes, ''] : []),
     ...helpers,
@@ -1149,7 +1173,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
 /**
  * The shape of one field as `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
  * `duration` (a `TimeSpan`), `uuid`, `id` (of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of `of`),
- * `record` (its `fields`, and its schema name `record`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
+ * `formatted` (a formatted text), `record` (its `fields`, and its schema name `record`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
  */
 export interface FieldShape {
   /** The kind of value, one of those listed above. */
