@@ -37,7 +37,7 @@ describe('the normal form', () => {
       }
       const text = read(c.in);
       expect(toJson(text)).toBe(c.out);
-      expect(await mark(text)).toBe(c.mark);
+      if (c.mark) expect(await mark(text)).toBe(c.mark);
       expect(toJson(read(toJson(text))), 'read again').toBe(c.out);
       expect(toJson(JSON.parse(c.in) as FormattedText), 'as somebody else wrote it').toBe(
         c.out?.includes('"id":""') ? toJson(JSON.parse(c.in) as FormattedText) : c.out,

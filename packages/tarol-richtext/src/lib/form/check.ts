@@ -94,7 +94,10 @@ export const isAddress = (address: string): boolean =>
   address.length <= limits.address &&
   !/[\s"<>\\^`{|}]/.test(address) &&
   refused(address, false) === undefined &&
-  /^(https?:\/\/[^\s/?#@]+([/?#]\S*)?|mailto:[^\s?@]+@[^\s?@]+(\?\S*)?)$/i.test(address);
+  // a host begins with a letter or a digit, or is an address of numbers in brackets; nothing in it is written as %40
+  /^(https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9\u0080-\uffff][^\s/?#@:%[\]]*)(:[0-9]{1,5})?([/?#]\S*)?|mailto:[^\s?@]+@[^\s?@]+(\?\S*)?)$/i.test(
+    address,
+  );
 
 /** The own kind of a block, if it is registered. */
 export const blockOf = (kinds: Kinds, p: Line): KindCheck | undefined =>
@@ -273,7 +276,7 @@ export function check(rules: TextRules, text: FormattedText, options: CheckOptio
   if (text.v !== 1) return alone('Version', String(text.v));
   if (stored && stored.v !== 1) return alone('Version', String(stored.v));
   const beside = differentBeside(text, stored);
-  if (beside !== undefined) return alone('Beside', beside);
+  if (beside !== undefined) return alone('Beside', cut(beside));
   const size = bytes(json);
   if (size > Math.max(limits.bytes, storedJson === undefined ? 0 : bytes(storedJson)))
     return alone('TooLarge', `${String(size)}/${String(limits.bytes)}`);
@@ -429,10 +432,24 @@ export function check(rules: TextRules, text: FormattedText, options: CheckOptio
     if (p.kind === 'table') table(p, was, had);
   };
 
-  const ids = new Set<string>();
+  /** The levels that would fit. Nobody knows whether a part of an unknown kind is an item, so it may be one. */
+  const levels = (p: Part, was: Part | undefined, over: number): string | undefined => {
+    if (builtin.includes(p.kind) || isItem(p) || blockOf(kinds, p)) return levelError(p, over);
+    const most = Math.min(over + 1, limits.level);
+    const { level = 0 } = p;
+    return was && (was.level ?? 0) !== level && (level < 0 || level > most) ? `0..${String(most)}` : undefined;
+  };
+  const stoodUnder = new Map<string, number>();
   let above = 0;
+  for (const p of before) {
+    stoodUnder.set(p.id, above);
+    above = levelOf(p);
+  }
+
+  const ids = new Set<string>();
+  above = 0;
   parts.forEach((p, i) => {
-    const level = levelError(p, above);
+    const over = above;
     above = levelOf(p);
     if (!isId(p.id)) {
       add(`parts[${String(i)}]`, 'PartId');
@@ -440,9 +457,12 @@ export function check(rules: TextRules, text: FormattedText, options: CheckOptio
     }
     if (ids.has(p.id)) add(p.id, 'PartTwice');
     ids.add(p.id);
-    if (level && (builtin.includes(p.kind) || isItem(p) || blockOf(kinds, p))) add(p.id, 'Level', level);
     const was = old.get(p.id);
-    if (was && partJson(was) === partJson(p)) return;
+    const equal = was !== undefined && partJson(was) === partJson(p);
+    // an equal part under the level it stood under is where it was, also when nobody ever checked it
+    const level = equal && stoodUnder.get(p.id) === over ? undefined : levels(p, was, over);
+    if (level) add(p.id, 'Level', level);
+    if (equal) return;
     if (was && isNewer(was, kinds)) {
       if (withoutLevel(was) !== withoutLevel(p)) add(p.id, 'NewerPart');
       return;
@@ -473,5 +493,5 @@ function differentBeside(text: FormattedText, stored: FormattedText | undefined)
   return [...new Set([...Object.keys(now), ...Object.keys(was)])]
     .filter((name) => name !== 'v' && name !== 'parts')
     .sort()
-    .find((name) => sorted(now[name] ?? null) !== sorted(was[name] ?? null));
+    .find((name) => sorted(now[name]) !== sorted(was[name]));
 }

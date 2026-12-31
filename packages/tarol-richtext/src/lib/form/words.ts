@@ -41,7 +41,7 @@ export function plain(text: Pick<FormattedText, 'parts'>, names?: Names): string
     if (!p.runs) return '   '.repeat(at) + sayObject(p);
     const own = isOwn(p.kind) && p.alt ? `${p.alt} ` : '';
     const sign = p.kind === 'number' ? `${String(count[i])}. ` : own || '- ';
-    return (isItem(p) ? '   '.repeat(at - 1) + sign : '   '.repeat(at) + own) + words(p, names);
+    return (isItem(p) ? '   '.repeat(Math.max(0, at - 1)) + sign : '   '.repeat(at) + own) + words(p, names);
   });
   return lines.join('\n').replace(/\n+$/, '');
 }
@@ -72,24 +72,79 @@ export const lengthOf = (text: Pick<FormattedText, 'parts'>): number =>
     0,
   );
 
-const escape = (s: string): string => s.replace(/[\\`*_[\]<>|#]/g, '\\$&');
-const first = (s: string): string =>
-  s.replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2').replace(/^(\s*)([-+])(?=\s|$)/, '$1\\$2');
+// All that could be a sign of Markdown, wherever it stands; an "&" only where it would begin the name of a sign (&copy;).
+// "](" is escaped at both: some readers drop the escapes of a link's words and read them again.
+const escape = (s: string): string => s.replace(/[\\`*_~[\]<>|#]|&(?=[A-Za-z][A-Za-z0-9]*;)|(?<=\])\(/g, '\\$&');
+const broken = (s: string): string => escape(s).replaceAll('\n', '<br>');
+const oneLine = (s: string): string => escape(s).replaceAll('\n', ' ');
+
+const isBlank = (sign: string): boolean => /^\s$/.test(sign);
+/** Whether a sign is part of a word, so that a star behind it could end bold. */
+const isLetter = (sign: string): boolean => !/^[\s\p{P}\p{S}]$/u.test(sign);
+/** Whether every reader of Markdown sees the end of a word here. For a euro sign or an emoji they differ. */
+const parts = (sign: string): boolean => /^(?:\s|(?![\u{10000}-\u{10ffff}])\p{P}|(?=[ -~])\p{S})$/u.test(sign);
+const firstOf = (s: string): string => String.fromCodePoint(s.codePointAt(0) ?? 0);
+const lastOf = (s: string): string => Array.from(s.slice(-2)).at(-1) ?? '';
+
+/** Neighbours that look alike in Markdown as one, without empty ones: bold can't end and begin at one place. */
+function joined(runs: readonly Run[]): Run[] {
+  const out: Run[] = [];
+  for (const r of runs) {
+    if (r.text === '') continue;
+    const last = out.at(-1);
+    const alike = !!last?.bold === !!r.bold && !!last?.italic === !!r.italic;
+    if (last?.text !== undefined && r.text !== undefined && last.link === undefined && r.link === undefined && alike)
+      out[out.length - 1] = { ...last, text: last.text + r.text };
+    else out.push(r);
+  }
+  return out;
+}
+
+/** A text with its looks. The signs stand at the words: `** x**` is no bold in Markdown. */
+function looked(r: Run, before?: Run, after?: Run): string {
+  const text = r.text ?? '';
+  const core = text.trim();
+  if (!core || !(r.bold || r.italic)) return broken(text);
+  const at = text.indexOf(core);
+  const [blank, rest] = [text.slice(0, at), text.slice(at + core.length)];
+  const beside = (x: Run | undefined): string | undefined => (x?.link === undefined ? x?.text : undefined);
+  const [above, below] = [beside(before), beside(after)];
+  // nor is `**Stop.**Then`: between a sign and a letter stars say nothing, so it is said as in HTML
+  const tags =
+    (!blank &&
+      above !== undefined &&
+      (before?.bold || before?.italic ? !isBlank(lastOf(above)) : !isLetter(firstOf(core)) && !parts(lastOf(above)))) ||
+    (!rest &&
+      below !== undefined &&
+      !after?.bold &&
+      !after?.italic &&
+      !isLetter(lastOf(core)) &&
+      !parts(firstOf(below)));
+  const put = (on: boolean | undefined, sign: string, name: string, s: string): string =>
+    !on ? s : tags ? `<${name}>${s}</${name}>` : sign + s + sign;
+  return broken(blank) + put(r.bold, '**', 'b', put(r.italic, '*', 'i', broken(core))) + broken(rest);
+}
 
 function marked(line: Line, names: Names | undefined): string {
-  const runs = (line.runs ?? []).map((r) => {
-    if (r.target !== undefined) return `[${escape(nameOf(names, r)).replaceAll('\n', ' ')}](${r.target}:${r.id ?? ''})`;
-    if (r.inline !== undefined) return `[${escape(r.alt ?? r.inline).replaceAll('\n', ' ')}](${r.inline})`;
-    if (r.text === undefined) return '\\[…\\]';
-    const sign = (r.bold ? '**' : '') + (r.italic ? '*' : '');
-    const s = escape(r.text)
-      .replace(/^([ \t\n]*)([^]*?)([ \t\n]*)$/, (_, a: string, core: string, z: string) =>
-        core ? a + sign + core + sign + z : a + z,
-      )
-      .replaceAll('\n', '<br>');
-    return r.link === undefined ? s : `[${s}](<${r.link}>)`;
+  let out = '';
+  joined(line.runs ?? []).forEach((r, i, all) => {
+    const link =
+      r.target !== undefined
+        ? `[${oneLine(nameOf(names, r))}](${r.target}:${r.id ?? ''})`
+        : r.inline !== undefined
+          ? `[${oneLine(r.alt ?? r.inline)}](${r.inline})`
+          : r.text !== undefined && r.link !== undefined
+            ? `[${looked(r)}](<${r.link}>)`
+            : undefined;
+    // "Stop!" before a link would make a picture of it, loaded from the writer's address
+    if (link && out.endsWith('!')) out = `${out.slice(0, -1)}\\!`;
+    out += link ?? (r.text === undefined ? '\\[…\\]' : looked(r, all[i - 1], all[i + 1]));
   });
-  return first(runs.join(''));
+  // four blanks in front would be code; and what begins with "1." or "-" is no list, "---" no rule
+  return out
+    .replace(/^[ \t]+|[ \t]+$/g, '')
+    .replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2')
+    .replace(/^(\s*)([-+])(?=\s|[-\s]*$)/, '$1\\$2');
 }
 
 /** The text as Markdown, made to be read by an assistant: a target is `[Name](asset:id)`. */
@@ -99,24 +154,24 @@ export function markdown(text: FormattedText, names?: Names): string {
   text.parts.forEach((p, i) => {
     const at = levelOf(p);
     const item = isItem(p);
-    const pad = '    '.repeat(item ? at - 1 : at);
+    const pad = '    '.repeat(item ? Math.max(0, at - 1) : at);
     const above = text.parts[i - 1];
     if (above && !(item && isItem(above))) out.push('');
     const styled = (p.style ? `[${p.style}] ` : '') + marked(p, names);
-    if (p.kind === 'heading') out.push(`${'#'.repeat(p.level ?? 1)} ${marked(p, names)}`);
+    if (p.kind === 'heading') out.push(`${'#'.repeat(Math.min(6, Math.max(1, p.level ?? 1)))} ${marked(p, names)}`);
     else if (p.kind === 'bullet') out.push(`${pad}- ${styled}`);
     else if (p.kind === 'number') out.push(`${pad}${String(count[i])}. ${styled}`);
     else if (p.kind === 'paragraph') out.push(pad + styled);
     else if (p.kind === 'image') out.push(`${pad}![${escape(p.alt ?? '')}](image:${p.image ?? ''})`);
-    else if (p.kind === 'table') {
+    else if (p.kind === 'table' && p.columns && p.rows) {
       const cell = (lines: readonly Line[]): string => {
         const n = numbers(lines);
         const sign = (l: Line, k: number): string =>
           l.kind === 'bullet' ? '• ' : l.kind === 'number' ? `${String(n[k])}. ` : '';
         return lines.map((l, k) => sign(l, k) + (l.style ? `[${l.style}] ` : '') + marked(l, names)).join('<br>');
       };
-      const rows = (p.rows ?? []).map((r) => `| ${r.cells.map((c) => cell(c.lines)).join(' | ')} |`);
-      const width = p.columns?.length ?? 0;
+      const rows = p.rows.map((r) => `| ${r.cells.map((c) => cell(c.lines)).join(' | ')} |`);
+      const width = p.columns.length;
       if (!p.head) rows.unshift('|' + '  |'.repeat(width));
       rows.splice(1, 0, '|' + ' --- |'.repeat(width));
       out.push(...rows.map((r) => pad + r));

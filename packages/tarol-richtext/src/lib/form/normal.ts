@@ -67,7 +67,7 @@ const looks = ['text', 'bold', 'italic', 'style', 'link'];
 /** What a run is besides its text: neighbours for which it is the same are one run. */
 const besideText = (run: Run): string =>
   Object.keys(run).every((name) => looks.includes(name))
-    ? `${run.bold ? 'b' : ''}${run.italic ? 'i' : ''}|${run.style ?? ''}|${run.link ?? ''}`
+    ? `${run.bold ? 'b' : ''}${run.italic ? 'i' : ''}${run.style === undefined ? '' : `s${run.style}`}|${run.link === undefined ? '' : `l${run.link}`}`
     : sorted({ ...run, text: '' });
 
 /** Runs in normal form: no empty one, and neighbours that differ only in their text are one. */

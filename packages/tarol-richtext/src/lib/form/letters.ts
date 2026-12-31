@@ -1,6 +1,6 @@
 // Characters that nobody sees can't stand in a text (contract 1.3): the page takes them out, the check refuses them.
 const never =
-  /\u034f|\u17b4|\u17b5|[\p{VS}\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u2800\u3164\uffa0\ufffc\ufdd0-\ufdef\u{e0000}-\u{e0fff}]/u;
+  /\u034f|\u17b4|\u17b5|[\p{VS}\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u2065\u2800\u3164\uffa0\ufff0-\ufff8\ufffc\ufdd0-\ufdef\u{e0000}-\u{e0fff}]/u;
 const maybe = /[^\t\n\x20-\x7e\xa1-\xac\xae-\u02ff]/;
 
 function bad(sign: string, code: number, before: number, breaks: boolean): boolean {
