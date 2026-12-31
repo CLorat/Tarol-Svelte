@@ -169,12 +169,15 @@ test.describe('tables', () => {
       const get = async (type: string) => (item!.types.includes(type) ? (await item!.getType(type)).text() : '');
       return { html: await get('text/html'), plain: await get('text/plain') };
     });
-    const cells = await robot.page.evaluate((html) => {
+    // the lab lets nobody parse HTML but the editor itself: another page does
+    const other = await robot.page.context().newPage();
+    const cells = await other.evaluate((html) => {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       return Array.from(doc.querySelectorAll('tr'), (r) =>
         Array.from(r.querySelectorAll('td,th'), (c) => c.textContent.replace(/\s+/g, ' ').trim()),
       );
     }, html);
+    await other.close();
     expect(cells).toEqual([
       ['Load', 'Straps'],
       ['Pallet', expect.stringMatching(/^one ?two$/)],

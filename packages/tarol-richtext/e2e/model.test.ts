@@ -24,6 +24,7 @@ import { NeedsPage, Player, type Doing } from '../test/play.ts';
 function doing(a: Action): Doing {
   if ('key' in a || 'type' in a || 'run' in a || 'paste' in a) return a;
   if ('select' in a) return { run: 'select', arg: a.select };
+  if ('compose' in a && !a.commit) throw new NeedsPage('a composition that is given up');
   if ('compose' in a)
     return a.commit.endsWith(' ') ? { type: a.commit } : { run: 'insertText', arg: { text: a.commit } };
   throw new NeedsPage(Object.keys(a)[0]);

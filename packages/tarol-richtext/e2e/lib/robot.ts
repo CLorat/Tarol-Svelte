@@ -483,7 +483,8 @@ export class Robot {
             const more = { ...look };
             if (n.tagName === 'STRONG') more['bold'] = true;
             if (n.tagName === 'EM') more['italic'] = true;
-            if (n.hasAttribute('data-style')) more['style'] = n.getAttribute('data-style');
+            // a line of a cell can have the style of a paragraph, which isn't one of its letters
+            if (n.hasAttribute('data-style') && n.tagName !== 'P') more['style'] = n.getAttribute('data-style');
             if (n.matches('a[href]')) more['link'] = n.getAttribute('href');
             for (const c of n.childNodes) walk(c, more);
           };
