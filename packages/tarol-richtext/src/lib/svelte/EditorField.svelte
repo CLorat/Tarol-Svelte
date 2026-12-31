@@ -779,6 +779,10 @@
     text-underline-offset: 0.15em;
     cursor: pointer;
   }
+  /* the bullet stands beside its first line */
+  .t-todos button {
+    vertical-align: top;
+  }
   .t-line button[aria-expanded]::after {
     content: '';
     display: inline-block;

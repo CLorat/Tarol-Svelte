@@ -40,4 +40,10 @@ describe('a picture on its way', () => {
     await page.getByRole('button', { name: 'Remove' }).click();
     expect(first.cancel).toHaveBeenCalledOnce();
   });
+
+  it('of a kind that can’t be used is only taken away', async () => {
+    show(UploadBox, { first: upload({ state: 'failed', code: 'File.TypeNotAllowed' }), say });
+    await expect.element(page.getByRole('button', { name: 'Remove' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
 });

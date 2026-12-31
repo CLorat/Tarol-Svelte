@@ -33,14 +33,17 @@
   <div class="t-over">
     {#if upload.state === 'failed'}
       <p>{sayNotSent(say, upload.code, problem)}</p>
-      <Button
-        variant="secondary"
-        onclick={() => {
-          upload.retry();
-        }}
-      >
-        {say('retry')}
-      </Button>
+      <!-- the same file is the same kind of picture the next time too -->
+      {#if upload.code !== 'File.TypeNotAllowed'}
+        <Button
+          variant="secondary"
+          onclick={() => {
+            upload.retry();
+          }}
+        >
+          {say('retry')}
+        </Button>
+      {/if}
       <Button
         variant="secondary"
         onclick={() => {
