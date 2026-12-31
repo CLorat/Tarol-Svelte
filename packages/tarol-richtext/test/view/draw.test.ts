@@ -166,3 +166,43 @@ describe('what is drawn', () => {
     expect(document.adoptedStyleSheets.length).toBe(before - 2);
   });
 });
+
+describe('a picture', () => {
+  const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const text = (image: string) => ({
+    v: 1,
+    parts: [{ id: 'aaaaaa', kind: 'image', image, alt: 'Hall 2', width: 50 }],
+  });
+  const settle = () => new Promise((done) => setTimeout(done, 20));
+
+  it('is drawn from where the application says it is, with its words and its width', async () => {
+    const asked: string[] = [];
+    const shown = show(text('p1'), {
+      image: (id) => {
+        asked.push(id);
+        return Promise.resolve({ url: pixel, width: 4, height: 3 });
+      },
+    });
+    const img = shown.root.querySelector('img')!;
+    expect(img.alt).toBe('Hall 2');
+    expect(img.hasAttribute('src')).toBe(false);
+    await settle();
+    expect(img.src).toBe(pixel);
+    expect(img.getAttribute('width')).toBe('50%');
+    expect(img.style.aspectRatio).toBe('4 / 3');
+    expect(shown.root.querySelector('figcaption')!.textContent).toBe('Hall 2');
+    // drawn again it isn't asked for again
+    shown.editor.run('insertText', { text: 'x' });
+    expect(asked).toEqual(['p1']);
+    expect(shown.errors).toEqual([]);
+    shown.end();
+  });
+  it("that isn't there shows its words, the application hears of it, and the text is whole", async () => {
+    const shown = show(text('gone'), { image: () => Promise.reject(new Error('gone')) });
+    await settle();
+    expect(shown.root.querySelector('img')!.alt).toBe('Hall 2');
+    expect(shown.errors.map(String)).toEqual(['Error: gone']);
+    expect(shown.editor.stored()).toEqual(text('gone'));
+    shown.end();
+  });
+});

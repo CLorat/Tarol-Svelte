@@ -8,7 +8,7 @@ const css = `
 [data-richtext] [data-ghost=quiet]{caret-color:transparent}
 [data-richtext] [data-target],[data-richtext] [data-inline]{border:1px solid;border-radius:.25em;padding-inline:.2em;white-space:normal}
 [data-richtext] [data-selected]{outline:2px solid Highlight;outline-offset:2px}
-[data-richtext] div[data-kind]:has(>[data-host]){display:flex;gap:.4em}
+[data-richtext] div[data-kind]:has(>[data-host]){display:flex;align-items:baseline;gap:.4em}
 [data-richtext] [data-host]+p{flex:1;min-inline-size:0}
 [data-richtext] [data-host]{-webkit-user-select:none;user-select:none}
 [data-richtext] ul[data-kind]{list-style:none;padding-inline-start:0}

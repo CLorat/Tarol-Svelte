@@ -381,10 +381,15 @@ export class View {
     else img.setAttribute('width', `${String(p.width)}%`);
     if (img.dataset['image'] === id) return;
     img.dataset['image'] = id;
+    // not the picture before it under the name of this one
+    img.removeAttribute('src');
     const shown = img;
     void this.o.image?.(id).then(
-      ({ url }) => {
-        if (shown.dataset['image'] === id) shown.src = url;
+      ({ url, width, height }) => {
+        if (shown.dataset['image'] !== id) return;
+        // its room is there before the picture is, so the text below doesn't jump
+        shown.style.aspectRatio = `${String(width)} / ${String(height)}`;
+        shown.src = url;
       },
       (e: unknown) => {
         this.o.error(e);

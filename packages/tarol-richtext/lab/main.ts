@@ -27,6 +27,15 @@ const names: Names = {
   asset: { a1: 'Dock 3' },
   role: { r1: 'Driver', 'warehouse-manager': 'Warehouse manager' },
 };
+/** Every picture is the same grey field: the lab shows where one is, and keeps none. */
+const picture = URL.createObjectURL(
+  new Blob(
+    [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120"><rect width="320" height="120" fill="#aaa"/></svg>',
+    ],
+    { type: 'image/svg+xml' },
+  ),
+);
 const problems: string[] = [];
 window.addEventListener('error', (e) => problems.push(`exception: ${e.message}`));
 window.addEventListener('unhandledrejection', (e) => problems.push(`rejection: ${String(e.reason)}`));
@@ -48,6 +57,7 @@ function lab(testId: string, label: string): Lab {
       label,
       lang: 'en',
       scope: 'lab',
+      image: () => Promise.resolve({ url: picture, width: 320, height: 120 }),
       extensions: [demo],
       styles: {
         note: { 'border-inline-start': '3px solid', 'padding-inline-start': '0.5rem' },
