@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { TextRules } from '../src/lib/form/check.js';
+import { check, type TextRules } from '../src/lib/form/check.js';
 import type { Part } from '../src/lib/form/types.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
 import { caret, type TextSelection } from '../src/lib/model/point.js';
@@ -8,6 +8,7 @@ import type { SendPicture } from '../src/lib/pictures.js';
 import { Uploads, type Coming, type PictureTools } from '../src/lib/pictures/uploads.js';
 import { demo } from './demo.js';
 import { grid } from './grid.js';
+import { Dice, randomCommand, randomParts, randomSelection } from './random.js';
 
 const p = (id: string, text = '', more: Partial<Part> = {}): Part => ({
   id,
@@ -521,4 +522,100 @@ test('a picture that came can be seen before the application shows it, until the
   up.clear();
   expect(up.look('stored')).toBeUndefined();
   expect(forgotten).toEqual(['blob:x']);
+});
+
+describe('pictures that come at any time', () => {
+  const rounds = Number(process.env['ROUNDS'] ?? 1500) / 10;
+  test('come once, to a place that is there, whatever is done meanwhile', { timeout: 280_000 }, async () => {
+    for (let seed = 1; seed <= rounds; seed++) {
+      const d = new Dice(seed);
+      const text = randomParts(d);
+      const rules: TextRules = {
+        ...all,
+        bold: true,
+        italic: true,
+        headings: [1, 2, 3],
+        webLinks: true,
+        targets: ['role'],
+      };
+      const { s, up, clock, lost } = play(text, at(text[0]?.id ?? '', 0), { rules });
+      const did: unknown[] = [];
+      let made = 0;
+      const open: string[] = [];
+      const stored = s.stored();
+      const ours = (): string[] => s.state.parts.flatMap((x) => (x.image?.startsWith('new') ? [x.image] : []));
+      try {
+        const answer = async (): Promise<void> => {
+          const name = d.one(open);
+          open.splice(open.indexOf(name), 1);
+          if (d.chance(0.15)) {
+            did.push(['fail', name]);
+            await clock.fail(`send ${name}`, new Error());
+          } else {
+            did.push(['arrive', name]);
+            const waits = s.readOnly;
+            const said = lost.mock.calls.length;
+            const wanted = up.all.some((u) => u.name === name);
+            await clock.end(`send ${name}`, `new${name}`);
+            await settled();
+            if (wanted && !waits && lost.mock.calls.length === said) expect(ours(), 'it came').toContain(`new${name}`);
+          }
+          await settled();
+        };
+        const sending = async (): Promise<void> => {
+          await settled();
+          for (const what of clock.begun.splice(0)) if (what.startsWith('send ')) open.push(what.slice(5));
+        };
+        for (let n = 6 + d.below(14); n > 0; n--) {
+          if (d.chance(0.5)) s.select(randomSelection(d, s.state));
+          if (d.chance(0.2)) {
+            const names = Array.from({ length: 1 + d.below(3) }, () => String(made++));
+            did.push(['add', names, s.state.selection]);
+            up.add(names.map(file), up.gap());
+          } else if (open.length && d.chance(0.3)) await answer();
+          else if (up.all.length && d.chance(0.1)) {
+            const one = d.one(up.all);
+            did.push(['cancel or again', one.name, one.state]);
+            if (one.state === 'failed') one.retry();
+            else one.cancel();
+          } else if (d.chance(0.05)) {
+            s.readOnly = !s.readOnly;
+            did.push(['readOnly', s.readOnly]);
+            up.wake();
+          } else if (d.chance(0.15)) s.run(d.one(['undo', 'redo']));
+          else {
+            const command = randomCommand(d, s.state);
+            did.push(command);
+            s.run(...command);
+          }
+          await sending();
+          expect(new Set(ours()).size, 'each is there once').toBe(ours().length);
+          for (const u of up.all)
+            expect(
+              s.state.parts.some((x) => x.id === up.spot(u.id)?.part),
+              'its place is there',
+            ).toBe(true);
+          expect(check(rules, s.stored(), { stored, kinds: demo }), 'the check').toEqual([]);
+        }
+        s.readOnly = false;
+        up.wake();
+        await sending();
+        while (open.length) {
+          await answer();
+          await sending();
+        }
+        expect(
+          up.all.every((u) => u.state === 'failed'),
+          'nothing waits for ever',
+        ).toBe(true);
+      } catch (e) {
+        throw new Error(
+          `seed ${String(seed)}: ${JSON.stringify(text)}\n${did.map((x) => JSON.stringify(x)).join('\n')}`,
+          {
+            cause: e,
+          },
+        );
+      }
+    }
+  });
 });
