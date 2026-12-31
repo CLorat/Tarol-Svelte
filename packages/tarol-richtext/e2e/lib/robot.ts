@@ -6,8 +6,6 @@ import { other } from './others.ts';
 import { pace, Phone } from './phone.ts';
 import { check, demo, json, numbers } from './reference.ts';
 
-/** "own": the editor of this package. Another one behind the same interface can prove the cases themselves; it has no promises about its DOM. */
-
 export interface State {
   parts: Part[];
   selection: Selection | null;

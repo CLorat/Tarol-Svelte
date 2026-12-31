@@ -63,6 +63,7 @@ export class Player {
     const { part, at } = selection.head;
     const i = state.parts.findIndex((p) => p.id === part);
     const line = textOfRuns(state.parts[i]?.runs ?? []);
+    if (/\p{Script=Hebrew}|\p{Script=Arabic}/u.test(line)) throw new NeedsPage('an arrow in a line from the right');
     const to = nextPlace(line, at, 'letter', back);
     if (to !== at) this.session.select({ kind: 'text', anchor: { part, at: to }, head: { part, at: to } });
     else {

@@ -10,6 +10,7 @@ const others = process.env['RICHTEXT_BROWSERS'] === 'all';
 
 export default defineConfig({
   testDir: 'e2e',
+  testMatch: /\.spec\.ts$/,
   fullyParallel: true,
   workers: 2,
   retries: 0,
