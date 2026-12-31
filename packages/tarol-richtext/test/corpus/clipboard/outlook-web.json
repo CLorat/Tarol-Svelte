@@ -1,0 +1,10 @@
+{
+  "parts": [
+    "Hello,",
+    "please **close** the gate:",
+    "-1 at noon",
+    "-1 at night",
+    "Is it open?"
+  ],
+  "lost": {}
+}

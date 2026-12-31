@@ -1,0 +1,16 @@
+{
+  "parts": [
+    "Wait 90 minutes at the gate.",
+    "The rule[1] says so. It is red and marked, underlined and out.",
+    "In a frame",
+    "Beside the frame.",
+    "[1] Of last year."
+  ],
+  "lost": {
+    "colours": 2,
+    "styles": 2,
+    "deleted": 1,
+    "hidden": 2,
+    "comments": 1
+  }
+}
