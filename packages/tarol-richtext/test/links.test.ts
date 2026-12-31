@@ -129,8 +129,10 @@ describe('an address that somebody pastes', () => {
       '<https://a.example|https://a.example>see here now/x',
     );
   });
-  test('over two paragraphs, or with other words: a paste like any other', () => {
-    expect(one({ ...words, head: { part: 'bbbbbb', at: 1 } }, 'https://a.example')).toBe('see https://a.example');
+  test('over two paragraphs it takes their place; with other words it is a paste like any other', () => {
+    expect(one({ ...words, head: { part: 'bbbbbb', at: 1 } }, 'https://a.example')).toBe(
+      'see <https://a.example|https://a.example>',
+    );
     expect(one(words, 'to https://a.example')).toBe('see to https://a.example now/x');
     expect(one(words, 'mailto:x@a.example')).toBe('see <here|mailto:x@a.example> now/x');
   });
