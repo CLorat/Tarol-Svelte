@@ -95,7 +95,7 @@ export class View {
   private parts: readonly Part[] = [];
   private readonly seen = new Map<string, Seen>();
   private readonly byElement = new WeakMap<Node, Seen>();
-  private ghost: { readonly el: HTMLElement; readonly point: Point } | undefined;
+  private ghosts: readonly { readonly el: HTMLElement; readonly point: Point }[] = [];
   private selected: Element | undefined;
   /** What has a new element: it has to be put where it belongs. */
   private readonly made = new Set<Seen>();
@@ -486,9 +486,9 @@ export class View {
       if (typeof n !== 'number') return [list(n)];
       const seen = this.seen.get(parts[n]?.id ?? '');
       if (!seen) return [];
-      const { ghost } = this;
-      if (ghost?.point.part !== seen.part.id) return [seen.el];
-      return ghost.point.at ? [seen.el, ghost.el] : [ghost.el, seen.el];
+      const beside = (at: number): HTMLElement[] =>
+        this.ghosts.flatMap(({ el, point }) => (point.part === seen.part.id && !!point.at === !!at ? [el] : []));
+      return [...beside(0), seen.el, ...beside(1)];
     };
     if (fill(this.root, outline(parts).flatMap(place))) changed = true;
     return changed;
@@ -505,19 +505,27 @@ export class View {
     this.selected = el;
   }
 
-  /** Draws a line where there is none: above, below or between objects. It lies over the text, so nothing jumps. */
-  haunt(point: Point | undefined): void {
-    if (this.ghost?.point.part === point?.part && this.ghost?.point.at === point?.at) return;
-    this.ghost?.el.remove();
-    this.ghost = undefined;
-    const beside = point && this.element(point.part);
-    if (!beside) return;
-    const el = this.doc.createElement('p');
-    el.setAttribute('data-ghost', '');
-    el.append(this.doc.createElement('br'));
-    this.ghost = { el, point };
-    if (point.at) beside.after(el);
-    else beside.before(el);
+  /**
+   * Draws lines where there are none: above, below or between objects. They lie over the text, so nothing jumps. `quiet`:
+   * without a caret.
+   */
+  haunt(points: readonly Point[], quiet = false): void {
+    const old = [...this.ghosts];
+    this.ghosts = points.flatMap((point) => {
+      const beside = this.element(point.part);
+      if (!beside) return [];
+      const i = old.findIndex((g) => g.point.part === point.part && g.point.at === point.at);
+      const [same] = i < 0 ? [] : old.splice(i, 1);
+      const el = same?.el ?? this.doc.createElement('p');
+      el.setAttribute('data-ghost', quiet ? 'quiet' : '');
+      if (!same) {
+        el.append(this.doc.createElement('br'));
+        if (point.at) beside.after(el);
+        else beside.before(el);
+      }
+      return [{ el, point }];
+    });
+    for (const { el } of old) el.remove();
   }
 
   private edge(node: Node | null, last: boolean): Seen | undefined {
@@ -529,15 +537,16 @@ export class View {
     return undefined;
   }
 
-  /** Whether a node stands in the line that isn't one yet. */
-  inGhost(node: Node): boolean {
-    return !!this.ghost?.el.contains(node);
+  /** The point of a line that isn't one yet, if a node stands in it. */
+  inGhost(node: Node): Point | undefined {
+    return this.ghosts.find(({ el }) => el.contains(node))?.point;
   }
 
   /** The point of a place in the page. `side`: which end of a selection it is; beside an object that decides. */
   pointAt(node: Node, offset: number, side: 'start' | 'end' | 'caret'): Point | undefined {
     if (!this.root.contains(node)) return undefined;
-    if (this.ghost?.el.contains(node)) return this.ghost.point;
+    const ghost = this.inGhost(node);
+    if (ghost) return ghost;
     const point = (seen: Seen, end: boolean): Point => ({
       part: seen.part.id,
       at: !end ? 0 : seen.line ? lengthOfRuns(seen.part.runs ?? []) : 1,
@@ -551,8 +560,11 @@ export class View {
     }
     // a triple click above an object ends at the start of it, and doesn't take it along
     if (seen) return point(seen, node === seen.el ? offset > 0 : side !== 'start');
-    const next = this.edge(node.childNodes[offset] ?? null, false);
-    const before = this.edge(node.childNodes[offset - 1] ?? null, true);
+    let [n, b]: (ChildNode | null | undefined)[] = [node.childNodes[offset], node.childNodes[offset - 1]];
+    while (n && this.inGhost(n)) n = n.nextSibling;
+    while (b && this.inGhost(b)) b = b.previousSibling;
+    const next = this.edge(n ?? null, false);
+    const before = this.edge(b ?? null, true);
     const first = side === 'start' || (side === 'caret' && (!!next?.line || !before));
     if (first) return next ? point(next, false) : before && point(before, true);
     return before ? point(before, true) : next && point(next, false);
@@ -560,8 +572,8 @@ export class View {
 
   /** The place in the page of a point. */
   placeAt(point: Point): readonly [Node, number] | undefined {
-    const { ghost } = this;
-    if (ghost?.point.part === point.part && ghost.point.at === point.at) return [ghost.el, 0];
+    const ghost = this.ghosts.find((g) => g.point.part === point.part && g.point.at === point.at);
+    if (ghost) return [ghost.el, 0];
     const seen = this.seen.get(point.part);
     if (!seen) return undefined;
     if (seen.line) return placeAt(seen.line, this.things, point.at);

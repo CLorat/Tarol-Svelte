@@ -67,6 +67,11 @@ const others: Readonly<Record<string, KeyCommand>> = {
   historyUndo: ['undo'],
   historyRedo: ['redo'],
 };
+/**
+ * An element that only another program can have made while somebody composes. Chromium makes some too, when it carries on the
+ * look of deleted letters, but with an attribute that says which look.
+ */
+const another = 'font:not([color],[face],[size])';
 const composes = new Set([
   'insertCompositionText',
   'deleteCompositionText',
@@ -92,6 +97,8 @@ export class Page {
   /** Whether what was composed last ends with a blank. */
   private blank = false;
   private pointer = false;
+  /** Somebody is still selecting, by mouse or by the handles of a phone: the selection of the page is let alone. */
+  private loose: ReturnType<typeof setTimeout> | undefined;
   /** Where the caret stood before it went into an object, for the way out. */
   private goal: number | undefined;
   private readonly repairs = new Map<string, number[]>();
@@ -259,29 +266,41 @@ export class Page {
     this.view.draw(state.parts);
     if (!this.composing) {
       const { selection } = state;
-      this.view.mark(selection.kind === 'text' ? undefined : selection.part);
+      const object = selection.kind === 'text' ? undefined : selection.part;
+      this.view.mark(object);
+      if (this.loose) {
+        this.end();
+        return;
+      }
+      // Chromium writes nothing beside an object that is selected as a range, or in the wrong line, and a phone's keyboard takes
+      // the words of the object up: so the selection of the page ends in a hidden line beside it
       this.view.haunt(
-        isCaret(selection) && !isLine(this.part(selection.head.part), state.setting) ? selection.head : undefined,
+        this.ends().filter((p) => !isLine(this.part(p.part), state.setting)),
+        object !== undefined,
       );
       this.write();
       if (scroll && this.focused) this.reveal();
     }
+    this.end();
+  }
+  private end(): void {
     this.watch.takeRecords();
     this.o.done();
+  }
+
+  /** The ends of the selection of the page: for a selected object the place behind it, and one for a caret. */
+  private ends(): readonly Point[] {
+    const { selection } = this.session.state;
+    if (selection.kind !== 'text') return [{ part: selection.part, at: 1 }];
+    const { anchor, head } = selection;
+    return isCaret(selection) ? [head] : [anchor, head];
   }
 
   /** Writes the selection into the page, if it isn't there. */
   private write(always = false): void {
     if (!this.focused || this.composing) return;
     const now = this.doc.getSelection();
-    const { selection } = this.session.state;
-    const [anchor, head]: readonly Point[] =
-      selection.kind === 'text'
-        ? [selection.anchor, selection.head]
-        : [
-            { part: selection.part, at: 0 },
-            { part: selection.part, at: 1 },
-          ];
+    const [anchor, head = anchor] = this.ends();
     if (!now || !anchor || !head) return;
     if (
       !always &&
@@ -348,6 +367,7 @@ export class Page {
     // while the focus is in a toolbar, or in a box of an own kind, the browser moves its selection as the page changes
     if (!now || !anchorNode || !focusNode || !this.focused) return;
     if (!this.root.contains(anchorNode) || !this.root.contains(focusNode) || this.view.isOwn(focusNode)) return;
+    if (this.session.state.selection.kind !== 'text' && now.isCollapsed && this.view.inGhost(anchorNode)?.at) return;
     let sides: readonly ['start' | 'end' | 'caret', 'start' | 'end' | 'caret'] = ['caret', 'caret'];
     if (!now.isCollapsed) {
       const range = now.getRangeAt(0);
@@ -366,14 +386,43 @@ export class Page {
     this.session.select(selection);
   }
 
+  /** Ends a composition whose line the caret has left: Chromium goes on with it, and says nothing. */
+  private leave(): void {
+    const { selection } = this.session.state;
+    if (this.composing && !(selection.kind === 'text' && selection.head.part === this.view.composing)) this.finish();
+  }
+
   private selected(): void {
     if (!this.focused) return;
     this.flush();
     const was = this.session.state;
     this.read();
     if (this.session.state === was) return;
+    this.leave();
     // the keyboard moves the caret within what it composes: that is known, and nothing is drawn
     if (this.composing) this.o.done();
+    else {
+      this.tighten();
+      // the handles of a phone tell nobody when they are let go
+      if ((this.pointer || this.phone) && this.ends().length > 1)
+        this.loose = setTimeout(() => {
+          this.settle();
+        }, 300);
+      this.render();
+    }
+  }
+  private tighten(): void {
+    clearTimeout(this.loose);
+    this.loose = undefined;
+  }
+  /** Nobody selects any more: the selection of the page is put where it belongs. */
+  private settle(): void {
+    if (this.loose === undefined) return;
+    this.tighten();
+    if (this.pointer)
+      this.loose = setTimeout(() => {
+        this.settle();
+      }, 300);
     else this.render();
   }
 
@@ -387,6 +436,7 @@ export class Page {
 
   /** The end of a composition, before something else happens in the text. */
   finish(): void {
+    this.tighten();
     if (!this.composing) return;
     // Chromium ends a composition when the focus goes; what is composed stays
     this.root.blur();
@@ -395,6 +445,7 @@ export class Page {
   }
 
   private run([name, arg]: KeyCommand): boolean {
+    this.tighten();
     const did = this.o.run(name, arg);
     // a phone's keyboard looks at the text again only when the selection is set, so it knows that a new line began
     if (did && this.phone) this.write(true);
@@ -410,6 +461,7 @@ export class Page {
     this.flush();
     if (composes.has(type)) return;
     this.read();
+    this.leave();
     const [range] = e.getTargetRanges();
     const from = range && this.view.pointAt(range.startContainer, range.startOffset, 'start');
     const to = range && this.view.pointAt(range.endContainer, range.endOffset, 'end');
@@ -516,6 +568,18 @@ export class Page {
       if (at && !at.inLine) lines.add(at.id);
     }
     const { intent } = this;
+    if (view.composing !== undefined && view.line(view.composing)?.querySelector(another)) {
+      // a translation in the middle of a word: what stands there isn't what somebody wrote. The word ends as it was
+      this.composing = false;
+      view.composing = undefined;
+      session.history.close();
+      for (const id of lines) view.spoil(id);
+      view.arrange();
+      this.render();
+      this.root.blur();
+      this.root.focus({ preventScroll: true });
+      return;
+    }
     if (frame && view.arrange()) {
       // more than one line is another one: nothing of it is read. The text is drawn again, and what was wanted is done
       for (const id of lines) view.spoil(id);
@@ -642,6 +706,7 @@ export class Page {
     if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified') return;
     this.flush();
     this.read();
+    this.leave();
     if (e.key === 'Escape') {
       if (this.o.escape()) e.preventDefault();
       return;
@@ -818,6 +883,7 @@ export class Page {
    * which would then change with it.
    */
   private released(e: MouseEvent): void {
+    this.settle();
     if (e.detail < 3) return;
     this.flush();
     this.read();
@@ -914,6 +980,7 @@ export class Page {
 
   /** Takes the text out of the page. */
   destroy(): void {
+    this.tighten();
     this.stop.abort();
     this.watch.disconnect();
     this.view.destroy();

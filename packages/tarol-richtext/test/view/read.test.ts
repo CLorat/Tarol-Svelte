@@ -202,3 +202,52 @@ describe('an editor', () => {
     opened.mockRestore();
   });
 });
+
+describe('while a word is composed', () => {
+  const compose = (s: Shown, name: string): boolean =>
+    s.root.dispatchEvent(new CompositionEvent(name, { bubbles: true }));
+
+  it('the line is let alone until the end, and then drawn as it should be', async () => {
+    const s = open(line('a', 'one', { target: 'role', id: 'r1' }));
+    caret(text(s.part('a')), 3);
+    compose(s, 'compositionstart');
+    const node = text(s.part('a'));
+    node.data = 'onex';
+    caret(node, 4);
+    await Promise.resolve();
+    s.editor.names = { role: { r1: 'Other' } };
+    expect(s.part('a').firstChild).toBe(node);
+    expect(texts(s)).toEqual(['onex*']);
+    compose(s, 'compositionend');
+    expect(s.part('a').textContent).toContain('Other');
+    s.editor.run('undo');
+    expect(texts(s)).toEqual(['one*']);
+  });
+
+  it('a translation of the page ends it, and nothing of it gets into the text', async () => {
+    const s = open(line('a', 'one'), line('b', 'two'));
+    const before = pageOf(s.root);
+    caret(text(s.part('a')), 3);
+    compose(s, 'compositionstart');
+    for (const id of ['a', 'b']) {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- it is what the translation puts in
+      const font = document.createElement('font');
+      font.textContent = 'uno';
+      s.part(id).replaceChildren(font);
+    }
+    await Promise.resolve();
+    expect(pageOf(s.root)).toBe(before);
+    expect(texts(s)).toEqual(['one', 'two']);
+  });
+
+  it('it is over when the caret goes into another line, though nobody says so', async () => {
+    const s = open(line('a', 'one'), line('b', 'two'));
+    caret(text(s.part('a')), 3);
+    compose(s, 'compositionstart');
+    caret(text(s.part('b')), 3);
+    document.dispatchEvent(new Event('selectionchange'));
+    text(s.part('b')).data = 'two!';
+    await Promise.resolve();
+    expect(texts(s)).toEqual(['one', 'two!']);
+  });
+});
