@@ -425,7 +425,8 @@ export class Page {
     // within a target nobody can write
     if (!node || this.view.isThing(node)) return false;
     const line = this.view.line(point);
-    if (line?.contains(node)) return offsetAt(line, this.view.things, node, offset) === point.at;
+    // the hidden line of a selected cell has the same place as the first letter in it, and only one of them is meant
+    if (line?.contains(node) && this.session.state.selection.kind === 'text') return offsetAt(line, this.view.things, node, offset) === point.at;
     const place = this.view.placeAt(point);
     return place?.[0] === node && place[1] === offset;
   }

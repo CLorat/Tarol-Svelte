@@ -1,3 +1,6 @@
+/** Half of a handle, which is as large as a finger needs it. */
+const half = 22;
+
 /** Which corner of the selected cells a handle moves. */
 export type Corner = 'from' | 'to';
 
@@ -28,8 +31,11 @@ export class Layer {
   /** Shows the two handles at the corners of a box, or takes them away. */
   corners(box: DOMRect | undefined): void {
     const { from, to } = this.handles;
-    this.put(from, box && { left: box.left, top: box.top });
-    this.put(to, box && { left: box.right, top: box.bottom });
+    // at the edge of the window a finger still has to find it, and the page must not get wider by it
+    const { clientWidth: width } = this.el.ownerDocument.documentElement;
+    const inside = (x: number): number => Math.max(half, Math.min(width - half, x));
+    this.put(from, box && { left: inside(box.left), top: box.top });
+    this.put(to, box && { left: inside(box.right), top: box.bottom });
   }
 
   /** Shows where something would drop: a line of this width and height, or none. */
