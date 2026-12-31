@@ -18,7 +18,7 @@ import {
   type State,
 } from './change.js';
 import { indexOf, isCaret, type Point, type Selection } from './point.js';
-import { dressRuns, lengthOfRuns, lookForText, lookOf, nextPlace, runAt, textOfRuns } from './runs.js';
+import { dressRuns, lengthOfRuns, lookForText, lookOf, nextPlace, runAt, sameLook, textOfRuns } from './runs.js';
 import type { Members } from './steps.js';
 
 /** Whether something is on for what is selected; `mixed` for a part of it. */
@@ -71,6 +71,30 @@ function lookOver(state: State): Look & Pick<Run, 'link'> {
   if (start.part === to.part) return lookForText(line.runs, start.at, to.at, state.next);
   const end = start.at === lengthOfRuns(line.runs) ? start.at : start.at + 1;
   return without(lookForText(line.runs, start.at, end, state.next), 'link');
+}
+
+/** Looks that nobody chose: they are left from letters that were taken out. */
+const left = new WeakSet<Look>();
+
+/**
+ * Who corrects a word goes on in its look, also when nothing of the word is left. `over`: where the letters stood. An address
+ * doesn't come back.
+ */
+export function goOn(change: Change, over: Selection): Change {
+  const { before } = change;
+  // a look that somebody chose stays, one that is left from the letter before doesn't: or a whole line would be bold after its last word
+  if (before.next && !left.has(before.next)) return change;
+  const look = lookOf(lookOver({ ...before, selection: over, next: undefined }));
+  const at = here(change.after);
+  const now = at && lookOf(lookForText(at.part.runs, at.at, at.at));
+  change.next = !now || sameLook(look, now) ? undefined : look;
+  if (change.next) left.add(look);
+  return change;
+}
+
+/** Takes out what stands between the two ends of a selection. */
+export function takeOut(state: State, selection: Selection): Change {
+  return goOn(from('delete', changeOf(state)).cut(rangeOf(state.parts, selection)), selection);
 }
 
 /** Writes runs where the caret is, in the place of what is selected. */
@@ -203,8 +227,8 @@ function meet(state: State, upper: number): Change | undefined {
 }
 
 function erase(state: State, unit: 'letter' | 'word' | 'line', back: boolean): Change | undefined {
+  if (!isCaret(state.selection)) return takeOut(state, state.selection);
   const change = from('delete', changeOf(state));
-  if (!isCaret(state.selection)) return change.clear();
   const at = here(state);
   if (!at) {
     // beside an object
@@ -219,9 +243,7 @@ function erase(state: State, unit: 'letter' | 'word' | 'line', back: boolean): C
   const line = textOfRuns(part.runs);
   const to = nextPlace(line, at.at, unit, back);
   if (to !== at.at)
-    return change
-      .text({ part: part.id }, Math.min(to, at.at), Math.max(to, at.at), [])
-      .caret(part.id, Math.min(to, at.at));
+    return takeOut(state, { kind: 'text', anchor: { part: part.id, at: to }, head: { part: part.id, at: at.at } });
   if (!back) return meet(state, i);
   const above = state.parts[i - 1];
   if (isItem(part) || !above) {

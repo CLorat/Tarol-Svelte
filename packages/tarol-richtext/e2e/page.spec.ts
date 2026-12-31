@@ -278,3 +278,47 @@ test.describe('a box to tick has the focus', () => {
     expect(write((await robot.state()).parts, null)).toContain('[ ] open');
   });
 });
+
+test('after a click on a box to tick, what is typed goes where the caret was', async ({ robot }) => {
+  await robot.load('p one |two\n[ ] open');
+  await robot.do({ focus: 'text' });
+  await robot.page.locator('[data-part] input').click();
+  await robot.do(type('x'));
+  expect(await robot.written()).toBe('p one x|two\n[x] open');
+  expect(await robot.wrong()).toEqual([]);
+});
+
+test.describe('a toolbar that sticks to the top', () => {
+  const lines = `${'p line\n'.repeat(60)}p end`;
+  const caretTop = (robot: Robot) =>
+    robot.page.evaluate(() => {
+      const s = document.getSelection()!;
+      const r = document.createRange();
+      r.setStart(s.focusNode!, s.focusOffset);
+      return (Array.from(r.getClientRects()).at(-1) ?? s.focusNode!.parentElement!.getBoundingClientRect()).top;
+    });
+  for (const [where, box] of [
+    ['of the page', false],
+    ['of a box that scrolls', true],
+  ] as const)
+    test(`${where}: a command brings the caret below it`, async ({ robot }) => {
+      const { page } = robot;
+      await robot.load(lines);
+      await page.evaluate((box) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(
+          box ? '#editors{height:300px;overflow:auto;scroll-padding-top:60px}' : 'html{scroll-padding-top:60px}',
+        );
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      }, box);
+      await robot.do({ select: { kind: 'text', anchor: { part: 'p00005', at: 2 }, head: { part: 'p00005', at: 2 } } });
+      await robot.do(type('x'));
+      await page.evaluate((box) => {
+        (box ? document.getElementById('editors')! : document.documentElement).scrollTop = 900;
+      }, box);
+      await robot.do(press('Control+z'));
+      const top = box ? await page.evaluate(() => document.getElementById('editors')!.getBoundingClientRect().top) : 0;
+      expect(await caretTop(robot)).toBeGreaterThanOrEqual(top + 59);
+      expect(await robot.wrong()).toEqual([]);
+    });
+});

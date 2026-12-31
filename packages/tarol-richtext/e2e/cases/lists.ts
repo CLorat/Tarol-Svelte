@@ -209,4 +209,36 @@ export const lists: Case[] = [
     do: [run('kind', { kind: 'number' })],
     to: '#@5 ^a\n# b|',
   },
+
+  // --- signs in a paragraph that belongs to an item
+  {
+    name: '"- " after an item was left with Backspace: a bullet under the step',
+    from: '# a|',
+    do: [press('Enter'), press('Backspace'), type('- x')],
+    to: '# a\n-- x|',
+  },
+  {
+    name: '"1. " in a paragraph of a step: a number under it',
+    from: '# a\np1 |',
+    do: [type('1. x')],
+    to: '# a\n## x|',
+  },
+  {
+    name: '"3. " in a paragraph of a step begins at 3',
+    from: '# a\np1 |',
+    do: [type('3. x')],
+    to: '# a\n##@3 x|',
+  },
+  {
+    name: '"# " in a paragraph of a step stays: a heading would end the list',
+    from: '# a\np1 |\n# b',
+    do: [type('# x')],
+    to: '# a\np1 # x|\n# b',
+  },
+  {
+    name: '"- " as deep as a list can be stays',
+    from: '- a\n-- b\n--- c\n---- d\np4 |',
+    do: [type('- x')],
+    to: '- a\n-- b\n--- c\n---- d\np4 - x|',
+  },
 ];

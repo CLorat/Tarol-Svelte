@@ -421,4 +421,53 @@ export const phone: Case[] = [
     do: [click('say', 'start', 2), type('3. ')],
     to: '#@3 |␣so',
   },
+
+  // --- found by a person who wrote a whole text
+  ...(
+    [
+      ['Gboard', gboard],
+      ['Samsung', samsung],
+      ['SwiftKey', swiftkey],
+    ] as const
+  ).flatMap(([name, keys]): Case[] => [
+    {
+      name: `${name}: a word at once over a selection of several paragraphs takes only the selection`,
+      from: 'p one| two\n- three\n- four',
+      do: [
+        { selectByHandles: { words: 'two', side: 'start' }, to: { words: 'four', side: 'middle' } },
+        keys(letters('new'), 'space', 'done'),
+      ],
+      to: 'p one new |ur',
+    },
+    {
+      name: `${name}: letters between two targets that stand beside each other`,
+      from: 'p {role:r1}|{asset:a1}',
+      do: [keys(letters('xy'), 'done')],
+      to: 'p {role:r1}xy|{asset:a1}',
+    },
+    {
+      name: `${name}: bold off right behind a letter counts for the next one`,
+      from: 'p |',
+      do: [run('bold'), keys(letters('wor')), run('bold'), keys(letters('d x'), 'done')],
+      to: 'p *wor*d x|',
+    },
+    {
+      name: `${name}: bold on right behind a letter counts for the next ones`,
+      from: 'p wor|',
+      do: [run('bold'), keys(letters('dy'), 'done')],
+      to: 'p wor*dy|*',
+    },
+    {
+      name: `${name}: a bold word taken away and written again is still bold`,
+      from: 'p a *bc|*',
+      do: [keys('backspace', 'backspace', letters('de'), 'done')],
+      to: 'p a *de|*',
+    },
+  ]),
+  {
+    name: 'a tap into the line below a picture that was tapped, then letters',
+    from: 'p one\nimg pic1 "Hall"\np below here',
+    do: [{ tap: { words: 'Hall' } }, { tap: { words: 'here', side: 'end' } }, gboard(letters('x'), 'done')],
+    to: 'p one\nimg pic1 "Hall"\np below herex|',
+  },
 ];

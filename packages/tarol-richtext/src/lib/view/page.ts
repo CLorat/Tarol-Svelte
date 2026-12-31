@@ -7,7 +7,7 @@ import type { Names, Part, Run } from '../form/types.js';
 import { plain } from '../form/words.js';
 import { nothingLost, type Lost } from '../model/allowed.js';
 import { changeOf, isLine, rangeOf } from '../model/change.js';
-import { makeRoom } from '../model/commands.js';
+import { goOn, makeRoom, takeOut } from '../model/commands.js';
 import { nameOfKey, type KeyCommand } from '../model/keys.js';
 import { caret, indexOf, isCaret, sameSelection, type Point, type Selection } from '../model/point.js';
 import { atom, lengthOfRuns, lookForText, nextPlace, runAt, textOfRuns } from '../model/runs.js';
@@ -189,6 +189,9 @@ export class Page {
     on('mousedown', (e) => {
       this.press(e);
     });
+    on('click', (e) => {
+      this.click(e);
+    });
     on('mouseup', (e) => {
       this.released(e);
     });
@@ -334,14 +337,24 @@ export class Page {
     ) {
       if (e.scrollHeight <= e.clientHeight || !/auto|scroll/.test(view.getComputedStyle(e).overflowY)) continue;
       const r = e.getBoundingClientRect();
-      const by = top < r.top ? top - r.top : Math.max(0, bottom - r.top - e.clientHeight);
+      const [over, under] = this.padding(e, e.clientHeight);
+      const by =
+        top < r.top + over ? top - r.top - over : Math.max(0, bottom - r.top - Math.max(over, e.clientHeight - under));
       e.scrollTop += by;
       top -= by;
       bottom -= by;
     }
     const { offsetTop: above = 0, height = view.innerHeight } = view.visualViewport ?? {};
-    if (top < above) view.scrollBy(0, top - above);
-    else if (bottom > above + height) view.scrollBy(0, bottom - above - height);
+    const [over, under] = this.padding(this.doc.documentElement, height);
+    if (top < above + over) view.scrollBy(0, top - above - over);
+    else if (bottom > above + height - under) view.scrollBy(0, bottom - above - height + under);
+  }
+
+  /** What a page keeps free above and below when it scrolls to something, for a toolbar that sticks there. */
+  private padding(e: Element, height: number): readonly [above: number, below: number] {
+    const { scrollPaddingTop = '', scrollPaddingBottom = '' } = this.doc.defaultView?.getComputedStyle(e) ?? {};
+    const of = (value: string): number => (Number.parseFloat(value) || 0) * (value.endsWith('%') ? height / 100 : 1);
+    return [of(scrollPaddingTop), of(scrollPaddingBottom)];
   }
 
   /** Where the caret is on the screen. */
@@ -360,8 +373,8 @@ export class Page {
 
   // --- the selection
 
-  /** Takes over what is selected in the page. */
-  read(): void {
+  /** Takes over what is selected in the page. `composing`: a keyboard did it, or is about to. */
+  read(composing = this.composing): void {
     const now = this.doc.getSelection();
     const { anchorNode, focusNode } = now ?? {};
     // while the focus is in a toolbar, or in a box of an own kind, the browser moves its selection as the page changes
@@ -383,7 +396,13 @@ export class Page {
     const selection: Selection = { kind: 'text', anchor, head };
     if (sameSelection(selection, was) || sameSelection(changeOf(this.session.state).select(selection).selection, was))
       return;
+    const { next, parts } = this.session.state;
     this.session.select(selection);
+    if (!next || !composing || anchor.part !== head.part) return;
+    // it takes up the word that the caret stands at, to go on with it: the look that was chosen for the next letter still counts
+    const [a, b] = [rangeOf(parts, was), rangeOf(parts, selection)];
+    if (a.from.part === b.from.part && a.to.part === b.to.part && b.from.at <= a.to.at && b.to.at >= a.from.at)
+      this.session.state = { ...this.session.state, next };
   }
 
   /** Ends a composition whose line the caret has left: Chromium goes on with it, and says nothing. */
@@ -506,11 +525,7 @@ export class Page {
     ) {
       // where a word or a line on the screen ends, the browser knows best
       this.finish();
-      const change = changeOf(this.session.state).cut({
-        ...rangeOf(this.session.state.parts, { kind: 'text', anchor: from, head: to }),
-      });
-      change.origin = 'delete';
-      this.session.commit(change);
+      this.session.commit(takeOut(this.session.state, { kind: 'text', anchor: from, head: to }));
       this.render(true);
       return;
     }
@@ -651,8 +666,10 @@ export class Page {
     });
     const change = changeOf(state).text({ part: id }, d.from, d.to, insert);
     change.origin = this.composing ? 'compose' : d.insert ? 'type' : 'delete';
-    change.next = undefined;
-    session.commit(change.caret(id, at ?? d.from + d.insert.length));
+    change.caret(id, at ?? d.from + d.insert.length);
+    if (d.insert) change.next = undefined;
+    else goOn(change, { kind: 'text', anchor: { part: id, at: d.from }, head: { part: id, at: d.to } });
+    session.commit(change);
     if (this.composing) this.blank = d.insert.endsWith(' ');
     else if (d.insert.endsWith(' ')) this.afterBlank();
   }
@@ -661,7 +678,10 @@ export class Page {
 
   private compose(): void {
     this.flush();
-    this.read();
+    this.read(true);
+    // who writes doesn't drag a handle any more: what goes now has to go from the selection of the page too, or the browser
+    // would compose over all that it still holds
+    this.tighten();
     const { session } = this;
     if (session.readOnly) return;
     const { state } = session;
@@ -721,6 +741,12 @@ export class Page {
       return;
     }
     const { parts, selection, setting } = this.session.state;
+    const name = nameOfKey(e, this.mac);
+    if (this.far(name)) {
+      e.preventDefault();
+      this.render(true);
+      return;
+    }
     if (e.key === 'Backspace' || e.key === 'Delete') {
       // Chromium does nothing with an object, and says nothing either
       if (selection.kind === 'text' && isLine(parts[indexOf(parts, selection.head.part)], setting)) return;
@@ -728,7 +754,6 @@ export class Page {
       this.run(['delete', { unit: 'letter', back: e.key === 'Backspace' }]);
       return;
     }
-    const name = nameOfKey(e, this.mac);
     const command = this.o.key(name);
     if (!command) return;
     // Tab leaves the text if there is nothing to do for it: nobody is caught in it
@@ -751,15 +776,29 @@ export class Page {
     if (target.isConnected) target.focus({ preventScroll: true });
   }
 
+  /** Moves the head of the selection, or all of it. */
+  private go(head: Point, extend: boolean): true {
+    const { selection } = this.session.state;
+    const anchor = extend && selection.kind === 'text' ? selection.anchor : head;
+    this.session.select({ kind: 'text', anchor, head });
+    return true;
+  }
+
+  /** To the start or the end of a text that begins or ends with an object: the browser has no place there, and stays. */
+  private far(name: string): boolean {
+    const [, extend, key = ''] = /^Mod\+(Shift\+)?(Home|End|ArrowUp|ArrowDown)$/.exec(name) ?? [];
+    if (!key || (key.startsWith('Arrow') && !this.mac)) return false;
+    const { parts, setting } = this.session.state;
+    const end = key === 'End' || key === 'ArrowDown';
+    const part = parts.at(end ? -1 : 0);
+    return !!part && !isLine(part, setting) && this.go({ part: part.id, at: end ? 1 : 0 }, !!extend);
+  }
+
   /** An arrow beside something that isn't text. The browser would stop twice there, or not at all. */
   private arrow(key: string, extend: boolean): boolean {
     const { state } = this.session;
     const { parts, selection, setting } = state;
-    const go = (head: Point): true => {
-      const anchor = extend && selection.kind === 'text' ? selection.anchor : head;
-      this.session.select({ kind: 'text', anchor, head });
-      return true;
-    };
+    const go = (head: Point): true => this.go(head, extend);
     const upright = key === 'ArrowUp' || key === 'ArrowDown';
     if (selection.kind !== 'text') {
       const i = indexOf(parts, selection.part);
@@ -838,16 +877,16 @@ export class Page {
     };
     // a button or a field of an own kind does what it does
     const live = target.closest('button,input,select,textarea,summary,a[href],[tabindex],[contenteditable=true]');
+    // who ticks a box while writing goes on writing: the focus, and the keyboard of a phone, stay
+    if (view.isOwn(target) && this.focused && target.matches('[type=checkbox],[type=radio]')) e.preventDefault();
     if (view.isOwn(target) && ((live && live !== root && root.contains(live)) || target.closest('[data-host]'))) return;
     const follow = e.ctrlKey || e.metaKey;
     const thing = target.closest('[data-target],[data-inline]');
     const run = thing && view.things.get(thing);
     const at = view.partAt(target);
     if (follow) {
-      const link = target.closest('a[href]')?.getAttribute('href');
-      if (run?.target === undefined && !link) return;
-      e.preventDefault();
-      this.o.follow(run?.target === undefined ? { text: '', link: link ?? '' } : run);
+      // the click follows it, the caret stays
+      if (run?.target !== undefined || target.closest('a[href]')) e.preventDefault();
       return;
     }
     const line = at && view.line(at.id);
@@ -878,6 +917,20 @@ export class Page {
       (!below || (view.element(below.id)?.getBoundingClientRect().top ?? 0) >= e.clientY)
     )
       select(caret({ part: above.id, at: 1 }));
+  }
+
+  /**
+   * Ctrl and a click follow a link or a target; while the text can only be read, a click alone follows a link. The browser
+   * never does it itself: it would leave the page, with everything that isn't stored yet.
+   */
+  private click(e: MouseEvent): void {
+    const target = e.target as Element;
+    const thing = target.closest('[data-target]');
+    const run = thing && this.view.things.get(thing);
+    const link = target.closest('a[href]')?.getAttribute('href');
+    if (!link && !run) return;
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey || (link && this.session.readOnly)) this.o.follow(run ?? { text: '', link: link ?? '' });
   }
 
   /**

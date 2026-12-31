@@ -4,7 +4,7 @@ export type Styles = Readonly<Record<string, Readonly<Record<string, string>>>>;
 // Only what the editor needs to work, and what tells a thing from words without a colour alone. The rest is the application's.
 const css = `
 [data-richtext]{position:relative;white-space:break-spaces;overflow-wrap:break-word;-webkit-user-select:text;user-select:text}
-[data-richtext] [data-ghost]{position:absolute;margin:0;inline-size:100%}
+[data-richtext] [data-ghost]{position:absolute;margin:0;inline-size:100%;pointer-events:none}
 [data-richtext] [data-ghost=quiet]{caret-color:transparent}
 [data-richtext] [data-target],[data-richtext] [data-inline]{border:1px solid;border-radius:.25em;padding-inline:.2em;white-space:normal}
 [data-richtext] [data-selected]{outline:2px solid Highlight;outline-offset:2px}

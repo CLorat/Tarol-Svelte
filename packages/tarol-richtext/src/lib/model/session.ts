@@ -1,4 +1,4 @@
-import type { FormattedText, Look, Names, Part } from '../form/types.js';
+import type { FormattedText, Names, Part } from '../form/types.js';
 import type { Kinds, TextRules } from '../form/check.js';
 import { newId } from '../form/ids.js';
 import { normal, normalPart, partJson } from '../form/normal.js';
@@ -9,6 +9,7 @@ import { History } from './history.js';
 import { finish } from './normalise.js';
 import { caret, sameSelection, type Point, type Selection } from './point.js';
 import { inputRule, type InputRule } from './rules.js';
+import { sameLook } from './runs.js';
 import { map } from './steps.js';
 
 /** A place that follows every change until somebody lets it go. */
@@ -221,6 +222,3 @@ export class Session {
     return hold;
   }
 }
-
-const sameLook = (a: Look | undefined, b: Look | undefined): boolean =>
-  a === b || (!!a && !!b && a.bold === b.bold && a.italic === b.italic && a.style === b.style);

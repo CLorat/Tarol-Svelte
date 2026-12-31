@@ -171,4 +171,66 @@ export const marks: Case[] = [
     to: 'p <ab> c|',
   },
   { name: 'a blank behind a link ends it', from: 'p see <ab|>', do: [type(' now')], to: 'p see <ab> now|' },
+
+  // --- a word that is corrected keeps its look
+  {
+    name: 'the first bold letter taken away and written again: still bold',
+    from: 'p a |',
+    do: [press('Control+b'), type('x'), press('Backspace'), type('bold')],
+    to: 'p a *bold|*',
+  },
+  {
+    name: 'a bold word taken away letter by letter and written again: still bold',
+    from: 'p a *bc|*',
+    do: [press('Backspace', 2), type('de')],
+    to: 'p a *de|*',
+  },
+  {
+    name: 'a bold word taken away by Ctrl+Backspace and written again: still bold',
+    from: 'p a *bc|* d',
+    do: [press('Control+Backspace'), type('de')],
+    to: 'p a *de|* d',
+  },
+  {
+    name: 'a bold word selected, taken away and written again: still bold',
+    from: 'p a *^bc|* d',
+    do: [press('Backspace'), type('de')],
+    to: 'p a *de|* d',
+  },
+  {
+    name: 'a word with a style taken away and written again keeps the style',
+    from: 'p a ~term:bc|~',
+    do: [press('Backspace', 2), type('de')],
+    to: 'p a ~term:de|~',
+  },
+  {
+    name: 'the plain sign behind a bold word corrected: still plain',
+    from: 'p *Note*:|',
+    do: [press('Backspace'), type(';')],
+    to: 'p *Note*;|',
+  },
+  {
+    name: 'one letter more than the bold word taken away: plain',
+    from: 'p a *b|*',
+    do: [press('Backspace', 2), type('x')],
+    to: 'p ax|',
+  },
+  {
+    name: 'bold chosen, then a letter taken away: still chosen',
+    from: 'p a bc|',
+    do: [press('Control+b'), press('Backspace', 2), type('x')],
+    to: 'p a *x|*',
+  },
+  {
+    name: 'a bold word taken away, then the caret elsewhere and back: plain',
+    from: 'p a *b|*',
+    do: [press('Backspace'), press('ArrowLeft'), press('ArrowRight'), type('x')],
+    to: 'p a x|',
+  },
+  {
+    name: 'a link taken away and written again is no link',
+    from: 'p a <bc|>',
+    do: [press('Backspace', 2), type('de')],
+    to: 'p a de|',
+  },
 ];

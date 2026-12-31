@@ -4,7 +4,8 @@ import { atom } from '../model/runs.js';
 /**
  * A place for the caret beside something that isn't text: browsers have none there, or don't show it. It stands on both sides
  * of every thing, because the keyboard of a phone reads the words around the caret and would take the name of a target and the
- * letters beside it for one word, and write over both. The sign can't be in a text, so whoever reads the line back drops it.
+ * letters beside it for one word, and write over both. So two things beside each other have two of them between, and the caret
+ * stands in the middle. The sign can't be in a text, so whoever reads the line back drops it.
  */
 export const helper = '\ufeff';
 
@@ -38,7 +39,8 @@ function wanted(runs: readonly Run[]): Node_[] {
     if (r.italic) node = { tag: 'em', kids: [node] };
     if (r.bold) node = { tag: 'strong', kids: [node] };
     const alone = r.text === undefined;
-    if (alone && (!before || before.text !== undefined)) out.push(helper);
+    if (alone && before && before.text === undefined) out[out.length - 1] = helper + helper;
+    else if (alone) out.push(helper);
     if (r.link === undefined) link = undefined;
     else if (link?.value === r.link) link.kids.push(node);
     else node = link = { tag: 'a', name: 'href', value: r.link, kids: [node] };
@@ -138,6 +140,8 @@ export function leaves(line: Node, things: Things): Node[] {
 
 const seen = (text: string): string => (text.includes(helper) ? text.replaceAll(helper, '') : text);
 
+const isHelper = (text: string): boolean => text !== '' && seen(text) === '';
+
 /** What the page shows in a line: its text, one sign for each thing, and the things in their order. */
 export function readLine(line: Node, things: Things): { text: string; things: Run[] } {
   const all = leaves(line, things);
@@ -188,11 +192,11 @@ export function placeAt(line: Node, things: Things, at: number): readonly [Node,
     if (from > at) break;
     if (n.nodeType === 3 && at <= to) {
       const { data } = n as Text;
-      const only = data === helper;
+      const only = isHelper(data);
       const text = found && (found[0] as Text).data;
       // behind a line break the next node is the better one: the caret stands in the new line there. Letters are better than a
       // helper: the browser writes into them
-      if (text === undefined || text.endsWith('\n') || (text === helper && !only))
+      if (text === undefined || text.endsWith('\n') || (isHelper(text) && !only))
         found = [n, only ? (i > 0 && things.has(all[i - 1] ?? line) ? 1 : 0) : place(data, at - from)];
     }
     from = to;

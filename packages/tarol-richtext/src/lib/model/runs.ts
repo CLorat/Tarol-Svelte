@@ -45,6 +45,10 @@ export const lookOf = (r: Run): Look => ({
   ...(r.style === undefined ? {} : { style: r.style }),
 });
 
+/** Whether two looks are the same. */
+export const sameLook = (a: Look | undefined, b: Look | undefined): boolean =>
+  a === b || (!!a && !!b && !!a.bold === !!b.bold && !!a.italic === !!b.italic && a.style === b.style);
+
 /**
  * What is typed looks like the letter before it; at a line's start, like the one behind; over other letters, like the
  * first of them. An address goes on only inside a link: behind its last letter it doesn't.

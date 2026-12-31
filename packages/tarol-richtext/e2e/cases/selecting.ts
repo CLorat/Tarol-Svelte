@@ -301,4 +301,78 @@ export const selecting: Case[] = [
     anyCaret: true,
   },
   { name: 'bold with a selected picture: nothing', from: 'p a\n>img pic1', do: [run('bold')], to: 'p a\n>img pic1' },
+
+  // --- below, above and around an object
+  {
+    name: 'click into the line below a selected picture, then a letter',
+    from: 'p one\nimg pic1 "Hall"\np below here',
+    do: [click('Hall'), click('here', 'start'), type('x')],
+    to: 'p one\nimg pic1 "Hall"\np below x|here',
+  },
+  {
+    name: 'click into the line below a selected table, then a letter',
+    from: 'p one\ntab a ¦ b\np below here',
+    do: [click('b', 'middle'), click('here', 'start'), type('x')],
+    to: 'p one\ntab a ¦ b\np below x|here',
+  },
+  {
+    name: 'click into the line below a selected own block, then a letter',
+    from: 'p one\nobj Servers\np below here',
+    do: [click('Servers'), click('here', 'start'), type('x')],
+    to: 'p one\nobj Servers\np below x|here',
+  },
+  {
+    name: 'a double click in the line below a selected picture takes the word',
+    from: 'p one\nimg pic1 "Hall"\np below here',
+    do: [click('Hall'), click('here', 'middle', 2)],
+    to: 'p one\nimg pic1 "Hall"\np below ^here|',
+  },
+  {
+    name: 'an own block right below a selected one is selected by a click',
+    from: 'p one\nobj Servers\nobj Lorries',
+    do: [click('Servers'), click('Lorries')],
+    to: 'p one\nobj Servers\n>obj Lorries',
+  },
+  {
+    name: 'a table that begins the text is selected by a click on its first row',
+    from: 'tab a ¦ b ‖ c ¦ d\np below|',
+    do: [press('Control+Home'), click('a', 'middle')],
+    to: '>tab a ¦ b ‖ c ¦ d\np below',
+  },
+  {
+    name: 'ArrowDown over a picture keeps the column',
+    from: 'p one t|wo\nimg pic1 "Hall"\np one two',
+    do: [press('ArrowDown', 2)],
+    to: 'p one two\nimg pic1 "Hall"\np one t|wo',
+  },
+  {
+    name: 'Ctrl+End with a picture at the end: behind it',
+    from: 'p a|b\np cd\nimg pic1',
+    do: [press('Control+End'), type('x')],
+    to: 'p ab\np cd\nimg pic1\np x|',
+  },
+  {
+    name: 'Ctrl+End with a table at the end: behind it',
+    from: 'p a|b\np cd\ntab a ¦ b',
+    do: [press('Control+End'), type('x')],
+    to: 'p ab\np cd\ntab a ¦ b\np x|',
+  },
+  {
+    name: 'Ctrl+Home with a picture at the start: above it',
+    from: 'img pic1\np ab\np c|d',
+    do: [press('Control+Home'), type('x')],
+    to: 'p x|\nimg pic1\np ab\np cd',
+  },
+  {
+    name: 'Ctrl+Shift+End with a picture at the end takes it along',
+    from: 'p a|b\np cd\nimg pic1',
+    do: [press('Control+Shift+End'), press('Delete')],
+    to: 'p a|',
+  },
+  {
+    name: 'Ctrl+Shift+Home with a picture at the start takes it along',
+    from: 'img pic1\np ab\np c|d',
+    do: [press('Control+Shift+Home'), press('Delete')],
+    to: 'p |d',
+  },
 ];
