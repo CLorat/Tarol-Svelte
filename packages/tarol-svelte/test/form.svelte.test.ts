@@ -231,6 +231,29 @@ describe('changeForm', () => {
     expect(form.error('name')).toBe('Required');
   });
 
+  it('a field that shows all below its path takes the server’s errors there (a formatted text’s parts)', async () => {
+    const refusal = {
+      ok: false,
+      status: 400,
+      violation: {
+        kind: 'invalid',
+        errors: { 'text.aaaaa1': ['Text.NotAllowed'] },
+        details: { 'text.aaaaa1': [{ code: 'Text.NotAllowed', detail: 'bold' }] },
+      },
+    } as const;
+    const { client } = fakeClient(() => refusal as never);
+    const form = root(() =>
+      changeForm((body: { text: object }) => ({ method: 'POST', path: '/x', body }), { text: {} }, { client }),
+    );
+    const off = form.register('text.*');
+    await form.submit();
+    expect(form.formError).toBeUndefined();
+    expect([form.error('text.aaaaa1'), form.detail('text.aaaaa1')]).toEqual(['Text.NotAllowed', 'bold']);
+    off();
+    await form.submit();
+    expect(form.formError).toMatchObject({ kind: 'invalid', errors: { 'text.aaaaa1': ['Text.NotAllowed'] } });
+  });
+
   it('with awaitRevalidation, resolves a successful submit after the queries its change revalidates (TS-14)', async () => {
     let value = '15:00';
     let release: (() => void) | undefined;
