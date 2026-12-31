@@ -31,9 +31,9 @@
 
   /** The width of a place in pixels: a finger's, or one that grows with the text. */
   const place = $derived.by(() => {
-    if (compact) return 40;
     void width; // the text may have grown with the window
-    return bar ? 2.25 * parseFloat(getComputedStyle(bar.ownerDocument.documentElement).fontSize) : 36;
+    const text = bar ? parseFloat(getComputedStyle(bar.ownerDocument.documentElement).fontSize) : 16;
+    return compact ? Math.max(40, 2.5 * text) : 2.25 * text;
   });
   const fitting = $derived.by(() => {
     // one place is always for "More"

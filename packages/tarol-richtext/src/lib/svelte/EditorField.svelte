@@ -560,6 +560,7 @@
   {/if}
   <!-- it has its place before there is something to say: what stands below doesn't jump -->
   <div class="t-line">
+    {#if description}<span id="{id}-hint" class="t-hint">{description}</span>{/if}
     {#if !phone.current}{@render linkLine()}{/if}
     {#if toDos.length > 0}
       <button
@@ -743,6 +744,9 @@
     min-block-size: 1.5rem;
     margin: 0;
     color: var(--t-color-fg-muted);
+  }
+  .t-hint {
+    font-size: var(--t-text-xs);
   }
   .t-head .t-line {
     flex-wrap: nowrap;

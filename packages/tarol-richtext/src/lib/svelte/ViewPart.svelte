@@ -95,12 +95,6 @@
     max-inline-size: 100%;
     inline-size: fit-content;
     overflow-x: auto;
-    /* a shadow at the side where more is: the covers move with the table, the shadows stay with the frame */
-    background:
-      linear-gradient(to right, var(--t-color-bg) 40%, transparent) left / 2.5rem 100% no-repeat local,
-      linear-gradient(to left, var(--t-color-bg) 40%, transparent) right / 2.5rem 100% no-repeat local,
-      linear-gradient(to right, rgb(0 0 0 / 0.2), transparent) left / 0.75rem 100% no-repeat scroll,
-      linear-gradient(to left, rgb(0 0 0 / 0.2), transparent) right / 0.75rem 100% no-repeat scroll;
   }
   .t-table:focus-visible {
     outline: 2px solid var(--t-color-focus);

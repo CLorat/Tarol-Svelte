@@ -116,9 +116,8 @@
     <div class={['t-before', { 't-invalid': !!error }]}>
       <FormattedTextView text={value} {names} {kinds} {styles} {image} {lang} enlarge={false} />
     </div>
-    <p class={failed ? 't-error' : 't-wait'}>{failed ? say('loading.failed') : ''}</p>
+    <p class={failed ? 't-error' : 't-hint t-wait'}>{failed ? say('loading.failed') : description}</p>
   {/if}
-  {#if description}<p id="{id}-hint" class="t-hint">{description}</p>{/if}
   {#if error}<p id="{id}-error" class="t-error">{error}</p>{/if}
 </div>
 
@@ -127,6 +126,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--t-space-1);
+    inline-size: 100%;
     min-inline-size: 0;
     font-size: var(--t-text-sm);
   }

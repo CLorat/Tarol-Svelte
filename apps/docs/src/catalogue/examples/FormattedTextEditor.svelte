@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mark } from '@clorat/tarol-richtext';
   import { FormattedTextEditor } from '@clorat/tarol-richtext/svelte';
-  import { guide, image, kinds, names, rules, search } from '../texts-demo.js';
+  import { guide, image, kinds, names, rules, search, styles } from '../texts-demo.js';
 
   let value = $state.raw(guide);
   let sent = 0;
@@ -17,6 +17,7 @@
   {rules}
   {names}
   {kinds}
+  {styles}
   {search}
   {image}
   {upload}

@@ -7,11 +7,20 @@ import type { Attachment } from 'svelte/attachments';
 export const measured =
   (tell: (width: number) => void): Attachment<HTMLElement> =>
   (element) => {
+    let [first, frame] = [true, 0];
     const watch = new ResizeObserver(() => {
-      tell(element.clientWidth);
+      const now = (): void => {
+        tell(element.clientWidth);
+      };
+      cancelAnimationFrame(frame);
+      // later on in the next frame: what is drawn anew within the callback changes sizes again, which the page hears as an error
+      if (first) now();
+      else frame = requestAnimationFrame(now);
+      first = false;
     });
     watch.observe(element);
     return () => {
+      cancelAnimationFrame(frame);
       watch.disconnect();
     };
   };

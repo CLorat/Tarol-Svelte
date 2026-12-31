@@ -21,6 +21,15 @@ const rows = () => [...root().querySelectorAll('.t-row')];
 const words = (e: Element | null | undefined) => e?.textContent.trim().replace(/\s+/g, ' ');
 const same = (id: string) => ({ op: 'same' as const, after: p(id, id) });
 
+it('has the width there is, also where its parent goes by what is within', async () => {
+  const comparison: TextComparison = { changed: 1, rough: false, parts: [{ op: 'added', after: p('a', 'a') }] };
+  show(FormattedTextComparison, { comparison, names });
+  document.querySelector<HTMLElement>('.t-root')!.style.cssText =
+    'display: flex; flex-direction: column; align-items: flex-start; inline-size: 800px';
+  await expect.element(page.getByText('New')).toBeVisible();
+  expect(root().offsetWidth).toBe(800);
+});
+
 describe('every comparison of the server’s corpus', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_, { result }) => {
     show(FormattedTextComparison, { comparison: result, names, kinds: [demo], onlyChanges: false });

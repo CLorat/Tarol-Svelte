@@ -32,13 +32,13 @@
   <MenuButton
     variant="ghost"
     keepFocus
+    aria-label="{say('width')} {width} %"
     items={[25, 50, 75, 100].map((n) => ({ id: String(n), label: `${String(n)} %`, checked: n === width }))}
     onselect={(n) => {
       choose('image', { width: n === '100' ? null : Number(n) });
     }}
   >
-    {say('width')}
-    {width} %<Icon path={icons.down} size={14} />
+    <span class="t-word">{say('width')}&nbsp;</span>{width} %<Icon path={icons.down} size={14} />
   </MenuButton>
   {#if upload}<button type="button" onmousedown={keep} onclick={onreplace}>{say('replace')}</button>{/if}
   <MenuButton
@@ -84,6 +84,12 @@
   }
   .t-picture > :global(button:hover) {
     background: var(--t-color-bg-muted);
+  }
+  /* on a phone all of it has one line, also in German */
+  @media (width < 30rem) {
+    .t-word {
+      display: none;
+    }
   }
   @media (pointer: coarse) {
     .t-picture > :global(button) {

@@ -21,6 +21,7 @@
     overflow-wrap: break-word;
   }
   .t-rich.t-still {
+    inline-size: 100%;
     white-space: normal;
   }
   .t-rich.t-still :global(:is(p, h1, h2, h3, h4, h5, h6)) {
@@ -84,6 +85,24 @@
   .t-rich :global(table) {
     font-size: 0.95em;
     line-height: 1.5;
+  }
+  /* where more of it is: the engine's in the colour of the text looks like a smear */
+  .t-rich :global(div:has(> table)) {
+    animation-name: t-richtext-more;
+  }
+  @keyframes -global-t-richtext-more {
+    0% {
+      box-shadow: inset -0.7em 0 0.5em -0.5em var(--t-color-border-strong);
+    }
+    1%,
+    99% {
+      box-shadow:
+        inset 0.7em 0 0.5em -0.5em var(--t-color-border-strong),
+        inset -0.7em 0 0.5em -0.5em var(--t-color-border-strong);
+    }
+    to {
+      box-shadow: inset 0.7em 0 0.5em -0.5em var(--t-color-border-strong);
+    }
   }
   .t-rich :global(:is(td, th)) {
     min-inline-size: 5rem;

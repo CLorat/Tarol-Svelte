@@ -34,7 +34,7 @@
 
 <script lang="ts">
   import { Button, Checkbox } from '@clorat/tarol-design';
-  import { isItem, levelOf, numbers } from '../form/lists.js';
+  import { levelOf, numbers } from '../form/lists.js';
   import type { Part } from '../form/types.js';
   import { style } from '../view/style.js';
   import ComparedRuns from './ComparedRuns.svelte';
@@ -228,15 +228,9 @@
               {#each edge as word (word)}<span>{word}</span>{/each}
             </p>
             <div class="t-part" style:--level={levelOf(part)}>
-              {#if isItem(part)}
+              {#if part.kind === 'number' || part.kind === 'bullet'}
                 <span class="t-sign" aria-hidden={part.kind === 'number' ? undefined : 'true'}>
-                  {part.kind === 'number'
-                    ? c.op === 'removed'
-                      ? '–'
-                      : `${String(count.get(row) ?? '')}.`
-                    : part.kind === 'bullet'
-                      ? '•'
-                      : ''}
+                  {part.kind === 'number' ? (c.op === 'removed' ? '–' : `${String(count.get(row) ?? '')}.`) : '•'}
                 </span>
               {/if}
               <div class="t-content">
@@ -264,6 +258,8 @@
 <style>
   .t-compare {
     container-type: inline-size;
+    /* a container has no width of its own: where its parent asks for one it would have none */
+    inline-size: 100%;
   }
   .t-top {
     display: flex;

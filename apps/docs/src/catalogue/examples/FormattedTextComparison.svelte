@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { TextComparison } from '@clorat/tarol-richtext';
   import { FormattedTextComparison } from '@clorat/tarol-richtext/svelte';
-  import { guide, href, image, kinds, names } from '../texts-demo.js';
+  import { guide, href, image, kinds, names, styles } from '../texts-demo.js';
 
   const [title, intro, chock, lorry, slope, lower, table, strap, doors, weight] = guide.parts;
   // the server's answer (Tarol-Net's `TextComparer`), under the names it has there
@@ -66,6 +66,7 @@
   {comparison}
   {names}
   {kinds}
+  {styles}
   {image}
   {href}
   labels={{ before: 'version 3', after: 'the draft' }}

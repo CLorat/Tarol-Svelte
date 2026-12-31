@@ -1,5 +1,5 @@
 // What the pages of the formatted text share: a made-up text, two kinds of an application, its pictures and its search.
-import type { Extension, FormattedText, Picture, TextRules } from '@clorat/tarol-richtext/editor';
+import type { Extension, FormattedText, Picture, Styles, TextRules } from '@clorat/tarol-richtext/editor';
 import { fromSvelte, type Found } from '@clorat/tarol-richtext/svelte';
 import DoneBox from './examples/parts/DoneBox.svelte';
 import Formula from './examples/parts/Formula.svelte';
@@ -59,6 +59,13 @@ export const kinds: readonly Extension[] = [
     ],
   },
 ];
+
+/** What the styles look like: `term` in a line, the others for a paragraph. */
+export const styles: Styles = {
+  note: { 'border-inline-start': '3px solid', 'padding-inline-start': '0.5rem' },
+  warning: { 'border-inline-start': '3px double', 'padding-inline-start': '0.5rem', 'font-weight': '600' },
+  term: { 'text-decoration': 'underline dotted' },
+};
 
 export const names = {
   role: { driver: 'Driver', dispatcher: 'Dispatcher', 'shift-lead': 'Shift lead' },
