@@ -9,7 +9,7 @@
   import type { Picture, PictureLimits, SendPicture } from '../pictures.js';
   import type { Extension } from '../extension.js';
   import type { TextRules } from '../form/check.js';
-  import type { FormattedText, Names, Run } from '../form/types.js';
+  import type { FormattedText, Names, Part, Run } from '../form/types.js';
   import type { Styles } from '../view/style.js';
   import type { Search } from './found.svelte.js';
 
@@ -67,7 +67,7 @@
   import { mount, unmount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { isAddress, limits, type TextError } from '../form/check.js';
-  import { normal, toJson } from '../form/normal.js';
+  import { normal, partJson, toJson } from '../form/normal.js';
   import { usageOf, type TextUsage } from '../form/usage.js';
   import type { AskedKey, CellPlace, Editor } from '../editor.js';
   import AskDialog from './AskDialog.svelte';
@@ -162,13 +162,15 @@
   /** What the editor holds, to know what comes from outside. */
   let last: FormattedText | undefined;
   const same = (a: FormattedText, b: FormattedText): boolean =>
-    a === b || (a.v === b.v && a.parts === b.parts) || toJson(normal(a)) === toJson(normal(b));
+    (a.v === b.v && Object.is(a.parts, b.parts)) || toJson(normal(a)) === toJson(normal(b));
   function changed(): void {
     if (!editor) return;
     const now = editor.stored();
-    // a paragraph more at the end is no change of what is stored
-    if (!last || now.parts.length !== last.parts.length || now.parts.some((p, i) => p !== last?.parts[i]))
-      value = last = now;
+    // a paragraph more at the end is no change of what is stored, nor is a part that was only made anew
+    const before = last?.parts;
+    const other = (p: Part, i: number): boolean =>
+      p !== before?.[i] && (!before?.[i] || partJson(p) !== partJson(before[i]));
+    if (now.parts.length !== before?.length || now.parts.some(other)) value = last = now;
     look();
     refresh();
   }
@@ -335,7 +337,7 @@
     });
     made.mount(at);
     editor = made;
-    last = normal(value);
+    last = made.stored();
     look();
     return () => {
       made.destroy();

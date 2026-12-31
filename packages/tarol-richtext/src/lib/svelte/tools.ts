@@ -118,7 +118,8 @@ export function kindHere({ editor, rules, say, kinds }: Tools): { readonly id: s
       return { id: `heading:${String(level)}`, words: say('kind.heading', { level }) };
   for (const kind of ['number', 'bullet'] as const)
     if (editor.on('kind', { kind }) === true) return { id: kind, words: say(kind) };
-  if (editor.on('kind', { kind: 'paragraph' }) === true) return { id: 'text', words: say('kind.text') };
+  const styled = (rules.paragraphStyles ?? []).some((key) => editor.on('style', key) === 'mixed');
+  if (!styled && editor.on('kind', { kind: 'paragraph' }) === true) return { id: 'text', words: say('kind.text') };
   const own = (rules.blocks ?? []).find((kind) => editor.on('kind', { kind }) === true);
   return own === undefined
     ? { id: '', words: say('kind.mixed') }
