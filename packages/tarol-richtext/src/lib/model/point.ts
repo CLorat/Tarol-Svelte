@@ -1,0 +1,71 @@
+import { without } from '../form/lists.js';
+import type { Line, Part } from '../form/types.js';
+
+/** A line of text: that of a part, or one in a cell of a table. */
+export interface Place {
+  /** The part's id. */
+  readonly part: string;
+  /** The row's id, in a table. */
+  readonly row?: string;
+  /** The column's id, in a table. */
+  readonly column?: string;
+  /** Which line of the cell, from 0. */
+  readonly line?: number;
+}
+
+/**
+ * A place in the text: an id and an offset, so a change in one part moves nothing in another. The offset counts UTF-16
+ * units, and 1 for a target or an own inline. In an object 0 is before it and 1 behind it.
+ */
+export interface Point extends Place {
+  /** The offset. */
+  readonly at: number;
+}
+
+/** A cell, by its row and column. */
+export interface CellPlace {
+  /** The row's id. */
+  readonly row: string;
+  /** The column's id. */
+  readonly column: string;
+}
+
+/** What is selected: text (a caret if both ends are the same), one whole part, or cells of a table. */
+export type Selection =
+  | { readonly kind: 'text'; readonly anchor: Point; readonly head: Point }
+  | { readonly kind: 'part'; readonly part: string }
+  | { readonly kind: 'cells'; readonly part: string; readonly anchor: CellPlace; readonly head: CellPlace };
+
+/** A caret at a point. */
+export const caret = (point: Point): Selection => ({ kind: 'text', anchor: point, head: point });
+
+/** Whether two places are the same line. */
+export const samePlace = (a: Place, b: Place): boolean =>
+  a.part === b.part && a.row === b.row && a.column === b.column && a.line === b.line;
+
+/** Whether two points are the same. */
+export const samePoint = (a: Point, b: Point): boolean => a.at === b.at && samePlace(a, b);
+
+/** Whether two selections are the same. */
+export function sameSelection(a: Selection, b: Selection): boolean {
+  if (a.kind === 'text' && b.kind === 'text') return samePoint(a.anchor, b.anchor) && samePoint(a.head, b.head);
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Whether nothing is selected, only a caret stands somewhere. */
+export const isCaret = (s: Selection): s is Extract<Selection, { kind: 'text' }> =>
+  s.kind === 'text' && samePoint(s.anchor, s.head);
+
+/** The place of a point, without its offset. */
+export const placeOf = (point: Point): Place => without(point, 'at');
+
+/** Where a part stands; -1 if it is gone. */
+export const indexOf = (parts: readonly Part[], id: string): number => parts.findIndex((p) => p.id === id);
+
+/** The line at a place. */
+export function lineAt(parts: readonly Part[], place: Place): Line | undefined {
+  const part = parts[indexOf(parts, place.part)];
+  if (place.row === undefined) return part;
+  const column = part?.columns?.findIndex((c) => c.id === place.column) ?? -1;
+  return part?.rows?.find((r) => r.id === place.row)?.cells[column]?.lines[place.line ?? 0];
+}

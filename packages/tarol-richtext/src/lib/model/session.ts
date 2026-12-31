@@ -1,0 +1,196 @@
+import type { FormattedText, Look, Names, Part } from '../form/types.js';
+import type { Kinds, TextRules } from '../check.js';
+import { newId } from '../form/ids.js';
+import { normal, normalPart } from '../form/normal.js';
+import type { Lost } from './allowed.js';
+import { changeOf, settingOf, type Change, type Origin, type State } from './change.js';
+import { commands as builtin, type Command, type On } from './commands.js';
+import { History } from './history.js';
+import { finish } from './normalise.js';
+import { caret, sameSelection, type Point, type Selection } from './point.js';
+import { inputRule, type InputRule } from './rules.js';
+import { map } from './steps.js';
+
+/** A place that follows every change until somebody lets it go. */
+export interface Hold {
+  /** Where it is now. */
+  readonly point: Point;
+  /** Whether what it stood in was taken out: it is only the nearest place now. */
+  readonly gone: boolean;
+  /** Stops following. */
+  release(): void;
+}
+
+/** What a session needs to know. */
+export interface SessionOptions {
+  /** The stored text. */
+  readonly text: FormattedText;
+  /** What the field allows. */
+  readonly rules: TextRules;
+  /** The own kinds. */
+  readonly kinds?: Kinds;
+  /** What targets are called. */
+  readonly names?: Names;
+  /** The commands of an application. */
+  readonly commands?: Readonly<Record<string, Command>>;
+  /** Signs that a blank turns into something. */
+  readonly inputRules?: readonly InputRule[];
+  /** The clock, for a test. */
+  readonly now?: () => number;
+  /** Is called after each change, with what changed. */
+  readonly onChange?: (change: Change) => void;
+}
+
+/** The parts to begin with: each has an id of its own, and there is one at least. */
+function written(text: FormattedText): readonly Part[] {
+  const taken = new Set<string>();
+  const parts = (text.v === 1 ? text.parts : []).map((p) => {
+    const id = p.id && !taken.has(p.id) ? p.id : newId();
+    taken.add(id);
+    return normalPart(id === p.id ? p : { ...p, id });
+  });
+  return parts.length ? parts : [normalPart({ id: newId(), kind: 'paragraph', runs: [] })];
+}
+
+const free = new Set(['select', 'selectAll']);
+
+/** A text that is being written, without a page: its state, its history and its commands. */
+export class Session {
+  /** The text and the selection. */
+  state: State;
+  /** What can be taken back. */
+  readonly history = new History();
+  /** Whether nothing may be changed. */
+  readOnly = false;
+  private beside: FormattedText;
+  private readonly holds = new Set<{ point: Point; gone: boolean }>();
+  private readonly commands: Readonly<Record<string, Command>>;
+  private readonly now: () => number;
+
+  constructor(private readonly options: SessionOptions) {
+    this.commands = { ...builtin, ...options.commands };
+    this.now = options.now ?? ((): number => performance.now());
+    this.beside = normal(options.text);
+    this.state = {
+      parts: written(options.text),
+      selection: caret({ part: '', at: 0 }),
+      setting: settingOf(options.rules, options.kinds ?? {}, options.names ?? {}, this.beside.parts),
+    };
+    this.state = changeOf(this.state).select(this.state.selection).after;
+  }
+
+  /** Whether a newer version wrote the text in another form: it can't be changed here, only kept. */
+  get foreign(): boolean {
+    return this.beside.v !== 1;
+  }
+
+  /** The text as it would be stored now. */
+  stored(): FormattedText {
+    if (this.foreign) return this.beside;
+    return normal({ ...this.beside, parts: this.state.parts });
+  }
+
+  /** The text that was stored last. */
+  get last(): FormattedText {
+    return this.beside;
+  }
+
+  /** The text is stored now: what it has may stay from here on. The history stays. */
+  saved(text: FormattedText): void {
+    this.beside = normal(text);
+    this.rules(this.state.setting.rules);
+  }
+
+  /** The field allows something else now. */
+  rules(rules: TextRules): void {
+    const { kinds, names } = this.state.setting;
+    this.state = { ...this.state, setting: settingOf(rules, kinds, names, this.beside.parts) };
+  }
+
+  private changeFor(name: string, arg: unknown): Change | undefined {
+    if ((this.readOnly || this.foreign) && !free.has(name)) return undefined;
+    if (name === 'undo') return this.history.canUndo ? changeOf(this.state) : undefined;
+    if (name === 'redo') return this.history.canRedo ? changeOf(this.state) : undefined;
+    return Object.hasOwn(this.commands, name) ? this.commands[name]?.run(this.state, arg) : undefined;
+  }
+
+  /** Whether a command can be done now: it is made, but not kept, so the answer is never another one than `run`'s. */
+  can(name: string, arg?: unknown): boolean {
+    const change = this.changeFor(name, arg);
+    if (!change) return false;
+    if (name === 'undo' || name === 'redo') return true;
+    return !this.isNothing(finish(change)) || free.has(name);
+  }
+
+  private isNothing(change: Change): boolean {
+    return (
+      change.parts === this.state.parts &&
+      sameSelection(change.selection, this.state.selection) &&
+      sameLook(change.next, this.state.next)
+    );
+  }
+
+  /** Whether a command is on for what is selected. */
+  on(name: string, arg?: unknown): On {
+    return (Object.hasOwn(this.commands, name) && this.commands[name]?.on?.(this.state, arg)) ?? false;
+  }
+
+  /** Does a command. False if it can't be done here. */
+  run(name: string, arg?: unknown, origin?: Origin): boolean {
+    if ((this.readOnly || this.foreign) && !free.has(name)) return false;
+    if (name === 'undo' || name === 'redo') {
+      const change = this.history[name](this.state);
+      if (change) this.keep(change);
+      return !!change;
+    }
+    const change = this.changeFor(name, arg);
+    if (!change) return false;
+    if (origin) change.origin = origin;
+    const done = !this.isNothing(finish(change)) || free.has(name);
+    if (done) this.keep(change);
+    return done;
+  }
+
+  /** Brings a change to its end and keeps it. */
+  commit(change: Change, lost?: Lost): void {
+    this.keep(finish(change, lost));
+  }
+
+  /** Keeps a change as it is: undo, and what somebody still composes, isn't brought into order. */
+  keep(change: Change): void {
+    const { before } = change;
+    if (change.steps.length === 0 && !sameSelection(change.selection, before.selection)) change.next = undefined;
+    for (const hold of this.holds)
+      for (const step of change.steps) {
+        const { point, gone } = map(hold.point, step, 1);
+        hold.point = point;
+        hold.gone ||= gone;
+      }
+    this.state = change.after;
+    if (change.origin !== 'undo' && change.origin !== 'remote') this.history.add(change, this.now());
+    this.options.onChange?.(change);
+  }
+
+  /** What signs before a blank make: called after a blank was typed. */
+  afterBlank(): boolean {
+    const change = inputRule(this.state, this.options.inputRules, this.commands);
+    if (!change) return false;
+    this.commit(change);
+    return true;
+  }
+
+  /** Selects something without asking anybody. */
+  select(selection: Selection): void {
+    this.run('select', selection);
+  }
+
+  /** A place that follows all changes. */
+  hold(point: Point): Hold {
+    const hold = { point, gone: false, release: (): void => void this.holds.delete(hold) };
+    this.holds.add(hold);
+    return hold;
+  }
+}
+
+const sameLook = (a: Look | undefined, b: Look | undefined): boolean =>
+  a === b || (!!a && !!b && a.bold === b.bold && a.italic === b.italic && a.style === b.style);
