@@ -73,7 +73,7 @@ export class Player {
     }
   }
 
-  private press(key: string): void {
+  press(key: string): void {
     this.time += 10;
     const { session } = this;
     const name = key

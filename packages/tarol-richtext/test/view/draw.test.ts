@@ -1,0 +1,168 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { demo } from '../../lab/demo.js';
+import { drawsOf, kindsOf } from '../../src/lib/extension.js';
+import type { Part } from '../../src/lib/form/types.js';
+import { Session } from '../../src/lib/model/session.js';
+import { View } from '../../src/lib/view/view.js';
+import { names } from '../play.js';
+import { Dice, randomCommand, randomParts, randomRules, randomSelection } from '../random.js';
+import { drawnAnew, lostPlaces, pageOf, show, type Shown } from './page.js';
+
+const rounds = 600;
+const draws = drawsOf([demo]);
+
+describe('any commands on any text, in the page', () => {
+  it('drawing what changed gives the same page as drawing all of it', { timeout: 120_000 }, () => {
+    for (let seed = 1; seed <= rounds; seed++) {
+      const d = new Dice(seed);
+      const session = new Session({
+        text: { v: 1, parts: randomParts(d) },
+        rules: randomRules(d),
+        kinds: kindsOf([demo]),
+        names,
+        now: () => 0,
+      });
+      const root = document.createElement('div');
+      const view = new View(root, {
+        draws,
+        kinds: session.state.setting.kinds,
+        names: () => names,
+        editing: () => true,
+        write: () => undefined,
+        error(e) {
+          throw e;
+        },
+      });
+      document.body.append(root);
+      view.draw(session.state.parts);
+      const did: unknown[] = [];
+      try {
+        for (let n = 8 + d.below(10); n > 0; n--) {
+          session.select(randomSelection(d, session.state));
+          const [name, arg] = d.chance(0.15) ? [d.one(['undo', 'redo'])] : randomCommand(d, session.state);
+          did.push([name, arg]);
+          session.run(name, arg);
+          view.draw(session.state.parts);
+          expect(pageOf(root)).toBe(drawnAnew(session, draws));
+          expect(lostPlaces(view, session)).toEqual([]);
+        }
+      } catch (e) {
+        throw new Error(`seed ${String(seed)}: ${JSON.stringify(did)}`, { cause: e });
+      }
+      view.destroy();
+      root.remove();
+    }
+  });
+});
+
+describe('what is drawn', () => {
+  let shown: Shown | undefined;
+  afterEach(() => shown?.end());
+  const open = (parts: readonly Part[], o?: Parameters<typeof show>[1]): Shown => (shown = show({ v: 1, parts }, o));
+  const p = (id: string, text: string, more: Partial<Part> = {}): Part => ({
+    id,
+    kind: 'paragraph',
+    runs: text ? [{ text }] : [],
+    ...more,
+  });
+
+  it('a list in a list is one in the page, and the number stands at the item', () => {
+    const { root } = open([
+      p('a', 'one', { kind: 'number', level: 1, start: 4 }),
+      p('b', 'two', { kind: 'bullet', level: 2 }),
+      p('c', 'three', { kind: 'number', level: 1 }),
+    ]);
+    expect(root.innerHTML).toBe(
+      '<ol><li value="4"><p data-part="a" dir="auto">one</p><ul><li><p data-part="b" dir="auto">two</p></li></ul></li>' +
+        '<li value="5"><p data-part="c" dir="auto">three</p></li></ol>',
+    );
+  });
+
+  it('an element stays when its part moves into a list, or another part comes above it', () => {
+    const { editor, part, root } = open([p('a', 'one'), p('b', 'two'), p('c', 'three')]);
+    const [a, b] = [part('a'), part('b')];
+    editor.run('select', { kind: 'text', anchor: { part: 'a', at: 0 }, head: { part: 'b', at: 1 } });
+    editor.run('kind', { kind: 'bullet' });
+    expect(editor.run('move', { by: 1 })).toBe(true);
+    expect(root.firstElementChild).toBe(part('c'));
+    editor.run('undo');
+    expect(part('a')).toBe(a);
+    expect(part('b')).toBe(b);
+    expect(b.closest('li')?.parentElement?.children).toHaveLength(2);
+  });
+
+  it('another level of a heading is another element, in the same place', () => {
+    const { editor, root } = open([p('a', 'one'), p('b', 'two', { kind: 'heading', level: 1 }), p('c', 'three')]);
+    editor.run('select', { kind: 'text', anchor: { part: 'b', at: 1 }, head: { part: 'b', at: 1 } });
+    editor.run('kind', { kind: 'heading', level: 2 });
+    expect(Array.from(root.children, (e) => e.nodeName)).toEqual(['P', 'H3', 'P']);
+  });
+
+  it('a target has the name that the application gives it, also a new one', () => {
+    const { editor, part } = open([{ id: 'a', kind: 'paragraph', runs: [{ target: 'role', id: 'r1' }] }]);
+    expect(part('a').querySelector('[data-target]')?.textContent).toBe('Driver');
+    editor.names = { role: { r1: 'Truck driver' } };
+    expect(part('a').querySelector('[data-target]')?.textContent).toBe('Truck driver');
+    expect(editor.names).toEqual({ role: { r1: 'Truck driver' } });
+  });
+
+  it('a part of a newer version says what it is, and nobody can write in it', () => {
+    const { part } = open([{ id: 'a', kind: 'columns', alt: 'Two columns' }]);
+    expect(part('a').isContentEditable).toBe(false);
+    expect(part('a').textContent).toContain('Two columns');
+  });
+
+  it('an own kind that fails shows its words, and the text goes on', () => {
+    const broken = {
+      name: 'broken',
+      blocks: [
+        {
+          kind: 'broken.block',
+          place: 'object' as const,
+          draw(): never {
+            throw new Error('no');
+          },
+        },
+      ],
+    };
+    const { editor, part, errors } = open([p('a', 'one'), { id: 'b', kind: 'broken.block', alt: 'Its words' }], {
+      extensions: [broken],
+      rules: { blocks: ['broken.block'] },
+    });
+    expect(part('b').textContent).toContain('Its words');
+    expect(errors).toHaveLength(1);
+    editor.run('select', { kind: 'text', anchor: { part: 'a', at: 3 }, head: { part: 'a', at: 3 } });
+    expect(editor.run('insertText', { text: '!' })).toBe(true);
+    expect(part('a').textContent).toBe('one!');
+  });
+
+  it('a picture is shown when its address is there, and what fails is said', async () => {
+    const { root, errors } = open(
+      [
+        { id: 'a', kind: 'image', image: 'pic1', alt: 'Hall', width: 50 },
+        { id: 'b', kind: 'image', image: 'gone' },
+      ],
+      {
+        image: (id) =>
+          id === 'pic1'
+            ? Promise.resolve({ url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', width: 1, height: 1 })
+            : Promise.reject(new Error('gone')),
+      },
+    );
+    await expect.poll(() => root.querySelector('img')?.src).toContain('data:');
+    expect(root.querySelector('img')?.getAttribute('width')).toBe('50%');
+    expect(root.querySelector('figcaption')?.textContent).toBe('Hall');
+    expect(errors).toEqual([new Error('gone')]);
+  });
+
+  it('styles come from a sheet and only count in their own editor', () => {
+    const { part, end } = open([p('a', 'one', { style: 'note' })], { styles: { note: { 'padding-left': '7px' } } });
+    const other = show({ v: 1, parts: [p('b', 'one', { style: 'note' })] });
+    expect(getComputedStyle(part('a')).paddingLeft).toBe('7px');
+    expect(getComputedStyle(other.part('b')).paddingLeft).toBe('0px');
+    const before = document.adoptedStyleSheets.length;
+    other.end();
+    end();
+    expect(document.adoptedStyleSheets.length).toBe(before - 2);
+  });
+});
