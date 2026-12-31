@@ -88,7 +88,7 @@
 
 <style>
   .t-dialog {
-    max-width: min(var(--t-dialog-width, 32rem), calc(100vw - 2rem));
+    max-width: min(var(--t-dialog-width, 32rem), 100vw - 2rem);
     width: 100%;
     padding: 0;
     border: 1px solid var(--t-color-border);
