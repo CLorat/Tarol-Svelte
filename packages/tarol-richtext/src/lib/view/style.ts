@@ -31,7 +31,13 @@ const css = `
 @media (forced-colors:active){[data-richtext] :is(td,th)[data-selected]{outline:3px solid Highlight;outline-offset:-3px}}
 @media print{[data-richtext] div:has(>table){overflow:visible;animation:none}}
 [data-richtext] figure{margin-inline:0}
-[data-richtext] img{max-inline-size:100%}`;
+[data-richtext] figure>img{display:block}
+[data-richtext] figure>img:not([width]){inline-size:var(--width,auto)}
+[data-richtext] img{max-inline-size:100%}
+[data-richtext] [data-replaced]{display:none}
+[data-richtext] [data-upload]{position:relative;overflow:hidden;min-block-size:3rem;max-inline-size:100%;-webkit-user-select:none;user-select:none}
+[data-richtext] [data-upload]>progress{position:absolute;inset-inline:0;inset-block-end:0;inline-size:100%}
+[data-richtext] [data-upload]>span{position:absolute;inset:auto auto 0 0;background-color:Canvas;color:CanvasText}`;
 
 const sheets = new WeakMap<Document, CSSStyleSheet>();
 const sheetOf = (doc: Document): CSSStyleSheet => {

@@ -2,7 +2,7 @@ import { allowsKind, limits } from '../form/check.js';
 import { levelOf, without } from '../form/lists.js';
 import type { Part } from '../form/types.js';
 import { isLine, rangeOf, type Change, type State } from './change.js';
-import { isCaret } from './point.js';
+import { indexOf, isCaret } from './point.js';
 
 /** Where something comes that is no line: above or below a part, or in its place. */
 export interface Gap {
@@ -37,7 +37,8 @@ export function putIn(change: Change, gap: Gap, object: Part): Change {
     { ...without(object, 'level'), ...(level ? { level } : {}) },
   ]);
   // the empty paragraph that the caret stood in was the place for it
-  if (gap.instead && beside?.kind === 'paragraph' && beside.runs?.length === 0) change.remove(at);
+  if (gap.instead && beside?.kind === 'paragraph' && beside.runs?.length === 0)
+    change.remove(indexOf(change.parts, beside.id));
   return change;
 }
 

@@ -38,6 +38,8 @@ export async function drag(way: readonly Spot[], held?: () => void | Promise<voi
   if (!first) return;
   await mouse('mouseMoved', first, { buttons: 0 });
   await mouse('mousePressed', first);
+  // who moves on at once selects anew: Chromium waits this long before it drags words
+  await new Promise((done) => setTimeout(done, 200));
   let last = first;
   for (const at of rest) {
     for (const n of [0.3, 0.7, 1])
@@ -47,6 +49,9 @@ export async function drag(way: readonly Spot[], held?: () => void | Promise<voi
   await settled();
   await held?.();
   await mouse('mouseReleased', last, { buttons: 0, modifiers });
+  await settled();
+  // what drops ends the drag, but Chromium still takes the button for pressed when it comes from a protocol, also without our code
+  await mouse('mouseReleased', last, { buttons: 0 });
   await settled();
 }
 

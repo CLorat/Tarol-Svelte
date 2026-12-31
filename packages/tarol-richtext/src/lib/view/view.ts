@@ -16,6 +16,8 @@ export interface ViewOptions {
   names(): Names;
   editing(): boolean;
   image?: ((id: string) => Promise<Picture>) | undefined;
+  /** What a picture looks like that came just now: it is shown until `image` has an answer. */
+  look?: (id: string) => Picture | undefined;
   /** Writes the data of an own block, or of the own inline at a place of its line. */
   write(place: Place, at: number | undefined, data: Data | null, alt: string | undefined): void;
   error(e: unknown): void;
@@ -518,17 +520,18 @@ export class View {
     // not the picture before it under the name of this one
     img.removeAttribute('src');
     const shown = img;
-    void this.o.image?.(id).then(
-      ({ url, width, height }) => {
-        if (shown.dataset['image'] !== id) return;
-        // its room is there before the picture is, so the text below doesn't jump
-        shown.style.aspectRatio = `${String(width)} / ${String(height)}`;
-        shown.src = url;
-      },
-      (e: unknown) => {
-        this.o.error(e);
-      },
-    );
+    const show = ({ url, width, height }: Picture): void => {
+      if (shown.dataset['image'] !== id) return;
+      // its room is there before the picture is, so the text below doesn't jump
+      shown.style.aspectRatio = `${String(width)} / ${String(height)}`;
+      shown.style.setProperty('--width', `${String(width)}px`);
+      shown.src = url;
+    };
+    const look = this.o.look?.(id);
+    if (look) show(look);
+    void this.o.image?.(id).then(show, (e: unknown) => {
+      this.o.error(e);
+    });
   }
 
   // --- tables
@@ -713,6 +716,11 @@ export class View {
   }
 
   // --- the selection
+
+  /** Hides pictures while another one that takes their place is on its way. */
+  replaced(ids: ReadonlySet<string>): void {
+    for (const [id, { el, sort }] of this.seen) if (sort === 'image') el.toggleAttribute('data-replaced', ids.has(id));
+  }
 
   /** Shows what is selected as a whole: a part, or cells. */
   mark(selection: TextSelection): void {
