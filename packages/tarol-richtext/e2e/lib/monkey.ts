@@ -360,7 +360,10 @@ const sort = (wrong: readonly string[]) => (wrong[0] ?? '').replace(/[\d"{[].*$/
 
 export async function shrink(robot: Robot, f: Failure, tries = 150): Promise<Failure> {
   let best = f;
+  // a failure that can't be made shorter in time is still told
+  const until = Date.now() + 120_000;
   const attempt = async (s: Script): Promise<boolean> => {
+    if (Date.now() > until) tries = 0;
     if (tries-- <= 0) return false;
     const wrong = await replay(robot, s);
     if (!wrong.length || sort(wrong) !== sort(f.wrong)) return false;
