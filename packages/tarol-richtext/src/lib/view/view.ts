@@ -61,6 +61,8 @@ interface RowSeen {
   row: Row | undefined;
   readonly el: HTMLTableRowElement;
   cells: CellSeen[];
+  /** Whether the page may show something else than the row: after a letter nobody looks into the cells of the others. */
+  stale: boolean;
 }
 
 /** A part in the page. */
@@ -93,6 +95,8 @@ const shapeOf = (p: Part): string => `${p.kind} ${String(levelOf(p))} ${String(p
 
 /** Puts elements into another one, in this order and no others. What stands there already isn't touched. */
 function fill(parent: Node, children: readonly Node[]): boolean {
+  if (children.length === parent.childNodes.length && children.every((c, i) => c === parent.childNodes[i]))
+    return false;
   let changed = false;
   const stay = new Set(children);
   let next = parent.firstChild;
@@ -226,9 +230,16 @@ export class View {
     if (!seen) return;
     seen.stale = true;
     const line = this.seenLine(place);
-    if (line) line.stale = true;
+    if (line) this.spoilt(line);
+    else for (const row of seen.rows.values()) row.stale = true;
     // its own frame is broken: it is made anew
     if (whole) seen.sort = '';
+  }
+
+  private spoilt(line: LineSeen): void {
+    line.stale = line.of.stale = true;
+    const row = line.cell && line.of.rows.get(line.cell.row);
+    if (row) row.stale = true;
   }
 
   /** Whether a node is a target or an own inline, or stands in one. */
@@ -280,7 +291,7 @@ export class View {
   /** Draws every line anew that names something, because the names are others now. */
   renamed(): void {
     for (const seen of this.seen.values()) if (seen.sort === 'image') seen.stale = true;
-    for (const line of this.allLines()) if (line.things.length) line.stale = line.of.stale = true;
+    for (const line of this.allLines()) if (line.things.length) this.spoilt(line);
     this.draw(this.parts);
   }
 
@@ -317,7 +328,7 @@ export class View {
     const was = line.line;
     line.line = now;
     if (this.composing && samePlace(this.placeOf(line), this.composing)) {
-      line.stale = true;
+      this.spoilt(line);
       return false;
     }
     if (line.stale || now.runs !== was.runs) this.drawRuns(line, now.runs ?? [], line.stale);
@@ -546,7 +557,7 @@ export class View {
     const lines = rows.map((row, y) => {
       const was = old.get(row.id);
       old.delete(row.id);
-      const seenRow: RowSeen = was ?? { row: undefined, el: doc.createElement('tr'), cells: [] };
+      const seenRow: RowSeen = was ?? { row: undefined, el: doc.createElement('tr'), cells: [], stale: false };
       seen.rows.set(row.id, seenRow);
       this.row(seen, seenRow, row, columns, !!head && y === 0);
       return seenRow.el;
@@ -569,7 +580,8 @@ export class View {
       seen.cells.length === columns.length &&
       columns.every((c, x) => seen.cells[x]?.column === c.id && seen.cells[x].head === head);
     seen.row = row;
-    if (same && !of.stale) return;
+    if (same && !seen.stale) return;
+    seen.stale = false;
     const old = seen.cells;
     seen.cells = row.cells.map((cell, x) => {
       const column = columns[x]?.id ?? '';

@@ -88,11 +88,11 @@ describe('a word that a keyboard puts right', () => {
     expect(runs()).toEqual([{ text: 'a the ' }]);
     editor.run('undo');
     expect(runs()).toEqual([{ text: 'a teh' }]);
+    expect(editor.selection()).toEqual(caret({ part: 'aaaaaa', at: 5 }));
   });
   it('but who takes a link out letter by letter and writes on writes no link', async () => {
     const { runs } = open([{ text: 'a ' }, { text: 'see', link }], 5);
     await keys('{Backspace}{Backspace}{Backspace}');
-    await new Promise((done) => setTimeout(done, 40));
     await keys('b');
     expect(runs()).toEqual([{ text: 'a b' }]);
   });

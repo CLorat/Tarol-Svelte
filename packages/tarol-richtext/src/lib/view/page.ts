@@ -733,8 +733,8 @@ export class Page {
       this.gone = { time: e.timeStamp, like: { ...lookForText(runs, from.at, to.at), ...(linked ? { link } : {}) } };
     }
     if (!e.cancelable) return;
-    if (typed && this.gone && this.session.history.canUndo && e.timeStamp - this.gone.time < 25) {
-      // no person is that fast: a keyboard without compositions puts a word right
+    if (typed && this.gone && this.session.history.canUndo && e.timeStamp - this.gone.time < 50) {
+      // without another key between them: a keyboard without compositions puts a word right
       e.preventDefault();
       this.run(['insertText', { text, like: this.gone.like }]);
       this.afterTyped(text ?? '');
@@ -979,6 +979,7 @@ export class Page {
 
   private key(e: KeyboardEvent): void {
     // what a phone types has no key, and the Enter that ends a composition isn't ours
+    this.gone = undefined;
     // a key can be quicker than the end of a press
     this.letGo();
     if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified') return;
