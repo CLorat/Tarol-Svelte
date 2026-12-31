@@ -142,6 +142,16 @@ describe('the numbers of a list that begins at another number', () => {
     s.run('undo');
     expect(s.state.parts).toEqual(twice);
   });
+  test('are not given to another list: a bullet or a line in between ends it', () => {
+    for (const between of [line('xxxxxx', 'x', { kind: 'bullet', level: 1 }), line('xxxxxx', 'x')]) {
+      const two = [item('aaaaaa', { start: 5 }), between, item('bbbbbb'), item('cccccc')];
+      expect(numbers(two)).toEqual([5, 0, 1, 2]);
+      expect(after(two, caret({ part: 'aaaaaa', at: 0 }), 'kind', { kind: 'paragraph' })).toEqual([0, 0, 1, 2]);
+    }
+    // what belongs to an item ends nothing
+    const one = [item('aaaaaa', { start: 5 }), line('xxxxxx', 'x', { level: 1 }), item('bbbbbb')];
+    expect(after(one, caret({ part: 'aaaaaa', at: 0 }), 'kind', { kind: 'paragraph' })).toEqual([0, 0, 5]);
+  });
   test('a list without one counts from the one above', () => {
     expect(after(list, caret({ part: 'aaaaaa', at: 0 }), 'kind', { kind: 'paragraph' })).toEqual([0, 5, 6, 7]);
   });

@@ -37,6 +37,15 @@ describe('what one undo takes back', () => {
     while (s.run('undo')) seen.push(words(s));
     expect(seen).toEqual(['abcd\ne', 'abcd\nef', 'abcd', 'ab', '']);
   });
+  test('letters that come slowly are one change, as long as no pause is long', () => {
+    const s = begin(texts(line('aaaaaa', '')));
+    for (const sign of 'abcd') {
+      clock += 600;
+      s.run('insertText', { text: sign });
+    }
+    s.run('undo');
+    expect(words(s)).toBe('');
+  });
   test('moving the caret away and back begins anew', () => {
     const s = begin(texts(line('aaaaaa', ''), line('bbbbbb', '')));
     type(s, 'ab');

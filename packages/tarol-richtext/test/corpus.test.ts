@@ -99,3 +99,11 @@ describe('the words', () => {
       expect(lengthOf(text)).toBe(c.length);
     });
 });
+
+it('Markdown: a link ends where it ends, whatever stands beside it', () => {
+  const link = 'https://example.org';
+  const runs = [{ text: 'a ' }, { text: 'b', link }, { text: 'c' }, { text: 'd', link, bold: true as const }];
+  expect(markdown({ v: 1, parts: [{ id: 'aaaaaa', kind: 'paragraph', runs }] })).toBe(
+    'a [b](<https://example.org>)c[**d**](<https://example.org>)',
+  );
+});
