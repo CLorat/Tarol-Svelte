@@ -1,0 +1,14 @@
+{
+  "parts": [
+    "1.1 Weigh what you unload:",
+    "table1 head",
+    "  Load | Straps | Check",
+    "  Pallet | 2 | twice / by two people",
+    "  Drums | No straps, but a net | ",
+    "   | 4 | -1 left / -1 right",
+    "1.1 Sign the paper."
+  ],
+  "lost": {
+    "cells": 1
+  }
+}

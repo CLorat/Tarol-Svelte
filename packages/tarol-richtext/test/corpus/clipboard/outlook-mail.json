@@ -1,0 +1,13 @@
+{
+  "parts": [
+    "Hello,",
+    "please **close** the gate:",
+    "1.1 at noon",
+    "1.1 at night",
+    "**From:** The office\\n**Subject:** Gate",
+    "Is it open?"
+  ],
+  "lost": {
+    "pictures": 1
+  }
+}

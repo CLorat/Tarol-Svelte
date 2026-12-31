@@ -1,0 +1,11 @@
+{
+  "parts": [
+    "table head",
+    "  Load | Weight | Sum",
+    "  Pallet\\nblue | 12.5 kg | 25",
+    "  Both together |  | [where](https://example.org/)"
+  ],
+  "lost": {
+    "cells": 1
+  }
+}

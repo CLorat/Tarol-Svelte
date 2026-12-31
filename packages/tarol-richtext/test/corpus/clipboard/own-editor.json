@@ -1,0 +1,18 @@
+{
+  "parts": [
+    "#2 Tyres",
+    ".note Ask the {role:r1} at Dock 3, who knows the term(tread).",
+    "1.1=3 **Look at them,**\\nalso  inside",
+    "-2 left",
+    "1 and right",
+    "table head",
+    "  Day | Bar",
+    "  Monday | -1 8 / -1 7",
+    "[A tyre]",
+    "A question Is it round?",
+    "a+b"
+  ],
+  "lost": {
+    "links": 1
+  }
+}

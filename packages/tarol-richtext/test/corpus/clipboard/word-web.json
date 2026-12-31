@@ -1,0 +1,17 @@
+{
+  "parts": [
+    "#1 Unloading a truck",
+    "Wear **safety shoes** and a _vest_.",
+    "1.1 Close the dock leveller.",
+    "1.1 Check the load:",
+    "-2 straps",
+    "-2 labels",
+    "1.1 Take the first pallet.",
+    "table",
+    "  Load | Straps",
+    "  Pallet | 2"
+  ],
+  "lost": {
+    "pictures": 1
+  }
+}

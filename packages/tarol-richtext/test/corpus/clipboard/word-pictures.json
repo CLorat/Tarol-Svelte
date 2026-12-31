@@ -1,0 +1,16 @@
+{
+  "parts": [
+    "1.1 Open the gate.",
+    "img1 ~0 The gate with its lever",
+    "1.1 Drive through.",
+    "img ~1",
+    "A drawing:"
+  ],
+  "lost": {
+    "pictures": 1
+  },
+  "pictures": [
+    "image/png",
+    "image/png"
+  ]
+}

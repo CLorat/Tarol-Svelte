@@ -1,0 +1,14 @@
+{
+  "parts": [
+    "#2 Gate",
+    "It opens at six.",
+    "table head",
+    "  Day | From",
+    "  Monday | 6",
+    "  Later | 7",
+    "   | 8"
+  ],
+  "lost": {
+    "cells": 1
+  }
+}

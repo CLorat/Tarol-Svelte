@@ -1,0 +1,16 @@
+{
+  "parts": [
+    "-1 one",
+    "-2 one a",
+    "-1 two",
+    "1 more about two",
+    "-1 [x] done",
+    "1.1=7 seven",
+    "1.1=10 ten",
+    "1.1=1 from the end",
+    "1.1=1 typed",
+    "1.1 typed too",
+    "-1 a dash alone"
+  ],
+  "lost": {}
+}
