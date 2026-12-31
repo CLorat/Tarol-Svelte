@@ -243,6 +243,12 @@ importers:
         specifier: 3.8.9
         version: 3.8.9
 
+  packages/tarol-richtext:
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.66.1
+        version: 1.66.1
+
   packages/tarol-svelte:
     dependencies:
       '@clorat/tarol-client':

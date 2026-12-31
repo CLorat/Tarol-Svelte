@@ -1,0 +1,123 @@
+import { click, compose, press, run, type } from '../lib/actions.ts';
+import type { Case } from '../lib/case.ts';
+
+/** Input methods on a desktop: dead keys, Japanese, Chinese, Korean, the emoji panel. */
+export const composing: Case[] = [
+  { name: 'a dead key', from: 'p Caf|', do: [compose(['´'], 'é'), type('s')], to: 'p Cafés|' },
+  { name: 'a dead key in an empty line', from: 'p |', do: [compose(['`'], 'À'), type(' la')], to: 'p À la|' },
+  { name: 'a dead key in an empty item', from: '# one\n# |', do: [compose(['¨'], 'Ü'), type('b')], to: '# one\n# Üb|' },
+  { name: 'a dead key at the start of a heading', from: 'h1 |la', do: [compose(['`'], 'À')], to: 'h1 À|la' },
+  { name: 'a dead key in the middle of bold', from: 'p *a|b*', do: [compose(['´'], 'é')], to: 'p *aé|b*' },
+  { name: 'a dead key at the end of bold', from: 'p *ab|*c', do: [compose(['´'], 'é')], to: 'p *abé|*c' },
+  { name: 'a dead key behind a link', from: 'p <ab>|', do: [compose(['´'], 'é')], to: 'p <ab>é|' },
+  {
+    name: 'a dead key before a link at the start of a line',
+    from: 'p |<ab>',
+    do: [compose(['´'], 'é')],
+    to: 'p é|<ab>',
+  },
+  { name: 'a dead key before a target', from: 'p |{role:r1}', do: [compose(['´'], 'é')], to: 'p é|{role:r1}' },
+  {
+    name: 'a dead key behind a target',
+    from: 'p {role:r1}|',
+    do: [compose(['´'], 'é'), type('s')],
+    to: 'p {role:r1}és|',
+  },
+  {
+    name: 'a dead key between two targets',
+    from: 'p {role:r1}|{asset:a1}',
+    do: [compose(['´'], 'é')],
+    to: 'p {role:r1}é|{asset:a1}',
+  },
+  { name: 'a dead key behind a line break at the end', from: 'p a⏎|', do: [compose(['´'], 'é')], to: 'p a⏎é|' },
+  { name: 'a dead key over a selection', from: 'p a^bc|d', do: [compose(['´'], 'é')], to: 'p aé|d' },
+  { name: 'a dead key over two parts', from: 'p a^b\n# c|d', do: [compose(['´'], 'é'), type('x')], to: 'p aéx|d' },
+  { name: 'a dead key over everything', from: 'h1 ^A\n# b\nimg pic1\np c|', do: [compose(['´'], 'É')], to: 'h1 É|' },
+  {
+    name: 'a dead key over a selected target',
+    from: 'p a|{role:r1}b',
+    do: [press('Shift+ArrowRight'), compose(['´'], 'é')],
+    to: 'p aé|b',
+  },
+  {
+    name: 'Japanese over a target at the start',
+    from: 'p {role:r1}|a',
+    do: [press('Shift+ArrowLeft'), compose(['に', '日本'], '日本')],
+    to: 'p 日本|a',
+  },
+  { name: 'a dead key given up', from: 'p a|b', do: [compose(['´'], ''), type('x')], to: 'p ax|b' },
+  {
+    name: 'bold for what comes next, then a dead key',
+    from: 'p a|',
+    do: [run('bold'), compose(['´'], 'é'), type('b')],
+    to: 'p a*éb|*',
+  },
+  {
+    name: 'plain for what comes next, then Japanese',
+    from: 'p *a|*',
+    do: [run('bold'), compose(['に', '日'], '日'), type('b')],
+    to: 'p *a*日b|',
+  },
+  {
+    name: 'two dead keys, one after the other',
+    from: 'p |',
+    do: [compose(['´'], 'é'), compose(['`'], 'è')],
+    to: 'p éè|',
+  },
+  {
+    name: 'Japanese',
+    from: 'p a|b',
+    do: [compose(['に', 'にほ', 'にほん', '日本'], '日本'), compose(['ご', '語'], '語')],
+    to: 'p a日本語|b',
+  },
+  {
+    name: 'Japanese, then Enter',
+    from: 'p |',
+    do: [compose(['に', '日'], '日'), press('Enter'), compose(['ほ', '本'], '本')],
+    to: 'p 日\np 本|',
+  },
+  {
+    name: 'Japanese in an item, then Enter twice',
+    from: '- |',
+    do: [compose(['に', '日'], '日'), press('Enter', 2), type('x')],
+    to: '- 日\np x|',
+  },
+  {
+    name: 'Korean, syllable by syllable',
+    from: 'p |',
+    do: [compose(['ㅎ', '하', '한'], '한'), compose(['ㄱ', '그', '글'], '글')],
+    to: 'p 한글|',
+  },
+  {
+    name: 'Chinese with letters first',
+    from: 'p |',
+    do: [compose(['n', 'ni', 'ni h', 'ni hao'], '你好')],
+    to: 'p 你好|',
+  },
+  {
+    name: 'a composition that ends shorter than it was',
+    from: 'p a|c',
+    do: [compose(['bbbb', 'bb'], 'b')],
+    to: 'p ab|c',
+  },
+  {
+    name: 'a composition, then a click elsewhere',
+    from: 'p |one\np two',
+    do: [compose(['´'], 'é'), click('two', 'end'), type('x')],
+    to: 'p éone\np twox|',
+  },
+  {
+    name: 'a sign before a blank from a composition begins a list',
+    from: 'p |',
+    do: [compose(['-'], '-'), type(' a')],
+    to: '- a|',
+  },
+  { name: 'an emoji from the panel, over a selection', from: 'p a^bc|d', do: [compose([], '👍🏽')], to: 'p a👍🏽|d' },
+  { name: 'an emoji from the panel, over two parts', from: 'p a^b\np c|d', do: [compose([], '👍🏽')], to: 'p a👍🏽|d' },
+  {
+    name: 'dictation of a sentence at once',
+    from: 'p one|',
+    do: [compose([], ' two three.')],
+    to: 'p one two three.|',
+  },
+];
