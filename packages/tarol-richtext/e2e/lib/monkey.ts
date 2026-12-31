@@ -59,9 +59,12 @@ function point(d: Dice, parts: readonly Part[]): Point | undefined {
 function selection(d: Dice, parts: readonly Part[]): Selection | undefined {
   const things = parts.filter((p) => !p.runs);
   if (things.length && d.chance(0.15)) return { kind: 'part', part: d.one(things).id };
-  const head = point(d, parts);
+  // a caret or an end of a selection may be beside a picture, a table or an application's own block too
+  const any = (): Point | undefined =>
+    things.length && d.chance(0.2) ? { part: d.one(things).id, at: d.upTo(2) } : point(d, parts);
+  const head = any();
   if (!head) return undefined;
-  return { kind: 'text', anchor: d.chance(0.6) ? head : point(d, parts)!, head };
+  return { kind: 'text', anchor: d.chance(0.6) ? head : (any() ?? head), head };
 }
 /** Some letters that stand on the screen, for the mouse. */
 function seen(d: Dice, parts: readonly Part[]): string | undefined {
@@ -210,12 +213,31 @@ export async function replay(robot: Robot, s: Script, say?: (what: string) => vo
   for (const burst of s.bursts) {
     await play(robot, burst);
     say?.(`${JSON.stringify(burst)}\n${(await robot.written()).replace(/^/gm, '    ')}`);
-    const wrong = await robot.wrong();
+    const wrong = [...(await arrived(robot, burst)), ...(await robot.wrong())];
     if (wrong.length) return wrong;
   }
   const wrong = await robot.thereAndBack();
   return wrong.length ? wrong : robot.wrong();
 }
+/** What was written last stands before the caret: nothing typed gets lost, wherever the caret was. */
+async function arrived(robot: Robot, burst: Burst): Promise<string[]> {
+  const a = burst.at(-1)!;
+  const text = 'type' in a ? a.type : 'compose' in a ? a.commit : '';
+  // Tab may have left the text before that
+  if (burst.some((b) => 'focus' in b || ('key' in b && b.key.endsWith('Tab')))) return [];
+  // a blank may make a list or a heading of the line
+  if (!text || /[ #*\-.]/.test(text)) return [];
+  const { parts, selection } = await robot.state();
+  if (selection?.kind !== 'text') return [`typed: "${text}" and then no caret in the text`];
+  const { part, at } = selection.head;
+  const runs = parts.find((p) => p.id === part)?.runs ?? [];
+  const before = runs
+    .map((r) => r.text ?? '\ufffc')
+    .join('')
+    .slice(0, at);
+  return before.endsWith(text) ? [] : [`typed: "${text}" isn't before the caret, but "${before.slice(-20)}"`];
+}
+
 async function play(robot: Robot, burst: Burst): Promise<void> {
   for (const a of burst) {
     try {
@@ -248,7 +270,7 @@ export async function run(robot: Robot, seed: number, steps: number, phone: bool
     done += burst.length;
     bursts.push(burst);
     await play(robot, burst);
-    const wrong = await robot.wrong();
+    const wrong = [...(await arrived(robot, burst)), ...(await robot.wrong())];
     if (wrong.length) return { start: from, bursts, wrong };
   }
   const wrong = [...(await robot.thereAndBack())];

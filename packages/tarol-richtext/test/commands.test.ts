@@ -39,6 +39,11 @@ describe('Backspace and Delete with the caret beside a picture', () => {
       expect(s.state.parts.map((p) => p.id)).toEqual([left]);
     }
   });
+  test('before the first one: Delete selects it', () => {
+    const s = begin(pictures, caret('pppppp', 0));
+    expect(s.run('forward')).toBe(true);
+    expect(s.state.selection).toEqual(object('pppppp'));
+  });
   test("at the edge of the text: there is nothing on that side, so it can't be done", () => {
     expect(begin(pictures, caret('pppppp', 0)).can('backspace')).toBe(false);
     expect(begin(pictures, caret('qqqqqq', 1)).can('forward')).toBe(false);
@@ -69,6 +74,48 @@ describe('a command that has nothing to do', () => {
       expect(s.run(name, arg), name).toBe(false);
       expect(s.can('undo'), name).toBe(false);
     }
+  });
+});
+
+describe('Enter beside and in what belongs to a picture', () => {
+  test('a selected picture stays: a line begins below it, as deep as it is', () => {
+    for (const name of ['enter', 'lineBreak']) {
+      const deep = { ...image('pppppp'), level: 1 };
+      const s = begin([text('aaaaaa', 'a', { kind: 'bullet', level: 1 }), deep], object('pppppp'));
+      expect(s.run(name), name).toBe(true);
+      expect(s.state.parts).toMatchObject([{ id: 'aaaaaa' }, deep, { kind: 'paragraph', level: 1, runs: [] }]);
+      expect(s.state.parts).toHaveLength(3);
+    }
+  });
+});
+
+describe('an item that goes deeper or comes up', () => {
+  const item = (id: string, kind: string, level: number): Part => text(id, id, { kind, level });
+  const kinds = (parts: Part[], at: string, name: string): string[] => {
+    const s = begin(parts, caret(at, 0));
+    s.run(name);
+    return s.state.parts.map((p) => `${p.kind} ${String(p.level ?? 0)}`);
+  };
+  test('becomes what the items of that list are, not those of another list above', () => {
+    const list = [item('aaaaaa', 'number', 1), item('bbbbbb', 'bullet', 2), item('cccccc', 'number', 1)];
+    expect(kinds(list, 'cccccc', 'indent')).toEqual(['number 1', 'bullet 2', 'bullet 2']);
+    expect(kinds(list, 'bbbbbb', 'outdent')).toEqual(['number 1', 'number 1', 'number 1']);
+    // under another item it is the first of its list, and stays what it is
+    const other = [...list.slice(0, 2), item('dddddd', 'bullet', 1), item('cccccc', 'number', 1)];
+    expect(kinds(other, 'cccccc', 'indent')).toEqual(['number 1', 'bullet 2', 'bullet 1', 'number 2']);
+  });
+  test('looks past what belongs to the items above', () => {
+    const list = [item('aaaaaa', 'number', 1), text('pppppp', 'p', { level: 1 }), item('bbbbbb', 'bullet', 2)];
+    expect(kinds(list, 'bbbbbb', 'outdent')).toEqual(['number 1', 'paragraph 1', 'number 1']);
+  });
+  test('a heading ends the list', () => {
+    const list = [
+      item('aaaaaa', 'number', 1),
+      { ...item('hhhhhh', 'heading', 1) },
+      item('bbbbbb', 'bullet', 1),
+      item('cccccc', 'bullet', 2),
+    ];
+    expect(kinds(list, 'cccccc', 'outdent')).toEqual(['number 1', 'heading 1', 'bullet 1', 'bullet 1']);
   });
 });
 

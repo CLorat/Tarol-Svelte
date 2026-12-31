@@ -384,4 +384,41 @@ export const phone: Case[] = [
     do: [type('bc'), press('Backspace'), type(' d')],
     to: 'p ab d|',
   },
+  {
+    name: 'Gboard: a list from "3. " before words',
+    from: 'p |one two',
+    do: [gboard(letters('3. '))],
+    to: '#@3 |one two',
+  },
+  {
+    name: 'Gboard: a list from "3. " over a selected word',
+    from: 'p ^one| two',
+    do: [gboard(letters('3. '))],
+    to: '#@3 |␣two',
+  },
+  {
+    name: 'Gboard: a list from the toolbar while a word is composed, then more',
+    from: 'p a |\np b',
+    do: [gboard(letters('word')), run('kind', { kind: 'bullet' }), gboard('space', letters('x'), 'done')],
+    to: '- a word x|\np b',
+  },
+  {
+    name: 'Gboard: a heading from the toolbar while a word is composed, then Enter',
+    from: 'p a |b',
+    do: [gboard(letters('word '), letters('x')), run('kind', { kind: 'heading', level: 2 }), gboard('enter')],
+    to: 'h2 a word x\nh2 |b',
+  },
+  { name: 'a list by the keys of a keyboard on a phone', from: 'p |a', do: [type('3. ')], to: '#@3 |a' },
+  {
+    name: 'a list by the keys of a keyboard on a phone, over a word',
+    from: 'p ^a| b',
+    do: [type('3. x')],
+    to: '#@3 x| b',
+  },
+  {
+    name: 'signs of a list typed at once over a word that was tapped twice',
+    from: 'p |say so',
+    do: [click('say', 'start', 2), type('3. ')],
+    to: '#@3 |␣so',
+  },
 ];

@@ -22,6 +22,7 @@ const cases: [name: string, before: string, keyboard: Keyboard, keys: PhoneKey[]
   ['SwiftKey swipes two words', '|', 'swiftkey', [{ swipe: 'one' }, { swipe: 'two' }], 'one two|'],
   ['voice', 'a |', 'gboard', [{ voice: ['b', 'b c'] }], 'a b c|'],
   ['Enter in the middle of a word', 'on|e', 'samsung', [word('x'), 'done'], 'onx|e'],
+  ['a blank in the middle of a word', 'on|e', 'gboard', [word('x y'), 'done'], 'onx y|e'],
   ['a caret in a word', 'one t|wo', 'gboard', ['touchWord', 'done'], 'one t|wo'],
 ];
 for (const [name, before, keyboard, keys, after] of cases)

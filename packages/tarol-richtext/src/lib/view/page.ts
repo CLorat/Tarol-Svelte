@@ -634,6 +634,8 @@ export class Page {
     const d = differ(textOfRuns(part.runs), now.text, at);
     view.spoil(id);
     if (!d) return;
+    // who types doesn't drag a handle any more, so the caret is put where it belongs again
+    this.tighten();
     const { style, link, bold, italic } = lookForText(part.runs, d.from, d.to, d.insert ? state.next : undefined);
     const look = {
       ...(bold ? { bold } : {}),

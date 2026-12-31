@@ -204,10 +204,12 @@ export class Robot {
     const { page } = this;
     if (pace) await page.waitForTimeout(pace);
     if ('key' in a) for (let i = 0; i < (a.times ?? 1); i++) await page.keyboard.press(a.key, { delay: pace });
-    else if ('type' in a)
+    else if ('type' in a) {
+      // letters of a real keyboard: the phone's one finishes its word before them
+      await this.phone?.press('gboard', ['done']);
       for (const c of a.type)
         await (c === '\n' ? page.keyboard.press('Enter', { delay: pace }) : page.keyboard.type(c));
-    else if ('run' in a) await this.run(a.run, a.arg);
+    } else if ('run' in a) await this.run(a.run, a.arg);
     else if ('select' in a)
       await page.evaluate(
         ({ lab, s }) => {

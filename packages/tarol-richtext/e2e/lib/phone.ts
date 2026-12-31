@@ -58,7 +58,9 @@ export class Phone {
   private async lookAgain(): Promise<void> {
     await this.settle();
     const { before, selected } = await this.around();
-    if (!selected && before.endsWith(this.word.slice(0, this.at))) return;
+    // the page may have ended it: the keyboard then hears that nothing is composed ('' stands for that, see Robot.open)
+    const ended = await this.page.evaluate(() => document.body.dataset['composing'] === '');
+    if (!ended && !selected && before.endsWith(this.word.slice(0, this.at))) return;
     const composed = await this.page.evaluate(() => {
       const s = document.getSelection()!;
       if (!document.body.dataset['composing'] || !s.anchorNode || !s.focusNode) return false;
@@ -201,7 +203,11 @@ export class Phone {
 
   private async space(keyboard: Keyboard, word: string): Promise<void> {
     await this.key229(async () => {
-      if (keyboard === 'swiftkey') await this.commit(`${word} `);
+      // in the middle of a word: that is done as it is, and the blank comes where the caret is
+      if (this.at < this.word.length && word === this.word) {
+        await this.leave();
+        await this.cdp.send('Input.insertText', { text: ' ' });
+      } else if (keyboard === 'swiftkey') await this.commit(`${word} `);
       else {
         if (word) await this.commit(word);
         await this.cdp.send('Input.insertText', { text: ' ' });
