@@ -3,7 +3,7 @@
   A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at
   the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with
   one only further down than the window, the browser says where). Focus returns to the element that opened it. A click
-  on the backdrop closes it unless `dismissible` is false.
+  on the backdrop closes it unless `dismissible` is false. It is 32rem wide at most, or `--t-dialog-width`.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -88,7 +88,7 @@
 
 <style>
   .t-dialog {
-    max-width: min(32rem, calc(100vw - 2rem));
+    max-width: min(var(--t-dialog-width, 32rem), calc(100vw - 2rem));
     width: 100%;
     padding: 0;
     border: 1px solid var(--t-color-border);
