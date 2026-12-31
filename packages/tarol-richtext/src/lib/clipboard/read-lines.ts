@@ -465,27 +465,19 @@ export class Reader {
     const space = style.get('white-space') ?? '';
     const raised = name === 'sup' ? 'super' : name === 'sub' ? 'sub' : (style.get('vertical-align') ?? '');
     const font = style.get('font-family') ?? attributes.get('face')?.toLowerCase();
-    let next: Here = {
-      ...here,
-      ...(weight && weight !== 'inherit'
-        ? { bold: /^(bold|[6-9]\d\d)/.test(weight) }
-        : bolds.has(name)
-          ? { bold: true }
-          : {}),
-      ...(slant && slant !== 'inherit'
-        ? { italic: /^(italic|oblique)/.test(slant) }
-        : italics.has(name)
-          ? { italic: true }
-          : {}),
-      ...(raised === 'super' ? { raised: 'up' as const } : raised === 'sub' ? { raised: 'down' as const } : {}),
-      ...(raised === 'baseline' ? { raised: undefined } : {}),
-      ...(font ? { signs: signsOf(font) } : {}),
-    };
-    if (style.get('mso-ignore') === 'vglayout') next = { ...next, layout: true };
-    if (name === 'pre' || name === 'listing') next = { ...next, blanks: 'all', code: true };
-    if (/^(pre$|pre-wrap|break-spaces)/.test(space)) next = { ...next, blanks: 'all' };
-    else if (space === 'pre-line') next = { ...next, blanks: 'breaks' };
-    else if (/^(normal|nowrap)/.test(space)) next = { ...next, blanks: undefined };
+    const next: { -readonly [K in keyof Here]: Here[K] } = { ...here };
+    if (weight && weight !== 'inherit') next.bold = /^(bold|[6-9]\d\d)/.test(weight);
+    else if (bolds.has(name)) next.bold = true;
+    if (slant && slant !== 'inherit') next.italic = /^(italic|oblique)/.test(slant);
+    else if (italics.has(name)) next.italic = true;
+    if (/^(super|sub|baseline)$/.test(raised))
+      next.raised = raised === 'super' ? 'up' : raised === 'sub' ? 'down' : undefined;
+    if (font) next.signs = signsOf(font);
+    if (style.get('mso-ignore') === 'vglayout') next.layout = true;
+    if (name === 'pre' || name === 'listing') next.code = true;
+    if (next.code !== here.code || /^(pre$|pre-wrap|break-spaces)/.test(space)) next.blanks = 'all';
+    else if (space === 'pre-line') next.blanks = 'breaks';
+    else if (/^(normal|nowrap)/.test(space)) next.blanks = undefined;
 
     if (name === 'a' && attributes.has('href')) return this.link(tag, next);
     if (next.inLink) return next;
@@ -494,22 +486,21 @@ export class Reader {
       const [only, more] = tag.inner;
       if (more !== undefined || typeof only === 'string' || only?.name !== 'a') {
         if (says(tag)) this.lost.styles++;
-        next = { ...next, marked: true };
+        next.marked = true;
       }
     }
     const colour = style.get('color') ?? (name === 'font' ? attributes.get('color') : undefined);
-    if (colour && colour !== 'inherit') next = { ...next, colour: isColour(colour) ? colour : '' };
+    if (colour && colour !== 'inherit') next.colour = isColour(colour) ? colour : '';
     const back =
       style.get('mso-highlight') ??
       style.get('background-color') ??
       style.get('background') ??
       attributes.get('bgcolor') ??
       '';
-    if (back && !/^(transparent|none|inherit|initial|unset)/.test(back))
-      next = { ...next, back: isColour(back) ? back : '' };
+    if (back && !/^(transparent|none|inherit|initial|unset)/.test(back)) next.back = isColour(back) ? back : '';
     if (!blocks.has(name)) {
       const own = attributes.get('data-style') ?? this.styleOf(tag, this.rules.textStyles);
-      if (own !== undefined && this.rules.textStyles?.includes(own)) next = { ...next, look: own };
+      if (own !== undefined && this.rules.textStyles?.includes(own)) next.look = own;
       else if (own !== undefined) this.lost.styles++;
     }
     return next;
@@ -576,12 +567,8 @@ export class Reader {
       return;
     }
     const list = /\b(l\d+) level(\d)(?: lfo(\d+))?/.exec(style.get('mso-list') ?? '');
-    if (list && !here.item && !here.cell) {
+    if (list && !here.item) {
       this.wordItem(tag, style, here, list);
-      return;
-    }
-    if (list && here.cell && !here.item) {
-      this.wordItem(tag, style, { ...here, level: 0 }, list);
       return;
     }
     this.flush();
