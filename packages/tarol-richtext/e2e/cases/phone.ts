@@ -205,7 +205,8 @@ export const phone: Case[] = [
   {
     name: 'Gboard: Backspace over several lines while a word is composed',
     from: 'p a |\np two\np three',
-    do: [gboard(letters('word')), press('Shift+ArrowDown', 2), gboard('backspace')],
+    // Chromium forgets the column of the arrow keys when it ends the word, so the end of the line is asked for
+    do: [gboard(letters('word')), press('Shift+ArrowDown', 2), press('Shift+End'), gboard('backspace')],
     to: 'p a word|',
   },
   {

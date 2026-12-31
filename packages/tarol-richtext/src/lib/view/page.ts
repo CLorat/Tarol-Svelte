@@ -99,7 +99,6 @@ export class Page {
   private pointer = false;
   /** Somebody is still selecting, by mouse or by the handles of a phone: the selection of the page is let alone. */
   private loose: ReturnType<typeof setTimeout> | undefined;
-  private finishing = false;
   /** Where the caret stood before it went into an object, for the way out. */
   private goal: number | undefined;
   private readonly repairs = new Map<string, number[]>();
@@ -210,8 +209,7 @@ export class Page {
       e.preventDefault();
     });
     on('focus', () => {
-      // the selection is only set when it isn't there: arrow keys up and down remember their column until then
-      if (!this.pointer) this.write(!this.finishing);
+      if (!this.pointer) this.write(true);
     });
     on('blur', () => {
       this.left();
@@ -441,10 +439,8 @@ export class Page {
     this.tighten();
     if (!this.composing) return;
     // Chromium ends a composition when the focus goes; what is composed stays
-    this.finishing = true;
     this.root.blur();
     this.root.focus({ preventScroll: true });
-    this.finishing = false;
     this.composed();
   }
 
