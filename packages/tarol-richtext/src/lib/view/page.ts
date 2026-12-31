@@ -574,7 +574,7 @@ export class Page {
   }
 
   private afterBlank(): void {
-    if (this.session.afterBlank()) this.render(true);
+    if (this.session.afterTyped(' ')) this.render(true);
   }
 
   /** Whether the browser may write letters itself: into one text node, which looks like they should. */

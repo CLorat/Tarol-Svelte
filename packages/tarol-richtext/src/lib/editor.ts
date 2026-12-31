@@ -6,7 +6,7 @@ import type { Change } from './model/change.js';
 import type { commands } from './model/commands.js';
 import { type On } from './model/commands.js';
 import { keys, type KeyCommand } from './model/keys.js';
-import { caret, indexOf, isCaret, samePlace, sameSelection, type Point, type TextSelection } from './model/point.js';
+import { caret, isCaret, lineAt, samePlace, sameSelection, type Point, type TextSelection } from './model/point.js';
 import { textOfRuns } from './model/runs.js';
 import { Session, type Hold } from './model/session.js';
 import { Page } from './view/page.js';
@@ -247,7 +247,7 @@ export function createEditor(o: EditorOptions): Editor {
     const { parts, selection } = session.state;
     if (!question) return undefined;
     const at = question.point;
-    const text = textOfRuns(parts[indexOf(parts, at.part)]?.runs ?? []);
+    const text = textOfRuns(lineAt(parts, at)?.runs ?? []);
     if (
       !question.gone &&
       isCaret(selection) &&
@@ -271,8 +271,8 @@ export function createEditor(o: EditorOptions): Editor {
       return;
     const { selection } = change;
     if (!isCaret(selection)) return;
-    const { part, at } = selection.head;
-    const line = textOfRuns(change.runs({ part }));
+    const { at } = selection.head;
+    const line = textOfRuns(change.runs(selection.head));
     // behind a letter it is an address of mail
     if (
       !textOfRuns(last.insert).endsWith('@') ||
@@ -281,8 +281,18 @@ export function createEditor(o: EditorOptions): Editor {
     )
       return;
     close();
-    question = session.hold({ part, at: at - 1 });
+    question = session.hold({ ...selection.head, at: at - 1 });
   }
+
+  /** The question for an `@` that a button wrote, also behind a letter or before words. */
+  const askHere = (): void => {
+    const { parts, selection } = session.state;
+    if (!isCaret(selection)) return;
+    const { head } = selection;
+    const at = textOfRuns(lineAt(parts, head)?.runs ?? []).lastIndexOf('@', head.at - 1);
+    close();
+    if (at >= 0) question = session.hold({ ...head, at });
+  };
 
   const prepare = (): void => {
     page?.finish();
@@ -307,6 +317,7 @@ export function createEditor(o: EditorOptions): Editor {
       close();
     } else did = session.run(name, arg);
     if (!did) return false;
+    if (name === 'ask') askHere();
     finish(!quiet.has(name));
     // from a toolbar with the focus still on a box in the text: the caret is in the text again. Not for the box itself
     if (name !== 'data') page?.back();

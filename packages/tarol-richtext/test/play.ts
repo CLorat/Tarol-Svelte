@@ -52,7 +52,7 @@ export class Player {
     if (c === '\n') this.press('Enter');
     else {
       this.session.run('insertText', { text: c });
-      if (c === ' ') this.session.afterBlank();
+      this.session.afterTyped(c);
     }
   }
 
@@ -88,10 +88,10 @@ export class Player {
     }
     switch (name) {
       case 'Enter':
-        session.run('enter');
+        if (session.run('enter')) session.afterTyped('\n');
         return;
       case 'Shift+Enter':
-        session.run('lineBreak');
+        if (session.run('lineBreak')) session.afterTyped('\n');
         return;
       case 'Backspace':
         session.run('backspace');
