@@ -14,7 +14,7 @@ import {
   samePoint,
   type Place,
   type Point,
-  type Selection,
+  type TextSelection,
 } from './point.js';
 import { lengthOfRuns, sliceRuns } from './runs.js';
 import { apply, changes, map, wereOf, type Members, type SplitStep, type Step } from './steps.js';
@@ -52,7 +52,7 @@ export interface State {
   /** The parts. */
   readonly parts: readonly Part[];
   /** What is selected. */
-  readonly selection: Selection;
+  readonly selection: TextSelection;
   /** The look for what is typed next, if somebody chose one. */
   readonly next?: Look | undefined;
   /** The rules, the kinds and what is stored. */
@@ -70,7 +70,7 @@ export const isLine = (p: Part | undefined, setting: Setting): p is Part & { rea
 export type Block = readonly [from: number, to: number];
 
 /** A selection from its start to its end, with the parts it touches. */
-export interface Range {
+export interface TextRange {
   /** The first point. */
   readonly from: Point;
   /** The last point. */
@@ -82,7 +82,7 @@ export interface Range {
 }
 
 /** A selection in the order of the text. A whole part is everything between its two sides. */
-export function rangeOf(parts: readonly Part[], selection: Selection): Range {
+export function rangeOf(parts: readonly Part[], selection: TextSelection): TextRange {
   if (selection.kind !== 'text') {
     const at = indexOf(parts, selection.part);
     return { from: { part: selection.part, at: 0 }, to: { part: selection.part, at: 1 }, first: at, last: at };
@@ -101,7 +101,7 @@ export function rangeOf(parts: readonly Part[], selection: Selection): Range {
  * The nearest selection that can stand in a text: points in a line, or beside an object. A caret beside an object goes
  * into the line there if there is one, and a table is selected whole.
  */
-export function settle(parts: readonly Part[], selection: Selection, setting: Setting): Selection {
+export function settle(parts: readonly Part[], selection: TextSelection, setting: Setting): TextSelection {
   const first = parts[0];
   if (!first) return selection;
   const line = (i: number): boolean => isLine(parts[i], setting);
@@ -152,7 +152,7 @@ export class Change {
   /** The parts after the steps so far. */
   parts: readonly Part[];
   /** What is selected after the steps so far. */
-  selection: Selection;
+  selection: TextSelection;
   /** The look for what is typed next. */
   next: Look | undefined;
   /** Where the change comes from. */
@@ -325,7 +325,7 @@ export class Change {
   }
 
   /** Selects something. */
-  select(selection: Selection): this {
+  select(selection: TextSelection): this {
     this.selection = settle(this.parts, selection, this.setting);
     return this;
   }
@@ -343,7 +343,7 @@ export class Change {
   }
 
   /** Takes out everything between two points. In a table both have to stand in one cell. */
-  cut({ from, to, first, last }: Range): this {
+  cut({ from, to, first, last }: TextRange): this {
     if (from.row !== undefined || to.row !== undefined) {
       if (!samePlace({ ...from, line: 0 }, { ...to, line: 0 })) return this;
       const { line: a = 0 } = from;

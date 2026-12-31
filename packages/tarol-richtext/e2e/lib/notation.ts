@@ -12,7 +12,7 @@
 //
 //   *bold*  _italic_  ~term:words~  <words>(https://…)  {asset:a1}  {=a+b}  ⏎ line break  ⇥ tab  ␣ a blank at the end  ⍽ U+00A0  \* a sign as it is
 //   |  the caret, or the end of the selection that moves;  ^  its other end.  A selected object has ">" before it.
-import type { Line, Part, Point, Run, Selection } from './lab.ts';
+import type { Line, Part, Point, Run, TextSelection } from './lab.ts';
 
 export const site = 'https://example.org';
 const signs = '*_~<>{}|^\\⏎⇥¦‖␣⍽';
@@ -81,7 +81,7 @@ const sorted = (o: object) => Object.entries(o).sort(([a], [b]) => (a < b ? -1 :
 
 export interface Scene {
   parts: Part[];
-  selection: Selection | null;
+  selection: TextSelection | null;
 }
 /** The nth line has the id p00001, p00002, …; a table's columns are c00001… and its rows r00001… */
 export const idOf = (n: number): string => `p${String(n).padStart(5, '0')}`;
@@ -204,7 +204,7 @@ function writeRuns(runs: readonly Run[], caret: number, anchor: number): string 
   return (out + mark(at)).replace(/ (?=[*_~<>|^]*$)/, '␣');
 }
 
-export function write(parts: readonly Part[], selection: Selection | null): string {
+export function write(parts: readonly Part[], selection: TextSelection | null): string {
   const text = selection?.kind === 'text' ? selection : null;
   const at = (p: Point | undefined, part: string, row?: string, column?: string, line?: number) =>
     p?.part === part && p.row === row && p.column === column && p.line === line ? p.at : -1;

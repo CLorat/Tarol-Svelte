@@ -1,6 +1,6 @@
 import type { TextRules } from '../src/lib/form/check.js';
 import type { Line, Part, Run } from '../src/lib/form/types.js';
-import type { Point, Selection } from '../src/lib/model/point.js';
+import type { Point, TextSelection } from '../src/lib/model/point.js';
 import { lengthOfRuns } from '../src/lib/model/runs.js';
 import type { State } from '../src/lib/model/change.js';
 
@@ -134,7 +134,7 @@ export function randomPoint(d: Dice, state: State): Point {
   if (isHigh(text[at - 1])) at--;
   return { part: part.id, at };
 }
-export function randomSelection(d: Dice, state: State): Selection {
+export function randomSelection(d: Dice, state: State): TextSelection {
   const anchor = randomPoint(d, state);
   if (d.chance(0.1)) return { kind: 'part', part: anchor.part };
   if (d.chance(0.5)) return { kind: 'text', anchor, head: anchor };

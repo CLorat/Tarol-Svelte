@@ -9,7 +9,7 @@ import { nothingLost, type Lost } from '../model/allowed.js';
 import { changeOf, isLine, rangeOf, type Change } from '../model/change.js';
 import { goOn, makeRoom, takeOut } from '../model/commands.js';
 import { nameOfKey, type KeyCommand } from '../model/keys.js';
-import { caret, indexOf, isCaret, sameSelection, type Point, type Selection } from '../model/point.js';
+import { caret, indexOf, isCaret, sameSelection, type Point, type TextSelection } from '../model/point.js';
 import { atom, lengthOfRuns, lookForText, nextPlace, runAt, textOfRuns } from '../model/runs.js';
 import { finish } from '../model/normalise.js';
 import type { Session } from '../model/session.js';
@@ -41,7 +41,7 @@ const mime = 'application/x-tarol-richtext+json';
 /** What an event of input is about to do, for the case that it can't be stopped. */
 interface Intent {
   readonly command: KeyCommand | undefined;
-  readonly selection: Selection;
+  readonly selection: TextSelection;
 }
 
 const deletes: Readonly<Record<string, KeyCommand>> = {
@@ -394,7 +394,7 @@ export class Page {
     const head = this.view.pointAt(focusNode, now.focusOffset, sides[1]);
     if (!anchor || !head) return;
     const was = this.session.state.selection;
-    const selection: Selection = { kind: 'text', anchor, head };
+    const selection: TextSelection = { kind: 'text', anchor, head };
     if (sameSelection(selection, was) || sameSelection(changeOf(this.session.state).select(selection).selection, was))
       return;
     const { next, parts } = this.session.state;
@@ -499,7 +499,7 @@ export class Page {
     const command = typed ?? deletes[type] ?? others[type];
     if (typed && from && to && !this.composing) {
       // autocorrection and spelling name the word they put another one in for
-      const selection: Selection = { kind: 'text', anchor: from, head: to };
+      const selection: TextSelection = { kind: 'text', anchor: from, head: to };
       const { state } = this.session;
       if (
         from.part === to.part &&
@@ -736,6 +736,10 @@ export class Page {
       if (this.o.escape()) e.preventDefault();
       return;
     }
+    if (e.key === 'F2') {
+      if (this.view.enter(this.session.state.selection)) e.preventDefault();
+      return;
+    }
     if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       if (this.arrow(e.key, e.shiftKey)) {
         e.preventDefault();
@@ -766,12 +770,13 @@ export class Page {
   /** A key while the focus is on a box of an own kind: only what was done there can be taken back, unless it is a field to write in. */
   private keyInOwn(e: KeyboardEvent): void {
     const target = e.target as HTMLElement;
-    if (
-      target === this.root ||
-      !this.view.isOwn(target) ||
-      target.matches('input:not([type=checkbox],[type=radio],[type=button]),textarea,[contenteditable=true]')
-    )
+    if (target === this.root || !this.view.isOwn(target)) return;
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      this.focus();
       return;
+    }
+    if (target.matches('input:not([type=checkbox],[type=radio],[type=button]),textarea,[contenteditable=true]')) return;
     const command = this.o.key(nameOfKey(e, this.mac));
     if (command?.[0] !== 'undo' && command?.[0] !== 'redo') return;
     e.preventDefault();
@@ -871,7 +876,7 @@ export class Page {
     const { view, root, session } = this;
     const target = e.target as Element;
     if (e.button !== 0) return;
-    const select = (selection: Selection): void => {
+    const select = (selection: TextSelection): void => {
       e.preventDefault();
       this.flush();
       this.root.focus({ preventScroll: true });

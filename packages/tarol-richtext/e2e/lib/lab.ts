@@ -60,7 +60,7 @@ export interface Point {
   line?: number;
   at: number;
 }
-export type Selection =
+export type TextSelection =
   | { kind: 'text'; anchor: Point; head: Point }
   | { kind: 'part'; part: string }
   | { kind: 'cells'; part: string; anchor: { row: string; column: string }; head: { row: string; column: string } };
@@ -79,8 +79,8 @@ export interface Lab {
   ): void;
   stored(): FormattedText;
   parts(): Part[];
-  selection(): Selection | null;
-  select(s: Selection): void;
+  selection(): TextSelection | null;
+  select(s: TextSelection): void;
   run(command: string, arg?: unknown): boolean;
   can(command: string, arg?: unknown): boolean;
   on(command: string, arg?: unknown): boolean | 'mixed';

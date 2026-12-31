@@ -271,7 +271,7 @@ describe('a paste', () => {
     expect(s.editor.parts().map((p) => p.id)).not.toContain('forged');
   });
 
-  it('of a piece that breaks an own kind comes to its words', () => {
+  it('of an own kind that fails is a part all the same, and the application hears of it', () => {
     const demo = {
       name: 'demo',
       blocks: [
@@ -289,7 +289,8 @@ describe('a paste', () => {
     shown = show({ v: 1, parts: [line('a')] }, { extensions: [demo] });
     shown.editor.focus();
     paste(shown, { ...all, parts: [{ ...line('b', 'x'), kind: 'demo.check', level: 1 }] }, 'the words');
-    expect(texts(shown)).toEqual(['the words']);
+    expect(texts(shown)).toEqual(['x']);
+    expect(shown.errors).toEqual([new Error('no words')]);
   });
 });
 

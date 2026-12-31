@@ -3,8 +3,8 @@ import type { Drawing, Drawn, Draws } from '../extension.js';
 import { isOwn, levelOf, outline, type OutlineItem, type OutlineList, type OutlineNode } from '../form/lists.js';
 import type { Data, Line, Names, Part, Run } from '../form/types.js';
 import { nameOf, sayObject } from '../form/words.js';
-import type { Point } from '../model/point.js';
-import { lengthOfRuns } from '../model/runs.js';
+import type { Point, TextSelection } from '../model/point.js';
+import { lengthOfRuns, runAt } from '../model/runs.js';
 import { drawLine, looksRight, offsetAt, placeAt, type Things } from './line.js';
 
 /** A picture that can be shown. */
@@ -177,9 +177,27 @@ export class View {
     }
   }
 
+  /** Puts the focus into the own kind that is selected, or that a caret's line is. False if there is none that takes it. */
+  enter(selection: TextSelection): boolean {
+    const [a, b] = selection.kind === 'text' ? [selection.anchor, selection.head] : [];
+    const seen = this.seen.get(a?.part ?? (selection.kind === 'part' ? selection.part : ''));
+    let of: { readonly drawing?: Drawing | undefined } | undefined = seen;
+    if (seen?.line && a && b && a.part === b.part && Math.abs(a.at - b.at) === 1) {
+      // a sign within the line that is selected alone
+      const at = Math.min(a.at, b.at);
+      const run = runAt(seen.part.runs ?? [], at);
+      const nth = (seen.part.runs ?? []).filter((r) => r.text === undefined).indexOf(run as Run);
+      if (run?.inline !== undefined) of = seen.things[nth];
+    }
+    const drawing = of?.drawing;
+    if (!drawing?.focus) return false;
+    this.guard(() => drawing.focus?.());
+    return this.root !== this.doc.activeElement && this.root.contains(this.doc.activeElement);
+  }
+
   /** Draws every line anew that names something, because the names are others now. */
   renamed(): void {
-    for (const seen of this.seen.values()) if (seen.things.length) seen.stale = true;
+    for (const seen of this.seen.values()) if (seen.things.length || seen.sort === 'image') seen.stale = true;
     this.draw(this.parts);
   }
 
@@ -236,8 +254,7 @@ export class View {
   }
 
   private forget(seen: Seen): void {
-    seen.drawing?.destroy();
-    for (const t of seen.things) t.drawing?.destroy();
+    this.drop(seen, ...seen.things);
     this.seen.delete(seen.part.id);
     this.byElement.delete(seen.el);
   }
@@ -264,7 +281,7 @@ export class View {
       this.things.set(thing.el, run);
       return thing.el;
     });
-    for (const t of old) t.drawing?.destroy();
+    this.drop(...old);
   }
   private isOld(t: ThingSeen): boolean {
     return t.run.target !== undefined && t.el.textContent !== nameOf(this.o.names(), t.run);
@@ -325,6 +342,9 @@ export class View {
     host.textContent = alt;
     return undefined;
   }
+  private drop(...all: readonly { readonly drawing?: Drawing | undefined }[]): void {
+    for (const { drawing } of all) this.guard(() => drawing?.destroy());
+  }
   private guard(what: () => void): void {
     try {
       what();
@@ -376,7 +396,7 @@ export class View {
     }
     const caption = el.lastElementChild;
     if (caption) caption.textContent = p.alt ?? '';
-    img.alt = p.alt ?? '';
+    img.alt = p.alt ?? nameOf(this.o.names(), { target: 'image', id });
     if (p.width === undefined) img.removeAttribute('width');
     else img.setAttribute('width', `${String(p.width)}%`);
     if (img.dataset['image'] === id) return;
@@ -398,7 +418,7 @@ export class View {
   }
 
   private table(seen: Seen, p: Part): void {
-    for (const t of seen.things) t.drawing?.destroy();
+    this.drop(...seen.things);
     seen.things = [];
     const { doc } = this;
     const table = doc.createElement('table');

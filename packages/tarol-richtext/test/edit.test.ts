@@ -2,17 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { TextRules } from '../src/lib/form/check.js';
 import type { FormattedText, Part } from '../src/lib/form/types.js';
-import type { Selection } from '../src/lib/model/point.js';
+import type { TextSelection } from '../src/lib/model/point.js';
 import { NeedsPage, Player, type Doing } from './play.js';
 
 interface Case {
   readonly name: string;
   readonly text: FormattedText;
-  readonly selection: Selection;
+  readonly selection: TextSelection;
   readonly rules?: TextRules;
   readonly do: readonly Doing[];
   readonly parts: readonly Part[];
-  readonly after: Selection;
+  readonly after: TextSelection;
 }
 const samples = JSON.parse(readFileSync(new URL('./corpus/edit.json', import.meta.url), 'utf8')) as {
   readonly rules: TextRules;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Kinds, TextRules } from '../src/lib/form/check.js';
 import type { FormattedText, Part, Run } from '../src/lib/form/types.js';
-import type { Selection } from '../src/lib/model/point.js';
+import type { TextSelection } from '../src/lib/model/point.js';
 import { Session } from '../src/lib/model/session.js';
 
 const image = (id: string): Part => ({ id, kind: 'image', image: 'p1' });
@@ -11,7 +11,7 @@ const text = (id: string, words: string, more: Partial<Part> = {}): Part => ({
   runs: words ? [{ text: words }] : [],
   ...more,
 });
-const begin = (parts: Part[], selection: Selection, stored: FormattedText = { v: 1, parts }): Session => {
+const begin = (parts: Part[], selection: TextSelection, stored: FormattedText = { v: 1, parts }): Session => {
   const session = new Session({
     text: stored,
     rules: { images: true, lists: true, bold: true, paragraphStyles: ['note'] },
@@ -21,8 +21,8 @@ const begin = (parts: Part[], selection: Selection, stored: FormattedText = { v:
   session.select(selection);
   return session;
 };
-const caret = (part: string, at: number): Selection => ({ kind: 'text', anchor: { part, at }, head: { part, at } });
-const object = (part: string): Selection => ({ kind: 'part', part });
+const caret = (part: string, at: number): TextSelection => ({ kind: 'text', anchor: { part, at }, head: { part, at } });
+const object = (part: string): TextSelection => ({ kind: 'part', part });
 
 describe('Backspace and Delete with the caret beside a picture', () => {
   const pictures = [image('pppppp'), image('qqqqqq')];
@@ -121,7 +121,7 @@ describe('an item that goes deeper or comes up', () => {
 
 describe('what a button shows', () => {
   const parts = [text('aaaaaa', 'one', { style: 'note' }), text('bbbbbb', 'two')];
-  const both: Selection = { kind: 'text', anchor: { part: 'aaaaaa', at: 1 }, head: { part: 'bbbbbb', at: 2 } };
+  const both: TextSelection = { kind: 'text', anchor: { part: 'aaaaaa', at: 1 }, head: { part: 'bbbbbb', at: 2 } };
   test('on, off, or only for a part of what is selected', () => {
     const s = begin(parts, both);
     expect(s.on('style', 'note')).toBe('mixed');
@@ -158,12 +158,12 @@ describe('links, targets and own kinds', () => {
     blocks: ['acme.box', 'acme.sum'],
     inlines: ['acme.x', 'acme.quiet'],
   };
-  const session = (parts: Part[], at: Selection, rules: TextRules = all): Session => {
+  const session = (parts: Part[], at: TextSelection, rules: TextRules = all): Session => {
     const s = new Session({ text: { v: 1, parts }, rules, kinds: own, names: {} });
     s.select(at);
     return s;
   };
-  const range = (part: string, a: number, b: number): Selection => ({
+  const range = (part: string, a: number, b: number): TextSelection => ({
     kind: 'text',
     anchor: { part, at: a },
     head: { part, at: b },

@@ -1,6 +1,6 @@
 // Random actions with a seed. A failure is made short and printed as a case that can be pasted into e2e/cases/.
 import type { Action, Keyboard, PhoneKey } from './actions.ts';
-import type { FormattedText, Part, Point, Selection } from './lab.ts';
+import type { FormattedText, Part, Point, TextSelection } from './lab.ts';
 import { read, site, write } from './notation.ts';
 import { type Robot, type State } from './robot.ts';
 
@@ -56,7 +56,7 @@ function point(d: Dice, parts: readonly Part[]): Point | undefined {
   at = edges.findLast((e) => e <= at)!;
   return { part: p.id, at };
 }
-function selection(d: Dice, parts: readonly Part[]): Selection | undefined {
+function selection(d: Dice, parts: readonly Part[]): TextSelection | undefined {
   const things = parts.filter((p) => !p.runs);
   if (things.length && d.chance(0.15)) return { kind: 'part', part: d.one(things).id };
   // a caret or an end of a selection may be beside a picture, a table or an application's own block too

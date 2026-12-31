@@ -24,6 +24,11 @@ export interface Drawing {
   update(drawn: Drawn): void;
   /** Lets everything go. */
   destroy(): void;
+  /**
+   * Puts the focus on its first control. F2 does it for what is selected, or for the line with the caret; Escape goes back into
+   * the text. Without it the controls can't be reached by keys, as Tab leaves the text.
+   */
+  focus?(): void;
 }
 
 /** Draws an own kind into its element. What happens in there is its own: the editor doesn't listen. */
@@ -61,6 +66,40 @@ export interface Extension {
   readonly keys?: Readonly<Record<string, string | KeyCommand>>;
   /** Signs at the start of a paragraph that a blank turns into something. */
   readonly inputRules?: readonly InputRule[];
+}
+
+/** The same extensions, but what throws in them is told and does nothing. The same failure is told once in a row. */
+export function guarded(extensions: readonly Extension[], failed: (e: unknown) => void): readonly Extension[] {
+  const safe = <A extends unknown[], R>(what: (...a: A) => R, otherwise: R): ((...a: A) => R) => {
+    let last = '';
+    return (...a) => {
+      try {
+        const result = what(...a);
+        last = '';
+        return result;
+      } catch (e) {
+        if (String(e) !== last) failed(e);
+        last = String(e);
+        return otherwise;
+      }
+    };
+  };
+  const kind = <K extends BlockKind | InlineKind>(k: K): K => ({
+    ...k,
+    ...(k.check ? { check: safe((data) => k.check?.(data), 'check') } : {}),
+    ...(k.alt ? { alt: safe((data) => k.alt?.(data) ?? '', k.kind) } : {}),
+    ...(k.targets ? { targets: safe((data) => k.targets?.(data) ?? [], []) } : {}),
+  });
+  const command = (c: Command): Command => ({
+    run: safe((state, arg) => c.run(state, arg), undefined),
+    ...(c.on ? { on: safe((state, arg) => c.on?.(state, arg) ?? false, false) } : {}),
+  });
+  return extensions.map((e) => ({
+    ...e,
+    blocks: (e.blocks ?? []).map(kind),
+    inlines: (e.inlines ?? []).map(kind),
+    commands: Object.fromEntries(Object.entries(e.commands ?? {}).map(([name, c]) => [name, command(c)])),
+  }));
 }
 
 /** What draws the own kinds, by their name. */

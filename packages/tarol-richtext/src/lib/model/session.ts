@@ -7,7 +7,7 @@ import { changeOf, settingOf, type Change, type Origin, type State } from './cha
 import { commands as builtin, type Command, type On } from './commands.js';
 import { History } from './history.js';
 import { finish, mend } from './normalise.js';
-import { caret, sameSelection, type Point, type Selection } from './point.js';
+import { caret, sameSelection, type Point, type TextSelection } from './point.js';
 import { inputRule, type InputRule } from './rules.js';
 import { sameLook } from './runs.js';
 import { map } from './steps.js';
@@ -238,7 +238,7 @@ export class Session {
   }
 
   /** Selects something without asking anybody. */
-  select(selection: Selection): void {
+  select(selection: TextSelection): void {
     this.run('select', selection);
   }
 

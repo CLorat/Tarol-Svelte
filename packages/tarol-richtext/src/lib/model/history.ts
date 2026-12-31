@@ -1,15 +1,15 @@
 import type { Look } from '../form/types.js';
 import type { Change, Origin, State } from './change.js';
 import { changeOf } from './change.js';
-import { isCaret, samePlace, sameSelection, type Selection } from './point.js';
+import { isCaret, samePlace, sameSelection, type TextSelection } from './point.js';
 import { textOfRuns } from './runs.js';
 import { invert, type Step } from './steps.js';
 
 /** Changes that one undo takes back together. */
 interface Group {
   steps: Step[];
-  readonly before: Selection;
-  after: Selection;
+  readonly before: TextSelection;
+  after: TextSelection;
   readonly nextBefore: Look | undefined;
   readonly origin: Origin;
   /** When its last change was made. */
@@ -124,7 +124,7 @@ export class History {
   private go(
     state: State,
     steps: readonly Step[],
-    selection: Selection,
+    selection: TextSelection,
     next: Look | undefined,
     mend?: (change: Change) => void,
   ): Change {

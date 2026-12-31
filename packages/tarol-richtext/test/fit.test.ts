@@ -6,7 +6,7 @@ import type { Part } from '../src/lib/form/types.js';
 import { nothingLost, type Lost } from '../src/lib/model/allowed.js';
 import { changeOf } from '../src/lib/model/change.js';
 import { finish } from '../src/lib/model/normalise.js';
-import { caret, type Selection } from '../src/lib/model/point.js';
+import { caret, type TextSelection } from '../src/lib/model/point.js';
 import { Session } from '../src/lib/model/session.js';
 import { demo } from './demo.js';
 import { names } from './play.js';
@@ -104,7 +104,7 @@ describe('a paste into a field that has none of it: the words stay, and what wen
 describe('the numbers of a list that begins at another number', () => {
   const item = (id: string, more: Partial<Part> = {}) => line(id, id, { kind: 'number', level: 1, ...more });
   const list = [item('aaaaaa'), item('bbbbbb', { start: 5 }), item('cccccc'), item('dddddd')];
-  const after = (parts: Part[], at: Selection, name: string, arg?: unknown): (number | undefined)[] => {
+  const after = (parts: Part[], at: TextSelection, name: string, arg?: unknown): (number | undefined)[] => {
     const s = new Session({ text: { v: 1, parts }, rules: { lists: true }, kinds: {}, names: {} });
     s.select(at);
     expect(s.run(name, arg)).toBe(true);
@@ -121,7 +121,7 @@ describe('the numbers of a list that begins at another number', () => {
     expect(after(list, caret({ part: 'bbbbbb', at: 0 }), 'kind', { kind: 'paragraph' })).toEqual([1, 0, 5, 6]);
   });
   test('are not given twice when the first one takes in the longer next one', () => {
-    const over: Selection = {
+    const over: TextSelection = {
       kind: 'text',
       anchor: { part: 'bbbbbb', at: 1 },
       head: { part: 'cccccc', at: 1 },

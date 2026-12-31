@@ -10,7 +10,7 @@ import {
   settingOf,
   settle,
 } from '../src/lib/model/change.js';
-import { caret, type Point, type Selection } from '../src/lib/model/point.js';
+import { caret, type Point, type TextSelection } from '../src/lib/model/point.js';
 
 const text = (id: string, words = '', more: Partial<Part> = {}): Part => ({
   id,
@@ -20,17 +20,17 @@ const text = (id: string, words = '', more: Partial<Part> = {}): Part => ({
 });
 const image = (id: string): Part => ({ id, kind: 'image', image: 'p1' });
 const setting = settingOf({ images: true, lists: true, headings: [1] }, {}, {}, []);
-const range = (a: string, from: number, b: string, to: number): Selection => ({
+const range = (a: string, from: number, b: string, to: number): TextSelection => ({
   kind: 'text',
   anchor: { part: a, at: from },
   head: { part: b, at: to },
 });
-const at = (part: string, x: number): Selection => caret({ part, at: x });
-const object = (part: string): Selection => ({ kind: 'part', part });
+const at = (part: string, x: number): TextSelection => caret({ part, at: x });
+const object = (part: string): TextSelection => ({ kind: 'part', part });
 
 describe('a selection comes to rest', () => {
   const parts = [text('aaaaaa', 'one'), image('pppppp'), image('qqqqqq'), text('bbbbbb', 'two')];
-  const rest = (s: Selection, list = parts): Selection => settle(list, s, setting);
+  const rest = (s: TextSelection, list = parts): TextSelection => settle(list, s, setting);
 
   test('in a line: within its letters', () => {
     expect(rest(at('aaaaaa', 2))).toEqual(at('aaaaaa', 2));
@@ -86,7 +86,7 @@ describe('the place beside parts that go', () => {
 });
 
 describe('a change', () => {
-  const begin = (parts: Part[], selection: Selection) => changeOf({ parts, selection, setting });
+  const begin = (parts: Part[], selection: TextSelection) => changeOf({ parts, selection, setting });
   const words = (parts: readonly Part[]): string[] =>
     parts.map((p) => (p.runs ? p.runs.map((r) => r.text).join('') : `<${p.kind}>`));
 
@@ -102,7 +102,7 @@ describe('a change', () => {
   });
   test('takes the selection along: a caret goes behind what comes, a range takes nothing in', () => {
     const parts = [text('aaaaaa', 'one')];
-    const come = (s: Selection, x: number) =>
+    const come = (s: TextSelection, x: number) =>
       begin(parts, s).text({ part: 'aaaaaa' }, x, x, [{ text: 'XY' }]).selection;
     expect(come(at('aaaaaa', 1), 1)).toEqual(at('aaaaaa', 3));
     expect(come(range('aaaaaa', 1, 'aaaaaa', 2), 1)).toEqual(range('aaaaaa', 3, 'aaaaaa', 4));
@@ -125,7 +125,7 @@ describe('a change', () => {
   });
   test('that clears from and to a picture takes it only when the selection covers it', () => {
     const parts = [image('pppppp'), text('aaaaaa', 'one'), image('qqqqqq')];
-    const cleared = (s: Selection): string[] => words(begin(parts, s).clear().parts);
+    const cleared = (s: TextSelection): string[] => words(begin(parts, s).clear().parts);
     expect(cleared(range('pppppp', 0, 'aaaaaa', 1))).toEqual(['ne', '<image>']);
     expect(cleared(range('pppppp', 1, 'aaaaaa', 1))).toEqual(['<image>', 'ne', '<image>']);
     expect(cleared(range('aaaaaa', 1, 'qqqqqq', 0))).toEqual(['<image>', 'o', '<image>']);
@@ -134,7 +134,7 @@ describe('a change', () => {
     expect(cleared(range('qqqqqq', 1, 'pppppp', 0))).toEqual(['']);
   });
   test('gives a line to write in: below a selected picture, above one when the caret is there', () => {
-    const line = (s: Selection): string[] => {
+    const line = (s: TextSelection): string[] => {
       const c = begin([image('pppppp')], s);
       const point = c.line();
       expect(c.selection).toEqual(caret(point));
@@ -160,7 +160,7 @@ describe('what a selection touches', () => {
     text('eeeeee', 'e'),
     text('ffffff', 'f', { level: 1 }),
   ];
-  const state = (selection: Selection) => ({ parts, selection, setting });
+  const state = (selection: TextSelection) => ({ parts, selection, setting });
 
   test('goes with all that belongs to it', () => {
     expect(blockOfSelection(state(at('aaaaaa', 0)))).toEqual([0, 3]);

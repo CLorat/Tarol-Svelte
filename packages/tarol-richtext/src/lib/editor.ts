@@ -1,12 +1,12 @@
 import { check, type TextError, type TextRules } from './form/check.js';
-import { drawsOf, kindsOf, type Extension } from './extension.js';
+import { drawsOf, guarded, kindsOf, type Extension } from './extension.js';
 import type { FormattedText, Names, Part, Run } from './form/types.js';
 import type { Lost } from './model/allowed.js';
 import type { Change } from './model/change.js';
 import type { commands } from './model/commands.js';
 import { type On } from './model/commands.js';
 import { keys, type KeyCommand } from './model/keys.js';
-import { caret, indexOf, isCaret, samePlace, type Point, type Selection } from './model/point.js';
+import { caret, indexOf, isCaret, samePlace, sameSelection, type Point, type TextSelection } from './model/point.js';
 import { textOfRuns } from './model/runs.js';
 import { Session, type Hold } from './model/session.js';
 import { Page } from './view/page.js';
@@ -17,11 +17,11 @@ export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension } from './e
 export type { TextError, TextRules, KindCheck } from './form/check.js';
 export type { Cell, Column, Data, FormattedText, Json, Line, Look, Names, Part, Row, Run } from './form/types.js';
 export type { Lost } from './model/allowed.js';
-export { Change, changeOf, type Block, type Origin, type Range, type Setting, type State } from './model/change.js';
+export { Change, changeOf, type Block, type Origin, type TextRange, type Setting, type State } from './model/change.js';
 export type { Kinds } from './form/check.js';
 export type { Command, On } from './model/commands.js';
 export type { KeyCommand } from './model/keys.js';
-export type { CellPlace, Place, Point, Selection } from './model/point.js';
+export type { CellPlace, Place, Point, TextSelection } from './model/point.js';
 export type { InputRule } from './model/rules.js';
 export type { Hold } from './model/session.js';
 export type {
@@ -48,7 +48,7 @@ export interface EditorOptions {
   readonly rules: TextRules;
   /** The name of the field for a screen reader. */
   readonly label: string;
-  /** What targets are called. */
+  /** What targets are called, and as `image` the pictures that have no description. */
   readonly names?: Names;
   /** Own kinds, commands and keys of the application. */
   readonly extensions?: readonly Extension[];
@@ -66,6 +66,8 @@ export interface EditorOptions {
   readonly onChange?: () => void;
   /** Something else is selected, or the look for what is typed next is another one. */
   readonly onSelect?: () => void;
+  /** An object, such as a picture, was selected or went. For a screen reader: the page itself says neither. */
+  readonly onObject?: (what: 'selected' | 'removed', part: Part) => void;
   /** Something wasn't allowed here and was left out of a paste, or of what undo brings back into a text that was saved since. */
   readonly onLost?: (lost: Lost) => void;
   /** Something failed: an own kind that throws, a picture that isn't there. The text is whole. */
@@ -91,7 +93,7 @@ export interface Editor {
   /** The parts as they are while somebody writes. */
   parts(): readonly Part[];
   /** What is selected. */
-  selection(): Selection;
+  selection(): TextSelection;
   /** Does a command. False if it can't be done here. */
   run(name: string, arg?: unknown): boolean;
   /** Whether a command can be done here. */
@@ -130,13 +132,18 @@ const quiet = new Set(['select', 'selectAll']);
 
 /** Makes an editor. It needs no page until it is mounted. */
 export function createEditor(o: EditorOptions): Editor {
-  const { extensions = [] } = o;
+  const failed = (e: unknown): void => {
+    if (o.onError) o.onError(e);
+    else reportError(e);
+  };
+  const extensions = guarded(o.extensions ?? [], failed);
   let page: Page | undefined;
   let unmount: (() => void) | undefined;
   let question: Hold | undefined;
   let textChanged = false;
   let selected = false;
   let telling = false;
+  const objects: ['selected' | 'removed', Part][] = [];
 
   const tell = (lost: Lost): void => {
     if (Object.values(lost).some((n) => n > 0)) o.onLost?.(lost);
@@ -151,6 +158,14 @@ export function createEditor(o: EditorOptions): Editor {
     onChange(change) {
       if (change.steps.length) textChanged = true;
       selected = true;
+      const { selection } = change;
+      for (const step of change.steps)
+        if (step.do === 'remove')
+          for (const p of step.parts) if (!p.runs && !change.part(p.id)) objects.push(['removed', p]);
+      if (selection.kind === 'part' && !sameSelection(selection, change.before.selection)) {
+        const part = change.part(selection.part);
+        if (part) objects.push(['selected', part]);
+      }
       ask(change);
     },
     onLost: tell,
@@ -169,15 +184,12 @@ export function createEditor(o: EditorOptions): Editor {
         const changed = textChanged;
         textChanged = selected = false;
         if (changed) o.onChange?.();
+        for (const [what, part] of objects.splice(0)) o.onObject?.(what, part);
         o.onSelect?.();
       }
     } finally {
       telling = false;
     }
-  };
-  const failed = (e: unknown): void => {
-    if (o.onError) o.onError(e);
-    else reportError(e);
   };
 
   // --- "@"

@@ -1,4 +1,4 @@
-import type { FormattedText, Lost, Names, On, Part, Selection, TextError, TextRules } from '../src/lib/editor.js';
+import type { FormattedText, Lost, Names, On, Part, TextSelection, TextError, TextRules } from '../src/lib/editor.js';
 
 /** What a test may ask the lab (docs/migration/richtext.md). It relies on nothing else in the page but the marked elements. */
 export interface Lab {
@@ -11,9 +11,9 @@ export interface Lab {
   stored(): FormattedText;
   parts(): readonly Part[];
   /** `null` if nobody was ever in the text. */
-  selection(): Selection | null;
+  selection(): TextSelection | null;
   /** Selects something and takes the focus. */
-  select(selection: Selection): void;
+  select(selection: TextSelection): void;
   run(command: string, arg?: unknown): boolean;
   can(command: string, arg?: unknown): boolean;
   on(command: string, arg?: unknown): On;

@@ -1,16 +1,16 @@
 // The contract's own cases (corpus/edit.json).
 import { readFileSync } from 'node:fs';
 import type { Action } from './lib/actions.ts';
-import type { FormattedText, Part, Rules, Selection } from './lib/lab.ts';
+import type { FormattedText, Part, Rules, TextSelection } from './lib/lab.ts';
 import { expect, test } from './lib/test.ts';
 
 interface Sample {
   name: string;
   text: FormattedText;
-  selection: Selection;
+  selection: TextSelection;
   do: Action[];
   parts: Part[];
-  after: Selection;
+  after: TextSelection;
   rules?: Rules;
 }
 const file = JSON.parse(readFileSync(new URL('../test/corpus/edit.json', import.meta.url), 'utf8')) as {

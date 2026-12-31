@@ -34,13 +34,13 @@ export interface CellPlace {
  * What is selected: text (a caret if both ends are the same), one whole part, or cells of a table. In a cell nobody can
  * select yet: `select` refuses it.
  */
-export type Selection =
+export type TextSelection =
   | { readonly kind: 'text'; readonly anchor: Point; readonly head: Point }
   | { readonly kind: 'part'; readonly part: string }
   | { readonly kind: 'cells'; readonly part: string; readonly anchor: CellPlace; readonly head: CellPlace };
 
 /** A caret at a point. */
-export const caret = (point: Point): Selection => ({ kind: 'text', anchor: point, head: point });
+export const caret = (point: Point): TextSelection => ({ kind: 'text', anchor: point, head: point });
 
 /** Whether two places are the same line. */
 export const samePlace = (a: Place, b: Place): boolean =>
@@ -50,13 +50,13 @@ export const samePlace = (a: Place, b: Place): boolean =>
 export const samePoint = (a: Point, b: Point): boolean => a.at === b.at && samePlace(a, b);
 
 /** Whether two selections are the same. */
-export function sameSelection(a: Selection, b: Selection): boolean {
+export function sameSelection(a: TextSelection, b: TextSelection): boolean {
   if (a.kind === 'text' && b.kind === 'text') return samePoint(a.anchor, b.anchor) && samePoint(a.head, b.head);
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Whether nothing is selected, only a caret stands somewhere. */
-export const isCaret = (s: Selection): s is Extract<Selection, { kind: 'text' }> =>
+export const isCaret = (s: TextSelection): s is Extract<TextSelection, { kind: 'text' }> =>
   s.kind === 'text' && samePoint(s.anchor, s.head);
 
 /** The place of a point, without its offset. */

@@ -1,18 +1,18 @@
 // A selection that begins or ends at a picture or an own block. The browser has no place to write there, says nothing and
 // loses what is typed, unless the editor gives it one.
 import { gboard, letters, press, type, type Action } from './lib/actions.ts';
-import type { Selection } from './lib/lab.ts';
+import type { TextSelection } from './lib/lab.ts';
 import { expect, test } from './lib/test.ts';
 
-const range = (a: string, from: number, b: string, to: number): Selection => ({
+const range = (a: string, from: number, b: string, to: number): TextSelection => ({
   kind: 'text',
   anchor: { part: a, at: from },
   head: { part: b, at: to },
 });
-const object = (part: string): Selection => ({ kind: 'part', part });
+const object = (part: string): TextSelection => ({ kind: 'part', part });
 // the notation gives the parts the ids p00001, p00002, …
 const [a, b, c] = ['p00001', 'p00002', 'p00003'];
-const ends: [name: string, text: string, selection: Selection, left: (typed: string) => string][] = [
+const ends: [name: string, text: string, selection: TextSelection, left: (typed: string) => string][] = [
   ['from a picture into a line', 'img pic1\np xyz', range(a, 0, b, 1), (t) => `p ${t}|yz`],
   ['from a line over a picture', 'p xyz\nimg pic1', range(a, 1, b, 1), (t) => `p x${t}|`],
   ['from a picture to a picture', 'img pic1\np x\nobj All', range(a, 0, c, 1), (t) => `p ${t}|`],

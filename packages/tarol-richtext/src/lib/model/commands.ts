@@ -17,7 +17,7 @@ import {
   type Origin,
   type State,
 } from './change.js';
-import { indexOf, isCaret, type Point, type Selection } from './point.js';
+import { indexOf, isCaret, type Point, type TextSelection } from './point.js';
 import { dressRuns, lengthOfRuns, lookForText, lookOf, nextPlace, runAt, sameLook, textOfRuns } from './runs.js';
 import type { Members } from './steps.js';
 
@@ -80,7 +80,7 @@ const left = new WeakSet<Look>();
  * Who corrects a word goes on in its look, also when nothing of the word is left. `over`: where the letters stood. An address
  * doesn't come back.
  */
-export function goOn(change: Change, over: Selection): Change {
+export function goOn(change: Change, over: TextSelection): Change {
   const { before } = change;
   // a look that somebody chose stays, one that is left from the letter before doesn't: or a whole line would be bold after its last word
   if (before.next && !left.has(before.next)) return change;
@@ -93,7 +93,7 @@ export function goOn(change: Change, over: Selection): Change {
 }
 
 /** Takes out what stands between the two ends of a selection. */
-export function takeOut(state: State, selection: Selection): Change {
+export function takeOut(state: State, selection: TextSelection): Change {
   return goOn(from('delete', changeOf(state)).cut(rangeOf(state.parts, selection)), selection);
 }
 
@@ -536,7 +536,7 @@ const data = (state: State, arg: unknown): Change | undefined => {
   return did(change.set(part.id, { data: value, alt: own.alt?.(value ?? {}) ?? text(alt) ?? part.alt ?? null }));
 };
 
-const everything = (state: State): Selection => {
+const everything = (state: State): TextSelection => {
   const first = state.parts[0];
   const last = state.parts.at(-1);
   const end = isLine(last, state.setting) ? lengthOfRuns(last.runs) : 1;
@@ -574,7 +574,7 @@ export const commands: Readonly<Record<string, Command>> = {
   data: { run: data },
   select: {
     run(state, arg) {
-      const wanted = arg as Selection;
+      const wanted = arg as TextSelection;
       const cell = wanted.kind === 'cells' || (wanted.kind === 'text' && (wanted.anchor.row ?? wanted.head.row));
       // a cell can't be written in yet, and the whole table is something else than what was asked for
       if (cell) return undefined;

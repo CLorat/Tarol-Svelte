@@ -3,7 +3,7 @@ import type { FormattedText, Names } from '../src/lib/form/types.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
 import { keys } from '../src/lib/model/keys.js';
 import { nextPlace, textOfRuns, lengthOfRuns } from '../src/lib/model/runs.js';
-import { isCaret, type Selection } from '../src/lib/model/point.js';
+import { isCaret, type TextSelection } from '../src/lib/model/point.js';
 import { Session } from '../src/lib/model/session.js';
 import type { TextRules } from '../src/lib/form/check.js';
 import { demo } from './demo.js';
@@ -31,7 +31,7 @@ export class Player {
   private board: Slice | undefined;
   private wasCut = false;
 
-  constructor(text: FormattedText, rules: TextRules, selection?: Selection | null) {
+  constructor(text: FormattedText, rules: TextRules, selection?: TextSelection | null) {
     this.session = new Session({ text, rules, kinds: demo, names, now: () => this.time });
     if (selection) this.session.select(selection);
   }

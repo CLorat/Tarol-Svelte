@@ -1,5 +1,5 @@
 // What a case or the monkey does. Plain JSON, so that a failure can be printed, shortened and played again.
-import type { Rules, Selection } from './lab.ts';
+import type { Rules, TextSelection } from './lab.ts';
 
 /** A place on the screen: some words of the text, and where in them. "of" says which one when they stand there more than once. */
 export interface Where {
@@ -12,7 +12,7 @@ export type Action =
   | { key: string; times?: number }
   | { type: string }
   | { run: string; arg?: unknown }
-  | { select: Selection }
+  | { select: TextSelection }
   | { rules: Rules }
   | { click: Where; count?: number; mods?: string[] }
   | { drag: Where; to: Where }

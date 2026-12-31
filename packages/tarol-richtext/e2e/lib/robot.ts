@@ -1,6 +1,6 @@
 import type { CDPSession, ConsoleMessage, Page } from '@playwright/test';
 import type { Action, Where } from './actions.ts';
-import { everything, type FormattedText, type Part, type Rules, type Run, type Selection } from './lab.ts';
+import { everything, type FormattedText, type Part, type Rules, type Run, type TextSelection } from './lab.ts';
 import { read, write } from './notation.ts';
 import { other } from './others.ts';
 import { pace, Phone } from './phone.ts';
@@ -8,7 +8,7 @@ import { check, demo, json, numbers } from './reference.ts';
 
 export interface State {
   parts: Part[];
-  selection: Selection | null;
+  selection: TextSelection | null;
 }
 /** What the page shows of one part, read from the promised DOM alone. */
 interface Shown {
@@ -302,7 +302,7 @@ export class Robot {
   }
 
   /** What the page shows against what the text is. */
-  private async differs(parts: readonly Part[], selection: Selection | null): Promise<string[]> {
+  private async differs(parts: readonly Part[], selection: TextSelection | null): Promise<string[]> {
     const { shown, dom, tables, stray, composed } = await this.page.evaluate((id) => {
       type Point = { part: string; at: number } | null;
       const root = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
@@ -502,7 +502,7 @@ export class Robot {
 }
 
 const lengthOf = (runs: readonly Run[] | undefined) => (runs ?? []).reduce((n, r) => n + (r.text?.length ?? 1), 0);
-function outside(parts: readonly Part[], s: Selection): string[] {
+function outside(parts: readonly Part[], s: TextSelection): string[] {
   if (s.kind !== 'text') return parts.some((p) => p.id === s.part) ? [] : [`the selected part ${s.part} isn't there`];
   return [s.anchor, s.head].flatMap((q) => {
     const p = parts.find((x) => x.id === q.part);
