@@ -1,5 +1,7 @@
 import { htmlOf } from '../clipboard/html.js';
+import { readOutside } from '../clipboard/in.js';
 import { pasteSlice, pasteText, sliceOf } from '../clipboard/slice.js';
+import type { PasteRule } from '../extension.js';
 import { newId } from '../form/ids.js';
 import { clean } from '../form/letters.js';
 import { readParts } from '../form/read.js';
@@ -8,6 +10,7 @@ import { plain } from '../form/words.js';
 import { nothingLost, type Lost } from '../model/allowed.js';
 import { changeOf, isLine, rangeOf, type Change } from '../model/change.js';
 import { goOn, makeRoom, takeOut } from '../model/commands.js';
+import type { AskedKey, BoxOf, Opened } from '../model/args.js';
 import { nameOfKey, type KeyCommand } from '../model/keys.js';
 import { caret, indexOf, isCaret, sameSelection, type Point, type TextSelection } from '../model/point.js';
 import { atom, lengthOfRuns, lookForText, nextPlace, runAt, textOfRuns } from '../model/runs.js';
@@ -32,6 +35,16 @@ export interface PageOptions extends Omit<ViewOptions, 'names' | 'editing' | 'wr
   lost(lost: Lost): void;
   /** Escape was pressed. True if it ended something. */
   escape(): boolean;
+  /** A key for the list of an open question. True if it was used. */
+  askedKey(key: AskedKey): boolean;
+  /** Somebody asks by a key for something beside the text. True if there is an answer. */
+  open(what: Opened): boolean;
+  /** The text is drawn. */
+  drawn(): void;
+  /** What covers the window above and below. */
+  readonly covered?: (() => { readonly above: number; readonly below: number }) | undefined;
+  /** How an application reads elements of pasted HTML. */
+  readonly paste: readonly PasteRule[];
   /** Somebody wants to go where a link or a target leads. */
   follow(run: Run): void;
 }
@@ -55,6 +68,8 @@ const deletes: Readonly<Record<string, KeyCommand>> = {
   deleteHardLineBackward: ['delete', { unit: 'line', back: true }],
   deleteHardLineForward: ['delete', { unit: 'line' }],
 };
+const askedKeys: ReadonlySet<string> = new Set<AskedKey>(['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape']);
+const isAskedKey = (key: string): key is AskedKey => askedKeys.has(key);
 /** What the menus of browsers and phones ask for. */
 const others: Readonly<Record<string, KeyCommand>> = {
   insertParagraph: ['enter'],
@@ -292,6 +307,7 @@ export class Page {
   private end(): void {
     this.watch.takeRecords();
     this.o.done();
+    this.o.drawn();
   }
 
   /** The ends of the selection of the page: for a selected object the place behind it, and one for a caret. */
@@ -348,7 +364,9 @@ export class Page {
       bottom -= by;
     }
     const { offsetTop: above = 0, height = view.innerHeight } = view.visualViewport ?? {};
-    const [over, under] = this.padding(this.doc.documentElement, height);
+    const { above: high = 0, below: low = 0 } = this.o.covered?.() ?? {};
+    const [padOver, padUnder] = this.padding(this.doc.documentElement, height);
+    const [over, under] = [Math.max(padOver, high), Math.max(padUnder, low)];
     if (top < above + over) view.scrollBy(0, top - above - over);
     else if (bottom > above + height - under) view.scrollBy(0, bottom - above - height + under);
   }
@@ -358,6 +376,24 @@ export class Page {
     const { scrollPaddingTop = '', scrollPaddingBottom = '' } = this.doc.defaultView?.getComputedStyle(e) ?? {};
     const of = (value: string): number => (Number.parseFloat(value) || 0) * (value.endsWith('%') ? height / 100 : 1);
     return [of(scrollPaddingTop), of(scrollPaddingBottom)];
+  }
+
+  /** Where something is in the window. */
+  box(of: BoxOf | undefined): DOMRect | undefined {
+    if (of === undefined || of === 'asked') return undefined;
+    if (of === 'caret') return this.caretBox();
+    if (of === 'selection') {
+      const { selection } = this.session.state;
+      const now = this.doc.getSelection();
+      if (selection.kind !== 'text') return this.view.element(selection.part)?.getBoundingClientRect();
+      return now?.rangeCount && !now.isCollapsed ? now.getRangeAt(0).getBoundingClientRect() : this.caretBox();
+    }
+    if (!('at' in of)) return this.view.element(of.part)?.getBoundingClientRect();
+    const place = this.view.placeAt(of);
+    if (!place) return undefined;
+    const range = this.doc.createRange();
+    range.setStart(...place);
+    return Array.from(range.getClientRects()).at(-1);
   }
 
   /** Where the caret is on the screen. */
@@ -518,7 +554,8 @@ export class Page {
     if (unit === 'letter' && range && this.phone && this.mayDelete(range)) return;
     e.preventDefault();
     this.intent = undefined;
-    if (!command) return;
+    // a phone's keyboard has no key for it
+    if (!command || (type === 'insertParagraph' && this.o.askedKey('Enter'))) return;
     if (
       (unit === 'word' || unit === 'line') &&
       isCaret(this.session.state.selection) &&
@@ -734,12 +771,18 @@ export class Page {
     this.flush();
     this.read();
     this.leave();
+    if (isAskedKey(e.key) && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && this.o.askedKey(e.key)) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Escape') {
       if (this.o.escape()) e.preventDefault();
       return;
     }
     if (e.key === 'F2') {
-      if (this.view.enter(this.session.state.selection)) e.preventDefault();
+      const { selection } = this.session.state;
+      const kind = selection.kind === 'part' ? this.part(selection.part)?.kind : undefined;
+      if (kind === 'image' ? this.o.open('picture') : this.view.enter(selection)) e.preventDefault();
       return;
     }
     if (e.key.startsWith('Arrow') && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -751,6 +794,11 @@ export class Page {
     }
     const { parts, selection, setting } = this.session.state;
     const name = nameOfKey(e, this.mac);
+    const opens = name === 'Mod+k' ? 'link' : name === 'Alt+F10' ? 'toolbar' : undefined;
+    if (opens && this.o.open(opens)) {
+      e.preventDefault();
+      return;
+    }
     if (this.far(name)) {
       e.preventDefault();
       this.render(true);
@@ -1014,11 +1062,24 @@ export class Page {
     const own = this.pasteOwn(data.getData(mime), lost);
     if (own) this.session.keep(own);
     else {
-      const change = pasteText(state, data.getData('text/plain'), lost);
+      const change = this.pasteOutside(data, lost) ?? pasteText(state, data.getData('text/plain'), lost);
       if (change) this.session.commit(change, lost);
     }
     this.render(true);
     this.o.lost(lost);
+  }
+  /** What another program put there, with its formatting. */
+  private pasteOutside(data: DataTransfer, lost: Lost): Change | undefined {
+    const { state } = this.session;
+    const [html, text, rtf] = ['text/html', 'text/plain', 'text/rtf'].map((type) => data.getData(type));
+    const from = { html: html ?? '', text: text ?? '', rtf: rtf ?? '', files: Array.from(data.files) };
+    const read = readOutside(from, { rules: state.setting.rules, paste: this.o.paste });
+    if (!read) return undefined;
+    for (const [what, n] of Object.entries(read.lost)) lost[what as keyof Lost] += n;
+    // sending them comes with part 2
+    const parts = read.slice.parts.filter((p) => !p.image?.startsWith('~'));
+    lost.pictures += read.pictures.length;
+    return pasteSlice(state, { ...read.slice, parts }, false, lost);
   }
   /** Whether these are the words that were copied here last; a keyboard may take the blanks at the ends away. */
   private isCopied(text: string): boolean {

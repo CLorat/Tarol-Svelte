@@ -6,17 +6,8 @@ import { nameOf, sayObject } from '../form/words.js';
 import { rangeOf } from '../model/change.js';
 import type { Point, TextSelection } from '../model/point.js';
 import { lengthOfRuns, runAt } from '../model/runs.js';
+import type { Picture } from '../pictures.js';
 import { drawLine, looksRight, offsetAt, placeAt, type Things } from './line.js';
-
-/** A picture that can be shown. */
-export interface Picture {
-  /** Where it is. */
-  readonly url: string;
-  /** Its width in pixels. */
-  readonly width: number;
-  /** Its height in pixels. */
-  readonly height: number;
-}
 
 /** What a view asks for. */
 export interface ViewOptions {

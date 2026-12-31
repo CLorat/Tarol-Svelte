@@ -1,5 +1,5 @@
 import type { KindCheck, Kinds } from './form/check.js';
-import type { Data } from './form/types.js';
+import type { Data, Part, Run } from './form/types.js';
 import type { Command } from './model/commands.js';
 import type { KeyCommand } from './model/keys.js';
 import type { InputRule } from './model/rules.js';
@@ -52,6 +52,28 @@ export interface InlineKind extends KindCheck {
   readonly draw: Draw;
 }
 
+/** Reads elements of pasted HTML that an application knows. The rules of the field count all the same. */
+export interface PasteRule {
+  /** Which elements, as a CSS selector. */
+  readonly selector: string;
+  /** What an element is; nothing if it isn't for this rule. */
+  read(element: Element): Omit<Part, 'id'> | Run | undefined;
+}
+
+/** A button of an application in the toolbar. It is shown where the field allows what it makes. */
+export interface ToolbarEntry {
+  /** The command it runs. */
+  readonly command: string;
+  /** Its argument. */
+  readonly arg?: unknown;
+  /** Its name, already translated. */
+  readonly label: string;
+  /** The paths of its picture, for a box of 24 by 24, drawn as lines. Without one it stands under "more". */
+  readonly icon?: string;
+  /** Own kinds it makes: without them in the field's rules it isn't shown. */
+  readonly needs?: string;
+}
+
 /** What an application adds to the editor. */
 export interface Extension {
   /** Its name, for a message. */
@@ -66,6 +88,10 @@ export interface Extension {
   readonly keys?: Readonly<Record<string, string | KeyCommand>>;
   /** Signs at the start of a paragraph that a blank turns into something. */
   readonly inputRules?: readonly InputRule[];
+  /** How elements of pasted HTML become own kinds. */
+  readonly paste?: readonly PasteRule[];
+  /** Buttons for the toolbar of the component. */
+  readonly toolbar?: readonly ToolbarEntry[];
 }
 
 /** The same extensions, but what throws in them is told and does nothing. The same failure is told once in a row. */
@@ -99,6 +125,7 @@ export function guarded(extensions: readonly Extension[], failed: (e: unknown) =
     blocks: (e.blocks ?? []).map(kind),
     inlines: (e.inlines ?? []).map(kind),
     commands: Object.fromEntries(Object.entries(e.commands ?? {}).map(([name, c]) => [name, command(c)])),
+    paste: (e.paste ?? []).map((rule) => ({ ...rule, read: safe((element) => rule.read(element), undefined) })),
   }));
 }
 

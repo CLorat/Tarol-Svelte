@@ -20,9 +20,26 @@ import type { Place } from './point.js';
 import { lengthOfRuns } from './runs.js';
 import type { Members } from './steps.js';
 
-/** What was left out of what came in, by its sort. */
+/**
+ * What was left out or changed of what came in, by its sort. `cells`: merged cells that became single ones. `cut`: rows and
+ * columns above the limit. `comments`: comments of another writer. `tooLong`: 1 if nothing was taken, because the text would
+ * have grown above what can be stored.
+ */
 export type Lost = Record<
-  'pictures' | 'tables' | 'headings' | 'links' | 'colours' | 'styles' | 'deleted' | 'hidden' | 'failed' | 'newer',
+  | 'pictures'
+  | 'tables'
+  | 'headings'
+  | 'links'
+  | 'colours'
+  | 'styles'
+  | 'deleted'
+  | 'hidden'
+  | 'failed'
+  | 'newer'
+  | 'cells'
+  | 'cut'
+  | 'comments'
+  | 'tooLong',
   number
 >;
 /** Nothing was left out. */
@@ -37,6 +54,10 @@ export const nothingLost = (): Lost => ({
   hidden: 0,
   failed: 0,
   newer: 0,
+  cells: 0,
+  cut: 0,
+  comments: 0,
+  tooLong: 0,
 });
 
 /** Whether a part may have a look: the field allows it, or the part had it when it was stored. */

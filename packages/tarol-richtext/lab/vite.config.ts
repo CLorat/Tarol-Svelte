@@ -21,5 +21,10 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     rolldownOptions: { input: `${import.meta.dirname}/lab.html` },
   },
-  preview: { host: '127.0.0.1', port: 5199, strictPort: true, headers: { 'content-security-policy': policy } },
+  preview: {
+    host: '127.0.0.1',
+    port: Number(process.env['RICHTEXT_PORT'] ?? 5199),
+    strictPort: true,
+    headers: { 'content-security-policy': policy },
+  },
 });

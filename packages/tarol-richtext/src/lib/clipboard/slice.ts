@@ -9,6 +9,7 @@ import { typeRuns } from '../model/commands.js';
 import { indexOf } from '../model/point.js';
 import { lengthOfRuns, sliceRuns } from '../model/runs.js';
 import { readSigns } from './signs.js';
+import { readTabs } from './tabs.js';
 
 /** A piece of a text, on its way to another place. */
 export interface Slice {
@@ -156,6 +157,8 @@ export function pasteText(state: State, text: string, lost: Lost): Change | unde
   }
   const { from } = rangeOf(state.parts, state.selection);
   const here = state.parts[indexOf(state.parts, from.part)];
+  const table = state.setting.rules.tables ? readTabs(lines) : undefined;
+  if (table) return pasteSlice(state, { parts: [table], open: [false, false] }, false, lost);
   // where the field has no lists, the signs stay as they were typed
   const list = state.setting.rules.lists ? readSigns(lines, here && line(here) ? here : undefined) : undefined;
   if (list) return pasteSlice(state, { parts: list, open: [!isItem(list[0] ?? { kind: '' }), true] }, false, lost);

@@ -11,9 +11,10 @@ import { textOfRuns } from './model/runs.js';
 import { Session, type Hold } from './model/session.js';
 import { Page } from './view/page.js';
 import { style, type Styles } from './view/style.js';
-import type { Picture } from './view/view.js';
+import type { AskedKey, BoxOf, Opened } from './model/args.js';
+import type { DrawUpload, Picture, PictureLimits, SendPicture, Upload } from './pictures.js';
 
-export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension } from './extension.js';
+export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension, PasteRule, ToolbarEntry } from './extension.js';
 export type { TextError, TextRules, KindCheck } from './form/check.js';
 export type { Cell, Column, Data, FormattedText, Json, Line, Look, Names, Part, Row, Run } from './form/types.js';
 export type { Lost } from './model/allowed.js';
@@ -38,7 +39,8 @@ export type {
   TextStep,
 } from './model/steps.js';
 export type { Styles } from './view/style.js';
-export type { Picture } from './view/view.js';
+export type { AskedKey, BoxOf, CommandArgs, Opened, TableOp } from './model/args.js';
+export type { DrawUpload, Picture, PictureLimits, SendPicture, Sending, Upload, UploadDrawing } from './pictures.js';
 
 /** What an editor needs, and whom it tells. */
 export interface EditorOptions {
@@ -62,6 +64,14 @@ export interface EditorOptions {
   readonly scope?: string;
   /** Where a picture is. */
   readonly image?: (id: string) => Promise<Picture>;
+  /** Stores a picture. Without it no picture can come in, only move and go. */
+  readonly upload?: SendPicture;
+  /** How large a picture may be when it is sent. */
+  readonly pictures?: PictureLimits;
+  /** The picture itself of an id from another `scope`: it is pasted from there, and is stored here anew. Without it it is left out. */
+  readonly pictureOf?: (id: string, scope: string) => Promise<Blob>;
+  /** Draws a picture on its way. Without it there is only a bar. */
+  readonly drawUpload?: DrawUpload;
   /** The text changed. */
   readonly onChange?: () => void;
   /** Something else is selected, or the look for what is typed next is another one. */
@@ -74,6 +84,18 @@ export interface EditorOptions {
   readonly onError?: (error: unknown) => void;
   /** Ctrl+click on a target or a link. Without it a link opens in a new tab. */
   readonly onFollow?: (run: Run) => void;
+  /** A picture on its way came, went on, failed, was stored or went. */
+  readonly onUploads?: () => void;
+  /** Somebody typed `@`, went on, or is done with it: then `null`. */
+  readonly onAsked?: (asked: Asked | null) => void;
+  /** A key while a question is open. True if it was used, for the list of what was found. */
+  readonly onAskedKey?: (key: AskedKey) => boolean;
+  /** Somebody asks by a key for the toolbar (Alt+F10), an address (Ctrl+K), or what a picture or a table has (F2). */
+  readonly onOpen?: (what: Opened) => void;
+  /** The page shows what the text is: what stands beside parts of it may have to move. */
+  readonly onDrawn?: () => void;
+  /** How many pixels of the window something else covers, such as a toolbar: the caret isn't left there. */
+  readonly covered?: () => { readonly above: number; readonly below: number };
 }
 
 /** An open question: somebody typed `@` and looks for a target. */
@@ -110,6 +132,20 @@ export interface Editor {
   toDos(): TextError[];
   /** The open question of `@`. */
   asked(): Asked | null;
+  /** Ends the question of `@`. What was typed stays. */
+  closeAsked(): void;
+  /** Sends pictures, and puts them at a place, or where the caret is; or one in the place of another. */
+  upload(files: readonly Blob[], where?: { readonly at?: Point } | { readonly replace: string }): readonly Upload[];
+  /** The pictures on their way, those that failed among them. */
+  readonly uploads: readonly Upload[];
+  /** Whether a picture is on its way. One that failed isn't. */
+  readonly busy: boolean;
+  /** Where what somebody drags over the text would come to. */
+  marker(): Point | null;
+  /** Where something is in the window. */
+  box(of: BoxOf): DOMRect | undefined;
+  /** The element with the text, for attributes that say what belongs to it. Its content is the editor's. */
+  readonly element: HTMLElement | undefined;
   /** Whether it can only be read now. */
   readOnly: boolean;
   /** What the field allows. */
@@ -184,6 +220,7 @@ export function createEditor(o: EditorOptions): Editor {
         const changed = textChanged;
         textChanged = selected = false;
         if (changed) o.onChange?.();
+        tellAsked();
         for (const [what, part] of objects.splice(0)) o.onObject?.(what, part);
         o.onSelect?.();
       }
@@ -197,6 +234,13 @@ export function createEditor(o: EditorOptions): Editor {
   const close = (): void => {
     question?.release();
     question = undefined;
+  };
+  let told: string | undefined;
+  const tellAsked = (): void => {
+    const now = asked();
+    if (now?.words === told) return;
+    told = now?.words;
+    o.onAsked?.(now);
   };
   /** The place of the sign and what stands behind it up to the caret, if the question is still open. */
   const open = (): { readonly at: Point; readonly to: Point; readonly words: string } | undefined => {
@@ -215,6 +259,10 @@ export function createEditor(o: EditorOptions): Editor {
       if (words.length <= 60 && !/[\n\ufffc]/.test(words)) return { at, to: selection.head, words };
     }
     return undefined;
+  };
+  const asked = (): Asked | null => {
+    const now = open();
+    return now ? { target: (session.state.setting.rules.targets ?? []).join(), words: now.words } : null;
   };
   function ask(change: Change): void {
     if (question && !open()) close();
@@ -246,13 +294,13 @@ export function createEditor(o: EditorOptions): Editor {
   };
   const run = (name: string, arg?: unknown): boolean => {
     prepare();
-    const asked = name === 'insertTarget' ? open() : undefined;
+    const answered = name === 'insertTarget' ? open() : undefined;
     let did: boolean;
-    if (asked) {
+    if (answered) {
       const { state } = session;
       const change = session.make(name, arg, {
         ...state,
-        selection: { kind: 'text', anchor: asked.at, head: asked.to },
+        selection: { kind: 'text', anchor: answered.at, head: answered.to },
       });
       did = !!change;
       if (change) session.commit(change);
@@ -284,8 +332,17 @@ export function createEditor(o: EditorOptions): Editor {
           const was = !!open();
           close();
           if (was) o.onSelect?.();
+          tellAsked();
           return was;
         },
+        askedKey: (name) => !!o.onAskedKey && !!open() && o.onAskedKey(name),
+        open(what) {
+          o.onOpen?.(what);
+          return !!o.onOpen;
+        },
+        drawn: () => o.onDrawn?.(),
+        covered: o.covered,
+        paste: extensions.flatMap((e) => e.paste ?? []),
         follow(what) {
           if (o.onFollow) o.onFollow(what);
           else if (what.link) host.ownerDocument.defaultView?.open(what.link, '_blank', 'noopener,noreferrer');
@@ -344,8 +401,20 @@ export function createEditor(o: EditorOptions): Editor {
     },
     asked() {
       page?.flush();
-      const now = open();
-      return now ? { target: (session.state.setting.rules.targets ?? []).join(), words: now.words } : null;
+      return asked();
+    },
+    closeAsked() {
+      close();
+      tellAsked();
+    },
+    // pictures on their way come with part 2 (docs/migration/richtext.md)
+    upload: () => [],
+    uploads: [],
+    busy: false,
+    marker: () => null,
+    box: (of) => page?.box(of === 'asked' ? open()?.at : of),
+    get element() {
+      return page?.root;
     },
     get readOnly() {
       return session.readOnly;
