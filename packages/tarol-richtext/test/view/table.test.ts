@@ -279,6 +279,9 @@ describe('selected cells', () => {
     // over the corner that stays
     await touch([spot(handle('to')!), spot(td(0, 1))]);
     expect(at()).toBe('[1,2 0,1]');
+    // out of the table, and back into it
+    await touch([spot(handle('to')!), spot(document.querySelector('[data-part=bbbbbb]')!), spot(td(2, 1))]);
+    expect(at()).toBe('[0,1 2,1]');
     await keys('{Escape}');
     expect(handle('from')).toBeNull();
   });
@@ -323,6 +326,7 @@ describe('what is beside a table', () => {
       top: a.top,
       bottom: h.bottom,
     });
+    expect(editor.box({ part: 'tttttt' })?.height).toBeGreaterThanOrEqual(h.bottom - a.top);
     expect(editor.box('selection')).toMatchObject({ left: a.left, top: a.top, right: e.right, bottom: e.bottom });
     for (const no of [
       { ...at, row: 'x' },

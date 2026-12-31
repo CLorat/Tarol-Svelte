@@ -219,6 +219,12 @@ describe('a picture on its way', () => {
     await keys('x{Enter}y');
     expect(editor.drawn().lines).toBeLessThanOrEqual(4);
     expect(boxes()).toEqual([box]);
+    // its place is below the first line, and the page shows it there whatever comes and goes
+    const beside = (): string | null | undefined => box?.previousElementSibling?.textContent.replaceAll('\ufeff', '');
+    expect(beside()).toBe('ya');
+    editor.run('move', { by: 1 });
+    expect(editor.parts().map((x) => x.runs?.[0]?.text)).toEqual(['x', 'b', 'ya']);
+    expect(beside()).toBe('ya');
   });
   it('goes with its text: another one is loaded, or the editor is closed', async () => {
     const { editor, sending, sent, boxes } = open([p('aaaaaa', 'a')]);
@@ -274,6 +280,11 @@ describe('pasted pictures', () => {
     expect(editor.parts().map((x) => x.image ?? x.runs?.[0]?.text)).toEqual(['aone', 'here1', 'two', 'here2', 'b']);
     expect(editor.parts()[1]).toMatchObject({ alt: 'Hall', width: 50 });
     expect(editor.parts()[3]).not.toHaveProperty('alt');
+  });
+  it('a piece of ours without anything in it leaves the words beside it', async () => {
+    const { root, editor } = open([p('aaaaaa', '')]);
+    await paste(root, [], { [own]: JSON.stringify({ v: 1, open: [true, true], parts: [] }), 'text/plain': 'words' });
+    expect(editor.parts()[0]?.runs).toEqual([{ text: 'words' }]);
   });
   it('that are too many are said', async () => {
     const onLost = vi.fn();

@@ -131,6 +131,8 @@ describe('by a real mouse', () => {
     await click(spot(root.querySelector('img')!));
     await new Promise((done) => setTimeout(done, 20));
     expect(editor.selection()).toEqual({ kind: 'part', part: 'iiiiii' });
+    // the browser has put its caret where the button was let go: it is back in the hidden line, where a letter is noticed
+    expect(root.querySelector('[data-ghost]')!.contains(getSelection()!.anchorNode)).toBe(true);
     await keys('{ArrowUp}{ArrowDown}{Delete}');
     expect(now()).toBe('a|b');
   });
@@ -277,6 +279,8 @@ describe('from outside', () => {
       [middle('cccccc', 0.2), '>one||q ¦ r|[]|c'],
       [middle('cccccc', 0.8), '>one||q ¦ r|c|[]'],
     ] as const) {
+      // what is selected has nothing to do with a file that comes from outside
+      editor.run('select', from(point('cccccc', 0), point('cccccc', 1)));
       outside(where, over, {}, [await file()]);
       expect(marker()!.height).toBe(2);
       outside(where, ['drop'], {}, [await file()]);
@@ -285,6 +289,13 @@ describe('from outside', () => {
       expect(now()).toBe(now2);
       editor.run('undo');
     }
+  });
+  it('a file with words beside it stands for the words: the mark is between letters', async () => {
+    const { at, marker } = await open([p('aaaaaa', 'one')]);
+    outside(at(point('aaaaaa', 1)), over, { 'text/plain': 'x' }, [await file()]);
+    expect(marker()!.height).toBeGreaterThan(5);
+    outside(at(point('aaaaaa', 1)), over, {}, [await file()]);
+    expect(marker()!.height).toBe(2);
   });
   it('a piece of another editor comes as it is: words between letters, a picture between parts', async () => {
     const { at, now } = await open([p('aaaaaa', 'one'), p('bbbbbb', 'two')]);

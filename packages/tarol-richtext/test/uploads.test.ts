@@ -147,6 +147,7 @@ describe('where a picture comes', () => {
     ['in the place of an empty paragraph', [p('a', 'a'), p('b'), p('c', 'c')], at('b', 0), 'a|[x]|c'],
     ['above a line whose start the caret is at', [p('a', 'a'), p('b', 'b')], at('b', 0), 'a|[x]|b'],
     ['below the whole line', [p('a', 'one'), p('b', 'b')], at('a', 1), 'one|[x]|b'],
+    ['below an empty step, which stays', [p('a', '', { kind: 'number', level: 1 })], at('a', 0), '>|>[x]'],
     ['at the end of the text', [p('a', 'one')], at('a', 3), 'one|[x]'],
     [
       'below an empty item, which stays',

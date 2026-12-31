@@ -55,6 +55,25 @@ describe('what is composed', () => {
   });
 });
 
+describe('a button that asks for a target', () => {
+  it.each<[string, Run[], number, number, string, string | undefined]>([
+    ['in an empty line', [], 0, 0, '@', ''],
+    ['behind words, and right behind a letter', [{ text: 'ab' }], 2, 2, 'ab@', ''],
+    ['looks for the words that are selected', [{ text: 'the driver here' }], 4, 10, 'the @driver here', 'driver'],
+    ['takes the place of more than a name', [{ text: `a${'long '.repeat(20)}` }], 1, 101, 'a@', ''],
+    ['and of a break', [{ text: 'one\ntwo' }], 1, 5, 'o@wo', ''],
+  ])('%s', (_, runs, a, b, text, words) => {
+    const { editor, runs: said } = open(runs, 0);
+    editor.run('select', { kind: 'text', anchor: { part: 'aaaaaa', at: a }, head: { part: 'aaaaaa', at: b } });
+    editor.run('ask');
+    expect(said()).toEqual([{ text }]);
+    expect(editor.asked()?.words).toBe(words);
+    editor.run('insertTarget', { target: 'role', id: 'r1' });
+    expect(said()).toContainEqual(target);
+    expect(said().some((r) => r.text?.includes('@'))).toBe(false);
+  });
+});
+
 describe('a word that a keyboard puts right', () => {
   const link = 'https://example.org/';
   it('stays what it was: linked, or bold, also when nothing else was', async () => {
