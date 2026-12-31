@@ -22,7 +22,7 @@ async function send(page: Page, width: number, height: number, type: string, noi
         let a = 1;
         for (let i = 0; i < pixels.data.length; i++) {
           a = (a * 1103515245 + 12345) & 0x7fffffff;
-          pixels.data[i] = i % 4 === 3 ? 255 : a >> 16;
+          pixels.data[i] = i % 4 === 3 ? 255 : (a >> 16) & 255;
         }
         draw.putImageData(pixels, 0, 0);
       } else {
