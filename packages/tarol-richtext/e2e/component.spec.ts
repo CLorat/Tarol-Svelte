@@ -508,6 +508,22 @@ test.describe('the editor with its toolbar', () => {
     expect(s.selection?.kind === 'text' ? s.selection.head.part : s.selection?.part).toBe('p00002');
     expect(await c.inText()).toBe(true);
   });
+  test('after a paste that left something out, writing goes on behind what came', async ({ c, robot }) => {
+    const far = '<img src="https://example.org/a.png">';
+    for (const [html, then] of [
+      [`<ol><li>one</li><li>two ${far}</li></ol>`, /\n# two ?!\|\n# last$/],
+      ['<p>one</p><p style="color:red">two</p>', /\np1 two!\|\n# last$/],
+      // behind a table is the line below it
+      [`<h1>one</h1><table><tr><td>a</td><td>${far}b</td></tr></table>`, /\n>?tab a ¦ b\n# !\|last$/],
+    ] as const) {
+      await robot.load('# first|\n# last');
+      await robot.do({ outside: { html } });
+      await robot.do(type('!'));
+      expect(await robot.written()).toMatch(then);
+      expect(await robot.wrong()).toEqual([]);
+      await expect(c.page.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    }
+  });
   test('what a paste left out is said with its number, and can be closed', async ({ c, robot }) => {
     await robot.load('p a|', { rules: { ...everything, images: false } });
     await robot.do({ outside: { files: [{}, {}] } });
