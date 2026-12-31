@@ -4,56 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added (docs/migration/meridian-requests.md)
-
-- tarol-svelte: `list(…, { key: (row) => row.id })` shows a row once when its sort value changed between two pages. The same key twice
-  inside one page stays an error of the table.
-- tarol-svelte: `changeHistory(…, { changesOnly: true })` asks the server for changes only, so a page of refused calls cannot hide them. It
-  needs a Tarol-Net whose audit list takes several kinds, and a client generated from it.
-- tarol-components: `Column.sort.reverse` names the list's sort in the other direction; a second click on the header turns the sort around.
-
-### Changed
-
-- tarol-codegen: a map of any JSON is `Record<string, unknown>` instead of `object`, and `additionalProperties: {}` is no longer refused.
-  Regenerate the client. It refuses some values that `object` took: one typed as an `interface` (use `type`, or spread it), an array for a
-  map, and in `JsonNode` an array with `null` in it or a `readonly` one.
-- tarol-svelte: a form with `from` moves on to the newer version while the user types, as long as no field was changed on both sides
-  (SV-62). A list's `total` is the count of the newest page.
-- tarol-components: an optional `FormField type="select"` has an empty first choice, which is `null`.
-- tarol-design: a `Button` is `aria-disabled` while `loading`, no longer `disabled`: it does nothing and looks the same, but keeps the focus. A
-  selector on `:disabled` does not match it any more (docs/migration/meridian-requests-2.md).
-- tarol-design: a `Dialog` starts at the first input of its body (of radio buttons at the chosen one), not at the button that closes it;
-  `autofocus` wins, and an input further down than the window does not count.
-
-### Fixed
-
-- tarol-client: the version of a view is read from a tag with more behind it, too: `"5-<hash>"` of a view built for its reader, and
-  `"5-zstd"` or `"5-gzip"`, which Caddy makes of `"5"` when it compresses the answer. Without the version an edit form sent no
-  `If-Match`, and a save overwrote another person's change without a word (docs/migration/version-tags.md). **Update soon if a
-  compressing proxy is in front of your app.**
-- tarol-design: the list of a `Combobox` and the menu of a `MenuButton` fit the window: they open where there is room and scroll, the list to
-  the option the arrow keys are at (docs/migration/meridian-requests-2.md).
-- tarol-design: an Escape that closes the list of a `Combobox` or empties its text no longer closes the dialog around it. In a
-  box that was not used since it got the focus, Escape no longer takes the choice away.
-- tarol-design, tarol-components: a long word in the heading of a `Dialog` or a `DetailLayout` breaks instead of widening the page.
-- tarol-components: "Load more" of a `ChangeHistory` keeps the focus while the next page is read.
-- tarol-components: a command on a row sends the version of the row it was opened on. When the page had read another person's change
-  meanwhile, it overwrote that change without a word; now it is refused, and the page reads the newer row for the next time it is
-  opened.
-- tarol-svelte: while the server builds a list (`Projection.Building`), `query`, `list`, `all` and `changeHistory` ask again every 5 seconds;
-  nobody has to load the page again. `refresh()` reads nothing after its component is gone.
-- tarol-codegen, tarol-components: a generated form no longer marks an optional text of a `notEmpty` type, or a yes/no, as "(required)", and
-  sends an empty optional text as `null` inside a record too. Regenerate the client. A form of your own has to send `null` for such a text:
-  the browser no longer refuses `''` there, the server does.
-- tarol-components: the links of a generated list, detail, record table and findings page have the accent colour, no longer the
-  browser's blue.
-- tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
-- tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
-- tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.
-- tarol-svelte: with `from`, what the user types while a save is sent is no longer reported as a conflict with that save.
-- tarol-components: `FormField` shows the server's bounds; `CommandForm` keeps a new line in a list of texts; a record table no longer
-  widens a detail on a phone; `ChangeHistory` keeps "Load more" while there are older rows.
-
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
@@ -89,6 +39,58 @@ built against Tarol-Net `0.8.0-beta.13` (read its changelog: users not seen for 
 `0.8.0-beta.13`.
 `0.8.0-beta.14` compiles without deprecation warnings on Svelte 5.62 and later, and a beta is npm's `latest`; built against Tarol-Net
 `0.8.0-beta.14` and in lockstep with `@clorat/tarol` `0.8.0-beta.14`.
+`0.8.0-beta.15` keeps an edit form from overwriting another person's change behind a proxy that compresses, and makes dialogs, choices and
+lists easier to use with the keyboard; built against Tarol-Net `0.8.0-beta.15` and in lockstep with `@clorat/tarol` `0.8.0-beta.15`.
+
+### Added in 0.8.0-beta.15 (docs/migration/meridian-requests.md)
+
+- tarol-svelte: `list(…, { key: (row) => row.id })` shows a row once when its sort value changed between two pages. The same key twice
+  inside one page stays an error of the table.
+- tarol-svelte: `changeHistory(…, { changesOnly: true })` asks the server for changes only, so a page of refused calls cannot hide them. It
+  needs a Tarol-Net whose audit list takes several kinds, and a client generated from it.
+- tarol-components: `Column.sort.reverse` names the list's sort in the other direction; a second click on the header turns the sort around.
+
+### Changed in 0.8.0-beta.15
+
+- tarol-codegen: a map of any JSON is `Record<string, unknown>` instead of `object`, and `additionalProperties: {}` is no longer refused.
+  Regenerate the client. It refuses some values that `object` took: one typed as an `interface` (use `type`, or spread it), an array for a
+  map, and in `JsonNode` an array with `null` in it or a `readonly` one.
+- tarol-svelte: a form with `from` moves on to the newer version while the user types, as long as no field was changed on both sides
+  (SV-62). A list's `total` is the count of the newest page.
+- tarol-components: an optional `FormField type="select"` has an empty first choice, which is `null`.
+- tarol-design: a `Button` is `aria-disabled` while `loading`, no longer `disabled`: it does nothing and looks the same, but keeps the focus. A
+  selector on `:disabled` does not match it any more (docs/migration/meridian-requests-2.md).
+- tarol-design: a `Dialog` starts at the first input of its body (of radio buttons at the chosen one), not at the button that closes it;
+  `autofocus` wins, and an input further down than the window does not count.
+
+### Fixed in 0.8.0-beta.15
+
+- tarol-client: the version of a view is read from a tag with more behind it, too: `"5-<hash>"` of a view built for its reader, and
+  `"5-zstd"` or `"5-gzip"`, which Caddy makes of `"5"` when it compresses the answer. Without the version an edit form sent no
+  `If-Match`, and a save overwrote another person's change without a word (docs/migration/version-tags.md). **Update soon if a
+  compressing proxy is in front of your app.**
+- tarol-design: the list of a `Combobox` and the menu of a `MenuButton` fit the window: they open where there is room and scroll, the list to
+  the option the arrow keys are at (docs/migration/meridian-requests-2.md).
+- tarol-design: an Escape that closes the list of a `Combobox` or empties its text no longer closes the dialog around it. In a
+  box that was not used since it got the focus, Escape no longer takes the choice away.
+- tarol-design, tarol-components: a long word in the heading of a `Dialog` or a `DetailLayout` breaks instead of widening the page.
+- tarol-components: "Load more" of a `ChangeHistory` keeps the focus while the next page is read.
+- tarol-components: a command on a row sends the version of the row it was opened on. When the page had read another person's change
+  meanwhile, it overwrote that change without a word; now it is refused, and the page reads the newer row for the next time it is
+  opened.
+- tarol-svelte: while the server builds a list (`Projection.Building`), `query`, `list`, `all` and `changeHistory` ask again every 5 seconds;
+  nobody has to load the page again. `refresh()` reads nothing after its component is gone.
+- tarol-codegen, tarol-components: a generated form no longer marks an optional text of a `notEmpty` type, or a yes/no, as "(required)", and
+  sends an empty optional text as `null` inside a record too. Regenerate the client. A form of your own has to send `null` for such a text:
+  the browser no longer refuses `''` there, the server does.
+- tarol-components: the links of a generated list, detail, record table and findings page have the accent colour, no longer the
+  browser's blue.
+- tarol-svelte: a form can start from reactive values (`$state`) with lists; a row action on such a record could not open.
+- tarol-svelte: after `Stream.VersionConflict` a form with `from` reads the page's data again, so its second save works.
+- tarol-svelte: with `optimistic` and `from`, a version conflict no longer takes away what the user typed.
+- tarol-svelte: with `from`, what the user types while a save is sent is no longer reported as a conflict with that save.
+- tarol-components: `FormField` shows the server's bounds; `CommandForm` keeps a new line in a list of texts; a record table no longer
+  widens a detail on a phone; `ChangeHistory` keeps "Load more" while there are older rows.
 
 ### Changed in 0.8.0-beta.14
 
