@@ -1,4 +1,4 @@
-import { check, type TextError, type TextRules } from './check.js';
+import { check, type TextError, type TextRules } from './form/check.js';
 import { drawsOf, kindsOf, type Extension } from './extension.js';
 import type { FormattedText, Names, Part, Run } from './form/types.js';
 import type { Lost } from './model/allowed.js';
@@ -14,11 +14,11 @@ import { style, type Styles } from './view/style.js';
 import type { Picture } from './view/view.js';
 
 export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension } from './extension.js';
-export type { TextError, TextRules, KindCheck } from './check.js';
+export type { TextError, TextRules, KindCheck } from './form/check.js';
 export type { Cell, Column, Data, FormattedText, Json, Line, Look, Names, Part, Row, Run } from './form/types.js';
 export type { Lost } from './model/allowed.js';
 export { Change, changeOf, type Block, type Origin, type Range, type Setting, type State } from './model/change.js';
-export type { Kinds } from './check.js';
+export type { Kinds } from './form/check.js';
 export type { Command, On } from './model/commands.js';
 export type { KeyCommand } from './model/keys.js';
 export type { CellPlace, Place, Point, Selection } from './model/point.js';

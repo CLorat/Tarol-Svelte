@@ -8,7 +8,7 @@ import {
   isNewer,
   type Had,
   type TextRules,
-} from '../check.js';
+} from '../form/check.js';
 import { clean } from '../form/letters.js';
 import { isOwn } from '../form/lists.js';
 import type { Line, Part, Run } from '../form/types.js';

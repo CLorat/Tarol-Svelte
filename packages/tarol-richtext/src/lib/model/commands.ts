@@ -1,4 +1,4 @@
-import { allowsKind, blockOf, hadOf, inlineOf, isAddress, limits } from '../check.js';
+import { allowsKind, blockOf, hadOf, inlineOf, isAddress, limits } from '../form/check.js';
 import { newId } from '../form/ids.js';
 import { clean } from '../form/letters.js';
 import { endOf, isItem, isOwn, levelOf, numbers, without } from '../form/lists.js';

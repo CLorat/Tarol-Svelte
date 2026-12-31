@@ -25,6 +25,7 @@ interface Shown {
   runs: Run[] | null;
 }
 
+const slow = Number(process.env['RICHTEXT_CPU'] ?? 1);
 export class Robot {
   readonly errors: string[] = [];
   private session: CDPSession | undefined;
@@ -54,6 +55,8 @@ export class Robot {
   }
 
   async open(query = ''): Promise<void> {
+    // a slow phone: RICHTEXT_CPU=6 makes the page six times as slow
+    if (slow > 1) await (await this.cdp()).send('Emulation.setCPUThrottlingRate', { rate: slow });
     await this.page.goto(`/lab.html${query}`);
     await this.page.evaluate(() => {
       for (const [name, on] of [
@@ -70,6 +73,8 @@ export class Robot {
     text: string | FormattedText,
     o: { rules?: Rules; kinds?: 'demo' | 'none'; readOnly?: boolean } = {},
   ): Promise<void> {
+    // a keyboard remembers the word it composes: not the one of another text
+    this.phone = undefined;
     const scene = typeof text === 'string' ? read(text) : { parts: text.parts, selection: null };
     this.loaded = typeof text === 'string' ? { v: 1, parts: scene.parts } : text;
     this.rules = o.rules ?? everything;
@@ -406,9 +411,11 @@ export class Robot {
               ]),
             ]),
         ),
-        // what an application's own kind draws is its own
+        // what an application's own kind draws is its own; the line that is composed is put right when the word is done
         stray: Array.from(text.querySelectorAll('font,grammar-popup')).filter(
-          (e) => !e.closest('[contenteditable=false]'),
+          (e) =>
+            !e.closest('[contenteditable=false]') &&
+            !(document.body.dataset['composing'] && e.closest('[data-part]')?.contains(s.focusNode)),
         ).length,
       };
     }, this.testId);

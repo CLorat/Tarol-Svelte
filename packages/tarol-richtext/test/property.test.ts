@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { check } from '../src/lib/check.js';
+import { check } from '../src/lib/form/check.js';
 import { pasteSlice, sliceOf, type Slice } from '../src/lib/clipboard/slice.js';
 import { toJson } from '../src/lib/form/normal.js';
 import type { Part } from '../src/lib/form/types.js';

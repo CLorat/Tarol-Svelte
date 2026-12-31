@@ -1,4 +1,4 @@
-import { gboard, letters, press, run, samsung, swiftkey, type } from '../lib/actions.ts';
+import { click, gboard, letters, press, run, samsung, swiftkey, type } from '../lib/actions.ts';
 import type { Case } from '../lib/case.ts';
 
 /** On a phone's screen, with a phone's keyboards. */
@@ -189,6 +189,49 @@ export const phone: Case[] = [
     from: 'p |',
     do: [gboard(letters('one'), 'done'), press('Home'), gboard('enter')],
     to: 'p\np |one',
+  },
+  {
+    name: 'Gboard: the caret goes to another line while a word is composed, then a letter',
+    from: 'p one\np a |',
+    do: [gboard(letters('word')), press('ArrowUp'), press('Home'), type('x')],
+    to: 'p x|one\np a word',
+  },
+  {
+    name: 'Gboard: a tap into another line while a word is composed, then a word',
+    from: 'p one two\np a |',
+    do: [gboard(letters('word'), 'done'), click('one', 'end'), gboard(letters('x'), 'done')],
+    to: 'p onex| two\np a word',
+  },
+  {
+    name: 'Gboard: Backspace over several lines while a word is composed',
+    from: 'p a |\np two\np three',
+    do: [gboard(letters('word')), press('Shift+ArrowDown', 2), gboard('backspace')],
+    to: 'p a word|',
+  },
+  {
+    name: 'Gboard: the page is translated while a word is composed',
+    from: 'p a |\np b',
+    do: [gboard(letters('word')), { other: 'translation' }],
+    to: 'p a word|\np b',
+    noUndo: true,
+  },
+  {
+    name: 'Gboard: two blanks make a full stop',
+    from: 'p a |',
+    do: [gboard(letters('word '), 'fullStop', letters('x'), 'done')],
+    to: 'p a word. x|',
+  },
+  {
+    name: 'Gboard: two blanks behind bold',
+    from: 'p a *b|*',
+    do: [gboard(letters('c '), 'fullStop')],
+    to: 'p a *bc.␣|*',
+  },
+  {
+    name: 'Gboard: two blanks behind a target',
+    from: 'p a {role:r1}|',
+    do: [gboard('space', 'fullStop')],
+    to: 'p a {role:r1}.␣|',
   },
   {
     name: 'Gboard: several lines from its clipboard',

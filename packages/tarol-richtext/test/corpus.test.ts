@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { check, type Kinds, type TextError, type TextRules } from '../src/lib/check.js';
+import { check, type Kinds, type TextError, type TextRules } from '../src/lib/form/check.js';
 import {
   filled,
   lengthOf,

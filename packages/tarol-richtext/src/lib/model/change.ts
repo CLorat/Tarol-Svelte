@@ -1,6 +1,6 @@
 import { newId } from '../form/ids.js';
 import { endOf, isItem, levelOf, without } from '../form/lists.js';
-import { bareInline, isNewer, type Kinds, type TextRules } from '../check.js';
+import { bareInline, isNewer, type Kinds, type TextRules } from '../form/check.js';
 import type { Look, Names, Part, Run } from '../form/types.js';
 import { runsOf } from '../form/words.js';
 import {

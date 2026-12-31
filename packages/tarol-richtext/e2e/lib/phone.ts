@@ -23,6 +23,7 @@ export class Phone {
   ) {}
 
   async press(keyboard: Keyboard, keys: readonly PhoneKey[]): Promise<void> {
+    if (this.word) await this.lookAgain();
     for (const k of keys) {
       if (pace) await this.page.waitForTimeout(pace);
       if (k === 'space') await this.space(keyboard, this.word);
@@ -33,6 +34,9 @@ export class Phone {
         this.word = '';
         this.at = 0;
         await this.command('InsertNewline');
+      } else if (k === 'fullStop') {
+        await this.command('DeleteBackward');
+        await this.cdp.send('Input.insertText', { text: '. ' });
       } else if (k === 'done') await this.leave();
       else if (k === 'touchWord') await this.touchWord();
       else if ('letters' in k)
@@ -48,6 +52,36 @@ export class Phone {
       } else if ('swipe' in k) await this.swipe(k.swipe, keyboard);
       else await this.voice(k.voice);
     }
+  }
+
+  /** A keyboard hears where the selection is. If it isn't in the word any more, the word is finished, and the selection stays where it is. */
+  private async lookAgain(): Promise<void> {
+    await this.settle();
+    const { before, selected } = await this.around();
+    if (!selected && before.endsWith(this.word.slice(0, this.at))) return;
+    const composed = await this.page.evaluate(() => {
+      const s = document.getSelection()!;
+      if (!document.body.dataset['composing'] || !s.anchorNode || !s.focusNode) return false;
+      const was = [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset] as const;
+      const stands = (n: Node, at: number) =>
+        n.isConnected && at <= (n instanceof Text ? n.length : n.childNodes.length);
+      const back = () => {
+        if (stands(was[0], was[1]) && stands(was[2], was[3])) s.setBaseAndExtent(...was);
+      };
+      const ended = () => setTimeout(back);
+      document.addEventListener('compositionend', ended, { once: true, capture: true });
+      // Chromium may have dropped the composition already: then the next one that ends is another one
+      setTimeout(() => { document.removeEventListener('compositionend', ended, true); }, 200);
+      return true;
+    });
+    if (composed) {
+      await this.commit(this.word);
+      await this.page.waitForTimeout(210);
+    }
+    this.word = '';
+    this.at = 0;
+    this.range = undefined;
+    await this.settle();
   }
 
   private async key229<T>(what: () => Promise<T>): Promise<T> {

@@ -90,6 +90,10 @@ export function next(d: Dice, now: State, phone: boolean): Action {
         () => ({ swipe: 'swipe' }),
         () => ({ voice: ['say', 'say so'] }),
         () => 'touchWord',
+        () => 'enterInside',
+        () => ({ enterWith: 'right' }),
+        () => ({ lines: 'x\ny' }),
+        () => 'fullStop',
       ])(),
     );
   const all: [weight: number, make: () => Action][] = [

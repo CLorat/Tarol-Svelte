@@ -4,7 +4,7 @@ import { pasteSlice, pasteText, sliceOf } from '../src/lib/clipboard/slice.js';
 import type { Part, Run } from '../src/lib/form/types.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
 import { Session } from '../src/lib/model/session.js';
-import type { TextRules } from '../src/lib/check.js';
+import type { TextRules } from '../src/lib/form/check.js';
 import { demo } from './demo.js';
 import { names } from './play.js';
 

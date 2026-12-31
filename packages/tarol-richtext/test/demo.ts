@@ -1,4 +1,4 @@
-import type { Kinds } from '../src/lib/check.js';
+import type { Kinds } from '../src/lib/form/check.js';
 
 /** The kinds of contract 1.4 that the samples register, without what draws them. */
 export const demo: Kinds = {

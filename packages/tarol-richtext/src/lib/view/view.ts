@@ -1,4 +1,4 @@
-import { blockOf, isNewer, type Kinds } from '../check.js';
+import { blockOf, isNewer, type Kinds } from '../form/check.js';
 import type { Drawing, Drawn, Draws } from '../extension.js';
 import { isOwn, levelOf, outline, type OutlineItem, type OutlineList, type OutlineNode } from '../form/lists.js';
 import type { Data, Line, Names, Part, Run } from '../form/types.js';

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { TextRules } from '../src/lib/check.js';
+import type { TextRules } from '../src/lib/form/check.js';
 import type { FormattedText, Part } from '../src/lib/form/types.js';
 import type { Selection } from '../src/lib/model/point.js';
 import { NeedsPage, Player, type Doing } from './play.js';

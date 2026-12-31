@@ -1,5 +1,5 @@
 import type { FormattedText, Look, Names, Part } from '../form/types.js';
-import type { Kinds, TextRules } from '../check.js';
+import type { Kinds, TextRules } from '../form/check.js';
 import { newId } from '../form/ids.js';
 import { normal, normalPart } from '../form/normal.js';
 import type { Lost } from './allowed.js';

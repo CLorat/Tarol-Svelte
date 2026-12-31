@@ -1,4 +1,4 @@
-import type { KindCheck, Kinds } from './check.js';
+import type { KindCheck, Kinds } from './form/check.js';
 import type { Data } from './form/types.js';
 import type { Command } from './model/commands.js';
 import type { KeyCommand } from './model/keys.js';

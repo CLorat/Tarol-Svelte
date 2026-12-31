@@ -1,4 +1,4 @@
-import type { TextRules } from '../src/lib/check.js';
+import type { TextRules } from '../src/lib/form/check.js';
 import type { Line, Part, Run } from '../src/lib/form/types.js';
 import type { Point, Selection } from '../src/lib/model/point.js';
 import { lengthOfRuns } from '../src/lib/model/runs.js';

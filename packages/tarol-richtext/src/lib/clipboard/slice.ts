@@ -1,4 +1,4 @@
-import { inlineOf, blockOf, isNewer, type Kinds } from '../check.js';
+import { inlineOf, blockOf, isNewer, type Kinds } from '../form/check.js';
 import { clean } from '../form/letters.js';
 import { isItem, levelOf, without } from '../form/lists.js';
 import type { Part, Run } from '../form/types.js';

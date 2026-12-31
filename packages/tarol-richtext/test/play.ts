@@ -5,7 +5,7 @@ import { keys } from '../src/lib/model/keys.js';
 import { nextPlace, textOfRuns, lengthOfRuns } from '../src/lib/model/runs.js';
 import { isCaret, type Selection } from '../src/lib/model/point.js';
 import { Session } from '../src/lib/model/session.js';
-import type { TextRules } from '../src/lib/check.js';
+import type { TextRules } from '../src/lib/form/check.js';
 import { demo } from './demo.js';
 
 /** One thing that somebody does, as the samples write it. */

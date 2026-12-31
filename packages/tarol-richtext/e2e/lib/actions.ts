@@ -35,6 +35,8 @@ export type PhoneKey =
   | 'enter'
   /** Enter while the word is still composed, as one of the keys that are only "229" */
   | 'enterInside'
+  /** the second blank of two: the first goes, ". " comes */
+  | 'fullStop'
   /** Enter with a correction */
   | { enterWith: string }
   /** several lines from the keyboard's own clipboard */

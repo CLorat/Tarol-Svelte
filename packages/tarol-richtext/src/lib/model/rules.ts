@@ -1,4 +1,4 @@
-import { allowsKind, limits } from '../check.js';
+import { allowsKind, limits } from '../form/check.js';
 import type { Part } from '../form/types.js';
 import { kindMembers } from './allowed.js';
 import { changeOf, isLine, type Change, type State } from './change.js';
