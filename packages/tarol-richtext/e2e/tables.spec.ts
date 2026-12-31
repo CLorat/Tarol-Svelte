@@ -2,7 +2,7 @@
 import { press, run, type } from './lib/actions.ts';
 import { everything, type Part, type TextSelection } from './lib/lab.ts';
 import { later } from './lib/later.ts';
-import { idOf } from './lib/notation.ts';
+import { idOf, write } from './lib/notation.ts';
 import { cellsOf } from './lib/robot.ts';
 import { expect, test } from './lib/test.ts';
 
@@ -186,6 +186,24 @@ test.describe('tables', () => {
     const rows = plain.replaceAll('\r', '').trimEnd().split('\n');
     expect(rows[0]).toBe('Load\tStraps');
     expect(rows[1]).toMatch(/^Pallet\t.*one.*two/);
+  });
+
+  test('selected cells as others got them, and back again', async ({ robot }) => {
+    test.skip(!!later('paste'), later('paste'));
+    await robot.load('tabh [Load ¦ Straps ‖ *Pallet* ¦ - one⏎- two] ‖ c ¦ d');
+    await robot.do(press('Control+c'));
+    // without what the editor itself knows about it: only the HTML that a word processor would take
+    const html = await robot.page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      const words = await (await item!.getType('text/html')).text();
+      return words.replaceAll(/ data-[a-z-]+=("[^"]*"|'[^']*')/g, '').replaceAll(/<!--.*?-->/gs, '');
+    });
+    await robot.load('p |');
+    await robot.do({ outside: { html, text: 'x' } });
+    const { parts } = await robot.state();
+    expect(write(parts, null).split('\n')[0]).toBe('tabh Load ¦ Straps ‖ *Pallet* ¦ - one⏎- two');
+    expect(await robot.wrong()).toEqual([]);
+    expect(await robot.thereAndBack()).toEqual([]);
   });
 
   test('a letter in a cell of a large table draws only its line', async ({ robot }) => {

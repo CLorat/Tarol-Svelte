@@ -90,6 +90,27 @@ test.describe('dragging', () => {
     expect(await robot.wrong()).toEqual([]);
   });
 
+  test('Escape gives a drag up: nothing moved, nothing is left on the page', async ({ robot }) => {
+    await robot.load('p a ^one| b\np two');
+    const { page } = robot;
+    const from = await robot.place({ words: 'one' });
+    const to = await robot.place({ words: 'two', side: 'end' });
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 8, from.y + 3, { steps: 3 });
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    expect(await page.evaluate(() => window.lab.marker())).not.toBeNull();
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await robot.settled();
+    expect(await page.evaluate(() => [window.lab.marker(), document.querySelectorAll('[data-drop]').length])).toEqual([
+      null,
+      0,
+    ]);
+    expect((await robot.state()).parts.map((p) => p.runs![0]!.text)).toEqual(['a one b', 'two']);
+    expect(await robot.wrong()).toEqual([]);
+  });
+
   test('nothing is dropped into the name of a target', async ({ robot }) => {
     await robot.load('p a {role:r1} b|');
     const box = (await robot.page.locator('[data-target]').boundingBox())!;
