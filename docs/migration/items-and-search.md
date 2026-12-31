@@ -111,8 +111,8 @@ In Node or Chromium, each seen failing without its part **[verified]**.
 
 ## 4. Sizes
 
-gzip, brotli where it says so **[verified]**. Four budgets are raised as far as measured, after making the code smaller (**SV-65**, open: the owner had set each
-of them before). `CommandForm` first needed 10.19 kB for the search alone. About 50 bytes of `CommandForm`, 100 of `ListScreen` and all of tarol-design's are the
+gzip, brotli where it says so **[verified]**. Four budgets are raised as far as measured, after making the code smaller (**SV-65**; the owner had set each
+of them before, and agreed on 2026-12-31). `CommandForm` first needed 10.19 kB for the search alone. About 50 bytes of `CommandForm`, 100 of `ListScreen` and all of tarol-design's are the
 answers to a review of this step: a failed read is said, and an early Enter counts.
 
 | Bundle | Before | After | Limit |
