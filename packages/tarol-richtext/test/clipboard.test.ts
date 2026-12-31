@@ -361,6 +361,11 @@ describe('in the words of a step', () => {
     expect(put('a', 3, [table])).toBe('number2 table2 paragraph2 number2');
     expect(put('b', 0, [table])).toBe('number2 table2 number2');
   });
+  it('paragraphs of a page belong to it too, and so does what of the step stands behind them', () => {
+    const page = [part('x', 'paragraph', 'x'), part('y', 'paragraph', 'y'), table, part('z', 'paragraph', 'z')];
+    expect(put('a', 1, page)).toBe('number2 paragraph2 table2 paragraph2 paragraph2 number2');
+    expect(put('b', 0, [part('x', 'paragraph', 'x', { level: 1 }), table])).toBe('number2 paragraph1 table1 number2');
+  });
   it('what comes with steps of its own keeps its depth', () => {
     const own = [part('s', 'number', 's', { level: 1 }), { ...table, level: 1 }, table];
     expect(put('b', 0, own)).toBe('number2 number1 table1 table number1');

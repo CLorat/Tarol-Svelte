@@ -147,12 +147,12 @@ export function pasteSlice(state: State, { parts: all, open }: Slice, keep: bool
     return runs;
   }
   change.origin = 'paste';
-  // a table or a picture in the words of a step belongs to the step, unless what comes has steps of its own
+  // what comes into the words of a step belongs to the step, up to a heading or to steps of its own
   const depth = here && line(here) ? levelOf(here) : 0;
   if (depth)
     for (const [n, p] of parts.entries()) {
-      if (isItem(p)) break;
-      if (!p.runs && !levelOf(p)) parts[n] = { ...p, level: depth };
+      if (isItem(p) || p.kind === 'heading') break;
+      if (!levelOf(p)) parts[n] = { ...p, level: depth };
     }
   let after = point.at ? point.part : (change.parts[i - 1]?.id ?? null);
   if (!line(here)) return end(change, parts, after);
