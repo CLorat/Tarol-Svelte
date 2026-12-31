@@ -96,7 +96,9 @@ describe('any commands on any text', () => {
           const there = session.state.parts.some((p) => p.id === hold.point.part);
           expect(there, 'a held place stays in the text').toBe(true);
         }
-        const end = json(session.state.parts);
+        // a table that may not come back comes as lines, and these have new ids each time
+        const now = (): string => json(session.state.parts.map((p) => (saves ? { ...p, id: '' } : p)));
+        const end = now();
         let steps = 0;
         while (session.run('undo')) {
           steps++;
@@ -105,7 +107,7 @@ describe('any commands on any text', () => {
         // after a save the text may have to be another one than at the start: what the field forbids doesn't come back
         if (!saves) expect(json(session.state.parts), 'back at the start').toBe(start);
         for (; steps > 0; steps--) expect(session.run('redo')).toBe(true);
-        expect(json(session.state.parts), 'at the end again').toBe(end);
+        expect(now(), 'at the end again').toBe(end);
       } catch (e) {
         throw new Error(
           `SEED=${String(seed)} ROUNDS=1\n${json(first)}\n${JSON.stringify(rules)}\n${did.map((x) => JSON.stringify(x)).join('\n')}\n${(e as Error).message}`,
