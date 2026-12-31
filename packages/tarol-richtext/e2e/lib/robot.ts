@@ -427,12 +427,21 @@ export class Robot {
   /** What must hold after every action, whatever it was. */
   async wrong(): Promise<string[]> {
     const bad = [...this.errors];
-    const { lab } = this;
-    const now = await this.page.evaluate(async (lab) => {
-      await window[lab]!.settled();
-      const l = window[lab]!;
-      return { parts: l.parts(), stored: l.stored(), selection: l.selection(), problems: l.problems() };
-    }, lab);
+    const look = () =>
+      this.page.evaluate(async (lab) => {
+        await window[lab]!.settled();
+        const l = window[lab]!;
+        return { parts: l.parts(), stored: l.stored(), selection: l.selection(), problems: l.problems() };
+      }, this.lab);
+    let now = await look();
+    let differs: string[];
+    // a picture may arrive between the two looks: then both are taken again
+    for (;;) {
+      differs = await this.differs(now.parts, now.selection);
+      const was = JSON.stringify(now);
+      now = await look();
+      if (JSON.stringify(now) === was) break;
+    }
     bad.push(...now.problems.map((p) => `problem: ${p}`));
     if (json(now.stored) !== JSON.stringify(now.stored))
       bad.push(`stored() isn't in normal form: ${JSON.stringify(now.stored)}`);
@@ -441,7 +450,7 @@ export class Robot {
     for (const e of check(this.rules, now.stored, this.loaded, undefined, demo))
       bad.push(`check: ${JSON.stringify(e)}`);
     if (now.selection) bad.push(...outside(now.parts, now.selection));
-    bad.push(...(await this.differs(now.parts, now.selection)));
+    bad.push(...differs);
     return bad;
   }
 

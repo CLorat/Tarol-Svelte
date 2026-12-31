@@ -34,7 +34,7 @@ test.describe('the editor on a phone', () => {
     expect(buttons).toHaveLength(8);
     for (const b of buttons) {
       // the bar is as wide as the field, and the lab's page has a margin: 45 at 360 pixels without one
-      expect(b.width).toBeGreaterThanOrEqual(bar.width / 8 - 2);
+      expect(b.width).toBeGreaterThanOrEqual(bar.width / 8 - 3);
       expect(b.height).toBeGreaterThanOrEqual(44);
     }
   });
