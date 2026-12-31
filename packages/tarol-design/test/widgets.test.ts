@@ -164,6 +164,21 @@ describe('menu button', () => {
     expect(values().chosen).toEqual([]);
   });
 
+  it('has the focus at once: the next key can be quicker than the event of the browser', () => {
+    render(Widgets);
+    const button = page.getByRole('button', { name: 'Actions' }).element() as HTMLElement;
+    button.focus();
+    button.click(); // as Enter does
+    expect(focused()?.textContent.trim()).toBe('Edit');
+    const press = (key: string) => focused()?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    press('Escape');
+    expect(open(document.querySelector('[role=menu]'))).toBe(false);
+    expect(focused()).toBe(button);
+    press('ArrowUp');
+    press('ArrowUp');
+    expect(focused()?.textContent.trim()).toBe('Edit');
+  });
+
   it('toggles by click and closes on a click outside', async () => {
     render(Widgets);
     const button = page.getByRole('button', { name: 'Actions' });
@@ -206,6 +221,11 @@ describe('menu button over a text', () => {
     await expect.poll(() => focused()?.textContent.trim()).toContain('Bold');
     await userEvent.keyboard('{Escape}');
     expect(focused()).toBe(button().element());
+    // a command that opens it is no pointer either
+    await userEvent.click(button());
+    await userEvent.click(text());
+    (button().element() as HTMLElement).click();
+    expect(focused()?.textContent.trim()).toContain('Bold');
   });
 
   it('says what is on, shows a shortcut beside the name and a line between two sorts', async () => {

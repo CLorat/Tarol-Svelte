@@ -45,7 +45,16 @@
     item?: Snippet<[MenuItem]> | undefined;
   }
 
-  let { items, children, onselect, variant = 'secondary', keepFocus = false, item: draw, ...rest }: Props = $props();
+  let {
+    items,
+    children,
+    onselect,
+    variant = 'secondary',
+    keepFocus = false,
+    item: draw,
+    onclick,
+    ...rest
+  }: Props = $props();
   const id = $props.id();
   let button = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
@@ -57,26 +66,28 @@
 
   // the pointer takes no focus: neither the button's press nor an item's
   function pressed(e: MouseEvent): void {
-    if (!keepFocus) return;
-    e.preventDefault();
-    if (e.currentTarget === button) kept = true;
+    if (keepFocus) e.preventDefault();
   }
 
   const enabled = (): number[] => items.flatMap((item, i) => (item.disabled ? [] : [i]));
 
-  let focusAt: 'first' | 'last' = 'first';
-
+  /** The focus goes in at once: `toggle` comes a moment later, and the next key could be quicker. */
   function show(at: 'first' | 'last'): void {
-    focusAt = at;
-    menu?.showPopover();
+    if (!menu?.matches(':popover-open')) menu?.showPopover(button ? { source: button } : {});
+    const list = enabled();
+    if (!kept) entries[(at === 'first' ? list[0] : list.at(-1)) ?? 0]?.focus();
   }
 
-  function toggled(e: ToggleEvent): void {
-    open = e.newState === 'open';
-    if (!open || kept) return;
-    const list = enabled();
-    entries[(focusAt === 'first' ? list[0] : list.at(-1)) ?? 0]?.focus();
-    focusAt = 'first';
+  // `popovertarget` stays on the button: without it a click would close the menu first, as one outside, and open it again
+  function clicked(e: MouseEvent & { currentTarget: EventTarget & HTMLButtonElement }): void {
+    onclick?.(e);
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    if (off) return;
+    // a click that no pointer made has no count
+    kept = keepFocus && e.detail > 0;
+    if (menu?.matches(':popover-open')) menu.hidePopover();
+    else show('first');
   }
 
   function close(focusButton: boolean): void {
@@ -137,6 +148,7 @@
   style:anchor-name="--{id}"
   onmousedown={pressed}
   onkeydown={buttonKey}
+  onclick={clicked}
 >
   {@render children()}
 </button>
@@ -147,7 +159,9 @@
   popover="auto"
   class="t-menu"
   style:position-anchor="--{id}"
-  ontoggle={toggled}
+  ontoggle={(e) => {
+    open = e.newState === 'open';
+  }}
 >
   {#each items as item, i (item.id)}
     {#if item.separator && i > 0}<hr />{/if}
