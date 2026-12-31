@@ -1,7 +1,7 @@
 <!-- The field of FormattedTextEditor with the engine and all around it: loaded only where somebody writes. -->
 <script lang="ts">
   import { VisuallyHidden } from '@clorat/tarol-design';
-  import { mount, onMount, unmount, untrack } from 'svelte';
+  import { flushSync, mount, onMount, unmount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { isAddress, limits, type TextError } from '../form/check.js';
   import { normal, partJson, toJson } from '../form/normal.js';
@@ -252,6 +252,9 @@
       },
       onAskedKey,
       onOpen(asked) {
+        // a quick key: what is selected now counts, not what was at the last frame
+        tick++;
+        flushSync();
         if (asked === 'toolbar') toolbar?.focus();
         else if (asked === 'link') openDialog('link');
         else if (asked === 'table') toolbar?.open('table');
@@ -310,6 +313,31 @@
     return () => {
       at.removeEventListener('resize', place);
       at.removeEventListener('scroll', place);
+    };
+  });
+  // the keyboard comes when somebody has tapped a line, and the list for "@" when the line is written: either may cover it
+  $effect(() => {
+    const [made, bar, at] = [editor, head, visualViewport];
+    if (!phone.current || !made || !bar || !at) return;
+    let [height, room, frame] = [bar.offsetHeight, at.height, 0];
+    const look = (): void => {
+      // the browser's own bar takes less than 100 pixels, and comes while somebody scrolls
+      const covers = bar.offsetHeight > height || at.height < room - 100;
+      if (covers || at.height > room) room = at.height;
+      height = bar.offsetHeight;
+      if (!covers) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        made.reveal();
+      });
+    };
+    const watch = new ResizeObserver(look);
+    watch.observe(bar);
+    at.addEventListener('resize', look);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      at.removeEventListener('resize', look);
     };
   });
   $effect(() => {

@@ -26,6 +26,18 @@ describe('a web address', () => {
     inText(shown);
   });
 
+  it('a key right behind what selects something counts for it', async () => {
+    const { editor, text: at } = await field({ value: pictured });
+    const press = (key: string) =>
+      at.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
+    editor.focus();
+    await frame();
+    // no time to draw anything in between
+    editor.run('select', { kind: 'part', part: 'b' });
+    press('F2');
+    await expect.element(page.getByRole('dialog', { name: 'Description' })).toBeVisible();
+  });
+
   it('one that can’t be used is refused, and the dialog stays', async () => {
     const shown = await field();
     await select(shown.editor, 'a', 0, 5);

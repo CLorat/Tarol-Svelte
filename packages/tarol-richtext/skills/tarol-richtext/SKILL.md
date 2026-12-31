@@ -1,9 +1,9 @@
 ---
 name: tarol-richtext
 description: >-
-  Use when a page edits, checks or shows formatted text of a Tarol backend (`Tarol.RichText`): headings, lists, bold, links to things of
-  the application, blocks of its own. Covers createEditor, its commands and events, check, read, plain, outline and extensions from
-  @clorat/tarol-richtext. Do not add ProseMirror, Tiptap, Lexical, Quill or a Markdown editor, and do not write into the editor's DOM.
+  Use when a page edits, checks, shows or compares formatted text of a Tarol backend (`Tarol.RichText`): headings, lists, tables, pictures,
+  links to things of the application, blocks of its own. Covers FormattedTextEditor, FormattedTextView, FormattedTextComparison, createEditor,
+  check, read, plain and extensions from @clorat/tarol-richtext. Do not add another editor library, and do not write into the editor's DOM.
 ---
 
 # Formatted text (`@clorat/tarol-richtext`)
@@ -11,46 +11,48 @@ description: >-
 ## Rules
 
 1. The text is JSON, `{ v: 1, parts: [...] }`, the same as the server's. It is never HTML. Read what came as a string with `read`.
-2. Save `editor.stored()`, not `editor.parts()`: only `stored()` is in normal form and without empty lines at the end.
-3. After the server took it, call `editor.saved(text)`. Until then `toDos()` compares with the text before, and what that one
-   had may still be written although the field no longer allows it. `load` is for another text: the history goes.
-4. `editor.toDos()` says what keeps the text from being saved. It checks the whole text: call it some time after the last
-   change, not on every one.
-5. Buttons only call `run`, `can` and `on`, and are drawn anew in `onSelect`. Never `document.execCommand`, never the DOM.
-6. A click on a button must not take the focus from the text: `preventDefault()` on its `mousedown`.
-7. `rules` are those of the field, from the server. Another set here lets people write what the server then refuses.
-8. Call `editor.destroy()` when the page goes.
-9. Drawing a stored text without the editor: `outline` for its lists, and an `<a>` only if `isAddress(run.link)`: a stored text can
-   hold `javascript:`.
-10. Supported are current Chrome and Edge, on desktop and Android. No toolbar, no table editing, no pasted formatting from
-   Word yet.
+2. In a page of the default screens (`ScreenApp`) write nothing: give it `richtext={{ search, names, href, image, upload }}`.
+3. In a form of your own use `FormattedTextEditor`, for reading `FormattedTextView`, never the editor with `readOnly`. In a list
+   `plain` from `.` is enough: don't load `./svelte` for it.
+4. `rules` are those of the field, from the server. Another set here lets people write what the server then refuses.
+5. `value` changes with the text; `stored` is the text as it was saved, for what the field no longer allows and may stay.
+6. Don't save while `busy`: a picture on its way isn't in the text yet. Ask before somebody leaves the page.
+7. A dialog around the editor must not close by Escape or by a click beside it: what was written would be gone.
+8. A phone's toolbar needs `interactive-widget=resizes-content` in the page's `<meta name="viewport">`.
+9. Drawing a stored text by yourself: `outline` for its lists, and an `<a>` only if `isAddress(run.link)`: a stored text can hold `javascript:`.
+10. Supported are current Chrome and Edge, on desktop and Android. There are no colours, column widths, tables in tables or pictures in cells.
 
-## An editor
+## A field
 
-```ts
-import { createEditor, type FormattedText, type TextRules } from '@clorat/tarol-richtext/editor';
+```svelte
+<script lang="ts">
+  import type { FormattedText } from '@clorat/tarol-richtext';
+  import type { TextRules } from '@clorat/tarol-richtext/check';
+  import type { Picture, SendPicture } from '@clorat/tarol-richtext/editor';
+  import { FormattedTextEditor, type Found } from '@clorat/tarol-richtext/svelte';
 
-export function description(host: HTMLElement, bold: HTMLButtonElement, text: FormattedText, rules: TextRules) {
-  const editor = createEditor({
-    text,
-    rules,
-    label: 'Description',
-    names: { role: { r1: 'Driver' } },
-    onSelect: () => {
-      bold.disabled = !editor.can('bold');
-      bold.setAttribute('aria-pressed', String(editor.on('bold')));
-    },
-    onError: (e) => console.error(e),
-  });
-  editor.mount(host);
-  bold.addEventListener('mousedown', (e) => e.preventDefault());
-  bold.addEventListener('click', () => editor.run('bold'));
-  return editor;
-}
+  interface Props {
+    value: FormattedText;
+    rules: TextRules;
+    find: (words: string) => Promise<readonly Found[]>; // { target: 'role', id: 'r1', name: 'Driver' }
+    image: (id: string) => Promise<Picture>; // { url, width, height }
+    upload: SendPicture; // (blob, { name, signal, progress }) => the id; throws { code: 'File.TooLarge' }
+    busy?: boolean;
+  }
+  let { value = $bindable(), rules, find, image, upload, busy = $bindable(false) }: Props = $props();
+</script>
+
+<FormattedTextEditor bind:value bind:busy {rules} label="Description" search={find} {image} {upload} />
 ```
 
-A list for `@`: in `onSelect` read `editor.asked()`, `{ target: 'asset,role', words: 'dri' }` or null; on a choice
-`editor.run('insertTarget', { target: 'role', id: 'r1' })` puts it in the place of the `@` and the words.
+`names` is what targets are called, `{ role: { r1: 'Driver' } }`; `''` as an id is what is said of one that has no name.
+
+## The engine without a toolbar
+
+`createEditor({ text, rules, label, onChange, onSelect })` from `./editor`, then `mount(element)` and `destroy()`. Buttons only call `run`, `can`
+and `on`, are drawn anew in `onSelect`, and don't take the focus (`preventDefault()` on `mousedown`). Save `stored()`, not `parts()`, and then
+call `saved(text)`; `load` is for another text. `errors()` keeps the text from being saved, `toDos()` also lists what was stored and is no longer
+allowed: both look at the whole text, so call them some time after a change.
 
 ## A block of its own
 
@@ -100,7 +102,8 @@ export const checklist: Extension = {
 `now.set` is a step like every other one: undo takes it back. A command returns a `Change` and changes nothing itself;
 `run(state, arg, asking)` is also called to ask whether it can: a command that goes through many lines may stop at the first then. What a new
 kind can't have (`start`, `style`) goes by itself, and `alt` is said anew from the data; a line never becomes an object.
-The field's rules have to name the kind: `blocks: ['acme.check']`.
+The field's rules have to name the kind: `blocks: ['acme.check']`. Pass it as `kinds={[checklist]}` to all three components. `fromSvelte(Box)`
+from `./svelte` is a `draw`. A rule in `paste` gets an element without its `style` and `on…` attributes, in no page, and gives a run or a part without an id.
 
 ## Common mistakes
 
@@ -110,6 +113,7 @@ The field's rules have to name the kind: `blocks: ['acme.check']`.
 | the kind isn't in `rules.blocks` | `run` gives false; `Text.NotAllowed` on save |
 | `alt` of the data and the stored one differ | `Text.Alt` |
 | a number as data that JSON and .NET write differently (1e-9) | `Text.Data` with the detail `number` |
+| the kind has no button | give the extension `toolbar: [{ command, arg, label, needs: 'acme.check' }]`; it is read once |
 | `draw` throws | the block shows its `alt`, `onError` hears of it, the text stays whole |
 | a command or `check` throws | `run` and `can` give false, the text can't be saved (`Text.Data`); `onError` hears of it once |
 | the text is put into the page by `innerHTML` | there is no HTML: use `outline` and draw it, or `plain` |

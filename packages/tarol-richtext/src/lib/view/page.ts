@@ -408,7 +408,7 @@ export class Page {
         selection.kind !== 'text',
       );
       this.write();
-      if (scroll && this.focused) this.reveal();
+      if (scroll) this.reveal();
     }
     this.end();
   }
@@ -500,13 +500,15 @@ export class Page {
   }
 
   /** Scrolls as little as it takes to see the caret, also above the keyboard of a phone. */
-  private reveal(): void {
+  reveal(): void {
+    if (!this.focused) return;
     const { selection } = this.session.state;
     const cells = selection.kind === 'cells' ? this.cell && this.view.cell(this.cell) : undefined;
     const box = cells?.getBoundingClientRect() ?? this.caretBox();
     const view = this.doc.defaultView;
     if (!box || !view) return;
     let { top, bottom } = box;
+    let { above: high = 0, below: low = 0 } = this.o.covered?.() ?? {};
     for (
       let e: HTMLElement | null = this.root;
       e && e !== this.doc.documentElement && e !== this.doc.body;
@@ -514,7 +516,10 @@ export class Page {
     ) {
       if (e.scrollHeight <= e.clientHeight || !/auto|scroll/.test(view.getComputedStyle(e).overflowY)) continue;
       const r = e.getBoundingClientRect();
-      const [over, under] = this.padding(e, e.clientHeight);
+      const [padOver, padUnder] = this.padding(e, e.clientHeight);
+      // what covers the text sticks to the edge of the first box that scrolls: a dialog, or else the window
+      const [over, under] = [Math.max(padOver, high), Math.max(padUnder, low)];
+      high = low = 0;
       const by =
         top < r.top + over ? top - r.top - over : Math.max(0, bottom - r.top - Math.max(over, e.clientHeight - under));
       e.scrollTop += by;
@@ -522,7 +527,6 @@ export class Page {
       bottom -= by;
     }
     const { offsetTop: above = 0, height = view.innerHeight } = view.visualViewport ?? {};
-    const { above: high = 0, below: low = 0 } = this.o.covered?.() ?? {};
     const [padOver, padUnder] = this.padding(this.doc.documentElement, height);
     const [over, under] = [Math.max(padOver, high), Math.max(padUnder, low)];
     if (top < above + over) view.scrollBy(0, top - above - over);

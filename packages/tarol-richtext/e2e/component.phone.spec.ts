@@ -48,6 +48,56 @@ test.describe('the editor on a phone', () => {
     }
   });
 
+  /** Below the window's top and above the toolbar with all that stands on it, and as far from the window's end as it says. */
+  const seen = async ({ page }: Component): Promise<void> => {
+    await expect(async () => {
+      const [caret, head] = await page.evaluate(() => [
+        window.lab.box('caret'),
+        document.querySelector('[role=toolbar]')!.closest('.t-head')!.getBoundingClientRect().top,
+      ]);
+      expect(caret!.y).toBeGreaterThanOrEqual(0);
+      expect(caret!.y + caret!.height).toBeLessThanOrEqual(head + 1);
+    }).toPass({ timeout: 2000 });
+  };
+
+  test('the list for "@" doesn’t cover the line that is written in', async ({ c, robot }) => {
+    await robot.load(`${'p line\n'.repeat(30)}p |`);
+    await robot.do(gboard(letters('one'), 'enter', letters('Ask ')));
+    await robot.do(gboard(letters('@dri')));
+    await expect(c.list.getByRole('option').first()).toContainText('Driver');
+    await seen(c);
+  });
+
+  test('a keyboard that opens doesn’t cover the line that was tapped', async ({ c, robot }) => {
+    await robot.page.setViewportSize({ width: 360, height: 740 });
+    await robot.load(`${'p line\n'.repeat(12)}p words${'\np line'.repeat(30)}`);
+    await c.page.getByText('words').tap();
+    await robot.page.setViewportSize({ width: 360, height: 400 });
+    await seen(c);
+    // whoever scrolls away with the keyboard open stays where they are
+    await robot.page.evaluate(() => {
+      document.documentElement.scrollTop = 0;
+    });
+    await robot.page.waitForTimeout(200);
+    expect(await robot.page.evaluate(() => document.documentElement.scrollTop)).toBe(0);
+  });
+
+  test('in a dialog that scrolls the caret stays above the toolbar too', async ({ c, robot }) => {
+    await robot.load(`${'p line\n'.repeat(30)}p |`);
+    await robot.page.evaluate(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('body{margin:0} #app{block-size:340px;overflow:auto}');
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    });
+    for (let i = 0; i < 3; i++) {
+      await robot.do(gboard(letters('one'), 'enter'));
+      await seen(c);
+    }
+    await robot.do(gboard(letters('@dri')));
+    await expect(c.list.getByRole('option').first()).toContainText('Driver');
+    await seen(c);
+  });
+
   test('everything can be reached: eight places, and the rest under More', async ({ c, robot }) => {
     await robot.load('# one\n# two|');
     for (const name of ['undo', 'look', 'number', 'outdent', 'indent', 'picture', 'ask', 'more'] as const)

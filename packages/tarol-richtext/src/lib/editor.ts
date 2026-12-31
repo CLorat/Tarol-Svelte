@@ -161,6 +161,8 @@ export interface Editor {
   names: Names;
   /** Puts the caret where it was. */
   focus(): void;
+  /** Brings the caret into view if somebody writes, for when something covers it now: a list, or a phone's keyboard. */
+  reveal(): void;
   /** Shows the part or the cell of an error, and puts the caret there. */
   goTo(path: string): void;
   /** Reads what the page has and nobody read yet. Commands and `stored` do it themselves. */
@@ -508,6 +510,7 @@ export function createEditor(o: EditorOptions): Editor {
       finish();
     },
     focus: () => page?.focus(),
+    reveal: () => page?.reveal(),
     goTo(path) {
       const [part = '', row, column] = path.split('/');
       const place = row !== undefined && column !== undefined ? { part, row, column, line: 0 } : { part };
