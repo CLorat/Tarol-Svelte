@@ -83,15 +83,18 @@
     background: var(--t-color-bg-subtle);
     color: var(--t-color-fg-muted);
   }
+  /* small and on the table's edge, so that no line above is covered */
   .t-grip-row > :global(button) {
     inline-size: 1.125rem;
-    block-size: var(--size);
+    block-size: min(var(--size), 2rem);
+    margin-block-start: calc((var(--size) - min(var(--size), 2rem)) / 2);
     translate: -100% 0;
   }
   .t-grip-column > :global(button) {
-    inline-size: var(--size);
-    block-size: 1.125rem;
-    translate: 0 -100%;
+    inline-size: 2rem;
+    block-size: 0.875rem;
+    margin-inline-start: calc((var(--size) - 2rem) / 2);
+    translate: 0 -65%;
   }
   .t-grip > :global(button:is(:hover, [aria-expanded='true'])) {
     border-color: var(--t-color-accent);

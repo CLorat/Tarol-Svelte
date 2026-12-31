@@ -46,7 +46,7 @@
     data-part={part.id}
     role="region"
     tabindex="0"
-    aria-label={say('table.name', { columns: part.columns.length })}
+    aria-label={say('table.name', { n: part.columns.length })}
   >
     <table>
       {#if part.head && first}

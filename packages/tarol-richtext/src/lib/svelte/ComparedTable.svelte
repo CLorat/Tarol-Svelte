@@ -36,7 +36,7 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<div class="t-frame" role="region" tabindex="0" aria-label={say('table.name', { columns: columns.length })}>
+<div class="t-frame" role="region" tabindex="0" aria-label={say('table.name', { n: columns.length })}>
   <table>
     {#if columns.some((c) => c.op !== 'same')}
       <thead>

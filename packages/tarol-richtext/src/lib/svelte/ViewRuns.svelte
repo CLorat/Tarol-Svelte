@@ -30,7 +30,11 @@
       </span>{/if}{:else if r.inline !== undefined}{#if drawOf(look.kinds, r.inline)}<span
         data-inline={r.inline}
         {@attach drawOwn(drawOf(look.kinds, r.inline), { data: r.data ?? {}, alt: r.alt ?? '', part })}
-      ></span>{:else}<span data-inline={r.inline}>{r.alt ?? r.inline}</span>{/if}{:else}{r.text ?? ''}{/if}{/snippet}
+      ></span>{:else}<span data-inline={r.inline}>{r.alt ?? r.inline}</span>{/if}{:else if r.text === undefined}<span
+      title={say('newer')}
+    >
+      […]
+    </span>{:else}{r.text}{/if}{/snippet}
 
 {#snippet styled(r: Run)}{#if r.style !== undefined}<span data-style={r.style}>
       {@render thing(r)}

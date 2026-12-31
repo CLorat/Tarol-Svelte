@@ -1,6 +1,6 @@
 import '@clorat/tarol-design/tokens.css';
 import type { Catalogue } from '@clorat/tarol-design';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type Component } from 'svelte';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { demo } from '../../lab/demo.js';
@@ -9,6 +9,7 @@ import type { FormattedTextEditorProps, Found } from '../../src/lib/svelte/index
 import { names } from '../play.js';
 import { all } from '../view/page.js';
 import Field from './Field.svelte';
+import Shows from './Shows.svelte';
 
 const ends: (() => unknown)[] = [];
 afterEach(async () => {
@@ -16,7 +17,6 @@ afterEach(async () => {
   document.body.innerHTML = '';
 });
 beforeEach(() => page.viewport(1000, 800));
-export const later = (end: () => unknown) => ends.push(end);
 
 /** A paragraph. */
 export const p = (id: string, text: string, more: Partial<Part> = {}): Part => ({
@@ -121,3 +121,20 @@ export const status = () => document.querySelector('[role=status]')?.textContent
 export const inText = (shown: Shown) => {
   expect(document.activeElement).toBe(shown.text);
 };
+
+/** Any component of ./svelte in a page of a theme and a language. */
+export function show<P extends Record<string, unknown>>(
+  what: Component<P>,
+  props: P,
+  { lang = 'en', dark = false, words = {} }: { lang?: 'de' | 'en'; dark?: boolean; words?: Catalogue } = {},
+): { set(now: Partial<P>): void } {
+  const made = mount(Shows, { target: document.body, props: { what: what as Component, props, lang, dark, words } });
+  ends.push(() => unmount(made));
+  flushSync();
+  return {
+    set(now) {
+      made.set(now);
+      flushSync();
+    },
+  };
+}

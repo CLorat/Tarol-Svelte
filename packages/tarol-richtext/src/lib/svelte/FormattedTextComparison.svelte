@@ -125,7 +125,7 @@
       case 'style':
         return part.style === undefined ? none : say.own('style', part.style);
       case 'alt':
-        return part.alt === undefined ? none : `“${part.alt}”`;
+        return part.alt === undefined ? none : say('compare.quoted', { words: part.alt });
       case 'width':
         return `${String(part.width ?? 100)} %`;
       case 'head':

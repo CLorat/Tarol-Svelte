@@ -271,9 +271,9 @@ export const editorWords: Words = {
     'richtext.asked.found': '{n} gefunden',
     'richtext.asked.found.one': '1 gefunden',
 
-    'richtext.toDos': '{n} Dinge zu tun',
-    'richtext.toDos.one': '1 Ding zu tun',
-    'richtext.toDos.many': 'Mindestens {n} Dinge zu tun',
+    'richtext.toDos': '{n} offene Punkte',
+    'richtext.toDos.one': '1 offener Punkt',
+    'richtext.toDos.many': 'Mindestens {n} offene Punkte',
     'richtext.usage.bytes': '{percent} % der Größe sind belegt',
     'richtext.usage.parts': '{percent} % der Teile sind belegt',
     'richtext.usage.images': '{n} von {most} Bildern sind belegt',
