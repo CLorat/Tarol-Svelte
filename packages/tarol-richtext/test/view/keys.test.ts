@@ -5,7 +5,7 @@ import type { Part, Run } from '../../src/lib/form/types.js';
 import { caret, type Point, type TextSelection } from '../../src/lib/model/point.js';
 import { textOfRuns } from '../../src/lib/model/runs.js';
 import { grid } from '../grid.js';
-import { click, keys, settled, spot } from './hand.js';
+import { click, compose, keys, settled, spot } from './hand.js';
 import { show, type Shown } from './page.js';
 
 // What part 1 left without a test in the browser: places that could be broken without one noticing.
@@ -88,6 +88,52 @@ describe('Ctrl+Home and Ctrl+End', () => {
   });
 });
 
+describe('an arrow beside a picture', () => {
+  it('leaves the picture for the line on that side, and stops beside it where there is none', async () => {
+    const parts = [p('aaaaaa', 'one'), image, p('bbbbbb', 'two')];
+    const { editor, now } = open(parts);
+    for (const [key, to] of [
+      ['ArrowRight', at('bbbbbb', 0)],
+      ['ArrowDown', at('bbbbbb', 0)],
+      ['ArrowLeft', at('aaaaaa', 3)],
+    ] as const) {
+      editor.run('select', { kind: 'part', part: 'iiiiii' });
+      await keys(`{${key}}`);
+      expect(editor.selection(), key).toEqual(caret(to));
+    }
+    editor.run('select', { kind: 'part', part: 'iiiiii' });
+    await keys('{Shift>}{ArrowLeft}{ArrowLeft}{/Shift}');
+    // the picture stays selected, and what is beside it comes along
+    await keys('x');
+    expect(now()).toBe('onx|two');
+  });
+});
+
+describe('Shift and an arrow on a picture that ends the text', () => {
+  it('leaves it selected, and takes the picture before it along', async () => {
+    const { editor, now } = open([p('aaaaaa', 'one'), image, { ...image, id: 'jjjjjj' }], {
+      kind: 'part',
+      part: 'jjjjjj',
+    });
+    await keys('{Shift>}{ArrowRight}{/Shift}');
+    expect(editor.selection()).toEqual({ kind: 'part', part: 'jjjjjj' });
+    await keys('{Shift>}{ArrowLeft}{/Shift}{Delete}');
+    expect(now()).toBe('one');
+  });
+});
+
+describe('a paste while a word is composed', () => {
+  it('comes behind the word, and the word stays', async () => {
+    const { root, now } = open([p('aaaaaa', 'a ')], caret(at('aaaaaa', 2)));
+    await compose(['w', 'wo']);
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', '+new');
+    root.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    await settled();
+    expect(now()).toBe('a wo+new');
+  });
+});
+
 describe('an arrow in a text from right to left', () => {
   const words = 'שלום';
   it('goes to the picture behind it with the left one, and back with the right one', async () => {
@@ -118,6 +164,39 @@ describe('an own kind', () => {
     // who isn't in the text goes to the box
     root.blur();
     expect(press(root.querySelector('input')!)).toBe(false);
+  });
+  it('a key to undo in a field to write in is for the field, and on a box for the text', async () => {
+    const field: Extension = {
+      name: 'field',
+      blocks: [
+        {
+          kind: 'demo.field',
+          place: 'object',
+          alt: () => 'field',
+          draw(host) {
+            host.innerHTML = '<input><input type=checkbox>';
+            return { update: () => undefined, destroy: () => undefined };
+          },
+        },
+      ],
+    };
+    const { root, now, editor } = open(
+      [p('aaaaaa', 'a'), { id: 'ffffff', kind: 'demo.field' }],
+      caret(at('aaaaaa', 1)),
+      {
+        rules: { blocks: ['demo.field'] },
+        extensions: [field],
+      },
+    );
+    await keys('x');
+    const [input, box] = root.querySelectorAll('input');
+    input!.focus();
+    await keys('one{Control>}z{/Control}');
+    expect(now()).toBe('ax|[demo.field]');
+    box!.focus();
+    await keys('{Control>}z{/Control}');
+    expect(now()).toBe('a|[demo.field]');
+    expect(editor.can('redo')).toBe(true);
   });
   it('that takes no focus leaves F2 to the ones behind it', async () => {
     const focus = vi.fn();
@@ -192,6 +271,14 @@ describe('a text that can only be read', () => {
 });
 
 describe('the caret', () => {
+  it('and what is selected say where they are, for a menu that stands there', () => {
+    const { editor } = open([p('aaaaaa', 'one two')], caret(at('aaaaaa', 3)));
+    const [a, b] = [editor.box(at('aaaaaa', 0))!, editor.box(at('aaaaaa', 3))!];
+    expect(editor.box('selection')).toMatchObject({ x: b.x, width: 0 });
+    editor.run('select', from(at('aaaaaa', 0), at('aaaaaa', 3)));
+    expect(editor.box('selection')?.left).toBeCloseTo(a.x, 0);
+    expect(editor.box('selection')?.right).toBeCloseTo(b.x, 0);
+  });
   it('is where the mouse was let go, beside a target too, and at the end of a line behind one', async () => {
     const { editor, root } = open([p('aaaaaa', [{ text: 'to ' }, target]), p('bbbbbb', 'b')]);
     const box = root.querySelector('[data-target]')!.getBoundingClientRect();

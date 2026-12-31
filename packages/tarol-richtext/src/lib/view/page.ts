@@ -1073,7 +1073,12 @@ export class Page {
   /** Moves the head of the selection, or all of it. */
   private go(head: Point, extend: boolean): true {
     const { selection } = this.session.state;
-    const anchor = extend && selection.kind === 'text' ? selection.anchor : head;
+    const { kind } = selection;
+    // of a picture that is selected the far side stays
+    const { part } = selection.kind === 'text' ? selection.anchor : selection;
+    const { parts } = this.session.state;
+    const far = { part, at: indexOf(parts, head.part) > indexOf(parts, part) ? 0 : 1 };
+    const anchor = !extend || kind === 'cells' ? head : kind === 'text' ? selection.anchor : far;
     this.session.select({ kind: 'text', anchor, head });
     return true;
   }
@@ -1102,7 +1107,7 @@ export class Page {
         ? key === 'ArrowDown'
         : (key === 'ArrowRight') !== this.isRtl(this.view.element(selection.part));
       const next = i + (forward ? 1 : -1);
-      if (extend || !isLine(parts[next], setting)) return go({ part: selection.part, at: forward ? 1 : 0 });
+      if (!extend && !isLine(parts[next], setting)) return go({ part: selection.part, at: forward ? 1 : 0 });
       return to(next, forward);
     }
     const { head } = selection;
@@ -1626,17 +1631,20 @@ export class Page {
     if (spot && !isGap(spot)) this.session.select(caret(spot));
   }
 
+  /** The box of a line, or of a part that has none. */
+  private boxOf(p: Part | undefined): DOMRect | undefined {
+    return p && (this.view.line({ part: p.id }) ?? this.view.element(p.id))?.getBoundingClientRect();
+  }
+
   /** The place under the mouse: between two letters, or, for something whole, above or below a part. */
   private spotAt({ clientX: x, clientY: y }: MouseEvent, whole: boolean): Spot | undefined {
     const { view, doc } = this;
     const { parts } = this.session.state;
     const under = doc.elementFromPoint(x, y);
     const hit = under && view.partAt(under);
-    const box = (p: Part): DOMRect | undefined =>
-      (view.line({ part: p.id }) ?? view.element(p.id))?.getBoundingClientRect();
-    const part = (hit && this.part(hit.id)) ?? parts.find((p) => (box(p)?.bottom ?? 0) >= y) ?? parts.at(-1);
-    const all = part && box(part);
-    if (!all) return undefined;
+    const part = (hit && this.part(hit.id)) ?? parts.find((p) => (this.boxOf(p)?.bottom ?? 0) >= y) ?? parts.at(-1);
+    const all = this.boxOf(part);
+    if (!part || !all) return undefined;
     const { id } = part;
     // the middle counts as below: there a picture goes that is dropped on a line
     // and in a cell a picture goes below the table, which is all of the row for one of a single row
@@ -1675,9 +1683,8 @@ export class Page {
     const { view, root } = this;
     const { parts } = this.session.state;
     const part = this.part(spot.part);
-    const el = view.line({ part: spot.part }) ?? view.element(spot.part);
-    const all = el?.getBoundingClientRect();
-    if (!part || !el || !all) return;
+    const all = this.boxOf(part);
+    if (!part || !all) return;
     if (!isGap(spot) && (part.runs ?? spot.row !== undefined)) {
       const box = this.box(spot);
       // an empty line has no letter to stand beside
@@ -1690,8 +1697,7 @@ export class Page {
     // as deep as it will be: what stands there so deep already shows where that is
     const before = parts[indexOf(parts, part.id) - 1];
     const like = [part, before].find((p) => p && levelOf(p) === depth);
-    const side =
-      like && depth ? (view.line({ part: like.id }) ?? view.element(like.id))?.getBoundingClientRect() : undefined;
+    const side = depth ? this.boxOf(like) : undefined;
     const { left, right } = root.getBoundingClientRect();
     const style = getComputedStyle(root);
     let [from, to] = [left + parseFloat(style.paddingLeft), right - parseFloat(style.paddingRight)];

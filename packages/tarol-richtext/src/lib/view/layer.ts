@@ -1,6 +1,10 @@
 /** Half of a handle, which is as large as a finger needs it. */
 const half = 22;
 
+const pixels = (el: HTMLElement, name: string, n: number): void => {
+  el.style.setProperty(name, `${String(n)}px`);
+};
+
 /** Which corner of the selected cells a handle moves. */
 export type Corner = 'from' | 'to';
 
@@ -42,8 +46,8 @@ export class Layer {
   drop(box: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'> | undefined): void {
     this.put(this.line, box);
     if (!box) return;
-    this.line.style.setProperty('inline-size', `${String(box.width)}px`);
-    this.line.style.setProperty('block-size', `${String(box.height)}px`);
+    pixels(this.line, 'width', box.width);
+    pixels(this.line, 'height', box.height);
   }
 
   /** Somebody moves a handle by a finger. */
@@ -71,8 +75,8 @@ export class Layer {
     }
     if (!el.isConnected) this.el.append(el);
     const base = this.el.getBoundingClientRect();
-    el.style.setProperty('left', `${String(at.left - base.left)}px`);
-    el.style.setProperty('top', `${String(at.top - base.top)}px`);
+    pixels(el, 'left', at.left - base.left);
+    pixels(el, 'top', at.top - base.top);
   }
 
   /** Takes it out of the page. */
