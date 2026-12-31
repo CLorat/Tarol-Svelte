@@ -96,7 +96,6 @@ describe('"@"', () => {
   it('the button asks as well', async () => {
     const shown = await field({ value: text(p('a', 'Ask ')) });
     await select(shown.editor, 'a', 4);
-    if (!shown.editor.can('ask')) return; // the engine's `ask` comes with its page
     await tool('Link to something').click();
     await expect.element(option('Driver')).toBeVisible();
   });

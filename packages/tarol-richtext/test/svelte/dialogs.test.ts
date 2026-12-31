@@ -97,16 +97,14 @@ describe('a picture', () => {
     await description.fill('The lever');
     await page.getByRole('button', { name: 'Apply' }).click();
     inText(shown);
-    if (editor.can('image', { alt: 'x' })) {
-      expect(editor.stored().parts[1]?.alt).toBe('The lever');
-      await userEvent.keyboard('{F2}');
-      await expect.element(description).toHaveValue('The lever');
-      await userEvent.keyboard('{Escape}');
-      inText(shown);
-      await bar.getByRole('button', { name: 'Width 100 %' }).click();
-      await page.getByRole('menuitemcheckbox', { name: '50 %' }).click();
-      expect(editor.stored().parts[1]?.width).toBe(50);
-    }
+    expect(editor.stored().parts[1]?.alt).toBe('The lever');
+    await userEvent.keyboard('{F2}');
+    await expect.element(description).toHaveValue('The lever');
+    await userEvent.keyboard('{Escape}');
+    inText(shown);
+    await bar.getByRole('button', { name: 'Width 100 %' }).click();
+    await page.getByRole('menuitemcheckbox', { name: '50 %' }).click();
+    expect(editor.stored().parts[1]?.width).toBe(50);
     await frame();
     await bar.getByRole('button', { name: 'More' }).click();
     await bar.getByRole('menuitem', { name: 'Move down' }).click();

@@ -80,7 +80,7 @@ export async function field(
     const it = made.engine();
     if (!it) throw new Error('not loaded');
     return it;
-  });
+  }, 10_000);
   await frame();
   return {
     editor,

@@ -65,12 +65,18 @@
 </div>
 
 <style>
+  /* the engine gives it the size of the picture: a small one has no room for words and buttons */
+  :global([data-richtext] [data-upload]:has(> .t-up)) {
+    display: grid;
+    min-inline-size: min(100%, 20rem);
+    min-block-size: auto;
+    overflow: visible;
+  }
   .t-up {
     position: relative;
     display: grid;
     align-items: end;
-    inline-size: 100%;
-    block-size: 100%;
+    box-sizing: border-box;
     min-block-size: 5rem;
     overflow: hidden;
     border: 1px solid var(--t-color-border-strong);
