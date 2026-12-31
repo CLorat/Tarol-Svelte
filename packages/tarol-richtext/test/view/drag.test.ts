@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorOptions } from '../../src/lib/editor.js';
 import type { Part, Run } from '../../src/lib/form/types.js';
 import type { Point, TextSelection } from '../../src/lib/model/point.js';
@@ -87,6 +87,22 @@ describe('by a real mouse', () => {
     editor.run('select', from(point('aaaaaa', 0), point('aaaaaa', 3)));
     await drag([at(point('aaaaaa', 2)), at(point('bbbbbb', 5))], undefined, 2);
     expect(now()).toBe('one two|threeone');
+  });
+  it('a part of a newer version can go elsewhere, not twice, and who tries hears of it', async () => {
+    const onLost = vi.fn();
+    const later: Part = { id: 'llllll', kind: 'columns', alt: 'Two columns' };
+    const { at, now, part, editor } = await open([later, p('aaaaaa', 'one'), p('bbbbbb', 'two')], { onLost });
+    const below = (): readonly [number, number] => {
+      const [x, y] = at(point('bbbbbb', 1));
+      return [x, y + 8];
+    };
+    await drag([spot(part('llllll')), below()], undefined, 2);
+    expect(now()).toBe('columns|one|two');
+    expect(onLost.mock.calls.map(([lost]: { newer?: number }[]) => lost?.newer)).toEqual([1]);
+    await drag([spot(part('llllll')), below()]);
+    expect(now()).toBe('one|two|columns');
+    expect(editor.parts()[2]?.id).toBe('llllll');
+    expect(onLost).toHaveBeenCalledTimes(1);
   });
   it('a picture is selected by the press, and goes between two parts', async () => {
     const { editor, now, part, marker, root } = await open([

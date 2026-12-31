@@ -196,6 +196,25 @@ describe('a picture on its way', () => {
     await sent[0]!.done('new1');
     expect(order(root)).toHaveLength(2);
   });
+  it('goes on without a page, and is drawn again in the next one', async () => {
+    const destroy = vi.fn();
+    const { editor, sending, sent, root } = open([p('aaaaaa', 'a')], {
+      drawUpload: () => ({ update: () => undefined, destroy }),
+    });
+    editor.upload([await picture(40, 40)], { at: { part: 'aaaaaa', at: 1 } });
+    await sending(1);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const unmount = editor.mount(host);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(root.isConnected).toBe(false);
+    expect(order(host)).toEqual(['aaaaaa', '*']);
+    unmount();
+    expect(destroy).toHaveBeenCalledTimes(2);
+    await sent[0]!.done('new1');
+    expect(editor.parts().map((x) => x.image)).toEqual([undefined, 'new1']);
+    host.remove();
+  });
   it('waits while a word is composed, and comes behind it', async () => {
     const { editor, sent, sending, root } = open([p('aaaaaa', 'a')]);
     editor.run('select', { kind: 'text', anchor: { part: 'aaaaaa', at: 1 }, head: { part: 'aaaaaa', at: 1 } });

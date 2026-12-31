@@ -268,6 +268,8 @@ describe('selected cells', () => {
     editor.run('select', cells(0, 0, 0, 1));
     const middle = (name: string): number[] => spot(handle(name)!).map(Math.round);
     expect(handle('from')?.getBoundingClientRect()).toMatchObject({ width: 44, height: 44 });
+    // nobody who listens can do anything with them
+    expect(handle('from')?.closest('[aria-hidden=true]')).not.toBeNull();
     const [a, b] = [td(0, 0).getBoundingClientRect(), td(0, 1).getBoundingClientRect()];
     // at the edge of the window a finger still finds it
     expect(middle('from')).toEqual([22, Math.round(a.top)]);
