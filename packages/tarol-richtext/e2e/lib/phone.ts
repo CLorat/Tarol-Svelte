@@ -242,7 +242,8 @@ export class Phone {
       const doc = frame.contentDocument!;
       const copy = doc.importNode(root, true) as HTMLElement;
       for (const e of [copy, ...copy.querySelectorAll('[contenteditable]')]) e.removeAttribute('contenteditable');
-      copy.style.whiteSpace = 'pre-wrap';
+      // a page without a doctype doesn't hand this on to a table, and a blank at the end of a cell would be missing
+      for (const e of [copy, ...copy.querySelectorAll('table')]) e.style.whiteSpace = 'pre-wrap';
       doc.body.replaceChildren(copy);
       const way: number[] = [];
       for (let n: Node = s.focusNode; n !== root; n = n.parentNode!)
