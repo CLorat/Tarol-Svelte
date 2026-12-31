@@ -7,7 +7,6 @@ import { pace, Phone } from './phone.ts';
 import { check, demo, json, numbers } from './reference.ts';
 
 /** "own": the editor of this package. Another one behind the same interface can prove the cases themselves; it has no promises about its DOM. */
-export const engine = process.env['ROBOT_ENGINE'] ?? 'own';
 
 export interface State {
   parts: Part[];
@@ -91,8 +90,6 @@ export class Robot {
         selection: scene.selection,
       },
     );
-    // ProseMirror doesn't hear of a caret that moves right after the focus came
-    if (engine !== 'own') await this.page.waitForTimeout(120);
     await this.settled();
   }
 
@@ -300,7 +297,7 @@ export class Robot {
     for (const e of check(this.rules, now.stored, this.loaded, undefined, demo))
       bad.push(`check: ${JSON.stringify(e)}`);
     if (now.selection) bad.push(...outside(now.parts, now.selection));
-    if (engine === 'own') bad.push(...(await this.differs(now.parts, now.selection)));
+    bad.push(...(await this.differs(now.parts, now.selection)));
     return bad;
   }
 

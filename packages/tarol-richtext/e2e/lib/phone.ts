@@ -1,12 +1,12 @@
 // The keyboards of Android phones, as Chromium hears them: nearly everything is a composition, a key is only ever "229", and the keyboard goes
 // back into words that are already there. Chromium's debugging protocol runs the same code as the phone from the renderer's side on
 // (ImeSetComposition with a replaced range, ImeCommitText). What each keyboard sends is written from what is known of them [unverified on a phone]:
-// see README.md, "Recording a real phone".
+// see docs/migration/richtext.md, "Recording a real phone".
 import type { CDPSession, Page } from '@playwright/test';
 import type { Keyboard, PhoneKey } from './actions.ts';
 
 /** Milliseconds between two keys. None is harder than any person; 80 is a fast one. */
-export const pace = Number(process.env['ROBOT_PACE'] ?? 0);
+export const pace = Number(process.env['RICHTEXT_PACE'] ?? 0);
 const letter = /[\p{L}\p{M}\p{N}'’]/u;
 
 export class Phone {
@@ -71,7 +71,9 @@ export class Phone {
       const ended = () => setTimeout(back);
       document.addEventListener('compositionend', ended, { once: true, capture: true });
       // Chromium may have dropped the composition already: then the next one that ends is another one
-      setTimeout(() => { document.removeEventListener('compositionend', ended, true); }, 200);
+      setTimeout(() => {
+        document.removeEventListener('compositionend', ended, true);
+      }, 200);
       return true;
     });
     if (composed) {

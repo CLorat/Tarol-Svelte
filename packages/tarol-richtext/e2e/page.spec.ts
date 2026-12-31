@@ -1,7 +1,7 @@
 // What isn't one text before and one after: two editors, the focus, reading only, the policy, the question of "@", speed of drawing.
 import { compose, paste, press, run, type } from './lib/actions.ts';
 import { canonical, site, write } from './lib/notation.ts';
-import { engine, Robot } from './lib/robot.ts';
+import { Robot } from './lib/robot.ts';
 import { expect, test } from './lib/test.ts';
 
 const focused = (robot: Robot) =>
@@ -62,7 +62,6 @@ test.describe('focus', () => {
 });
 
 test.describe('reading only', () => {
-  test.skip(engine !== 'own');
   test('nothing changes it: keys, a composition, a paste, a command', async ({ robot }) => {
     await robot.load('p ab|c');
     await robot.page.evaluate(() => {
@@ -97,7 +96,6 @@ test.describe('reading only', () => {
 });
 
 test.describe('"@"', () => {
-  test.skip(engine !== 'own');
   const asked = (robot: Robot) => robot.page.evaluate(async () => (await window.lab.settled(), window.lab.asked()));
   test('asks at the start and behind a blank, with the letters behind it', async ({ robot }) => {
     await robot.load('p |');
@@ -133,7 +131,6 @@ test.describe('"@"', () => {
 });
 
 test.describe('two editors', () => {
-  test.skip(engine !== 'own');
   test('copy in one, paste in the other; each has its own history', async ({ robot }) => {
     await robot.open('?editors=2');
     const other = new Robot(robot.page, 'text-2', 'lab2');
@@ -177,7 +174,6 @@ test.describe('two editors', () => {
 });
 
 test.describe('the page', () => {
-  test.skip(engine !== 'own');
   test('the policy is on, and nothing of it is broken', async ({ robot }) => {
     const answer = await robot.page.request.get('/lab.html');
     const policy =
@@ -261,7 +257,6 @@ test.describe('a box to tick has the focus', () => {
   };
   for (const key of ['Backspace', 'Delete', 'x', 'Enter', 'Control+b', 'Control+v'])
     test(`${key} changes nothing in the text`, async ({ robot }) => {
-      test.skip(engine !== 'own');
       await robot.clipboard({ 'text/plain': 'copied' });
       await at(robot);
       const before = await robot.state();
@@ -269,7 +264,6 @@ test.describe('a box to tick has the focus', () => {
       expect((await robot.state()).parts).toEqual(before.parts);
     });
   test('a blank ticks it, Ctrl+Z takes that back', async ({ robot }) => {
-    test.skip(engine !== 'own');
     await at(robot);
     await robot.do(press('Space'));
     expect(write((await robot.state()).parts, null)).toContain('[x] open');
@@ -277,7 +271,6 @@ test.describe('a box to tick has the focus', () => {
     expect(write((await robot.state()).parts, null)).toContain('[ ] open');
   });
   test('a click ticks it, Ctrl+Z takes that back', async ({ robot }) => {
-    test.skip(engine !== 'own');
     await robot.load('p one |two\n[ ] open');
     await robot.page.locator('[data-part] input').click();
     expect(write((await robot.state()).parts, null)).toContain('[x] open');

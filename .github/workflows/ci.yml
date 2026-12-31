@@ -55,6 +55,35 @@ jobs:
       - run: pnpm check:packages
       - run: pnpm api:check
       - run: pnpm eng:test
+      # The editor for formatted text: real keys, the mouse and a phone's keyboards on its own page, under a strict policy
+      # (docs/migration/richtext.md). The random writing plays the same seeds in every run.
+      - name: Formatted text in Chromium
+        run: pnpm --filter @clorat/tarol-richtext e2e
+
+  # What the editor does in Firefox and WebKit. It only shows it: supported are current Chrome and Edge, on desktop and
+  # Android. Nothing may depend on this job, and it must not be a required check.
+  richtext-other-browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps firefox webkit
+      - name: Formatted text in Firefox and WebKit
+        env:
+          RICHTEXT_BROWSERS: all
+        run: |
+          pnpm --filter @clorat/tarol-richtext e2e --project=firefox --project=webkit 2>&1 | tee richtext-browsers.txt || true
+          { echo '### Formatted text in other browsers (nothing depends on it)'; tail -5 richtext-browsers.txt; } >> "$GITHUB_STEP_SUMMARY"
 
   # End-to-end against the backend sample (docs/migration/e2e.md): Tarol-Net at a pinned commit, its Aspire AppHost with
   # PostgreSQL, NATS and Zitadel in Docker, then the contract tests and the Playwright suite of apps/docs.

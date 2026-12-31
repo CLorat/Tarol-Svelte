@@ -2,7 +2,7 @@
 import type { Action, Keyboard, PhoneKey } from './actions.ts';
 import type { FormattedText, Part, Point, Selection } from './lab.ts';
 import { read, site, write } from './notation.ts';
-import { engine, type Robot, type State } from './robot.ts';
+import { type Robot, type State } from './robot.ts';
 
 /** Actions that follow each other without waiting for the page; what must hold is looked at behind them. */
 export type Burst = readonly Action[];
@@ -41,8 +41,7 @@ const texts = [
 ];
 
 export function start(d: Dice): FormattedText {
-  const known = engine === 'own' ? texts : texts.filter((t) => !/\{=|^obj|^\[/m.test(t));
-  return { v: 1, parts: read(d.one(known)).parts };
+  return { v: 1, parts: read(d.one(texts)).parts };
 }
 
 const lengthOf = (p: Part) => (p.runs ?? []).reduce((n, r) => n + (r.text?.length ?? 1), 0);
@@ -298,8 +297,8 @@ export async function shrink(robot: Robot, f: Failure, tries = 150): Promise<Fai
   return best;
 }
 
-/** As a person reads it, and as `ROBOT_SCRIPT` plays it again. */
+/** As a person reads it, and as `RICHTEXT_SCRIPT` plays it again. */
 export function told(f: Failure): string {
   const from = write(f.start.parts, null).replace(/\n\(no selection\)$/, '');
-  return `${f.wrong.join('\n')}\n\nfrom:\n${from.replace(/^/gm, '  ')}\ndo:\n${f.bursts.map((b) => `  ${b.map((a) => JSON.stringify(a)).join('  ')}`).join('\n')}\n\nagain: ROBOT_SCRIPT='${JSON.stringify({ start: f.start, bursts: f.bursts }).replaceAll("'", '\\u0027')}'`;
+  return `${f.wrong.join('\n')}\n\nfrom:\n${from.replace(/^/gm, '  ')}\ndo:\n${f.bursts.map((b) => `  ${b.map((a) => JSON.stringify(a)).join('  ')}`).join('\n')}\n\nagain: RICHTEXT_SCRIPT='${JSON.stringify({ start: f.start, bursts: f.bursts }).replaceAll("'", '\\u0027')}'`;
 }

@@ -1,7 +1,7 @@
 import { expect, test as base, type BrowserContextOptions, type Page } from '@playwright/test';
 import type { Case } from './case.ts';
 import { canonical, read, write } from './notation.ts';
-import { engine, Robot } from './robot.ts';
+import { Robot } from './robot.ts';
 
 /** One page for all cases of a worker, opened anew for each: a context for each would take most of the time. */
 export const test = base.extend<{ robot: Robot }, { shared: { page: Page } }>({
@@ -34,10 +34,6 @@ export const test = base.extend<{ robot: Robot }, { shared: { page: Page } }>({
 });
 export { expect };
 
-/** Another engine knows no own kinds. */
-const beyond = (c: Case) =>
-  engine !== 'own' && /\[[ x]\]|\{=|^\s*>?(obj|json)/m.test(c.from + c.do.map((a) => JSON.stringify(a)).join(''));
-
 const parts = (s: string) => {
   const x = read(s);
   return write(x.parts, null);
@@ -45,7 +41,6 @@ const parts = (s: string) => {
 export function play(cases: readonly Case[]): void {
   for (const c of cases)
     test(c.name, async ({ robot, browserName }) => {
-      test.skip(beyond(c));
       test.skip(
         browserName !== 'chromium' && c.do.some((a) => 'compose' in a || 'phone' in a),
         'compositions need the debugging protocol of Chromium',
@@ -58,7 +53,7 @@ export function play(cases: readonly Case[]): void {
         expect(write(s.parts, null), c.why).toBe(parts(c.to));
       } else expect(await robot.written(), c.why).toBe(canonical(c.to));
       expect(await robot.wrong(), 'what must always hold').toEqual([]);
-      if (!c.noUndo && engine === 'own') {
+      if (!c.noUndo) {
         expect(await robot.thereAndBack(), 'undo to the start, redo to the end').toEqual([]);
         expect(await robot.wrong(), 'what must always hold, after undo and redo').toEqual([]);
       }

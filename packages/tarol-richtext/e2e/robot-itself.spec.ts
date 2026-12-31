@@ -1,7 +1,6 @@
 // The robot's own eyes: the interface or the page is broken on purpose, and it has to notice. A check that was never seen to fail proves nothing.
 import { type } from './lib/actions.ts';
 import type { Part } from './lib/lab.ts';
-import { engine } from './lib/robot.ts';
 import { expect, test } from './lib/test.ts';
 
 const text = 'h1 Title\n# one\n-- t*w*o\ntab a ¦ b\np three {role:r1}|';
@@ -92,7 +91,6 @@ const breaks: [name: string, what: { change: (p: Part[]) => void } | (() => void
   ],
 ];
 test.describe('the robot itself', () => {
-  test.skip(engine !== 'own');
   for (const [name, what, seen] of breaks)
     test(`sees: ${name}`, async ({ robot }) => {
       await robot.load(text);

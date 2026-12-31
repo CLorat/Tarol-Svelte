@@ -260,9 +260,10 @@ export interface CheckOptions {
 export function check(rules: TextRules, text: FormattedText, options: CheckOptions = {}): TextError[] {
   const { stored, known, kinds = {} } = options;
   const errors: TextError[] = [];
-  const add = (path: string, code: string, detail?: string): void => {
+  const add = (path: string, name: string, detail?: string): void => {
+    const code = `Text.${name}`;
     if (errors.length < limits.errors && !errors.some((e) => e.path === path && e.code === code && e.detail === detail))
-      errors.push({ path, code: `Text.${code}`, ...(detail === undefined ? {} : { detail }) });
+      errors.push({ path, code, ...(detail === undefined ? {} : { detail }) });
   };
   const alone = (code: string, detail: string): TextError[] => [{ path: '', code: `Text.${code}`, detail }];
 

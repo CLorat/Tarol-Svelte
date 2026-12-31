@@ -1,7 +1,7 @@
 import type { FormattedText, Look, Names, Part } from '../form/types.js';
 import type { Kinds, TextRules } from '../form/check.js';
 import { newId } from '../form/ids.js';
-import { normal, normalPart } from '../form/normal.js';
+import { normal, normalPart, partJson } from '../form/normal.js';
 import type { Lost } from './allowed.js';
 import { changeOf, settingOf, type Change, type Origin, type State } from './change.js';
 import { commands as builtin, type Command, type On } from './commands.js';
@@ -145,9 +145,16 @@ export class Session {
     return !this.isNothing(finish(change)) || free.has(name);
   }
 
+  /** Whether a change leaves all as it is, also one that was taken back because the field doesn't allow it. */
   private isNothing(change: Change): boolean {
+    const { parts } = this.state;
     return (
-      change.parts === this.state.parts &&
+      (change.parts === parts ||
+        (change.parts.length === parts.length &&
+          change.parts.every((p, i) => {
+            const was = parts[i];
+            return was === p || (was !== undefined && partJson(was) === partJson(p));
+          }))) &&
       sameSelection(change.selection, this.state.selection) &&
       sameLook(change.next, this.state.next)
     );

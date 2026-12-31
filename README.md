@@ -16,6 +16,7 @@ app has its first screen working in minutes and stays fast as it grows.
 | `@clorat/tarol-codegen` | typed client from the backend's OpenAPI document |
 | `@clorat/tarol-design` | tokens, themes, accessible primitives |
 | `@clorat/tarol-components` | data table, forms, dialogs, toasts, app shell |
+| `@clorat/tarol-richtext` | formatted text: its stored form, the check of a field's rules, an editor without a library |
 
 Docs: [philosophy](docs/architecture/philosophy.md) · [overview and backend inventory](docs/architecture/overview.md) ·
 [decisions](docs/migration/decisions.md) · [backend changes needed](docs/backend/changes.md).

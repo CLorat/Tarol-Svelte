@@ -2,7 +2,6 @@
 import { readFileSync } from 'node:fs';
 import type { Action } from './lib/actions.ts';
 import type { FormattedText, Part, Rules, Selection } from './lib/lab.ts';
-import { engine } from './lib/robot.ts';
 import { expect, test } from './lib/test.ts';
 
 interface Sample {
@@ -14,14 +13,14 @@ interface Sample {
   after: Selection;
   rules?: Rules;
 }
-const file = JSON.parse(
-  readFileSync(new URL(process.env['ROBOT_CORPUS'] ?? '../test/corpus/edit.json', import.meta.url), 'utf8'),
-) as { rules: Rules; edit: Sample[] };
+const file = JSON.parse(readFileSync(new URL('../test/corpus/edit.json', import.meta.url), 'utf8')) as {
+  rules: Rules;
+  edit: Sample[];
+};
 
 test.describe('corpus', () => {
   for (const c of file.edit)
     test(c.name, async ({ robot }) => {
-      test.skip(engine !== 'own' && JSON.stringify(c.text).includes('columns'));
       await robot.load(c.text, { rules: c.rules ?? file.rules });
       await robot.do({ select: c.selection });
       for (const a of c.do) await robot.do(a);

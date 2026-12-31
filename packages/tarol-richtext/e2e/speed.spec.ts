@@ -6,12 +6,12 @@ import type { FormattedText } from './lib/lab.ts';
 import type { Robot } from './lib/robot.ts';
 import { expect, test } from './lib/test.ts';
 
-const file = process.env['ROBOT_LARGE'] ?? '../test/corpus/large/manual-1500.json';
+const file = '../test/corpus/large/manual-1500.json';
 const large = () => {
   const x = JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')) as FormattedText | { text: FormattedText };
   return 'text' in x ? x.text : x;
 };
-const factor = Number(process.env['ROBOT_SLOW'] ?? 2);
+const factor = Number(process.env['RICHTEXT_SLOW'] ?? 2);
 
 /** Milliseconds of script, style and layout that a few actions cost, by the browser's own counters. */
 async function cost(robot: Robot, what: () => Promise<void>): Promise<{ script: number; all: number }> {
