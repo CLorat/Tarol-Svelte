@@ -105,9 +105,12 @@ export type MenuButton = ReturnType<typeof MenuButton>;
 
 // @public
 export interface MenuItem {
+    checked?: boolean | undefined;
     disabled?: boolean | undefined;
+    hint?: string | undefined;
     id: string;
     label: string;
+    separator?: true | undefined;
 }
 
 // @public
