@@ -12,7 +12,7 @@ function say(language: 'de' | 'en'): Say {
   const words = editorWords[language];
   const has = (name: string) => `richtext.${name}` in words;
   return Object.assign(
-    (name: string, params: Record<string, unknown> = {}) => {
+    (name: string, params: Record<string, string | number | undefined> = {}) => {
       const id = `richtext.${params['n'] === 1 && has(`${name}.one`) ? `${name}.one` : name}`;
       expect(words, id).toHaveProperty([id]);
       return (words[id] ?? '').replace(/\{(\w+)\}/g, (m, key: string) =>

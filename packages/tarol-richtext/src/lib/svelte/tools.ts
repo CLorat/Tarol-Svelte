@@ -7,9 +7,16 @@ import { icons } from './icons.js';
 import type { Say } from './say.js';
 import { ariaKeys, keysFor } from './shortcuts.js';
 
+/** What the field asks of its toolbar (Toolbar's exports). */
+export interface ToolbarHandle {
+  readonly focus: () => void;
+  readonly open: (id: string) => void;
+  readonly placeOf: (id: string) => HTMLElement | undefined;
+}
+
 /** An item of a menu with what it does. */
 export interface ToolItem extends MenuItem {
-  run(): void;
+  readonly run: () => void;
   /** The look it stands for: the rank of a heading, or the key of a style. */
   readonly look?: number | string;
 }
@@ -26,7 +33,7 @@ export interface Tool {
   /** Its shortcut, for the tooltip. */
   readonly hint?: string;
   readonly keys?: string;
-  run?(): void;
+  readonly run?: () => void;
   readonly items?: readonly ToolItem[];
   /** The words on it, in the place of the picture. */
   readonly words?: string;
@@ -327,7 +334,7 @@ export function toolsOf(tools: Tools): { readonly tools: readonly Tool[]; readon
   const entries = kinds
     .flatMap((k) => k.toolbar ?? [])
     .filter(({ needs }) => needs === undefined || !!rules.blocks?.includes(needs) || !!rules.inlines?.includes(needs));
-  const own = entries.map(({ command, arg, label, icon }, i): Tool & { run(): void } => ({
+  const own = entries.map(({ command, arg, label, icon }, i): Tool & { readonly run: () => void } => ({
     id: `own:${String(i)}`,
     name: label,
     icon: icon ?? '',

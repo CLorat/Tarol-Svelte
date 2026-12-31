@@ -4,37 +4,11 @@
   stands beside it as a word, and within a line what was added is underlined and what went is struck through. The comparison
   itself is the server's. Parts without a change are folded; the arrows lead from change to change.
 -->
-<script module lang="ts">
-  import type { Extension } from '../extension.js';
-  import type { TextComparison, TextPartChange } from '../form/comparison.js';
-  import type { Names } from '../form/types.js';
-  import type { Picture } from '../pictures.js';
-  import type { Styles } from '../view/style.js';
-
-  /** The props of FormattedTextComparison. */
-  export interface FormattedTextComparisonProps {
-    /** The server's answer. */
-    comparison: TextComparison;
-    /** What the targets of both versions are called for this reader. */
-    names?: Names | undefined;
-    /** The application's own kinds. */
-    kinds?: readonly Extension[] | undefined;
-    /** What the styles look like, by their key. */
-    styles?: Styles | undefined;
-    /** Where a picture is. */
-    image?: ((id: string) => Promise<Picture>) | undefined;
-    /** Where a target leads. */
-    href?: ((target: string, id: string) => string | undefined) | undefined;
-    /** Whether what didn't change is folded (bindable). Default: true. */
-    onlyChanges?: boolean | undefined;
-    /** What the two versions are called, already translated. */
-    labels?: { readonly before: string; readonly after: string } | undefined;
-  }
-</script>
-
 <script lang="ts">
+  import type { FormattedTextComparisonProps } from './props.js';
   import { Button, Checkbox } from '@clorat/tarol-design';
   import { levelOf, numbers } from '../form/lists.js';
+  import type { TextPartChange } from '../form/comparison.js';
   import type { Part } from '../form/types.js';
   import { style } from '../view/style.js';
   import ComparedRuns from './ComparedRuns.svelte';

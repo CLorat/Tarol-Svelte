@@ -13,6 +13,8 @@
     onclose: () => void;
   }
 
+  // no word of a language
+  const scheme = 'https://';
   let { say, here, onapply, onclose }: Props = $props();
   let open = $state(true);
   // svelte-ignore state_referenced_locally
@@ -48,7 +50,7 @@
       autocapitalize="off"
       autocomplete="off"
       spellcheck="false"
-      placeholder="https://"
+      placeholder={scheme}
     />
     {#if here.words !== undefined}<TextField label={say('words')} bind:value={words} />{/if}
     <div class="t-actions">

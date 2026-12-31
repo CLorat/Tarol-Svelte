@@ -74,6 +74,7 @@ describe('the reading view', () => {
         p('a', '<img src=x onerror=alert(1)>', { alt: '<b>' }),
         p('b', '', {
           runs: [
+            // eslint-disable-next-line no-script-url -- it must be words
             { text: 'bad', link: 'javascript:alert(1)' },
             { text: 'good', link: 'https://example.org' },
           ],
@@ -94,7 +95,7 @@ describe('the reading view', () => {
     show({
       text: text(run('r1'), run('unknown')),
       names,
-      href: (target, id) => (id === 'r1' ? `#/${target}/${id}` : undefined),
+      href: (target: string, id: string) => (id === 'r1' ? `#/${target}/${id}` : undefined),
     });
     expect(root().querySelector('a')?.getAttribute('href')).toBe('#/role/r1');
     expect(root().querySelector('[data-part=unknown]')?.textContent.trim()).toBe('[Role]');

@@ -39,41 +39,37 @@ export interface Shown {
   readonly text: HTMLElement;
   /** Every value that the page got, the first among them. */
   readonly values: FormattedText[];
-  set(now: Partial<FormattedTextEditorProps>): void;
-  isBusy(): boolean;
+  readonly set: (now: Partial<FormattedTextEditorProps>) => void;
+  readonly isBusy: () => boolean;
 }
 
+interface Held extends Pick<Shown, 'set' | 'isBusy'> {
+  readonly engine: () => Editor | undefined;
+}
 /** A field in the page, with the engine loaded. */
 export async function field(
   given: Partial<FormattedTextEditorProps> = {},
   { lang = 'en', dark = false, words = {} }: { lang?: 'de' | 'en'; dark?: boolean; words?: Catalogue } = {},
 ): Promise<Shown> {
   const values: FormattedText[] = [];
-  const made = mount(Field, {
-    target: document.body,
-    props: {
-      first: {
-        value: text(p('a', 'Close the door'), p('b', 'Second')),
-        rules: all,
-        label: 'Guide',
-        names,
-        kinds: [demo],
-        search: (typed) => Promise.resolve(found.filter((f) => f.name.toLowerCase().includes(typed.toLowerCase()))),
-        upload: () => new Promise(() => undefined),
-        image: () =>
-          Promise.resolve({
-            url: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
-            width: 40,
-            height: 20,
-          }),
-        ...given,
-      },
-      lang,
-      dark,
-      words,
-      onvalue: (value) => values.push(value),
-    },
-  });
+  const first: FormattedTextEditorProps = {
+    value: text(p('a', 'Close the door'), p('b', 'Second')),
+    rules: all,
+    label: 'Guide',
+    names,
+    kinds: [demo],
+    search: (typed) => Promise.resolve(found.filter((f) => f.name.toLowerCase().includes(typed.toLowerCase()))),
+    upload: () => new Promise(() => undefined),
+    image: () =>
+      Promise.resolve({
+        url: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>',
+        width: 40,
+        height: 20,
+      }),
+    ...given,
+  };
+  const props = { first, lang, dark, words, onvalue: (value: FormattedText) => values.push(value) };
+  const made: Held = mount(Field, { target: document.body, props });
   ends.push(() => unmount(made));
   flushSync();
   const editor = await vi.waitFor(() => {
@@ -127,8 +123,11 @@ export function show<P extends Record<string, unknown>>(
   what: Component<P>,
   props: P,
   { lang = 'en', dark = false, words = {} }: { lang?: 'de' | 'en'; dark?: boolean; words?: Catalogue } = {},
-): { set(now: Partial<P>): void } {
-  const made = mount(Shows, { target: document.body, props: { what: what as Component, props, lang, dark, words } });
+): { readonly set: (now: Partial<P>) => void } {
+  const made: { readonly set: (now: Partial<P>) => void } = mount(Shows, {
+    target: document.body,
+    props: { what: what as Component, props, lang, dark, words },
+  });
   ends.push(() => unmount(made));
   flushSync();
   return {

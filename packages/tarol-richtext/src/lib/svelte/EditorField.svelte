@@ -8,16 +8,17 @@
   import { usageOf, type TextUsage } from '../form/usage.js';
   import { createEditor, type AskedKey, type CellPlace, type Editor } from '../editor.js';
   import type { FormattedText, Names, Part } from '../form/types.js';
+  import type { UploadDrawing } from '../pictures.js';
   import AskDialog from './AskDialog.svelte';
   import AskedList from './AskedList.svelte';
-  import type { FormattedTextEditorProps } from './FormattedTextEditor.svelte';
+  import type { FormattedTextEditorProps } from './props.js';
   import { Asking, type Found } from './found.svelte.js';
   import Icon from './Icon.svelte';
   import { icons } from './icons.js';
   import KeysDialog from './KeysDialog.svelte';
   import LinkDialog from './LinkDialog.svelte';
   import PictureBar from './PictureBar.svelte';
-  import { measured } from './measured.js';
+  import { measured, uses } from './measured.js';
   import { linkHere, type LinkHere } from './place.js';
   import { sayLost, sayProblem } from './problems.js';
   import { wordsOf } from './say.js';
@@ -25,7 +26,7 @@
   import TablePicker from './TablePicker.svelte';
   import TextLook from './TextLook.svelte';
   import Toolbar from './Toolbar.svelte';
-  import { tableHere, toolsOf } from './tools.js';
+  import { tableHere, toolsOf, type ToolbarHandle } from './tools.js';
   import UploadBox from './UploadBox.svelte';
   import { editorWords } from './words-editor.js';
 
@@ -64,7 +65,7 @@
   let host = $state<HTMLDivElement>();
   let head = $state<HTMLDivElement>();
   let files = $state<HTMLInputElement>();
-  let toolbar = $state<Toolbar>();
+  let toolbar = $state<ToolbarHandle>();
   let editor = $state.raw<Editor>();
   let width = $state(0);
   let barWidth = $state(0);
@@ -230,7 +231,10 @@
         refresh();
       },
       drawUpload(target, first) {
-        const box = mount(UploadBox, { target, props: { first, say, problem } });
+        const box: Required<Omit<UploadDrawing, 'destroy'>> = mount(UploadBox, {
+          target,
+          props: { first, say, problem },
+        });
         return {
           update: box.update,
           focus: box.focus,
@@ -327,7 +331,7 @@
   });
 
   const tools = $derived.by(() => {
-    void tick;
+    uses(tick);
     return editor
       ? toolsOf({
           editor,
@@ -348,7 +352,7 @@
   });
   /** What is selected, for the bar of a picture, the grips of a table and the line about a link. */
   const here = $derived.by(() => {
-    void tick;
+    uses(tick);
     if (!editor || still) return {};
     const selection = editor.selection();
     const part = selection.kind === 'part' ? editor.parts().find((p) => p.id === selection.part) : undefined;
@@ -363,7 +367,7 @@
   });
   /** Where something is in the element with the text. */
   const boxes = $derived.by(() => {
-    void moved;
+    uses(moved);
     const at = host?.getBoundingClientRect();
     if (!editor || !at || !head) return {};
     const { picture, table, cell } = here;
@@ -395,7 +399,7 @@
     };
   });
   const asked = $derived.by(() => {
-    void moved;
+    uses(moved);
     return asking.words === null ? undefined : editor?.box('asked');
   });
 
@@ -472,7 +476,6 @@
   {/if}
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   bind:this={root}
   {@attach measured((now) => (width = now))}
@@ -615,8 +618,8 @@
     {say}
     ask="description"
     value={here.picture.alt ?? ''}
-    onapply={(alt) => {
-      editor?.run('image', { alt: alt || null });
+    onapply={(alt: string) => {
+      editor?.run('image', { alt: alt === '' ? null : alt });
     }}
     onclose={closeDialog}
   />
@@ -625,7 +628,7 @@
     {say}
     ask="start"
     value={startOf()}
-    onapply={(at) => {
+    onapply={(at: number) => {
       editor?.run('start', { at });
     }}
     onclose={closeDialog}

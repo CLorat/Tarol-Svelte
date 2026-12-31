@@ -11,7 +11,7 @@
 </script>
 
 <ViewNodes nodes={outline(lines)}>
-  {#snippet line(at)}
+  {#snippet line(at: number)}
     <p dir="auto" data-style={lines[at]?.style}><ViewRuns runs={lines[at]?.runs ?? []} {part} {say} {look} /></p>
   {/snippet}
 </ViewNodes>

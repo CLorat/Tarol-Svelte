@@ -22,7 +22,7 @@ async function modules(code: string): Promise<{ first: string[]; later: string[]
       build: {
         write: false,
         lib: { entry, formats: ['es'], fileName: 'app' },
-        rollupOptions: {
+        rolldownOptions: {
           external: (id: string) => {
             const other = /^(svelte|@clorat)(\/|$)/.test(id);
             if (other)

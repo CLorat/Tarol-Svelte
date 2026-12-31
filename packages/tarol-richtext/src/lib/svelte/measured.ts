@@ -24,3 +24,6 @@ export const measured =
       watch.disconnect();
     };
   };
+
+/** Reads what a value or an effect goes by without using it. */
+export const uses = (...what: unknown[]): unknown => what;

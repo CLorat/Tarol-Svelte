@@ -4,6 +4,7 @@
   import type { CellPlace, Editor } from '../editor.js';
   import Icon from './Icon.svelte';
   import { icons } from './icons.js';
+  import { uses } from './measured.js';
   import type { Say } from './say.js';
   import { lineItems, type ToolItem } from './tools.js';
 
@@ -24,7 +25,7 @@
 
   let { say, editor, part, at, row, column, tick, choose }: Props = $props();
   const items = $derived.by(() => {
-    void tick;
+    uses(tick);
     return { row: lineItems({ editor, say, choose }, 'row'), column: lineItems({ editor, say, choose }, 'column') };
   });
 

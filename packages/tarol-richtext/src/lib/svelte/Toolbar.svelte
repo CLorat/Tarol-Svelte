@@ -6,7 +6,7 @@
   import { MenuButton, type MenuItem } from '@clorat/tarol-design';
   import Icon from './Icon.svelte';
   import { icons } from './icons.js';
-  import { measured } from './measured.js';
+  import { measured, uses } from './measured.js';
   import type { Say } from './say.js';
   import { underMore, type Tool, type ToolItem } from './tools.js';
 
@@ -31,7 +31,7 @@
 
   /** The width of a place in pixels: a finger's, or one that grows with the text. */
   const place = $derived.by(() => {
-    void width; // the text may have grown with the window
+    uses(width); // the text may have grown with the window
     const text = bar ? parseFloat(getComputedStyle(bar.ownerDocument.documentElement).fontSize) : 16;
     return compact ? Math.max(40, 2.5 * text) : 2.25 * text;
   });
@@ -113,7 +113,7 @@
   {/if}
 {/snippet}
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_interactive_supports_focus -->
+<!-- svelte-ignore a11y_interactive_supports_focus -->
 <div
   bind:this={bar}
   {@attach measured((now) => (width = now))}
@@ -139,7 +139,7 @@
           keepFocus
           title={title(tool)}
           aria-label={tool.name}
-          aria-disabled={tool.off || undefined}
+          aria-disabled={tool.off === true ? true : undefined}
           tabindex={tool.id === stop ? 0 : -1}
           onselect={(id) => {
             choose(tool.items ?? [], id);
@@ -155,7 +155,7 @@
           title={title(tool)}
           aria-label={tool.name}
           aria-pressed={tool.on}
-          aria-disabled={tool.off || undefined}
+          aria-disabled={tool.off === true ? true : undefined}
           aria-keyshortcuts={tool.keys}
           tabindex={tool.id === stop ? 0 : -1}
           onmousedown={(e) => {

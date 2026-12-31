@@ -111,7 +111,11 @@ const first: FormattedTextEditorProps = {
     return id;
   },
 };
-const page = mount(Component, {
+const page: {
+  readonly engine: () => Editor | undefined;
+  readonly held: () => FormattedTextEditorProps['value'];
+  readonly set: (now: Partial<FormattedTextEditorProps>, anew?: boolean) => void;
+} = mount(Component, {
   target: app,
   props: { first, lang: query.get('lang') ?? 'en', dark: query.has('dark'), testId: 'text' },
 });

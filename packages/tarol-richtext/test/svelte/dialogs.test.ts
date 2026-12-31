@@ -30,6 +30,7 @@ describe('a web address', () => {
     const shown = await field();
     await select(shown.editor, 'a', 0, 5);
     await tool('Web address').click();
+    // eslint-disable-next-line no-script-url -- it must be refused
     await address().fill('javascript:alert(1)');
     await page.getByRole('button', { name: 'Apply' }).click();
     await expect.element(address()).toHaveAttribute('aria-invalid', 'true');

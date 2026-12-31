@@ -1,6 +1,7 @@
 <!-- A field in a page of a theme and a language, with what the page holds. -->
 <script lang="ts">
   import { de, en, ThemeRoot, type Catalogue } from '@clorat/tarol-design';
+  import type { Editor, FormattedText } from '../../src/lib/editor.js';
   import { FormattedTextEditor, type FormattedTextEditorProps } from '../../src/lib/svelte/index.js';
 
   interface Props {
@@ -8,7 +9,7 @@
     lang: 'de' | 'en';
     dark: boolean;
     words: Catalogue;
-    onvalue: (value: FormattedTextEditorProps['value']) => void;
+    onvalue: (value: FormattedText) => void;
   }
 
   let { first, lang, dark, words, onvalue }: Props = $props();
@@ -17,13 +18,13 @@
   // svelte-ignore state_referenced_locally
   let value = $state(first.value);
   let busy = $state(false);
-  let field = $state<FormattedTextEditor>();
+  let field = $state<{ engine: () => Editor | undefined }>();
   $effect(() => {
     onvalue(value);
   });
 
   /** The engine within. */
-  export const engine = (): ReturnType<FormattedTextEditor['engine']> => field?.engine();
+  export const engine = (): Editor | undefined => field?.engine();
   /** Other props. */
   export function set(now: Partial<FormattedTextEditorProps>): void {
     given = { ...given, ...now };

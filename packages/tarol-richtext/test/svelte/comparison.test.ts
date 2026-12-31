@@ -73,7 +73,7 @@ describe('the comparison', () => {
   });
 
   it('what didn’t change is folded but for the parts beside a change, and opens', async () => {
-    const parts = [...'abcde'].map(same);
+    const parts = ['a', 'b', 'c', 'd', 'e'].map(same);
     const comparison: TextComparison = {
       changed: 1,
       rough: false,
