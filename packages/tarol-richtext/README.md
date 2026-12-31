@@ -11,8 +11,8 @@ This is the engine. It has no toolbar and no dialogs yet: an application, or the
 
 | Import | What | brotli |
 |---|---|---|
-| `@clorat/tarol-richtext` | the stored form: `read`, `normal`, `toJson`, `plain`, `markdown`, `search`, `outline` | 3.2 kB |
-| `@clorat/tarol-richtext/check` | `check(rules, text)`: the same check as the server's (`Tarol.RichText`) | 4.5 kB |
+| `@clorat/tarol-richtext` | the stored form: `read`, `normal`, `toJson`, `plain`, `markdown`, `search`, `outline` | 3.6 kB |
+| `@clorat/tarol-richtext/check` | `check(rules, text)`: the same check as the server's (`Tarol.RichText`) | 4.6 kB |
 | `@clorat/tarol-richtext/editor` | `createEditor` and what an extension needs | 27 kB |
 
 ## Write

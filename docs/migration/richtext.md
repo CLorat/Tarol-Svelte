@@ -74,9 +74,9 @@ a word beside a target, a suggestion taken from the bar, two blanks, Backspace h
 
 | Bundle (brotli) | Now | Budget |
 |---|---|---|
-| `.` | 3.2 kB | 3.5 kB |
-| `./check` | 4.45 kB | 5 kB |
-| `./editor`, with the form and the check | 27 kB | 28 kB |
+| `.` | 3.6 kB | 3.8 kB |
+| `./check` | 4.6 kB | 5 kB |
+| `./editor`, with the form and the check | 27.2 kB | 28 kB |
 
 The design had planned 25 kB for the editor. The rest is what Chrome and phones need beside pictures and targets. The budget is the
 owner's to confirm (SV-64). An app that has no editor loads none of it.

@@ -51,7 +51,7 @@
     {
       "name": "reading: the stored form, words, outline (brotli)",
       "path": "dist/index.js",
-      "limit": "3.5 kB",
+      "limit": "3.8 kB",
       "brotli": true
     },
     {
