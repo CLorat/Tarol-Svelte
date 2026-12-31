@@ -183,6 +183,47 @@ describe('where a place goes', () => {
     };
     expect(map(at('aaaaaa', 1), bold, 1)).toEqual({ point: at('aaaaaa', 1), gone: false });
   });
+  test('a place inside what is replaced goes to the side it belongs to', () => {
+    const step: Step = {
+      do: 'text',
+      part: 'aaaaaa',
+      from: 0,
+      to: 3,
+      insert: [{ text: 'NEWS' }],
+      was: [{ text: 'one' }],
+    };
+    expect(map(at('aaaaaa', 1), step, -1)).toEqual({ point: at('aaaaaa', 0), gone: true });
+    expect(map(at('aaaaaa', 1), step, 1)).toEqual({ point: at('aaaaaa', 4), gone: true });
+    // another part, or before it
+    expect(map(at('bbbbbb', 1), step, 1)).toEqual({ point: at('bbbbbb', 1), gone: false });
+  });
+  test('a part that is split: what stands at the place goes to its side', () => {
+    const split = steps['split']!;
+    expect(map(at('eeeeee', 1), split, 1).point).toEqual(at('eeeeee', 1));
+    expect(map(at('eeeeee', 2), split, -1).point).toEqual(at('eeeeee', 2));
+    expect(map(at('eeeeee', 2), split, 1).point).toEqual(at('ffffff', 0));
+    expect(map(at('eeeeee', 4), split, 1).point).toEqual(at('ffffff', 2));
+    const below = steps['split, the lower half keeps the id']!;
+    expect(map(at('eeeeee', 1), below, 1).point).toEqual(at('ffffff', 1));
+    expect(map(at('eeeeee', 4), below, 1).point).toEqual(at('eeeeee', 2));
+  });
+  test('two parts that are joined: the lower one goes behind the upper one', () => {
+    for (const keep of ['above', 'below'] as const) {
+      const [part, id] = keep === 'above' ? ['bbbbbb', 'eeeeee'] : ['eeeeee', 'bbbbbb'];
+      const step: Step = { do: 'join', part, id, keep, at: 3, lower: { kind: 'paragraph' } };
+      expect(map(at('bbbbbb', 1), step, 1).point).toEqual(at(part, 1));
+      expect(map(at('eeeeee', 1), step, 1).point).toEqual(at(part, 4));
+    }
+  });
+  test('lines of a cell: another cell is left alone, a line that is another one now keeps its place', () => {
+    const lines = steps['lines']!;
+    for (const p of [inCell('ssssss', 'cccccc', 2, 1), inCell('rrrrrr', 'dddddd', 2, 1)])
+      expect(map(p, lines, 1)).toEqual({ point: p, gone: false });
+    expect(map(inCell('rrrrrr', 'cccccc', 1, 2), lines, 1)).toEqual({
+      point: inCell('rrrrrr', 'cccccc', 1, 2),
+      gone: false,
+    });
+  });
   test('a line of a cell, a row and a column that go', () => {
     const rows = steps['rows out']!;
     expect(map(inCell('rrrrrr', 'dddddd', 0, 1), rows, 1)).toEqual({

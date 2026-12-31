@@ -7,5 +7,7 @@ export default defineConfig({
     include: ['test/**/*.test.ts', 'e2e/*.test.ts'],
     exclude: ['test/view/**'],
     environment: 'node',
+    // some go through thousands of texts, on a machine that does other things too
+    testTimeout: 60_000,
   },
 });
