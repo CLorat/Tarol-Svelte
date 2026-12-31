@@ -19,6 +19,7 @@ export interface Grid {
   readonly head: boolean;
   /** Rows and columns that nobody saw, although something stands in them. */
   readonly hidden: number;
+  /** What stands above it: its caption, and words in it that stand in no cell. A browser shows them there. */
   readonly captions: readonly Tag[];
 }
 
@@ -33,16 +34,21 @@ export function gridOf(table: Tag, styles: Styles): Grid {
   let hidden = 0;
   let head = false;
   let column = 0;
+  const stray = (what: Tag | string): void => {
+    const div: Tag = { name: 'div', attributes: new Map(), inner: [what] };
+    if (says(div)) captions.push(div);
+  };
   const read = (tag: Tag): void => {
     for (const inner of tag.inner) {
-      if (typeof inner === 'string') continue;
-      if (inner.name === 'caption') captions.push(inner);
+      if (typeof inner === 'string') stray(inner);
+      else if (inner.name === 'caption') captions.push(inner);
       else if (inner.name === 'col') {
         const span = Math.min(widest, Number(inner.attributes.get('span')) || 1);
         for (let i = 0; i < span; i++, column++) if (styles.of(inner).get('display') === 'none') unseen.add(column);
       } else if (inner.name !== 'tr') {
         if (inner.name === 'thead' && !rows.length) head = has(inner, (t) => typeof t !== 'string' && t.name === 'tr');
         if (/^(thead|tbody|tfoot|colgroup)$/.test(inner.name)) read(inner);
+        else stray(inner);
       } else if (styles.of(inner).get('display') !== 'none' && inner.attributes.get('height') !== '0') rows.push(inner);
       else if (says(inner)) hidden++; // a row without words and height is Word's, for the widths
     }
@@ -62,7 +68,10 @@ export function gridOf(table: Tag, styles: Styles): Grid {
     }
     let x = 0;
     for (const tag of row.inner) {
-      if (typeof tag === 'string' || (tag.name !== 'td' && tag.name !== 'th')) continue;
+      if (typeof tag === 'string' || (tag.name !== 'td' && tag.name !== 'th')) {
+        stray(tag);
+        continue;
+      }
       while ((covered[x] ?? 0) > y) x++;
       if (x >= widest) break;
       const size = (name: string): number => Math.max(1, Math.trunc(Number(tag.attributes.get(name))) || 1);

@@ -71,6 +71,19 @@ describe('words from outside', () => {
   });
 });
 
+describe('a table from outside', () => {
+  it('keeps the words that stand in none of its cells, above it as in a browser', () => {
+    expect(read('<table>a<tr><td>1</td> <b>b</b><td>2</td></tr><p>c</p><tr><td>3</table>')).toEqual([
+      'a',
+      'c',
+      '**b**',
+      'table',
+      '  1 | 2',
+      '  3 | ',
+    ]);
+  });
+});
+
 describe('an address from outside', () => {
   it('counts only if anybody can open it', () => {
     const html = [
