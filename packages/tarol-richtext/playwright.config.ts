@@ -1,5 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import type { Where } from './e2e/lib/test.ts';
 
 // The robot (docs/migration/richtext.md): keys, phones, the clipboard, other programs and random actions on the built lab.
 // RICHTEXT_CHROMIUM: a browser that is there already. RICHTEXT_BROWSERS=all: also Firefox and WebKit, which only shows what
@@ -11,7 +10,7 @@ const port = process.env['RICHTEXT_PORT'] ?? '5199';
 const permissions = ['clipboard-read', 'clipboard-write'];
 const others = process.env['RICHTEXT_BROWSERS'] === 'all';
 
-export default defineConfig<{ where: Where }>({
+export default defineConfig<{ where: 'lab' | 'component' }>({
   testDir: 'e2e',
   testMatch: /\.spec\.ts$/,
   fullyParallel: true,
