@@ -38,7 +38,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "lab": "vite build -c lab/vite.config.ts",
     "e2e": "playwright test",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json",
     "size": "size-limit",
     "check:package": "publint --strict && attw --pack . --profile esm-only",
     "api:update": "api-extractor run --local && api-extractor run --local -c api-extractor.check.json && api-extractor run --local -c api-extractor.editor.json",
