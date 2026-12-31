@@ -63,7 +63,14 @@ export const isCaret = (s: TextSelection): s is Extract<TextSelection, { kind: '
 export const placeOf = (point: Point): Place => without(point, 'at');
 
 /** Where a part stands; -1 if it is gone. */
-export const indexOf = (parts: readonly Part[], id: string): number => parts.findIndex((p) => p.id === id);
+export function indexOf(parts: readonly Part[], id: string): number {
+  // a change goes from one part to the next: a long text would be searched from its start for each
+  for (const at of [near, near + 1]) if (parts[at]?.id === id) return (near = at);
+  const at = parts.findIndex((p) => p.id === id);
+  if (at >= 0) near = at;
+  return at;
+}
+let near = 0;
 
 /** The lines of the cell that a place stands in. */
 export function cellAt(parts: readonly Part[], place: Place): readonly Line[] {

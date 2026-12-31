@@ -4,7 +4,8 @@ import type { Line, Part } from './types.js';
 export const builtin: readonly string[] = ['heading', 'paragraph', 'bullet', 'number', 'image', 'table'];
 
 /** Whether a kind is one of an application: `demo.check`. */
-export const isOwn = (kind: string): boolean => /^[a-z][a-z0-9-]{0,19}\.[a-z][a-z0-9-]{0,39}$/.test(kind);
+export const isOwn = (kind: string): boolean =>
+  kind.includes('.') && /^[a-z][a-z0-9-]{0,19}\.[a-z][a-z0-9-]{0,39}$/.test(kind);
 
 /** Whether a line is an item of a list. An own line with a level is one, whoever reads it. */
 export const isItem = (p: Line): boolean =>

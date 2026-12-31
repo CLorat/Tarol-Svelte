@@ -193,6 +193,9 @@ export class Change {
     }
     const { selection } = this;
     if (selection.kind === 'text') {
+      // most lines of a long selection have neither end of it
+      const line = step.do === 'text' || step.do === 'set' ? step.part : undefined;
+      if (line && line !== selection.anchor.part && line !== selection.head.part) return this;
       const { from } = rangeOf(was, selection);
       const only = isCaret(selection);
       const side = (p: Point): -1 | 1 => (only || p === from ? 1 : -1);
