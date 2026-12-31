@@ -172,6 +172,13 @@ export class Page {
     on('keydown', (e) => {
       this.key(e);
     });
+    root.addEventListener(
+      'keydown',
+      (e) => {
+        this.keyInOwn(e);
+      },
+      { signal },
+    );
     on('mousedown', (e) => {
       this.press(e);
     });
@@ -659,6 +666,22 @@ export class Page {
     if (!command) return;
     // Tab leaves the text if there is nothing to do for it: nobody is caught in it
     if (this.o.run(...command) || !name.endsWith('Tab')) e.preventDefault();
+  }
+
+  /** A key while the focus is on a box of an own kind: only what was done there can be taken back, unless it is a field to write in. */
+  private keyInOwn(e: KeyboardEvent): void {
+    const target = e.target as HTMLElement;
+    if (
+      target === this.root ||
+      !this.view.isOwn(target) ||
+      target.matches('input:not([type=checkbox],[type=radio],[type=button]),textarea,[contenteditable=true]')
+    )
+      return;
+    const command = this.o.key(nameOfKey(e, this.mac));
+    if (command?.[0] !== 'undo' && command?.[0] !== 'redo') return;
+    e.preventDefault();
+    this.o.run(...command);
+    if (target.isConnected) target.focus({ preventScroll: true });
   }
 
   /** An arrow beside something that isn't text. The browser would stop twice there, or not at all. */

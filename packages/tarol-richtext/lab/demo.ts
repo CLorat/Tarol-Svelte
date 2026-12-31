@@ -16,6 +16,8 @@ export const demo: Extension = {
         const box = host.ownerDocument.createElement('input');
         box.type = 'checkbox';
         box.ariaLabel = 'Done';
+        // Tab leaves the text and doesn't go through its boxes: with the caret in the item, Ctrl+Enter ticks it
+        box.tabIndex = -1;
         box.addEventListener('change', () => {
           drawn.set(box.checked ? { done: true } : null);
         });
