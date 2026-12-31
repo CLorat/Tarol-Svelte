@@ -14,8 +14,22 @@ const css = `
 [data-richtext] [data-host]{-webkit-user-select:none;user-select:none}
 [data-richtext] ul[data-kind]{list-style:none;padding-inline-start:0}
 [data-richtext] ul[data-kind] ul,[data-richtext] ul[data-kind] ol{padding-inline-start:1.6em}
-[data-richtext] table{border-collapse:collapse}
-[data-richtext] :is(td,th){border:1px solid;padding:.2em .5em;text-align:start;vertical-align:top}
+[data-richtext] div:has(>table){overflow-x:auto;animation:tarol-richtext-more linear both;animation-timeline:scroll(self inline)}
+[data-richtext] table{border-collapse:collapse;inline-size:100%}
+[data-richtext] :is(td,th){border:1px solid;padding:.2em .5em;text-align:start;vertical-align:top;min-inline-size:5rem;box-sizing:border-box}
+[data-richtext] :is(td,th)>p{margin-block:0}
+[data-richtext] :is(td,th)>:is(ul,ol){margin-block:0;padding-inline-start:1.6em}
+[data-richtext] :is(td,th)[data-selected]{background-color:color-mix(in srgb,Highlight 25%,transparent);outline-width:1px;outline-offset:-1px}
+[data-richtext][data-cells]{caret-color:transparent}
+[data-richtext][data-cells] ::selection{background-color:transparent}
+[data-richtext-layer]{position:absolute;inline-size:0;block-size:0;z-index:1}
+[data-richtext-layer]>*{position:absolute}
+[data-handle]{inline-size:44px;block-size:44px;margin:-22px;touch-action:none}
+[data-handle]::after{content:"";position:absolute;inset:14px;border-radius:50%;background-color:Highlight;border:2px solid Canvas;forced-color-adjust:none}
+[data-drop]{background-color:Highlight;pointer-events:none;forced-color-adjust:none}
+@keyframes tarol-richtext-more{0%{box-shadow:inset -.7em 0 .5em -.5em}1%,99%{box-shadow:inset .7em 0 .5em -.5em,inset -.7em 0 .5em -.5em}to{box-shadow:inset .7em 0 .5em -.5em}}
+@media (forced-colors:active){[data-richtext] :is(td,th)[data-selected]{outline:3px solid Highlight;outline-offset:-3px}}
+@media print{[data-richtext] div:has(>table){overflow:visible;animation:none}}
 [data-richtext] figure{margin-inline:0}
 [data-richtext] img{max-inline-size:100%}`;
 

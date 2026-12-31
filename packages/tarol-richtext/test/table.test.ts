@@ -443,6 +443,15 @@ describe('copying and pasting in tables', () => {
     expect(into.table()).toBe('*x* ¦ *x* ‖ *x* ¦ *x*');
     expect(into.at()).toBe('[0,0 1,1]');
   });
+  test('so does a line of words, and an address with its link', () => {
+    const into = play(four, cells(0, 0, 0, 1));
+    into.s.commit(pasteText(into.s.state, 'x y', nothingLost())!);
+    expect(into.table()).toBe('x y ¦ x y ‖ c ¦ d');
+    into.s.commit(pasteText(into.s.state, 'www.a.example', nothingLost())!);
+    expect(into.s.state.parts[1]?.rows?.[0]?.cells.map((c) => c.lines[0]?.runs)).toEqual(
+      Array(2).fill([{ text: 'www.a.example', link: 'https://www.a.example' }]),
+    );
+  });
   test('words go into the line, several lines into the cell', () => {
     const into = play(four, caret(inCell(0, 0, 1)));
     into.s.commit(pasteText(into.s.state, 'x', nothingLost())!);

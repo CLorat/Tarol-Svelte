@@ -270,16 +270,21 @@ function end(change: Change, parts: readonly Part[], after: string | null): Chan
   return change.caret(last.id, isLine(last, change.setting) ? lengthOfRuns(last.runs) : 1);
 }
 
+/** The address that some words are, and nothing else. */
+function addressOf(typed: string): string | undefined {
+  const found = isAddress(typed) ? typed : addressIn(typed)?.address;
+  return found === typed || found === `https://${typed}` ? found : undefined;
+}
+
 /** An address that is pasted alone: words that are selected get it, and at a caret it is written with a link. */
 function linked(state: State, typed: string): Change | undefined {
-  const found = isAddress(typed) ? typed : addressIn(typed)?.address;
-  // the address and nothing else, and in one line
-  if (!found || (found !== typed && found !== `https://${typed}`) || !state.setting.rules.webLinks) return undefined;
+  const found = addressOf(typed);
+  if (!found || !state.setting.rules.webLinks) return undefined;
   const { selection } = state;
-  if (selection.kind !== 'text' || !samePlace(selection.anchor, selection.head)) return undefined;
-  const arg = isCaret(selection) ? { address: found, words: typed } : found;
+  const words = selection.kind === 'text' && samePlace(selection.anchor, selection.head) && !isCaret(selection);
+  const arg = words ? found : { address: found, words: typed };
   // in a link somebody writes on
-  if (isCaret(selection) && commands['link']?.on?.(state)) return undefined;
+  if (!words && isCaret(selection) && commands['link']?.on?.(state)) return undefined;
   const change = commands['link']?.run(state, arg);
   if (change) change.origin = 'paste';
   return change;
@@ -296,6 +301,11 @@ export function pasteText(state: State, text: string, lost: Lost): Change | unde
   if (lines.length === 1) {
     if (!lines[0]) return undefined;
     const typed = lines[0];
+    if (state.selection.kind === 'cells') {
+      const link = state.setting.rules.webLinks ? addressOf(typed.trim()) : undefined;
+      const runs = [{ text: link ? typed.trim() : typed, ...(link ? { link } : {}) }];
+      return pasteSlice(state, { parts: [{ id: '', kind: 'paragraph', runs }], open: [true, true] }, false, lost);
+    }
     return (
       linked(state, typed.trim()) ??
       typeRuns(state, ({ link, ...look }) => [{ text: typed, ...look, ...(link ? { link } : {}) }], 'paste')
