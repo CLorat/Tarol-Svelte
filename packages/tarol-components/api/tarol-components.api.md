@@ -534,6 +534,7 @@ export type ListScreenProps<T> = {
     cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
     chosen?: Readonly<Record<string, ChosenValue>> | undefined;
     search?: string | null | undefined;
+    searchIn?: readonly string[] | undefined;
     sort?: string | undefined;
     sortDirection?: SortDirection | undefined;
     csv?: string | undefined;
@@ -663,6 +664,7 @@ export interface ReadModel {
         readonly label: string;
     }[];
     readonly rowActions?: readonly RowActionModel[];
+    readonly search?: readonly string[];
     readonly title?: string;
     readonly users?: readonly string[];
 }

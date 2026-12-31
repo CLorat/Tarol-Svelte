@@ -3,7 +3,7 @@
   The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row
   schema (`shapes`) and the model (columns that aren't `hidden`, references, copies, texts). A row's first column links to its detail;
   a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean
-  is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog.
+  is a choice (a set filter sends the chosen value as its set). A list the model searches (`search`) has a box above it. The screen's creating actions open their form in a Dialog.
   A list with tabs (`tabs` of the read) shows "All" and each tab, whose fixed query values replace their filters. With
   `fixed` it is a list inside another page (a detail's related list): those values fixed and their columns left out (with
   the names copied through them), an `h2`, no actions, no tabs.
@@ -146,6 +146,8 @@
   const filters = allFilters.filter(({ key }: { readonly key: string }) => !(fixed && key in fixed));
   let chosen = $state<Readonly<Record<string, ChosenValue>>>({});
   let sort = $state<string | undefined>();
+  let search = $state('');
+  const part = $derived(search.trim());
   const query = $derived.by(() => {
     const q: Record<string, unknown> = { count: true, ...asQuery(tabQuery), ...asQuery(fixed ?? {}) };
     for (const [k, v] of Object.entries(chosen)) {
@@ -156,6 +158,7 @@
       q[k] = f?.type === 'list' ? [one] : f?.type === 'boolean' ? one === 'true' : one;
     }
     if (sort) q['sort'] = sort;
+    if (part) q['q'] = part;
     return q;
   });
   const rowKey = (r: Row): string => String(r['id']);
@@ -188,6 +191,8 @@
   {tabs}
   tabText={(x: ListTabModel) => text(ctx.texts, [x.label], humanize(x.key))}
   bind:tab
+  searchIn={model?.search?.map(label)}
+  bind:search
   bind:chosen
   bind:sort
 >

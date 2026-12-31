@@ -108,6 +108,32 @@ describe('the text of a combobox', () => {
     await expect.element(box('Server')).toHaveValue('Bre');
   });
 
+  it('is not taken away while it is the name of the choice and the server has not answered', async () => {
+    let answer!: (rows: string[]) => void;
+    const later = () => new Promise<string[]>((done) => (answer = done));
+    render({ start: 'Bern', answer: (q: string) => (q === 'Ber' ? ['Berlin', 'Bern'] : later()) });
+    await userEvent.fill(box('Server'), 'Ber');
+    await expect.poll(listed).toEqual(['Berlin', 'Bern']);
+    await press('n');
+    await expect.element(box('Server')).toHaveValue('Bern');
+    await press('a');
+    await expect.element(box('Server')).toHaveValue('Berna');
+    answer(['Bernau']);
+    await expect.poll(listed).toEqual(['Bernau']);
+    await expect.element(box('Server')).toHaveValue('Berna');
+    await press('{Tab}');
+    await userEvent.click(page.getByRole('button', { name: 'Loud hits' }));
+    await expect.element(box('Server')).toHaveValue('BERN');
+  });
+
+  it('follows a new name of the choice, also when its options were gone in between', async () => {
+    render({ start: 'Bern' });
+    await userEvent.click(page.getByRole('button', { name: 'No hits' }));
+    await expect.element(box('Server')).toHaveValue('Bern');
+    await userEvent.click(page.getByRole('button', { name: 'Loud hits' }));
+    await expect.element(box('Server')).toHaveValue('BERN');
+  });
+
   it('is empty after each choice of a box that adds to a list', async () => {
     render();
     await type('Add', 'Berl');
@@ -154,6 +180,13 @@ describe('Enter in a combobox', () => {
     expect(values()).toMatchObject({ plain: null, sent: 0 });
   });
 
+  it('says what the app says where there is nothing to choose', async () => {
+    render({ failed: true, answer: () => [] });
+    await type('Server', 'Paris');
+    await expect.element(page.getByRole('status').getByText('The search failed.')).toBeVisible();
+    expect(page.getByText('No matches.').query()).toBeNull();
+  });
+
   it("takes from a server's answer the exact name only: there may be more than it shows", async () => {
     render({ answer: (q: string) => ['Berlin', 'Bern'].filter((c) => c.startsWith(q)) });
     await type('Server', 'Berl{Enter}');
@@ -185,6 +218,41 @@ describe('Enter in a combobox', () => {
     expect(values()).toMatchObject({ city: null, sent: 0 });
     await press('in{Enter}');
     expect(values()['city']).toBe('Berlin');
+  });
+
+  it('chooses as soon as the answer is there, by the same rule', async () => {
+    const answers: ((rows: string[]) => void)[] = [];
+    const answer = () => new Promise<string[]>((done) => answers.push(done));
+    render({ complete: true, answer });
+    await type('Server', 'Berl{Enter}');
+    expect(values()).toMatchObject({ found: null, sent: 0 });
+    answers.at(-1)?.(['Berlin']);
+    await expect.poll(() => values()['found']).toBe('Berlin');
+    await expect.element(box('Server')).toHaveValue('Berlin');
+    expect(listed()).toEqual([]);
+    // several can be meant: they are shown, and nothing is chosen later on
+    await userEvent.fill(box('Server'), 'Bre');
+    await press('{Enter}');
+    answers.at(-1)?.(['Bremen', 'Bremerhaven']);
+    await expect.poll(listed).toEqual(['Bremen', 'Bremerhaven']);
+    await press('m');
+    answers.at(-1)?.(['Bremen']);
+    await expect.poll(listed).toEqual(['Bremen']);
+    expect(values()).toMatchObject({ found: 'Berlin', sent: 0 });
+  });
+
+  it('forgets that key once somebody types on, closes the list or leaves', async () => {
+    for (const next of ['i', '{Escape}', '{Tab}']) {
+      const answers: ((rows: string[]) => void)[] = [];
+      render({ complete: true, answer: () => new Promise<string[]>((done) => answers.push(done)) });
+      await type('Server', `Berl{Enter}${next}`);
+      answers.at(-1)?.(['Berlin']);
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+      expect(values()).toMatchObject({ found: null, sent: 0 });
+      if (app) await unmount(app);
+      document.body.innerHTML = '';
+      app = undefined;
+    }
   });
 
   it('sends the form when nothing is typed, or only what is chosen', async () => {

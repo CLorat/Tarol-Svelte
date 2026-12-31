@@ -61,7 +61,7 @@ description: >-
 What the defaults do:
 
 * **List** per list read: the model's columns but the `hidden` ones (still in `row`, readable by whoever reads the list) and labels (`field.<Aggregate>.<column>`), enum labels, enum and boolean
-  filters as chips, sortable columns from the list's `sort`, the first column links to the detail, a reference column (or the
+  filters as chips, a search box for a list with `search name, key` in the model (sent as `q`; its placeholder names the columns), sortable columns from the list's `sort`, the first column links to the detail, a reference column (or the
   copied name standing for it) links to the referenced detail. Creating commands of the screen are buttons opening
   `CommandForm` in a `Dialog`; after success the app opens the new record.
 * **Detail** per view (`/route/:id`; a per-tenant aggregate's view at the screen's route): every field, references as
@@ -107,7 +107,7 @@ What the defaults do:
   app computes, merged and counted. `live: '<app>.findings-changed'` (Tarol-Net `e.FindingsChanged()`, a push connection in
   `setTarol`) re-reads both on each message; keep `refresh`, findings only the clock changes send none.
 * **Form** per command, from `shapes.changes.<request>`: an input per field kind (a reference is a `Combobox` over the
-  aggregate's picker list; a record one input per member, a list of records a row per entry), the backend's rules
+  aggregate's picker list, and asks the server where the model searches that list by the column that names its rows; a record one input per member, a list of records a row per entry), the backend's rules
   checked in the browser. "(required)" stands at what must be filled in, never at a yes/no; an empty optional text is sent as
   `null`. A 400's field error and a code the model maps (`errorFields`) appear at the field; other
   refusals above the button; a warning offers "Confirm".
@@ -135,7 +135,7 @@ A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions rea
 | `toLocaleString()` in a `cells` override, or restyling `.t-shell-*` for a menu head | the browser's locale; use `notation`, `formatValue(…, ctx.format)`, `navHead`/`navFoot`/`navClosed` |
 | Filtering `app.actions` by the record's state, or replacing `columns` in the app | the model says both: `states` come from its commands, `hidden` stands at the column |
 | Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
-| Expecting the picker to search the whole list | it filters the first 200 rows, and Enter takes the exact name only where there are more (lists have no text query yet: Tarol-Svelte BC-30) |
+| A picker that doesn't find a record behind the first 200 | its list has no `search`, or one without the column that names the row: `search name, …` in the model |
 | A `navGroups` entry for a page of the app, with `navFold` | its group folds while its page is shown: declare the page in the model |
 | `Undock` around single pages, or `window.open` | `windows={PageWindows}` |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |

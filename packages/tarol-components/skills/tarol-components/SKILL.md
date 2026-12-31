@@ -25,7 +25,8 @@ description: >-
    per filter opening "All" and its values with their row counts (`ListFilter`: `key`, `label`, `values(row)`), a
    search over the columns' `text`, sorting, and "Download CSV" of exactly the rows shown (formula guard, UTF-8 BOM).
    With `list` instead of `rows` the backend filters: give `options`, read `chosen[key]` (null = all) in the list's
-   query. `toCsv(columns, rows)` for your own.
+   query. If that query takes a part of a text (`[Contains]` in Tarol-Net), `searchIn={['Name', 'Key']}` (labels) shows the search:
+   `bind:search`, and `q: search.trim() || undefined` in the query; it changes once the typing pauses. `toCsv(columns, rows)` for your own.
    `tabs` (the read's `ListTabModel`s) and `bind:tab`: over rows a tab keeps the rows its filter of that key has the
    value for; over a `list` put the tab's `query` into yours. A tab hides the chips it fixes.
    `multiple: true` on a `ListFilter`: checkboxes, `chosen[key]` is an array, a row with any value is kept (OR within,
@@ -100,6 +101,7 @@ description: >-
 | `FormField path="Reserve"` (C# casing) | no error shown: server paths are camelCase (`reserve`) |
 | no `rules` on a FormField | the message has no bounds ("The value is out of range.") |
 | `getByRole('combobox', { name: 'Framework' })` in tests of a ListScreen | not found: a filter is a chip (`button` named by its label, or "label: value"); click it, then the `menuitemradio` |
+| `rows` of a whole list read only to search it, or a timer around `search` | a `list` with `searchIn`; the pause is built in |
 | a `ListQuery` and ListScreen not both bound to the same `chosen` and `search` | the bar and the chips disagree |
 | `getByRole('cell')` in tests of a DataTable | the cells are `gridcell`s (the table is a grid) |
 | ESLint `no-unsafe-*` on `row` in a `cell` snippet (or `e` in a Calendar `entry`) | typescript-eslint cannot infer a generic component's snippet types: write `{#snippet cell(row: AuctionRow, c: Column)}`, `rowKey={(r: AuctionRow) => r.id}`, `{#snippet entry(e: E)}` (svelte-check infers them) |

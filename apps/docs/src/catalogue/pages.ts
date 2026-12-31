@@ -365,7 +365,7 @@ export const pages: readonly CataloguePage[] = [
     source: PageWindowsSource,
     keys: [['Tab, Enter', "the button before the page: opens it in a window of its own; there, shows the window or brings the page back"]],
   },
-  { name: 'ScreenList', example: ScreenList, source: ScreenListSource, keys: [['as ListScreen', 'the list, its filters and the creating buttons']] },
+  { name: 'ScreenList', example: ScreenList, source: ScreenListSource, keys: [['as ListScreen', 'the list, its search, its filters and the creating buttons']] },
   { name: 'ScreenDetail', example: ScreenDetail, source: ScreenDetailSource, keys: [['as MenuButton', 'the "Actions" menu of the changes']] },
   {
     name: 'ScreenActions',
@@ -378,7 +378,7 @@ export const pages: readonly CataloguePage[] = [
     name: 'ReferenceField',
     example: ReferenceField,
     source: ReferenceFieldSource,
-    keys: [['as Combobox', 'the list filters the loaded rows as the user types']],
+    keys: [['as Combobox', 'the list has what the server finds as the user types']],
   },
   { name: 'RecordFields', example: RecordFields, source: RecordFieldsSource, keys: [['Tab', 'each member, then Remove, then Add']] },
   { name: 'RecordTable', example: RecordTable, source: RecordTableSource, keys: [['Tab', 'the links of the references']] },

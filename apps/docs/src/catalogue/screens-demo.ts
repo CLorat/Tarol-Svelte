@@ -25,7 +25,13 @@ const screens: readonly ScreenModel[] = [
 export const app: ScreenAppModel = {
   screens,
   reads: {
-    auctionSearch: { kind: 'list', aggregate: 'Auction', columns: ['seller', 'reserve', 'highestBid', 'bids'] },
+    auctionSearch: {
+      kind: 'list',
+      aggregate: 'Auction',
+      columns: ['seller', 'reserve', 'highestBid', 'bids'],
+      // `search title, seller` in the model: the demo backend answers `?q=`, the sample's own list has no search
+      search: ['title', 'seller'],
+    },
     auctionView: { kind: 'view', aggregate: 'Auction' },
   },
   // the demo backend names its rows by title

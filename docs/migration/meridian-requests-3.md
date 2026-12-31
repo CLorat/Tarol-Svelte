@@ -66,7 +66,7 @@ After step 45 Tarol Meridian still had parts of its own for needs that any app o
 * **Behaviour**, `Combobox` without `text`, so `SearchBox` and `ReferenceField` too: leaving the box shows the chosen option again, as before.
 * **Behaviour**, `Combobox`: **Enter** on a text that is typed and not chosen never sends the form (SV-64). It takes the option at the
   arrows, else the option of exactly that name (capitals and outer spaces don't count), else the only one shown. Two of that name, several, none
-  or a list that is `loading`: it chooses nothing and shows the list. Where there may be more options than these, only the exact name counts (`more`,
+  or a list that is `loading`: it chooses nothing and shows the list (since [step 47](items-and-search.md) it chooses when the loading ends). Where there may be more options than these, only the exact name counts (`more`,
   below). With nothing typed, or with the chosen option's name in the box, Enter sends the form as before; so after a choice the next Enter
   does. While an input method composes a word, Enter is its own.
 * **Behaviour**, `Combobox`: a change of the chosen option's label no longer replaces what is being typed. With `filter={false}` the label "changed" to
