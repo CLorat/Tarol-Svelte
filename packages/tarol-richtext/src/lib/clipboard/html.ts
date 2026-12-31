@@ -1,3 +1,4 @@
+import { isAddress } from '../form/check.js';
 import { isOwn, outline, type OutlineNode } from '../form/lists.js';
 import type { Line, Names, Part, Run } from '../form/types.js';
 import { nameOf, sayObject } from '../form/words.js';
@@ -20,7 +21,8 @@ function run(r: Run, names: Names | undefined): string {
   if (r.style !== undefined) out = tag('span', out, { 'data-style': r.style });
   if (r.italic) out = tag('em', out);
   if (r.bold) out = tag('strong', out);
-  return r.link === undefined ? out : tag('a', out, { href: r.link });
+  // a stored address may be one that would run something where it is pasted
+  return r.link === undefined || !isAddress(r.link) ? out : tag('a', out, { href: r.link });
 }
 
 const runs = (line: Line, names: Names | undefined): string => (line.runs ?? []).map((r) => run(r, names)).join('');

@@ -237,6 +237,10 @@ function dataError(data: Data, kind: KindCheck): string | undefined {
   return (bytes(sorted(data)) > limits.data ? 'size' : undefined) ?? walk(data, 1) ?? kind.check?.(data);
 }
 
+/** The members that a part of a known kind may have besides its id and its kind. */
+export const membersOf = (p: Part, kinds: Kinds): readonly string[] =>
+  partMembers[blockOf(kinds, p)?.place ?? p.kind] ?? partMembers['other'] ?? [];
+
 const partMembers: Readonly<Record<string, readonly string[]>> = {
   heading: ['level', 'runs'],
   image: ['level', 'image', 'alt', 'width'],
@@ -260,12 +264,25 @@ export interface CheckOptions {
  * Whether a text may be saved in a field: the same check as the server's, at most 20 errors. What the stored text has may
  * stay, although the field no longer allows it. Without a stored text it says what is to do.
  */
-export function check(rules: TextRules, text: FormattedText, options: CheckOptions = {}): TextError[] {
+export const check = (rules: TextRules, text: FormattedText, options: CheckOptions = {}): TextError[] =>
+  errorsOf(rules, text, options);
+
+/** The errors that count for whoever asks, at most 20 of these. */
+export function errorsOf(
+  rules: TextRules,
+  text: FormattedText,
+  options: CheckOptions,
+  counts: (code: string) => boolean = () => true,
+): TextError[] {
   const { stored, known, kinds = {} } = options;
   const errors: TextError[] = [];
   const add = (path: string, name: string, detail?: string): void => {
     const code = `Text.${name}`;
-    if (errors.length < limits.errors && !errors.some((e) => e.path === path && e.code === code && e.detail === detail))
+    if (
+      counts(name) &&
+      errors.length < limits.errors &&
+      !errors.some((e) => e.path === path && e.code === code && e.detail === detail)
+    )
       errors.push({ path, code, ...(detail === undefined ? {} : { detail }) });
   };
   const alone = (code: string, detail: string): TextError[] => [{ path: '', code: `Text.${code}`, detail }];
@@ -399,7 +416,7 @@ export function check(rules: TextRules, text: FormattedText, options: CheckOptio
     }
     const more = strange(p);
     if (more !== undefined) add(id, 'UnknownMember', cut(more));
-    const may = partMembers[kind?.place ?? p.kind] ?? partMembers['other'] ?? [];
+    const may = membersOf(p, kinds);
     const only = Object.keys(p).every(
       (name) =>
         name === 'id' || name === 'kind' || may.includes(name) || !(members.part as readonly string[]).includes(name),

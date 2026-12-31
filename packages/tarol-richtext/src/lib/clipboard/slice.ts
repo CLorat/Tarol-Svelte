@@ -1,10 +1,10 @@
-import { inlineOf, blockOf, isNewer, type Kinds } from '../form/check.js';
+import { errorsOf, isNewer } from '../form/check.js';
 import { clean } from '../form/letters.js';
 import { isItem, levelOf, without } from '../form/lists.js';
 import type { Part, Run } from '../form/types.js';
-import { runsOf } from '../form/words.js';
-import { kindMembers, type Lost } from '../model/allowed.js';
-import { changeOf, isLine, rangeOf, type Change, type State } from '../model/change.js';
+import { nameOf } from '../form/words.js';
+import { kindMembers, linesOfTable, type Lost } from '../model/allowed.js';
+import { changeOf, isLine, rangeOf, type Change, type Setting, type State } from '../model/change.js';
 import { typeRuns } from '../model/commands.js';
 import { indexOf } from '../model/point.js';
 import { lengthOfRuns, sliceRuns } from '../model/runs.js';
@@ -40,9 +40,26 @@ export function sliceOf(state: State): Slice | undefined {
   return parts.length ? { parts, open } : undefined;
 }
 
-const isWhole = (kinds: Kinds, p: Part): boolean =>
-  !(p.data && blockOf(kinds, p)?.check?.(p.data)) &&
-  runsOf(p).every((r) => !(r.inline && inlineOf(kinds, r)?.check?.(r.data ?? {})));
+/** What the end of a change takes away or puts right by itself. */
+const mended = 'NotAllowed StyleNotAllowed Address Character Level Alt AltTooLong TooLong'.split(' ');
+
+/**
+ * A piece may come from anywhere, also from a page that wants to break the text. What is no part becomes its words: a text
+ * with it couldn't be saved.
+ */
+function sound(p: Part, { rules, kinds, names }: Setting, lost: Lost): readonly Part[] {
+  const one = { v: 1, parts: [{ ...p, id: 'aaaaaa' }] };
+  if (errorsOf(rules, one, { kinds }, (code) => !mended.includes(code)).length === 0) return [p];
+  lost.newer++;
+  const lines = p.rows ? linesOfTable(p) : p.runs ? [p] : [];
+  return lines
+    .map(({ runs = [] }) => ({
+      id: '',
+      kind: 'paragraph',
+      runs: runs.map((r) => ({ text: r.text ?? r.alt ?? nameOf(names, r) })),
+    }))
+    .filter((line) => line.runs.some((r) => r.text));
+}
 
 /**
  * Puts a piece of a text where the caret is, in the place of what is selected. One line stays in the line. Of more, the
@@ -56,11 +73,11 @@ export function pasteSlice(state: State, { parts: all, open }: Slice, keep: bool
   const there = new Set(state.parts.map((p) => p.id));
   const parts = all
     .filter((p) => {
-      const stays = isWhole(kinds, p) && (!isNewer(p, kinds) || (keep && !there.has(p.id)));
+      const stays = !isNewer(p, kinds) || (keep && !there.has(p.id));
       if (!stays) lost.newer++;
       return stays;
     })
-    .map((p) => (keep ? p : { ...p, id: '' }));
+    .flatMap((p) => (keep ? [p] : sound(p, state.setting, lost).map((x) => ({ ...x, id: '' }))));
   const [first] = parts;
   let last = parts.at(-1);
   if (!first || !last) return undefined;

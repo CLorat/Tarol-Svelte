@@ -58,6 +58,26 @@ describe('any commands on any text, in the page', () => {
 describe('what is drawn', () => {
   let shown: Shown | undefined;
   afterEach(() => shown?.end());
+
+  it('an address that is none stays in the text, and never gets into a link', async () => {
+    const link = 'javascript:window.pwned=1';
+    const parts: Part[] = [
+      { id: 'a', kind: 'paragraph', runs: [{ text: 'click ' }, { text: 'here', link }, { text: ' now' }] },
+    ];
+    shown = show({ v: 1, parts });
+    expect(shown.root.querySelector('a')).toBeNull();
+    const words = shown.root.querySelector('[data-link]') as HTMLElement;
+    expect(words.textContent).toBe('here');
+    expect(getComputedStyle(words).textDecorationLine).toBe('underline');
+    words.click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect('pwned' in window).toBe(false);
+    // what is typed beside it doesn't take it out of the stored text
+    shown.editor.goTo('a');
+    shown.editor.run('insertText', 'x');
+    expect(shown.editor.parts()[0]?.runs?.[1]).toEqual({ text: 'here', link });
+    expect(shown.editor.toDos()).toEqual([]);
+  });
   const open = (parts: readonly Part[], o?: Parameters<typeof show>[1]): Shown => (shown = show({ v: 1, parts }, o));
   const p = (id: string, text: string, more: Partial<Part> = {}): Part => ({
     id,

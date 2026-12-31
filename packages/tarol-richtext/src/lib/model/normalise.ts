@@ -1,4 +1,4 @@
-import { isItem, levelOf } from '../form/lists.js';
+import { isItem, levelOf, levelUnder } from '../form/lists.js';
 import type { Part } from '../form/types.js';
 import { fit, type Lost } from './allowed.js';
 import { settle, type Change } from './change.js';
@@ -35,9 +35,9 @@ function levels(change: Change): void {
       above = 0;
       continue;
     }
-    const level = levelOf(p);
-    const now = isItem(p) ? Math.max(1, Math.min(above + 1, level)) : Math.min(above, level);
-    if (now !== level) change.set(p.id, { level: now });
+    const now = levelUnder(p, above);
+    // a level that no program of ours writes stays with a part that nobody touched
+    if (now !== (change.touched.has(p.id) ? (p.level ?? 0) : levelOf(p))) change.set(p.id, { level: now });
     above = now;
   }
 }

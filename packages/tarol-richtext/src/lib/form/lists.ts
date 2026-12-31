@@ -20,6 +20,10 @@ export function without<T extends object, K extends keyof T>(from: T, ...names: 
 /** How deep a line stands in a list, 0 to 4. */
 export const levelOf = (p: Line): number => (p.kind === 'heading' ? 0 : Math.min(4, Math.max(0, p.level ?? 0)));
 
+/** How deep a line may stand under one of level `above`: as deep as it is, if that fits. */
+export const levelUnder = (p: Line, above: number): number =>
+  isItem(p) ? Math.max(1, Math.min(above + 1, levelOf(p))) : Math.min(above, levelOf(p));
+
 /** The numbers of the numbered items; 0 for every other line. */
 export function numbers(lines: readonly Line[]): number[] {
   const counts = [0, 0, 0, 0, 0];

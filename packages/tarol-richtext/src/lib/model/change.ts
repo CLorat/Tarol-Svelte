@@ -1,6 +1,6 @@
 import { newId } from '../form/ids.js';
-import { endOf, isItem, levelOf, without } from '../form/lists.js';
-import { bareInline, isNewer, type Kinds, type TextRules } from '../form/check.js';
+import { builtin, endOf, isItem, levelOf, without } from '../form/lists.js';
+import { bareInline, blockOf, isNewer, type Kinds, type TextRules } from '../form/check.js';
 import type { Look, Names, Part, Run } from '../form/types.js';
 import { runsOf } from '../form/words.js';
 import {
@@ -220,13 +220,28 @@ export class Change {
     return this.step({ do: 'text', ...at, from, to, insert, was: sliceRuns(this.runs(place), from, to) });
   }
 
-  /** Changes members of a part or of a line in a cell; `null` takes one away. */
+  /**
+   * Changes members of a part or of a line in a cell; `null` takes one away. A line stays a line and an object an object:
+   * another `kind` that doesn't fit changes nothing. What the new kind can't have goes when the change comes to its end, and
+   * there an own kind says anew what its data says.
+   */
   set(place: string | Place, members: Members): this {
     const at = typeof place === 'string' ? { part: place } : place;
     const line = lineAt(this.parts, at);
     const wanted: Members = members.level === 0 ? { ...members, level: null } : members;
     if (!line || !changes(line, wanted)) return this;
+    if (members.kind && members.kind !== line.kind && !this.canBe({ ...line, ...wanted } as Part, at)) return this;
     return this.step({ do: 'set', ...at, members: wanted, was: wereOf(line, wanted) });
+  }
+
+  /** Whether what a part has is what its kind needs. */
+  private canBe(p: Part, { row }: Place): boolean {
+    const place = blockOf(this.setting.kinds, p)?.place;
+    if (row !== undefined) return ['paragraph', 'bullet', 'number'].includes(p.kind);
+    if (place === 'object') return !p.runs && !p.rows;
+    if (p.kind === 'image') return !!p.image && !p.runs && !p.rows;
+    if (p.kind === 'table') return !!p.rows;
+    return !!p.runs && (place === 'line' || builtin.includes(p.kind));
   }
 
   /** Splits a part. The longer half keeps the id; `lower` is what the lower half becomes. */

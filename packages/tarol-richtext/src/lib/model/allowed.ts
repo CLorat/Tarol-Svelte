@@ -6,11 +6,13 @@ import {
   inlineOf,
   isAddress,
   isNewer,
+  limits,
+  membersOf,
   type Had,
   type TextRules,
 } from '../form/check.js';
 import { clean } from '../form/letters.js';
-import { isOwn } from '../form/lists.js';
+import { isOwn, levelUnder } from '../form/lists.js';
 import type { Line, Part, Run } from '../form/types.js';
 import { nameOf } from '../form/words.js';
 import type { Change, Setting } from './change.js';
@@ -65,10 +67,12 @@ function fitRun(r: Run, had: Had, { rules, kinds, names, inlines }: Setting, los
     return { text: clean(nameOf(names, r)), ...look };
   }
   if (r.inline !== undefined) {
-    const allowed = inlineOf(kinds, r)
-      ? !!rules.inlines?.includes(r.inline) || had.inlines.has(r.inline)
-      : inlines.has(bareInline(r));
-    if (allowed) return { inline: r.inline, ...(r.data ? { data: r.data } : {}), alt: r.alt ?? '', ...look };
+    const own = inlineOf(kinds, r);
+    const same = inlines.has(bareInline(r));
+    if (own ? !!rules.inlines?.includes(r.inline) || had.inlines.has(r.inline) : same) {
+      const alt = same ? r.alt : (own?.alt?.(r.data ?? {}) ?? cleanAlt(r.alt));
+      return { inline: r.inline, ...(r.data ? { data: r.data } : {}), alt: alt || r.inline, ...look };
+    }
     if (lost) lost.newer++;
     return { text: clean(r.alt ?? ''), ...look };
   }
@@ -76,6 +80,9 @@ function fitRun(r: Run, had: Had, { rules, kinds, names, inlines }: Setting, los
   if (lost && r.link !== undefined && link.link === undefined) lost.links++;
   return { text: clean(r.text ?? ''), ...look, ...link };
 }
+
+/** Words of a writer that stand for something: one line, and not a long one. */
+const cleanAlt = (alt = ''): string => clean(alt.replace(/\s+/g, ' ').slice(0, limits.alt), false);
 
 /** What a kind has besides its text: the members of every other kind go when a line becomes one. */
 export function kindMembers(kind: string, members: Members = {}): Members & { readonly kind: string } {
@@ -90,9 +97,12 @@ export const altOf = (setting: Setting, kind: string, data: Part['data']): strin
 export function fit(change: Change, id: string, lost?: Lost): void {
   const { setting } = change;
   const { rules, stored, kinds } = setting;
-  const part = change.part(id);
-  if (!part || isNewer(part, kinds)) return;
+  const old = change.part(id);
+  if (!old || isNewer(old, kinds)) return;
   const was = stored.get(id);
+  // another program may have written a rank that there isn't
+  if (old.kind === 'heading') change.set(id, { level: Math.min(3, Math.max(1, old.level ?? 1)) });
+  let part = change.part(id) ?? old;
   if (!allowsKind(rules, part, was)) {
     if (lost && part.kind === 'heading') lost.headings++;
     if (lost && isOwn(part.kind)) lost.newer++;
@@ -108,21 +118,37 @@ export function fit(change: Change, id: string, lost?: Lost): void {
     }
     change.set(id, kindMembers('paragraph'));
   }
+  part = change.part(id) ?? part;
+  const own = blockOf(kinds, part);
+  const may = [...membersOf(part, kinds), 'id', 'kind'];
+  const members: Record<string, unknown> = Object.fromEntries(
+    Object.keys(part)
+      .filter((name) => !may.includes(name))
+      .map((name) => [name, null]),
+  );
+  if (own?.alt) members['alt'] = own.alt(part.data ?? {});
+  else if (part.alt !== undefined && part.alt !== was?.alt)
+    members['alt'] = cleanAlt(part.alt) || (own ? part.kind : null);
+  change.set(id, members);
   const had = hadOf(was);
   fitLine(change, { part: id }, part, had, lost);
-  for (const row of part.rows ?? [])
+  const { rows = [], columns = [] } = part;
+  for (const row of rows)
     row.cells.forEach((cell, x) => {
-      const place = { part: id, row: row.id, column: part.columns?.[x]?.id ?? '' };
+      const place = { part: id, row: row.id, column: columns[x]?.id ?? '' };
+      let above = 0;
       cell.lines.forEach((line, i) => {
-        if (line.kind !== 'paragraph' && !rules.lists && !had.lists)
-          change.set({ ...place, line: i }, { kind: 'paragraph', level: null, start: null });
+        const plain = line.kind !== 'paragraph' && !rules.lists && !had.lists;
+        if (plain) change.set({ ...place, line: i }, { kind: 'paragraph', start: null });
+        above = levelUnder(plain ? { kind: 'paragraph' } : line, above);
+        change.set({ ...place, line: i }, { level: above });
         fitLine(change, { ...place, line: i }, line, had, lost);
       });
     });
 }
 
 /** The rows of a table as lines, for a field without tables: no word is lost. */
-const linesOfTable = (table: Part): Part[] =>
+export const linesOfTable = (table: Part): Part[] =>
   (table.rows ?? []).map((row) => ({
     id: '',
     kind: 'paragraph',

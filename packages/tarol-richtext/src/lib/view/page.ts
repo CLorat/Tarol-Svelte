@@ -6,11 +6,12 @@ import { readParts } from '../form/read.js';
 import type { Names, Part, Run } from '../form/types.js';
 import { plain } from '../form/words.js';
 import { nothingLost, type Lost } from '../model/allowed.js';
-import { changeOf, isLine, rangeOf } from '../model/change.js';
+import { changeOf, isLine, rangeOf, type Change } from '../model/change.js';
 import { goOn, makeRoom, takeOut } from '../model/commands.js';
 import { nameOfKey, type KeyCommand } from '../model/keys.js';
 import { caret, indexOf, isCaret, sameSelection, type Point, type Selection } from '../model/point.js';
 import { atom, lengthOfRuns, lookForText, nextPlace, runAt, textOfRuns } from '../model/runs.js';
+import { finish } from '../model/normalise.js';
 import type { Session } from '../model/session.js';
 import { differ, helper, offsetAt, openPlace, readLine } from './line.js';
 import { View, type ViewOptions } from './view.js';
@@ -620,7 +621,9 @@ export class Page {
   private isForeign(id: string): boolean {
     return !!this.view
       .line(id)
-      ?.querySelector(':not(a,strong,em,br,span[data-style],[data-target],[data-inline],[data-inline] *)');
+      ?.querySelector(
+        ':not(a,strong,em,br,span[data-style],span[data-link],[data-target],[data-inline],[data-inline] *)',
+      );
   }
 
   /** Nobody wrote this: the line is drawn again. Not for ever, or two programs would fight. */
@@ -998,8 +1001,12 @@ export class Page {
     this.read();
     const lost = nothingLost();
     const { state } = this.session;
-    const change = this.pasteOwn(data.getData(mime), lost) ?? pasteText(state, data.getData('text/plain'), lost);
-    if (change) this.session.commit(change, lost);
+    const own = this.pasteOwn(data.getData(mime), lost);
+    if (own) this.session.keep(own);
+    else {
+      const change = pasteText(state, data.getData('text/plain'), lost);
+      if (change) this.session.commit(change, lost);
+    }
     this.render(true);
     this.o.lost(lost);
   }
@@ -1011,23 +1018,25 @@ export class Page {
     this.render(true);
     this.o.lost(lost);
   }
-  private pasteOwn(json: string, lost: Lost): ReturnType<typeof pasteSlice> {
+  private pasteOwn(json: string, lost: Lost): Change | undefined {
     if (!json) return undefined;
+    const left = nothingLost();
     try {
       const { v, piece, scope, open, parts } = JSON.parse(json) as Record<string, unknown>;
       if (v !== 1 || !Array.isArray(open)) return undefined;
       const all = readParts(parts).filter((p) => {
         // an id of a picture means nothing in another store
         const here = p.kind !== 'image' || scope === this.o.scope;
-        if (!here) lost.pictures++;
+        if (!here) left.pictures++;
         return here;
       });
-      return pasteSlice(
-        this.session.state,
-        { parts: all, open: [open[0] === true, open[1] === true] },
-        piece === this.cut,
-        lost,
-      );
+      // only what was cut out of this very text gets its ids back: anybody can write a piece without a name
+      const cut = typeof piece === 'string' && piece === this.cut;
+      const slice = { parts: all, open: [open[0] === true, open[1] === true] } as const;
+      const change = pasteSlice(this.session.state, slice, cut, left);
+      if (change) finish(change, left);
+      Object.assign(lost, left);
+      return change;
     } catch {
       return undefined; // no piece of ours, whatever it says: its words are still there
     }

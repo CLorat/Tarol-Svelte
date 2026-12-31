@@ -232,16 +232,64 @@ describe('an editor', () => {
   it('follows a link in a new tab, and asks the application about a target', () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     const s = open(line('a', { text: 'site', link: 'https://a.example' }, { target: 'role', id: 'r1' }));
-    const click = (of: Element | null): void =>
-      void of?.dispatchEvent(new MouseEvent('mousedown', { ctrlKey: true, bubbles: true, cancelable: true }));
-    click(s.root.querySelector('a'));
-    expect(opened).toHaveBeenCalledWith('https://a.example', '_blank', 'noopener,noreferrer');
+    const click = (of: Element | null, ctrlKey = true): boolean => {
+      for (const name of ['mousedown', 'mouseup'])
+        of?.dispatchEvent(new MouseEvent(name, { ctrlKey, bubbles: true, cancelable: true }));
+      // true: the browser would go to the address itself, and what isn't stored yet would be gone
+      return !!of?.dispatchEvent(new MouseEvent('click', { ctrlKey, bubbles: true, cancelable: true }));
+    };
+    expect(click(s.root.querySelector('a'), false)).toBe(false);
+    expect(opened).not.toHaveBeenCalled();
+    expect(click(s.root.querySelector('a'))).toBe(false);
+    expect(opened).toHaveBeenCalledExactlyOnceWith('https://a.example', '_blank', 'noopener,noreferrer');
+    // who only reads follows a link with a click alone, also in a new tab
+    s.editor.readOnly = true;
+    expect(click(s.root.querySelector('a'), false)).toBe(false);
+    expect(opened).toHaveBeenCalledTimes(2);
     s.end();
     const onFollow = vi.fn();
     const t = (shown = show({ v: 1, parts: [line('a', { target: 'role', id: 'r1' })] }, { onFollow }));
     click(t.root.querySelector('[data-target]'));
     expect(onFollow).toHaveBeenCalledWith({ target: 'role', id: 'r1' });
     opened.mockRestore();
+  });
+});
+
+describe('a paste', () => {
+  const paste = (s: Shown, piece: object, words: string): void => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('application/x-tarol-richtext+json', JSON.stringify(piece));
+    clipboardData.setData('text/plain', words);
+    s.root.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  };
+  const all = { v: 1, open: [false, false] };
+
+  it('of a piece without a name gets ids of its own, though nothing was cut yet', () => {
+    const s = open(line('a', 'one'));
+    paste(s, { ...all, parts: [line('forged', 'x'), line('second', 'y')] }, 'x');
+    expect(texts(s)).toEqual(['x', 'yone']);
+    expect(s.editor.parts().map((p) => p.id)).not.toContain('forged');
+  });
+
+  it('of a piece that breaks an own kind comes to its words', () => {
+    const demo = {
+      name: 'demo',
+      blocks: [
+        {
+          kind: 'demo.check',
+          place: 'line' as const,
+          check: () => undefined,
+          alt: (): string => {
+            throw new Error('no words');
+          },
+          draw: () => ({ update: () => undefined, destroy: () => undefined }),
+        },
+      ],
+    };
+    shown = show({ v: 1, parts: [line('a')] }, { extensions: [demo] });
+    shown.editor.focus();
+    paste(shown, { ...all, parts: [{ ...line('b', 'x'), kind: 'demo.check', level: 1 }] }, 'the words');
+    expect(texts(shown)).toEqual(['the words']);
   });
 });
 

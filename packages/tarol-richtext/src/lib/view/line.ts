@@ -1,3 +1,4 @@
+import { isAddress } from '../form/check.js';
 import type { Look, Run } from '../form/types.js';
 import { atom } from '../model/runs.js';
 
@@ -28,7 +29,10 @@ export type DrawThing = (run: Run, nth: number) => HTMLElement;
 /** The elements that are a target or an own inline, with what they stand for. */
 export type Things = WeakMap<Node, Run>;
 
-/** What a line should look like in the page: one chain of elements for each run, neighbours with one address in one `a`. */
+/**
+ * What a line should look like in the page: one chain of elements for each run, neighbours with one address in one `a`. An
+ * address that is none stays in the text and is shown, but never becomes a link: whoever wrote it could run something with it.
+ */
 function wanted(runs: readonly Run[]): Node_[] {
   const out: Node_[] = [];
   let before: Run | undefined;
@@ -43,7 +47,10 @@ function wanted(runs: readonly Run[]): Node_[] {
     else if (alone) out.push(helper);
     if (r.link === undefined) link = undefined;
     else if (link?.value === r.link) link.kids.push(node);
-    else node = link = { tag: 'a', name: 'href', value: r.link, kids: [node] };
+    else
+      node = link = isAddress(r.link)
+        ? { tag: 'a', name: 'href', value: r.link, kids: [node] }
+        : { tag: 'span', name: 'data-link', value: r.link, kids: [node] };
     if (!link || link === node) out.push(node);
     if (alone) out.push(helper);
     before = r;
@@ -58,11 +65,10 @@ const say = (nodes: readonly Node_[]): string =>
       if (n === null) return '<br>';
       if (typeof n === 'string') return JSON.stringify(n);
       if ('run' in n) return JSON.stringify(n.run);
-      return `<${n.tag} ${n.value ?? ''}${say(n.kids)}>`;
+      return `<${n.tag} ${n.name ?? ''} ${n.value ?? ''}${say(n.kids)}>`;
     })
     .join('');
 
-const known: Readonly<Record<string, string>> = { A: 'href', SPAN: 'data-style' };
 /** What a line looks like, in the same words. An attribute that isn't ours doesn't count. */
 function saySeen(line: Node, things: Things): string {
   let out = '';
@@ -72,8 +78,9 @@ function saySeen(line: Node, things: Things): string {
     else if (n.nodeType === 3) out += JSON.stringify((n as Text).data);
     else if (n.nodeName === 'BR') out += '<br>';
     else {
-      const name = known[n.nodeName];
-      out += `<${n.nodeName.toLowerCase()} ${(name && (n as Element).getAttribute(name)) ?? ''}${saySeen(n, things)}>`;
+      const name = ['href', 'data-style', 'data-link'].find((a) => (n as Element).hasAttribute(a)) ?? '';
+      const value = (name && (n as Element).getAttribute(name)) ?? '';
+      out += `<${n.nodeName.toLowerCase()} ${name} ${value}${saySeen(n, things)}>`;
     }
   }
   return out;
