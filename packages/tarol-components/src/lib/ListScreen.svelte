@@ -8,7 +8,9 @@
   Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search
   keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it:
   `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV
-  has the rows loaded so far. With `tabs` (the model's tabs of fixed filters) it shows "All" and a tab each; a tab hides
+  has the rows loaded so far; with `searchIn` it has the search too, and `search` (bindable) follows the typing once it pauses.
+  A read that failed is said above the rows, which are then those of the read before.
+  With `tabs` (the model's tabs of fixed filters) it shows "All" and a tab each; a tab hides
   the chips of the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of
   its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`,
   bindable). `query` replaces the search field (an app's ListQuery). The rule over `rows` is `listRows` (list-rows.ts).
@@ -59,8 +61,13 @@
      * query reads them.
      */
     chosen?: Readonly<Record<string, ChosenValue>> | undefined;
-    /** The search text (bindable). Over `rows` only: a list has no text filter (use SearchBox). */
+    /** The search text as it is typed (bindable). Over a `list` with `searchIn`, its query reads it: `q: search.trim() || undefined`. */
     search?: string | null | undefined;
+    /**
+     * Over a `list` whose query takes a part of a text (Tarol-Net's `[Contains]`): shows the search, whose placeholder names these
+     * (the labels of what the backend looks in). Over `rows` the search is always there.
+     */
+    searchIn?: readonly string[] | undefined;
     /** The sort (bindable), as DataTable's `sort`. */
     sort?: string | undefined;
     /** The sort direction over `rows` (bindable), as DataTable's `sortDirection`. */
@@ -111,6 +118,7 @@
     cell,
     chosen = $bindable({}),
     search = $bindable(''),
+    searchIn,
     sort = $bindable(),
     sortDirection = $bindable(),
     csv,
@@ -146,6 +154,14 @@
     const [v = '', ...more] = chosenValues(chosen[f.key]);
     const first = f.options?.find((o) => o.value === v)?.label ?? f.textOf?.(v) ?? v;
     return more.length > 0 ? `${first} +${String(more.length)}` : first;
+  };
+  // over a list every text is a request: it is sent once the typing pauses
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  const searched = (e: Event & { readonly currentTarget: HTMLInputElement }): void => {
+    const { value } = e.currentTarget;
+    clearTimeout(pause);
+    if (list) pause = setTimeout(() => (search = value), 150);
+    else search = value;
   };
   const setFilter = (key: string, v: ChosenValue): void => {
     chosen = { ...chosen, [key]: v };
@@ -236,17 +252,19 @@
         <Button variant="secondary" onclick={download}>{t('ui.csv')}</Button>
       {/if}
     </header>
-    {#if !list || shownFilters.length > 0}
+    {#if !list || shownFilters.length > 0 || searchIn}
       <div class="t-list-bar">
         {#if query}
           {@render query()}
-        {:else if !list}
+        {:else if !list || searchIn}
           <input
             class="t-list-search"
             type="search"
-            placeholder={t('ui.search')}
+            placeholder={t('ui.search') + (searchIn ? `: ${searchIn.join(', ')}` : '')}
             aria-label={t('ui.search')}
-            bind:value={search}
+            maxlength={list ? 100 : undefined}
+            value={search}
+            oninput={searched}
           />
         {/if}
         {#if shownFilters.length > 0}
@@ -261,7 +279,13 @@
         {/if}
       </div>
     {/if}
-    {#if shown.length === 0 && (!list || (list.ready && !list.loading))}
+    {#if list?.violation}
+      <!-- the rows below are those of the read before -->
+      <p class="t-list-error" role="alert">
+        {t(list.violation.kind === 'error' ? list.violation.code : 'error.generic')}
+      </p>
+    {/if}
+    {#if shown.length === 0 && (!list || (list.ready && !list.loading && !list.violation))}
       <p class="t-list-empty">{t('ui.noResults')}</p>
     {:else}
       <DataTable {...source} {columns} {cell} {rowKey} caption={title} bind:sort bind:sortDirection />
@@ -362,5 +386,8 @@
   }
   .t-list-empty {
     color: var(--t-color-fg-muted);
+  }
+  .t-list-error {
+    color: var(--t-color-danger);
   }
 </style>

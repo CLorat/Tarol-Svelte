@@ -178,6 +178,11 @@ export interface ReadModel {
   readonly aggregate: string;
   /** A list's columns, in order: the name, or with it that the column isn't shown. */
   readonly columns?: readonly (string | ColumnModel)[];
+  /**
+   * The columns a list is searched in (`search name, key`): it takes a part of a text as `q` and answers the rows that have it in one of
+   * them. Without it the list has no search.
+   */
+  readonly search?: readonly string[];
   /** Column → the aggregate it refers to. */
   readonly references?: Readonly<Record<string, string>>;
   /** Copied column → the reference column it was copied through. */

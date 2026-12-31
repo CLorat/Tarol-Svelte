@@ -29,7 +29,7 @@ error fields). Labels as in the [philosophy](../architecture/philosophy.md).
   (BC-32), so the model's `errorFields` maps the code to its input. Both are facts of the model, written by the generator,
   not guesses in the client.
 * **The picker loads the first 200 rows of the aggregate's picker list and filters them in the browser**: lists have no
-  text query (BC-30). Documented limit, in the skill.
+  text query (BC-30). Documented limit, in the skill. Since [step 47](items-and-search.md) a list with `search` in the model is asked instead.
 * **Overrides are snippets keyed by name**, flat (`cells: { 'myRentals.state': … }` or `{ state: … }` for every read):
   `screens` (a whole screen at its route), `pages` (a read's page), `cells`, `values` (a detail field), `asides`
   (beside a detail), `inputs` (a form field), `routes` (extra routes, matched first), `nav` (extra navigation entries).
@@ -187,7 +187,7 @@ fields, the picker's 200-row limit and ascending-only sort are documented.
 * Text filters on a list (`bike` on the station's list is an equality filter of free text): only enum and boolean
   filters become selects.
 * A record or a list of records in a form (`CountRide.at`): the app gives an `inputs` override; the form says so.
-* Paging of a picker beyond 200 rows (BC-30).
+* Paging of a picker beyond 200 rows (BC-30), where the model doesn't search the list ([step 47](items-and-search.md)).
 * The catalogue's own views (map, graph, findings): overrides in the Atlas app, the "Then" part of the brief, not done here.
 
 ## Skill

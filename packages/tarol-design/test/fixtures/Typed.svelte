@@ -8,6 +8,7 @@
     start = null,
     loading = false,
     complete = false,
+    failed = false,
     part = false,
     answer = (_: string) => undefined,
   }: {
@@ -16,10 +17,12 @@
     loading?: boolean;
     /** The server's answers hold every match. */
     complete?: boolean;
+    /** The box says why it has no options. */
+    failed?: boolean;
     /** The plain box knows only a part of the options there are. */
     part?: boolean;
-    /** What the server finds for a text; the first answer is every city. */
-    answer?: (text: string) => readonly string[] | undefined;
+    /** What the server finds for a text, at once or later; the first answer is every city. */
+    answer?: (text: string) => readonly string[] | Promise<readonly string[]> | undefined;
   } = $props();
   const options = ['Berlin', 'Bern', 'Bremen', 'Bremerhaven', 'Bremen'].map((label, i) => ({
     value: `${label}${i === 4 ? '-2' : ''}`,
@@ -32,6 +35,23 @@
   let twice = $state<string | null>(null);
   let found = $state<string | null>(untrack(() => start));
   let hits = $state.raw<readonly string[]>(['Berlin', 'Bern', 'Bremen', 'Bremerhaven']);
+  let asked = $state.raw<unknown>();
+  let loud = $state(false);
+  function ask(text: string): void {
+    const a = answer(text);
+    if (!(a instanceof Promise)) {
+      hits = a ?? hits;
+      return;
+    }
+    // nothing is offered until the answer to the last text is there
+    asked = a;
+    hits = [];
+    void a.then((rows) => {
+      if (asked !== a) return;
+      hits = rows;
+      asked = undefined;
+    });
+  }
   // a box that adds to a list: its own value is always nothing
   let added = $state<string[]>([]);
   let adding = $state('');
@@ -55,10 +75,12 @@
       <Combobox label="Twice" {options} bind:value={twice} />
       <Combobox
         label="Server"
-        options={hits.map((label) => ({ value: label, label }))}
+        options={hits.map((c) => ({ value: c, label: loud ? c.toUpperCase() : c }))}
         filter={false}
         more={!complete}
-        onquery={(q) => (hits = answer(q) ?? hits)}
+        loading={asked !== undefined}
+        empty={failed ? 'The search failed.' : undefined}
+        onquery={ask}
         bind:value={found}
       />
       <Combobox
@@ -75,6 +97,8 @@
       <button type="submit">Save</button>
       <button type="button" onclick={() => (typed = '')}>Empty</button>
       <button type="button" onclick={() => (city = 'Bern')}>Pick Bern</button>
+      <button type="button" onclick={() => (hits = [])}>No hits</button>
+      <button type="button" onclick={() => ((hits = ['Berlin', 'Bern']), (loud = true))}>Loud hits</button>
     </form>
     <output data-testid="values">
       {JSON.stringify({ typed, city, plain, twice, found, added, adding, sent, left })}

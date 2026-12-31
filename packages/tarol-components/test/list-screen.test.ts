@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { expectAccessible } from './axe.js';
-import { fakeClient } from './fake.js';
+import { fakeClient, typeNow } from './fake.js';
 import ListLive from './fixtures/ListLive.svelte';
 import ListRows from './fixtures/ListRows.svelte';
 
@@ -12,6 +12,7 @@ afterEach(async () => {
   if (app) await unmount(app);
   app = undefined;
   document.body.innerHTML = '';
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 function render<P extends Record<string, unknown>>(component: Component<P>, props: NoInfer<P>): void {
@@ -299,6 +300,37 @@ describe('ListScreen over a list', () => {
     expect(page.getByRole('button', { name: /^Bids/ }).query()).toBeNull();
     await choose('Status', 'All');
     await expect.poll(() => f.reads.at(-1)?.query['status']).toBeUndefined();
+    await expectAccessible();
+  });
+
+  it('asks the backend for the search text once the typing pauses, and says what it looks in', async () => {
+    const f = fakeClient(3);
+    const asked = () => f.reads.flatMap((r) => (typeof r.query['q'] === 'string' ? [r.query['q']] : []));
+    render(ListLive, { client: f.client, searchIn: ['Title', 'Seller'] });
+    const search = page.getByRole('searchbox', { name: 'Search' });
+    await expect.element(search).toHaveAttribute('placeholder', 'Search: Title, Seller');
+    await expect.element(search).toHaveAttribute('maxlength', '100');
+    await expect.element(page.getByRole('gridcell', { name: 'Auction 1' })).toBeInTheDocument();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const pause = (ms: number) => {
+      vi.advanceTimersByTime(ms);
+      flushSync();
+    };
+    typeNow(search, 'vase');
+    pause(149);
+    typeNow(search, 'vase 1');
+    pause(149);
+    expect(asked()).toEqual([]);
+    pause(1);
+    expect(asked()).toEqual(['vase 1']);
+    vi.useRealTimers();
+    // the rows are the answer: nothing is looked for in them here
+    expect(names()).toEqual(['Auction 0', 'Auction 1']);
+    await userEvent.type(search, 's');
+    await expect.poll(() => asked().at(-1)).toBe('vase 1s');
+    await expect.element(search).toHaveFocus();
+    await userEvent.clear(search);
+    await expect.poll(() => f.reads.at(-1)?.query['q']).toBeUndefined();
     await expectAccessible();
   });
 

@@ -5,7 +5,8 @@
   chooses it, Escape closes the list and a second Escape clears the text (neither closes a dialog around it; an Escape
   in a box that was not used since it got the focus does nothing), Alt+Arrow Down opens without moving. Enter on a text that
   is typed and not chosen takes the option of exactly that name, else the only one shown, and never sends the form around
-  it. The list opens above the input where there is no room below it. Leaving the field restores the chosen option's label;
+  it; while the options of the text are `loading`, it does so when they are there. The list opens above the input where there
+  is no room below it. Leaving the field restores the chosen option's label;
   with `bind:text` it keeps what is typed, and the app knows that something is typed and not chosen. The text
   follows the value however it is set (bound by another input, or chosen before its options arrived) while the user
   isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).
@@ -22,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Field from './Field.svelte';
   import { getMessages } from './messages.js';
 
@@ -47,8 +48,10 @@
     onquery?: ((text: string) => void) | undefined;
     /** Called after an option was chosen. */
     onchange?: ((value: string | null) => void) | undefined;
-    /** Shows the loading text instead of "no results" while the app fetches options. */
+    /** The app fetches options: shows the loading text instead of "no results", and Enter waits for them. */
     loading?: boolean | undefined;
+    /** Replaces "no results" where there is no option to show (already translated), e.g. that the search failed. */
+    empty?: string | undefined;
     /** Help text under the input. */
     hint?: string | undefined;
     /** The error text, already translated. */
@@ -71,6 +74,7 @@
     onquery,
     onchange,
     loading = false,
+    empty,
     hint,
     error,
     required = false,
@@ -83,17 +87,21 @@
   // given from the start, or the app doesn't read it
   const keeps = (text as string | undefined) !== undefined;
   // the value and its label last shown: a change of the value from outside shows the label, and so does one of the label (the
-  // options arrived) unless something is typed. So does an empty text that the app wrote: by hand the box itself is empty
+  // options arrived) unless something is typed. So does an empty text that the app wrote: by hand the box itself is empty.
+  // Options without the value (those of another text) have no label for it: the text and the label last shown stay
   let shownFor: [unknown, string] = [keeps ? value : NaN, ''];
   let box = $state<HTMLInputElement>();
   $effect.pre(() => {
     const label = labelOf(value);
-    if ((!text && box?.value) || shownFor[0] !== value || (shownFor[1] !== label && text === shownFor[1])) text = label;
-    shownFor = [value, label];
+    if ((!text && box?.value) || shownFor[0] !== value || (label && label !== shownFor[1] && text === shownFor[1]))
+      text = label;
+    shownFor = [value, label || (text && shownFor[1])];
   });
   let open = $state(false);
   // since the box got the focus its list was open: an Escape before that is not meant for the text
   let used = false;
+  // Enter was pressed for options that are on their way
+  let entered = false;
   let active = $state(-1);
   let list = $state<HTMLDivElement>();
 
@@ -110,12 +118,17 @@
     if (active >= 0) list?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' });
   });
 
+  $effect(() => {
+    if (!loading && entered) untrack(enter);
+  });
+
   function show(): void {
     open = used = true;
+    entered = false;
   }
 
   function hide(): void {
-    open = false;
+    open = entered = false;
     active = -1;
   }
 
@@ -145,6 +158,16 @@
     return another ? undefined : one;
   }
 
+  /** Chooses the active option, else the one that can be meant; shows the list where there is none. */
+  function enter(): void {
+    const meant = shown[active] ?? only();
+    if (meant) choose(meant);
+    else {
+      show();
+      entered = loading;
+    }
+  }
+
   function keydown(e: KeyboardEvent): void {
     const count = shown.length;
     if (e.key === 'ArrowDown') {
@@ -156,13 +179,10 @@
       show();
       if (count > 0) active = active <= 0 ? count - 1 : active - 1;
     } else if (e.key === 'Enter' && !e.isComposing) {
-      const option = shown[active];
       // nothing is typed, or what is chosen already: the form's key
-      if (!option && (!text.trim() || text === labelOf(value))) return;
+      if (!shown[active] && (!text.trim() || text === labelOf(value))) return;
       e.preventDefault();
-      const meant = option ?? only();
-      if (meant) choose(meant);
-      else show();
+      enter();
     } else if (e.key === 'Escape' && (open || (used && text !== ''))) {
       e.preventDefault(); // used here: a dialog around the box stays open
       if (!open) {
@@ -229,7 +249,7 @@
     {/each}
   </div>
   <div role="status" class="t-option-empty" hidden={shown.length > 0}>
-    {#if shown.length === 0}{loading ? t('ui.loading') : t('ui.noResults')}{/if}
+    {#if shown.length === 0}{loading ? t('ui.loading') : (empty ?? t('ui.noResults'))}{/if}
   </div>
 </div>
 

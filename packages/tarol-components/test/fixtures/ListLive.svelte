@@ -6,12 +6,16 @@
   import { ListScreen, type Column, type ListFilter } from '../../src/lib/index.js';
   import type { Row } from '../fake.js';
 
-  const props: { client: TarolClient } = $props();
+  const props: { client: TarolClient; searchIn?: readonly string[] } = $props();
   setTarol(untrack(() => props.client));
   let chosen = $state<Record<string, string | null>>({});
+  let search = $state('');
   let sort = $state<string | undefined>('Title');
   const auctions = list<Row>(
-    () => ({ path: '/auctions', query: { sort, status: chosen['status'] ?? undefined, limit: 2 } }),
+    () => ({
+      path: '/auctions',
+      query: { sort, q: search || undefined, status: chosen['status'] ?? undefined, limit: 2 },
+    }),
     { revalidateOnFocus: false },
   );
   const columns: Column<Row>[] = [
@@ -39,6 +43,8 @@
       {filters}
       rowKey={(r) => r.id}
       csv="auctions"
+      searchIn={props.searchIn}
+      bind:search
       bind:chosen
       bind:sort
     />

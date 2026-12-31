@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte';
 import type { ChangeOptions, ChangeRequest, Page, Result, TarolClient } from '@clorat/tarol-client';
 
 export interface Row {
@@ -48,4 +49,12 @@ export function fakeClient(
     position: null,
   };
   return { client, reads };
+}
+
+/** Types a whole text at once. A key of `userEvent` takes real time, by which it moves fake timers. */
+export function typeNow(box: { element(): Element }, text: string): void {
+  const input = box.element() as HTMLInputElement;
+  input.value = text;
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  flushSync();
 }

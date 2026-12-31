@@ -11,6 +11,7 @@
     CommandForm,
     FormField,
     ScreenApp,
+    ScreenList,
     type FieldShape,
     type ScreenAppModel,
     type ScreenModel,
@@ -178,6 +179,13 @@
     }}
   />
 {/snippet}
+{#snippet inside()}
+  {#each screens as screen (screen.name)}
+    {#each screen.reads.filter((r) => r.kind === 'list') as read (read.request)}
+      <ScreenList {screen} {read} fixed={{}} />
+    {/each}
+  {/each}
+{/snippet}
 
 <ThemeRoot messages={[texts, ui]}>
   <ScreenApp
@@ -188,6 +196,7 @@
     users={props.users}
     inputs={props.own ? { 'changeDepot.kind': kind } : undefined}
     asides={props.own ? { depotDetails: beside } : undefined}
+    routes={{ '/inside': inside }}
     title="Fleet"
     navLabel="Screens"
   />

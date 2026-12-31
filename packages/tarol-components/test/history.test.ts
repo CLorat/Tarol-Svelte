@@ -160,6 +160,68 @@ describe('ChangeHistory', () => {
     expect(asked.filter((a) => a === item)).toHaveLength(1);
   });
 
+  it('names the item of a list that an event is about, also when one save changed two', async () => {
+    const asked: string[] = [];
+    const rows: HistoryRow[] = [
+      { ...row(3, 'part_moved', 'place', 'A', 'B'), item: owner },
+      { ...row(2, 'field_relabelled', 'label', 'Weight', 'Mass'), id: '2-weight', item: 'weight' },
+      { ...row(2, 'field_relabelled', 'label', 'Height', 'Size'), id: '2-height', item: 'height' },
+      { ...row(1, 'field_defined', 'label', null, 'Height', 'Created'), item: 'height' },
+      row(0, 'renamed', 'name', 'Lamp', 'Desk lamp'),
+    ];
+    app = mount(History, {
+      target: document.body,
+      props: {
+        client: client(rows).client,
+        targets: [item],
+        messages: { ...messages, 'event.Item.FieldRelabelled': 'Field relabelled' },
+        // an id is named as everywhere; a key is what the event says and no id to ask for
+        label: (id: string) => {
+          asked.push(id);
+          return { [item]: 'Lamps', [owner]: 'Cable' }[id];
+        },
+        showTarget: true,
+      },
+    });
+    await expect.poll(() => items()[0]).toContain('Lamps · Cable: part moved');
+    expect(items()[1]).toContain('Lamps · weight: Field relabelled label: Weight → to Mass');
+    expect(items()[2]).toContain('Lamps · height: Field relabelled label: Height → to Size');
+    expect(items()[3]).toContain('Lamps · height: field defined created');
+    expect(items()[4]).toContain('Lamps: Renamed');
+    expect(asked).not.toContain('height');
+    await expectAccessible();
+  });
+
+  it('shows the key of an item as it is, also when somebody is called like it', async () => {
+    const rows: HistoryRow[] = [{ ...row(1, 'field_retired'), item: 'ada' }];
+    const label = (id: string) => (id === 'ada' ? 'Ada Lovelace' : undefined);
+    const props = { client: client(rows).client, targets: [item], messages, label };
+    app = mount(History, { target: document.body, props });
+    await expect.poll(() => items()[0]).toContain('Ada Lovelace');
+    expect(items()[0]).toContain('ada: field retired');
+    await unmount(app);
+    document.body.innerHTML = '';
+    app = mount(History, { target: document.body, props: { ...props, custom: true } });
+    await expect.element(page.getByTestId('custom')).toHaveTextContent('field retired: 0 ada');
+  });
+
+  it('starts with the item without showTarget, gives it to a snippet, and breaks a long one', async () => {
+    await page.viewport(320, 600);
+    const long = 'k'.repeat(200);
+    const rows: HistoryRow[] = [{ ...row(1, 'field_retired'), item: long }, row(0, 'renamed', 'name', 'a', 'b')];
+    const props = { client: client(rows).client, targets: [item], messages };
+    app = mount(History, { target: document.body, props });
+    await expect.poll(() => items()[0]).toContain(`${long}: field retired`);
+    expect(items()[1]).toMatch(/ada ?Renamed/);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    await unmount(app);
+    document.body.innerHTML = '';
+    app = mount(History, { target: document.body, props: { ...props, custom: true } });
+    await expect
+      .poll(() => [...document.querySelectorAll('[data-testid=custom]')].map((e) => e.textContent))
+      .toEqual([`field retired: 0 ${long}`, 'Renamed: 1']);
+  });
+
   it('batches labels asked in one tick into one call', async () => {
     const calls: (readonly string[])[] = [];
     const label = batchLabels((ids) => {
