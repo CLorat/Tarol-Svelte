@@ -392,6 +392,21 @@ describe('the way of a picture', () => {
     expect(states()).toEqual(['x failed File.TypeNotAllowed', 'y failed File.TypeNotAllowed']);
     expect(now()).toBe('a|[z]');
   });
+  test('they are sent in the order in which they were chosen, however long looking at one takes', async () => {
+    for (const how of ['ends', 'fails', 'is given up']) {
+      const { add, clock, up } = play([p('a', 'a')], at('a', 1), { waiting: true });
+      add('x', 'y');
+      await settled();
+      await clock.end('look y', size);
+      await settled();
+      expect(clock.begun).not.toContain('shrink y');
+      if (how === 'ends') await clock.end('look x', size);
+      else if (how === 'fails') await clock.fail('look x', new Error());
+      else up.all[0]?.cancel();
+      await settled();
+      expect(clock.begun.at(-1)).toBe(how === 'ends' ? 'shrink x' : 'shrink y');
+    }
+  });
   test('it is given up at each step, and the next one goes on', async () => {
     for (const step of ['look', 'shrink', 'send']) {
       const { add, clock, up, states, now } = play([p('a', 'a')], at('a', 1), { waiting: true });

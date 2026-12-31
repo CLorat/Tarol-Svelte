@@ -312,6 +312,9 @@ export class Page {
       (e) => {
         this.pointer = true;
         this.touch = e.pointerType !== 'mouse';
+        // a press can come before the end of the last one was dealt with: only this one counts
+        clearTimeout(this.release);
+        this.grip = undefined;
       },
       { signal, capture: true },
     );
@@ -327,7 +330,7 @@ export class Page {
           this.pointer = false;
           // only behind this does the browser put its caret where the button was let go
           if (this.grip)
-            setTimeout(() => {
+            this.release = setTimeout(() => {
               this.letGo();
             }, 0);
         },
@@ -1245,6 +1248,7 @@ export class Page {
 
   /** What was selected by pressing on it, until the button is let go. */
   private grip: TextSelection | undefined;
+  private release: ReturnType<typeof setTimeout> | undefined;
   private letGo(): void {
     if (!this.grip) return;
     this.grip = undefined;

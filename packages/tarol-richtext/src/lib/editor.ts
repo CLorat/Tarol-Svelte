@@ -2,7 +2,7 @@ import { check, type TextError, type TextRules } from './form/check.js';
 import { drawsOf, guarded, kindsOf, type Extension } from './extension.js';
 import type { FormattedText, Names, Part, Run } from './form/types.js';
 import { nothingLost, type Lost } from './model/allowed.js';
-import type { Change } from './model/change.js';
+import { isLine, type Change } from './model/change.js';
 import type { commands } from './model/commands.js';
 import { type On } from './model/commands.js';
 import { keys, type KeyCommand } from './model/keys.js';
@@ -500,7 +500,11 @@ export function createEditor(o: EditorOptions): Editor {
     goTo(path) {
       const [part = '', row, column] = path.split('/');
       const place = row !== undefined && column !== undefined ? { part, row, column, line: 0 } : { part };
-      if (!run('select', caret({ ...place, at: 0 }))) return;
+      const { parts, setting } = session.state;
+      const there = parts.find((p) => p.id === part);
+      // a picture, or a table as a whole, is selected: there is nowhere in it to write
+      const whole = row === undefined && there && !isLine(there, setting);
+      if (!run('select', whole ? { kind: 'part', part } : caret({ ...place, at: 0 }))) return;
       page?.focus();
       (page?.view.line(place) ?? page?.view.element(part))?.scrollIntoView({ block: 'center', inline: 'nearest' });
     },

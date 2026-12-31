@@ -134,6 +134,20 @@ describe('by a real mouse', () => {
     await keys('{ArrowUp}{ArrowDown}{Delete}');
     expect(now()).toBe('a|b');
   });
+  it('a click that comes before the end of the one before was dealt with counts', async () => {
+    const { editor, root, now } = await open([image('iiiiii'), p('bbbbbb', 'below')]);
+    await click(spot(root.querySelector('img')!));
+    // all in one moment, as it is on a busy machine: the picture, then a letter in the line below
+    root.querySelector('img')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    document.dispatchEvent(new PointerEvent('pointerup'));
+    document.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' }));
+    getSelection()!.collapse(root.querySelector('[data-part=bbbbbb]')!.firstChild, 2);
+    document.dispatchEvent(new PointerEvent('pointerup'));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(editor.selection()).toEqual(from(point('bbbbbb', 2), point('bbbbbb', 2)));
+    await keys('x');
+    expect(now()).toBe('[]|bexlow');
+  });
   it('a target goes as one, beside another one and never into it', async () => {
     const name = (id: string): Run => ({ target: 'role', id });
     const { editor, root, now } = await open([

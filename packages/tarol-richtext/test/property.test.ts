@@ -99,7 +99,13 @@ describe('any commands on any text', () => {
             if (change?.steps.length) {
               expect(change.before.selection, 'undo selects what was dragged').toEqual(was);
               const words = (): string =>
-                session.state.parts.flatMap(wordsOf).join('').replace(/[^a-z@]/g, '').split('').sort().join('');
+                session.state.parts
+                  .flatMap(wordsOf)
+                  .join('')
+                  .replace(/[^a-z@]/g, '')
+                  .split('')
+                  .sort()
+                  .join('');
               const before = words();
               session.commit(change, lost);
               const nothing = Object.values(lost).every((n) => n === 0);
