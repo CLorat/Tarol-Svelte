@@ -310,7 +310,8 @@ export class Robot {
     else if ('retry' in a || 'cancel' in a)
       await page.evaluate(
         ({ lab, again, n }) => {
-          const { id } = window[lab]!.uploads()[n]!;
+          const id = window[lab]!.uploads()[n]?.id;
+          if (!id) throw new Error(`the ${n}. picture on its way isn't on the screen`);
           if (again) window[lab]!.retry(id);
           else window[lab]!.cancel(id);
         },
