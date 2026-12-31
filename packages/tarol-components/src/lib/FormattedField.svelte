@@ -79,6 +79,7 @@
     ask?.(value);
   });
   $effect(() => {
+    // eslint-disable-next-line no-console -- for whoever builds the app: the reader is told below the field
     if (!rules) console.error(`${path}: a formatted text needs its rules (the manifest's texts, or ScreenApp's rules)`);
   });
 

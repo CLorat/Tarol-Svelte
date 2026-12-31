@@ -50,7 +50,11 @@ describe('a detail', () => {
   it('shows a formatted text as such, with the names and the links of the app, each target asked for once', async () => {
     const wantNames = vi.fn();
     const { tell } = render({
-      richtext: { names: { guide: { g2: 'Pump a tyre' } }, wantNames, href: (target, id) => `#/${target}s/${id}` },
+      richtext: {
+        names: { guide: { g2: 'Pump a tyre' } },
+        wantNames,
+        href: (target: string, id: string) => `#/${target}s/${id}`,
+      },
     });
     await expect.element(page.getByRole('heading', { name: 'Before' })).toBeVisible();
     await expect.element(page.getByRole('link', { name: 'Pump a tyre' })).toHaveAttribute('href', '#/guides/g2');
