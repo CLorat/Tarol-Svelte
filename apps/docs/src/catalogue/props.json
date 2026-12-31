@@ -1805,6 +1805,38 @@
       }
     ]
   },
+  "FieldConflict": {
+    "package": "@clorat/tarol-components",
+    "name": "FieldConflict",
+    "doc": "What somebody else saved in a field that is being changed here, with \"Use the new value\" and \"Keep mine\": the notice of a `changeForm(..., { from })` for one path, said politely. The form's own inputs have it; an input of your own puts it beside its control, in one element that holds both. While a field waits for the choice every save is refused (`Stream.VersionConflict`), so an input without it leaves no way out. After the choice the focus is in the control.",
+    "extends": "",
+    "props": [
+      {
+        "name": "form",
+        "type": "Pick<Form<object, unknown>, 'conflict' | 'resolve'>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The form from `changeForm(...)`."
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The member the form holds (a record's or a list's own name: a conflict is about the whole of it)."
+      },
+      {
+        "name": "text",
+        "type": "(theirs: V) => string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The other one's value in words, as the control shows it (a name, not an id); `''` reads as nothing (—)."
+      }
+    ]
+  },
   "Figures": {
     "package": "@clorat/tarol-components",
     "name": "Figures",

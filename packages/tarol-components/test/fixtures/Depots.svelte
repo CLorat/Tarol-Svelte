@@ -5,9 +5,11 @@
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
   import { en as ui, ThemeRoot } from '@clorat/tarol-design';
-  import { setTarol } from '@clorat/tarol-svelte';
+  import { setTarol, type Form } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
   import {
+    CommandForm,
+    FormField,
     ScreenApp,
     type FieldShape,
     type ScreenAppModel,
@@ -21,6 +23,8 @@
     change?: ((app: ScreenAppModel) => ScreenAppModel) | undefined;
     /** Names the users of a page. */
     users?: UserResolver | undefined;
+    /** An app's own inputs: the kind as radio buttons, and beside the depot a form that offers the first and the last person only. */
+    own?: boolean | undefined;
   } = $props();
   setTarol(untrack(() => props.client));
 
@@ -28,7 +32,7 @@
   const dock: FieldShape = {
     type: 'record',
     record: 'Dock',
-    fields: { label: { type: 'text' }, free: { type: 'boolean' } },
+    fields: { label: { type: 'text' }, free: { type: 'boolean' }, keeper: { ...person, nullable: true } },
   };
   const fields: Record<string, FieldShape> = {
     name: { type: 'text' },
@@ -42,7 +46,14 @@
     address: {
       type: 'record',
       record: 'Address',
-      fields: { street: { type: 'text' }, city: { type: 'text' } },
+      fields: {
+        street: { type: 'text' },
+        city: { type: 'text' },
+        floor: { type: 'integer', nullable: true },
+        // no input for these two: a form says so
+        gates: { type: 'list', of: { type: 'text' } },
+        position: { type: 'record', record: 'Position', fields: { x: { type: 'number' }, since: { type: 'date' } } },
+      },
     },
     docks: { type: 'list', of: dock },
     days: { type: 'list', of: { type: 'enum', enum: 'Day' } },
@@ -144,6 +155,30 @@
   };
 </script>
 
+{#snippet kind(form: Form<Record<string, unknown>, unknown>, path: string, label: string)}
+  <FormField
+    {form}
+    {path}
+    {label}
+    type="radio"
+    options={['Cold', 'Dry'].map((value) => ({ value, label: texts[`enum.DepotKind.${value}`] ?? value }))}
+  />
+{/snippet}
+{#snippet beside(depot: Readonly<Record<string, unknown>>)}
+  <CommandForm
+    command="changeDepot"
+    ids={{ depot: 'd1' }}
+    from={() => depot}
+    choices={{
+      manager: [
+        { value: 'p1', label: 'Ada, days' },
+        { value: 'p3', label: 'Cleo, nights' },
+        { value: null, label: 'Nobody' },
+      ],
+    }}
+  />
+{/snippet}
+
 <ThemeRoot messages={[texts, ui]}>
   <ScreenApp
     {app}
@@ -151,6 +186,8 @@
     roles={['clerk']}
     {texts}
     users={props.users}
+    inputs={props.own ? { 'changeDepot.kind': kind } : undefined}
+    asides={props.own ? { depotDetails: beside } : undefined}
     title="Fleet"
     navLabel="Screens"
   />

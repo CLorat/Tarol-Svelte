@@ -107,7 +107,7 @@
     {
       "name": "ChangeForm + FormField",
       "path": ".size/form.js",
-      "limit": "3.25 kB",
+      "limit": "3.5 kB",
       "gzip": true
     },
     {
@@ -167,7 +167,7 @@
     {
       "name": "CommandForm (with ReferenceField; tarol-design external)",
       "path": ".size/commandform.js",
-      "limit": "9 kB",
+      "limit": "9.74 kB",
       "gzip": true
     }
   ]

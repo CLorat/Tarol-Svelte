@@ -17,6 +17,7 @@
   import { at, changeForm, type Form } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
   import ChangeForm from './ChangeForm.svelte';
+  import FieldConflict from './FieldConflict.svelte';
   import FormField from './FormField.svelte';
   import PhotoField from './PhotoField.svelte';
   import RecordFields from './RecordFields.svelte';
@@ -25,6 +26,7 @@
   import { overrideOf, getScreenContext } from './screen-context.js';
   import { setAt } from './paths.js';
   import { cleanInput, enumValues, fieldKind, humanize, initialInput, text, type FieldShape } from './screens.js';
+  import { words } from './words.js';
   import type { ChangeRequest, FileLink } from '@clorat/tarol-client';
 
   interface Props {
@@ -135,23 +137,72 @@
   {#each fields as [name, s] (name)}
     {const custom = $derived(overrideOf(ctx.overrides.inputs, command, name))}
     {const kind = $derived(fieldKind(s, hints[name], picker(s)))}
+    {const own = $derived(choices[name])}
     {#if custom}
       {@render custom(form, name, label(name))}
-    {:else if choices[name]}
-      {const own = $derived(choices[name])}
-      <RadioGroup
-        label={label(name)}
-        options={own.map((o, i) => ({ value: String(i), label: o.label }))}
-        required
-        error={form.error(name) === undefined ? undefined : t(form.error(name) ?? '')}
-        bind:value={
-          () => chosen(name),
-          (v) => {
-            setAt(form.values, name, v === null ? null : own[Number(v)]?.value);
-            form.touch(name);
-          }
-        }
-      />
+    {:else if own ?? (kind === 'choices' || kind === 'texts')}
+      <div>
+        {#if own}
+          <RadioGroup
+            label={label(name)}
+            options={own.map((o, i) => ({ value: String(i), label: o.label }))}
+            required
+            error={form.error(name) === undefined ? undefined : t(form.error(name) ?? '')}
+            bind:value={
+              () => chosen(name),
+              (v) => {
+                setAt(form.values, name, v === null ? null : own[Number(v)]?.value);
+                form.touch(name);
+              }
+            }
+          />
+        {:else if kind === 'choices'}
+          <fieldset class="t-choices">
+            <legend>{label(name)}</legend>
+            {#each options(s.of ?? s) as o (o.value)}
+              <Checkbox
+                label={o.label}
+                bind:checked={
+                  () => ((at(form.values, name) as string[] | null) ?? []).includes(o.value),
+                  (on) => {
+                    const now = ((at(form.values, name) as string[] | null) ?? []).filter((x) => x !== o.value);
+                    setAt(form.values, name, on ? [...now, o.value] : now);
+                    form.touch(name);
+                  }
+                }
+              />
+            {/each}
+            {#if form.error(name)}<p class="t-choices-error">{t(form.error(name) ?? '')}</p>{/if}
+          </fieldset>
+        {:else}
+          <!-- a list of texts: one entry per line -->
+          <TextField
+            label={label(name)}
+            multiline
+            hint={t('ui.onePerLine')}
+            error={form.error(name) === undefined ? undefined : t(form.error(name) ?? '')}
+            bind:value={
+              () => lines(name),
+              (v) => {
+                typed[name] = v;
+                setAt(form.values, name, entries(v));
+              }
+            }
+            onblur={() => {
+              form.touch(name);
+            }}
+          />
+        {/if}
+        <FieldConflict
+          {form}
+          path={name}
+          text={(theirs) =>
+            [theirs]
+              .flat()
+              .map((v) => words(v, '', own ?? options(s.of ?? s), t))
+              .join(', ')}
+        />
+      </div>
     {:else if kind === 'reference' || kind === 'references'}
       <ReferenceField
         form={anyForm}
@@ -164,42 +215,6 @@
       />
     {:else if kind === 'record' || kind === 'records'}
       <RecordFields form={anyForm} path={name} label={label(name)} shape={s} multiple={kind === 'records'} {rules} />
-    {:else if kind === 'choices'}
-      <fieldset class="t-choices">
-        <legend>{label(name)}</legend>
-        {#each options(s.of ?? s) as o (o.value)}
-          <Checkbox
-            label={o.label}
-            bind:checked={
-              () => ((at(form.values, name) as string[] | null) ?? []).includes(o.value),
-              (on) => {
-                const now = ((at(form.values, name) as string[] | null) ?? []).filter((x) => x !== o.value);
-                setAt(form.values, name, on ? [...now, o.value] : now);
-                form.touch(name);
-              }
-            }
-          />
-        {/each}
-        {#if form.error(name)}<p class="t-choices-error">{t(form.error(name) ?? '')}</p>{/if}
-      </fieldset>
-    {:else if kind === 'texts'}
-      <!-- a list of texts: one entry per line -->
-      <TextField
-        label={label(name)}
-        multiline
-        hint={t('ui.onePerLine')}
-        error={form.error(name) === undefined ? undefined : t(form.error(name) ?? '')}
-        bind:value={
-          () => lines(name),
-          (v) => {
-            typed[name] = v;
-            setAt(form.values, name, entries(v));
-          }
-        }
-        onblur={() => {
-          form.touch(name);
-        }}
-      />
     {:else if kind === 'scan'}
       <ScanField
         form={anyForm}

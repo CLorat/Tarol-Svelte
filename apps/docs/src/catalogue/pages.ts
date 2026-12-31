@@ -1,6 +1,8 @@
 import type { Component } from 'svelte';
 import CommandForm from './examples/CommandForm.svelte';
 import CommandFormSource from './examples/CommandForm.svelte?raw';
+import FieldConflict from './examples/FieldConflict.svelte';
+import FieldConflictSource from './examples/FieldConflict.svelte?raw';
 import Figures from './examples/Figures.svelte';
 import FiguresSource from './examples/Figures.svelte?raw';
 import Findings from './examples/Findings.svelte';
@@ -310,6 +312,15 @@ export const pages: readonly CataloguePage[] = [
   },
   { name: 'ChangeForm', example: ChangeForm, source: ChangeFormSource, keys: [['Enter', 'submits from any field']] },
   { name: 'FormField', example: ChangeForm, source: ChangeFormSource, keys: [tab] },
+  {
+    name: 'FieldConflict',
+    example: FieldConflict,
+    source: FieldConflictSource,
+    keys: [
+      ['Tab', 'from the field to "Use the new value", then "Keep mine"'],
+      ['Enter, Space', 'decides; the focus goes back to the field'],
+    ],
+  },
   { name: 'PhotoField', example: PhotoField, source: PhotoFieldSource, keys: [tab] },
   {
     name: 'ScanField',

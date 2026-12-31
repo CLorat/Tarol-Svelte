@@ -11,7 +11,8 @@ const ok = <T>(value: T, version?: number): Result<T> => ({
   ...(version === undefined ? {} : { version }),
 });
 
-export function depotsClient() {
+/** `morePeople`: the list of people goes on after its first page. */
+export function depotsClient(morePeople = false) {
   const sent: { path: string; body: unknown; version: number | undefined }[] = [];
   const reads: string[] = [];
   const listeners = new Set<(r: ChangeRequest) => void>();
@@ -27,8 +28,8 @@ export function depotsClient() {
     code: 'N-1',
     manager: 'p1',
     partners: ['p1'],
-    address: { street: 'Quay 1', city: 'Hamburg' },
-    docks: [{ label: 'A', free: true }],
+    address: { street: 'Quay 1', city: 'Hamburg', floor: null, gates: ['East'], position: { x: 1, since: null } },
+    docks: [{ label: 'A', free: true, keeper: 'p1' }],
     days: ['Monday'],
     notes: ['new roof'],
   };
@@ -42,10 +43,14 @@ export function depotsClient() {
     read<T>(path: string, o?: ReadOptions) {
       reads.push(path);
       void o;
-      const page = (items: unknown[]) => ok({ items, next: null, total: items.length });
+      const list = (items: unknown[], next: string | null = null) => ok({ items, next, total: items.length });
       const people = ['Ada', 'Ben', 'Cleo'].map((name, i) => ({ id: `p${String(i + 1)}`, name }));
       return Promise.resolve(
-        (path === '/people' ? page(people) : path === '/depots' ? page([depot]) : ok(depot, version)) as Result<T>,
+        (path === '/people'
+          ? list(people, morePeople ? 'after-p3' : null)
+          : path === '/depots'
+            ? list([depot])
+            : ok(depot, version)) as Result<T>,
       );
     },
     change<T>(r: ChangeRequest, o?: ChangeOptions) {

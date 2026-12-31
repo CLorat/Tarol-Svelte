@@ -7,6 +7,8 @@ export { batchLabels, changeEventId, changeFieldId, changeOwner, readableEvent, 
 export { default as ChangeForm } from './ChangeForm.svelte';
 export { default as DataTable } from './DataTable.svelte';
 export { default as DetailLayout } from './DetailLayout.svelte';
+export { default as FieldConflict } from './FieldConflict.svelte';
+export type { FieldConflictProps } from './FieldConflict.svelte';
 export { default as FormField } from './FormField.svelte';
 export { default as PhotoField } from './PhotoField.svelte';
 export { default as Graph } from './Graph.svelte';

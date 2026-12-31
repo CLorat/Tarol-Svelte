@@ -16,15 +16,21 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   not chosen; `''` takes it back.
 - tarol-design: `Combobox more` says that there may be more options than these, so Enter takes the exact name only. It is on with `filter={false}`;
   pass `more={false}` when the options are every match. `ReferenceField` sets it while its list has more rows than it read.
+- tarol-components: `FieldConflict`, the "changed meanwhile" notice of a form with `from` for an input of your own. `FormField` had it alone;
+  `ReferenceField`, `RecordFields`, `ScanField` and `CommandForm`'s lists and choices have it now too.
 
 ### Changed
 
 - tarol-design: Enter in a `Combobox` with a text that is typed and not chosen no longer sends the form. It chooses the option of exactly that
   name, else the only one shown, else it shows the list (SV-64). The next Enter sends. This holds for `ReferenceField` and `SearchBox` too.
+- tarol-components: the "changed meanwhile" notice says a value as the field shows it (a choice's text, yes or no, a date and a number in the
+  page's language, — for nothing), and after the decision the focus is in the field.
 
 ### Fixed
 
 - tarol-design: with `filter={false}` a text typed after a choice was wiped by the server's answer to it, in `SearchBox` too.
+- tarol-components: a generated form whose reference, record, list, choices or scanned text somebody else had changed too was refused until it was
+  closed. It asks now which value counts, and saves.
 
 ## [0.8.0]
 

@@ -1,6 +1,13 @@
-import type { List } from '@clorat/tarol-svelte';
+import type { Form, List } from '@clorat/tarol-svelte';
 import { describe, expect, it } from 'vitest';
-import type { Column, DataTableProps, GraphProps, ReadModel, ScreenActionModel } from '../src/lib/index.js';
+import type {
+  Column,
+  DataTableProps,
+  FieldConflictProps,
+  GraphProps,
+  ReadModel,
+  ScreenActionModel,
+} from '../src/lib/index.js';
 import type { Row } from './fake.js';
 
 // Type tests: svelte-check (`pnpm typecheck`) fails on an unused @ts-expect-error, so each line must stay an error.
@@ -41,6 +48,14 @@ const retire = {
   states: ['Active'],
 } as const;
 export const command: ScreenActionModel = retire;
+
+// an input of the app's own (`inputs` of ScreenApp) hands its form on, and says the value in the member's own type
+declare const given: Form<Record<string, unknown>, unknown>;
+export const notice = (): FieldConflictProps<string[]> => ({
+  form: given,
+  path: 'includes',
+  text: (theirs: string[]) => theirs.join(', '),
+});
 
 describe('DataTableProps', () => {
   it('is checked by svelte-check (this file compiles only with the errors above)', () => {

@@ -13,6 +13,8 @@ After step 45 Tarol Meridian still had parts of its own for needs that any app o
 | 4 | A `Combobox` threw typed text away when the focus left it, without a word: a form with a name typed and not chosen said "saved" | an app that binds `text` keeps it in the box and knows that something is left to choose |
 | 5 | Enter on such a text sent the form without it | it chooses the option that can only be meant, and never sends the form |
 | 6 | After a choice from a server's answers, the next text was wiped by the answer to it: the option chosen before was not in it any more | typed text stays |
+| 7 | "Changed meanwhile" was `FormField`'s alone. A generated form whose reference, references, record, records, choices, texts or scanned text somebody else had changed too was refused at every save until it was closed | each of them says it, and both answers lead to a save |
+| 8 | The notice wrote the raw value (`Dry`, `true`, `2026-03-04`, `` for nothing), and after the decision the focus was nowhere | it reads as the field does, and the focus is back in the field |
 
 ## 2. Every public API and behaviour change
 
@@ -34,6 +36,22 @@ After step 45 Tarol Meridian still had parts of its own for needs that any app o
   empty element once a menu was there.
 * **Behaviour**, `ScreenActions` (so `ScreenList` and `ScreenDetail` too): the text `<label>.help` (`command.RetireRole.help`) of an action
   stands above its form.
+
+* New component `FieldConflict` (`form`, `path`, `text`, type `FieldConflictProps`): the notice for an input of one's own, `inputs` of a
+  `ScreenApp` among them. It stands beside the control in one element that holds both. `text` says the other one's value; its parameter
+  has the type the member has. What Meridian's own `Conflict.svelte` takes fits without a change.
+* **Behaviour**, `ReferenceField`, `RecordFields`, `ScanField` and `CommandForm`'s own inputs (choices of a row, boxes, one text per line): they show
+  the notice. References are named, a record is said member by member, those the form has no input for too: they may be all that changed. A conflict is about the whole record or list, as `changeForm` compares
+  them: "Use the new value" takes all of it. The names for a record's references are read only once there is a conflict, so an id may stand
+  there for a moment.
+* **Behaviour**, `RecordFields`: a record that is `null` in the view starts with empty members, so that each input has a place to write to. As
+  long as nothing is written there it counts as untouched: what somebody else saves in it is taken without a question.
+* **Behaviour**, `FormField`: the notice says a choice's text, yes or no, a date, an instant and a number (every digit, no thousands separator, as the input has it) in
+  the page's language, and — for nothing.
+* **Behaviour**, all of them: after the decision the focus is in the field (its chosen radio button, else its first input, else its first button).
+* `RecordFields` has a `div` around its `fieldset` now, and so have the boxes, the radio buttons and the text per line of `CommandForm`.
+
+`PhotoField` has no notice: a view never carries the photo, so there is nothing to compare.
 
 ### `@clorat/tarol-design`
 
@@ -60,6 +78,14 @@ After step 45 Tarol Meridian still had parts of its own for needs that any app o
 A button that saves is not the box's: an app with `text` bound asks it in `onsubmit` whether something is left to choose. An app that wants to say
 so on Enter too hears the key above the box (`onkeydown` around it), after the box has used it: `text` is still there then.
 
+### What Tarol Meridian can drop
+
+By reading its code, not tried there: `Conflict.svelte` (the props of `FieldConflict` fit), the columns it replaces, and the interim code of
+`Picker.svelte`: a stand-in of it works over the new box **[verified]** with `filter={false} more={more > 0}`; what is said when several are found
+stays its own. `RoleState.svelte` can't go as it is: the menu and the help cover its buttons and its sentence, but its dialog also shows what
+the server says about the role (`RoleRetiring.svelte`: how many assets name it, which types and roles use it), and a command's help is one
+text for every record. See section 7.
+
 ## 3. What Tarol-Language writes
 
 Agreed for both sides, each treats a missing member as before:
@@ -83,14 +109,29 @@ In Chromium, the only browser of the suites. Each was seen failing without its p
 | the help, seen and as the dialog's description, for a change and a creation; none for a command without it | `states.test.ts` |
 | typed text after leaving, beside a chosen value, taken back and set by the app; back to the choice without `text`; a server's answer without the option chosen before | `tarol-design/test/typed-text.test.ts` |
 | Enter: the only one, the exact one, two of a name, several, none, a server's answer, options that are a part of all, a loading list, nothing typed, a word being composed | `typed-text.test.ts` |
+| both answers for each kind of input (text, number, select, date, scan, reference, references, record, records, no records left, choices, texts): what is said, axe, the focus in the same field, the save with the newer version | `tarol-components/test/conflicts.test.ts` |
+| an app's own radio buttons and a form that offers a few values only (`choices` with `from`); a record that was `null`, untouched, filled by both and emptied here | `conflicts.test.ts` |
+| Enter in a `ReferenceField` whose list goes on, for one and for several | `conflicts.test.ts` |
+| the words in another language, every digit of a number; names read only for a conflict; untouched fields follow without a word; two fields, two decisions | `conflicts.test.ts` |
 | the model as Tarol-Language writes it (`as const`) fits the types | `types.test.ts` |
 
 ## 5. Sizes
 
-gzip **[verified]**.
+gzip **[verified]**, before and with everything in this note. The budgets of three bundles were too small. `ChangeForm + FormField` stays within what the
+owner allowed in SV-63 (3.5 kB). `CommandForm` does not (9.5 kB): the notice is in six kinds of input there. A first version that formatted
+with `formatValue` needed 10.6 kB; the values are now said by the few lines that `FormField` uses, and
+the inputs that `CommandForm` draws itself share one notice. All of tarol-design is 44 bytes over its old limit (the box's `more`, and the empty text
+that an app writes); a page that uses one component never loads all of it.
 
 | Bundle | Before | After | Limit |
 |---|---|---|---|
+| Dialog | 2.10 kB | 2.09 kB | 2.1 kB |
+| Combobox | 3.52 kB | 3.65 kB | 4.8 kB |
+| ScanInput | 5.46 kB | 5.47 kB | 5.5 kB |
+| all of tarol-design | 21.87 kB | 22.04 kB | 22.05 kB, was 22 kB |
+| ChangeForm + FormField | 3.18 kB | 3.48 kB | 3.5 kB, was 3.25 kB |
+| CommandForm | 8.97 kB | 9.74 kB | 9.74 kB, was 9 kB |
+| ScreenApp | 36.09 kB | 37.12 kB | 40 kB |
 
 ## 6. Skill evaluation checklist
 
@@ -102,10 +143,14 @@ gzip **[verified]**.
 | tarol-design | "The dialog's text must be read out when it opens" | `describedby` with the id of that text | `aria-live` in the dialog, the text in the title |
 | tarol-design | "A name that was typed and not chosen must not be lost when I press Save" | `bind:text`, and `onsubmit` stops while it differs from the choice | reading the input with `querySelector`, a key handler around the box |
 | tarol-design | "Enter in the picker must not send the form" | nothing: it doesn't | `onkeydown` with `preventDefault` |
+| tarol-components | "My own tag input in a generated form must say when somebody else changed the tags" | `<FieldConflict {form} {path} text={…}>` beside the input, in one element with it | `form.conflict` and two buttons by hand, a toast, `JSON.stringify` as `text` |
 
 ## 7. Seen on the way, not changed
 
+* A command's dialog has no place for an app's own content beside the static help, such as what the server says about this record (Meridian's
+  `RoleRetiring.svelte`). A snippet per command, as `inputs` and `asides` have it, would do. Not built: it is a wish of its own.
 * With `filter={false}` the chosen option's label is found in `options` only. When the app's answer to a later text lacks it, leaving the box
   shows nothing although the value stays **[verified by reading]**. An app that keeps the choice elsewhere (chips) is not affected.
 * `ReferenceField` does not bind `text`: a name typed and not chosen in a generated form is still gone when the box is left.
+* The notice writes a date in the page's language, not in a `ScreenApp`'s `notation`: `FormField` knows no `ScreenApp`.
 * A command in a list's own buttons (`kind: 'create'`) has no record, so its `states` are not looked at.

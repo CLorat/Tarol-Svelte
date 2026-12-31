@@ -253,6 +253,21 @@ export interface DurationUnits {
     readonly second: string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const FieldConflict: $$IsomorphicComponent_4;
+
+// @public
+export type FieldConflict<V> = InstanceType<typeof FieldConflict<V>>;
+
+// @public
+export interface FieldConflictProps<V> {
+    form: Pick<Form<object, unknown>, 'conflict' | 'resolve'>;
+    path: string;
+    text: (theirs: V) => string;
+}
+
 // @public
 export type FieldKind = 'text' | 'textarea' | 'scan' | 'number' | 'date' | 'datetime' | 'time' | 'checkbox' | 'select' | 'reference' | 'references' | 'choices' | 'texts' | 'record' | 'records' | 'unsupported';
 
@@ -361,10 +376,10 @@ export type FormField = ReturnType<typeof FormField>;
 // @public
 export function getScreenContext(): ScreenContext;
 
-// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_5" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Graph: $$IsomorphicComponent_4;
+export const Graph: $$IsomorphicComponent_5;
 
 // @public
 export type Graph<N, E extends GraphEdge> = InstanceType<typeof Graph<N, E>>;
@@ -500,10 +515,10 @@ export function listRoute(screens: readonly ScreenModel[], request: string, tab?
 // @public
 export function listRows<T>(rows: readonly T[], columns: readonly Column<T>[], filters: readonly RowFilter<T>[], state: RowState, tabs?: readonly ListTabModel[]): T[];
 
-// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_5" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_6" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ListScreen: $$IsomorphicComponent_5;
+export const ListScreen: $$IsomorphicComponent_6;
 
 // @public
 export type ListScreen<T> = InstanceType<typeof ListScreen<T>>;

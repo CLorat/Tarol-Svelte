@@ -114,7 +114,7 @@ What the defaults do:
 
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:
-`(form, path, label)`; set `form.values[path]` and call `form.touch(path)`), `routes` (`(params)`), `nav` (extra `<li>`
+`(form, path, label)`; set `form.values[path]`, call `form.touch(path)`, and put a `FieldConflict` beside the control), `routes` (`(params)`), `nav` (extra `<li>`
 entries before the screens), `navGroups` (`{ Landscape: snippet }`: `<li>` entries after a group's screens), `actions` (header), `home` (the route of `#/`), `base` (the hash path the app lives below when the page has a
 hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
 
@@ -135,7 +135,7 @@ A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions rea
 | `toLocaleString()` in a `cells` override, or restyling `.t-shell-*` for a menu head | the browser's locale; use `notation`, `formatValue(…, ctx.format)`, `navHead`/`navFoot`/`navClosed` |
 | Filtering `app.actions` by the record's state, or replacing `columns` in the app | the model says both: `states` come from its commands, `hidden` stands at the column |
 | Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
-| Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
+| Expecting the picker to search the whole list | it filters the first 200 rows, and Enter takes the exact name only where there are more (lists have no text query yet: Tarol-Svelte BC-30) |
 | A `navGroups` entry for a page of the app, with `navFold` | its group folds while its page is shown: declare the page in the model |
 | `Undock` around single pages, or `window.open` | `windows={PageWindows}` |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |

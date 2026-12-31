@@ -5,11 +5,12 @@
   the rows it loaded as the user types; the text box shows the name of the value however it was set. The chosen
   references of a list are shown as removable entries below the box. Needs a ScreenApp
   around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-30), so it searches the first page (200
-  rows).
+  rows); where the list goes on, Enter takes the exact name only.
 -->
 <script lang="ts">
   import { Button, Combobox, getMessages, VisuallyHidden } from '@clorat/tarol-design';
   import { at, list, type Form, type ReadRequest, type Rule } from '@clorat/tarol-svelte';
+  import FieldConflict from './FieldConflict.svelte';
   import { setAt } from './paths.js';
   import { getScreenContext } from './screen-context.js';
 
@@ -109,6 +110,7 @@
       bind:value={() => (at(form.values, path) as string | null | undefined) ?? null, set}
     />
   {/if}
+  <FieldConflict {form} {path} text={(theirs: string | string[]) => [theirs].flat().map(labelOf).join(', ')} />
 </div>
 
 <style>
