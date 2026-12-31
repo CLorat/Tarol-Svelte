@@ -159,6 +159,10 @@ export class Component {
     }
     return false;
   }
+  /** Until the keys go into the menu that was opened: they do so a moment after it is shown. */
+  async inMenu(): Promise<void> {
+    await this.page.waitForFunction(() => !!document.activeElement?.closest('[role="menu"]'));
+  }
   /** Whether what is typed goes into the text. */
   inText(): Promise<boolean> {
     return this.page.evaluate(() => !!document.activeElement?.closest('[data-testid="text"]'));

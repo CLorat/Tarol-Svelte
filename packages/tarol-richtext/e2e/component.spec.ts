@@ -159,6 +159,7 @@ test.describe('the editor with its toolbar', () => {
     await page.keyboard.press('Alt+F10');
     await c.button('kind').focus();
     await page.keyboard.press('ArrowDown');
+    await c.inMenu();
     await expect(c.entry('Heading 1')).toBeVisible();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
@@ -169,6 +170,7 @@ test.describe('the editor with its toolbar', () => {
     await page.keyboard.press('Alt+F10');
     await c.button('kind').focus();
     await page.keyboard.press('ArrowDown');
+    await c.inMenu();
     await page.keyboard.press('Escape');
     await expect(c.entry('Heading 1')).toBeHidden();
     expect(await robot.written()).toBe(canonical('h1 one|'));
