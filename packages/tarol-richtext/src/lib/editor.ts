@@ -130,7 +130,9 @@ export interface Editor {
   saved(text: FormattedText): void;
   /** A place that follows all changes, for something that comes later. */
   hold(point: Point): Hold;
-  /** What would keep the text from being saved. */
+  /** What would keep the text from being saved. What was stored already may stay, although the field no longer allows it. */
+  errors(): TextError[];
+  /** All that the field doesn't allow, also what was stored like that: a list for somebody who has the time, never a refusal. */
   toDos(): TextError[];
   /** The open question of `@`. */
   asked(): Asked | null;
@@ -314,6 +316,12 @@ export function createEditor(o: EditorOptions): Editor {
     if (at >= 0) question = session.hold({ ...head, at });
   };
 
+  const checked = (stored?: FormattedText): TextError[] => {
+    page?.flush();
+    const { rules, kinds } = session.state.setting;
+    return check(rules, session.stored(), { ...(stored ? { stored } : {}), kinds });
+  };
+
   const prepare = (): void => {
     page?.finish();
     page?.flush();
@@ -435,11 +443,8 @@ export function createEditor(o: EditorOptions): Editor {
       session.saved(text);
     },
     hold: (point) => session.hold(point),
-    toDos() {
-      page?.flush();
-      const { rules, kinds } = session.state.setting;
-      return check(rules, session.stored(), { stored: session.last, kinds });
-    },
+    errors: () => checked(session.last),
+    toDos: () => checked(),
     asked() {
       page?.flush();
       return asked();

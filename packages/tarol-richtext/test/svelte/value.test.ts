@@ -40,9 +40,12 @@ describe('the value', () => {
   it('what is saved may stay although the rules don’t allow it, and `stored` says what is saved', async () => {
     const bold = text(p('aaaaaa', '', { runs: [{ text: 'Close', bold: true }] }));
     const { editor, set } = await field({ value: bold, stored: text(), rules: {} });
-    expect(editor.toDos()).toHaveLength(1);
+    expect(editor.errors()).toHaveLength(1);
     set({ stored: bold });
-    expect(editor.toDos()).toHaveLength(0);
+    expect(editor.errors()).toHaveLength(0);
+    // something to do it is all the same, and the line below the text says so
+    expect(editor.toDos()).toHaveLength(1);
+    await expect.element(page.getByRole('button', { name: '1 thing to do' })).toBeVisible();
   });
 
   it('other rules and other names count at once', async () => {
