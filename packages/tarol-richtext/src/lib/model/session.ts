@@ -59,7 +59,7 @@ export class Session {
   /** The text and the selection. */
   state: State;
   /** What can be taken back. */
-  readonly history = new History();
+  history = new History();
   /** Whether nothing may be changed. */
   readOnly = false;
   private beside: FormattedText;
@@ -70,13 +70,30 @@ export class Session {
   constructor(private readonly options: SessionOptions) {
     this.commands = { ...builtin, ...options.commands };
     this.now = options.now ?? ((): number => performance.now());
-    this.beside = normal(options.text);
-    this.state = {
-      parts: written(options.text),
+    [this.beside, this.state] = this.begin(options.text, options);
+  }
+
+  private begin(
+    text: FormattedText,
+    { rules, kinds = {}, names = {} }: Pick<SessionOptions, 'rules' | 'kinds' | 'names'>,
+  ): [FormattedText, State] {
+    const beside = normal(text);
+    const state: State = {
+      parts: written(text),
       selection: caret({ part: '', at: 0 }),
-      setting: settingOf(options.rules, options.kinds ?? {}, options.names ?? {}, this.beside.parts),
+      setting: settingOf(rules, kinds, names, beside.parts),
     };
-    this.state = changeOf(this.state).select(this.state.selection).after;
+    return [beside, changeOf(state).select(state.selection).after];
+  }
+
+  /** Begins with another text: nothing of the old one stays, not its history either. */
+  load(text: FormattedText): void {
+    [this.beside, this.state] = this.begin(text, this.state.setting);
+    this.history = new History();
+    for (const hold of this.holds) {
+      hold.point = { part: this.state.parts[0]?.id ?? '', at: 0 };
+      hold.gone = true;
+    }
   }
 
   /** Whether a newer version wrote the text in another form: it can't be changed here, only kept. */
@@ -101,10 +118,9 @@ export class Session {
     this.rules(this.state.setting.rules);
   }
 
-  /** The field allows something else now. */
-  rules(rules: TextRules): void {
-    const { kinds, names } = this.state.setting;
-    this.state = { ...this.state, setting: settingOf(rules, kinds, names, this.beside.parts) };
+  /** The field allows something else now, or targets have other names. */
+  rules(rules: TextRules, names: Names = this.state.setting.names): void {
+    this.state = { ...this.state, setting: settingOf(rules, this.state.setting.kinds, names, this.beside.parts) };
   }
 
   private changeFor(name: string, arg: unknown): Change | undefined {
@@ -112,6 +128,13 @@ export class Session {
     if (name === 'undo') return this.history.canUndo ? changeOf(this.state) : undefined;
     if (name === 'redo') return this.history.canRedo ? changeOf(this.state) : undefined;
     return Object.hasOwn(this.commands, name) ? this.commands[name]?.run(this.state, arg) : undefined;
+  }
+
+  /** Makes the change of a command for a state, without keeping it. */
+  make(name: string, arg: unknown, state: State): Change | undefined {
+    return Object.hasOwn(this.commands, name) && !this.readOnly && !this.foreign
+      ? this.commands[name]?.run(state, arg)
+      : undefined;
   }
 
   /** Whether a command can be done now: it is made, but not kept, so the answer is never another one than `run`'s. */

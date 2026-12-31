@@ -1,0 +1,51 @@
+/** Styles of an application by their key: properties and their values, such as `{ note: { 'border-inline-start': '3px solid' } }`. */
+export type Styles = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+// Only what the editor needs to work, and what tells a thing from words without a colour alone. The rest is the application's.
+const css = `
+[data-richtext]{position:relative;white-space:break-spaces;overflow-wrap:break-word;-webkit-user-select:text;user-select:text}
+[data-richtext] [data-ghost]{position:absolute;margin:0;inline-size:100%}
+[data-richtext] [data-target],[data-richtext] [data-inline]{border:1px solid;border-radius:.25em;padding-inline:.2em;white-space:normal}
+[data-richtext] [data-selected]{outline:2px solid Highlight;outline-offset:2px}
+[data-richtext] div[data-kind]:has(>[data-host]){display:flex;gap:.4em}
+[data-richtext] [data-host]+p{flex:1;min-inline-size:0}
+[data-richtext] [data-host]{-webkit-user-select:none;user-select:none}
+[data-richtext] ul[data-kind]{list-style:none;padding-inline-start:0}
+[data-richtext] ul[data-kind] ul,[data-richtext] ul[data-kind] ol{padding-inline-start:1.6em}
+[data-richtext] table{border-collapse:collapse}
+[data-richtext] :is(td,th){border:1px solid;padding:.2em .5em;text-align:start;vertical-align:top}
+[data-richtext] figure{margin-inline:0}
+[data-richtext] img{max-inline-size:100%}`;
+
+const sheets = new WeakMap<Document, CSSStyleSheet>();
+const sheetOf = (doc: Document): CSSStyleSheet => {
+  // a sheet belongs to the window of its document: one of another window is refused
+  const { CSSStyleSheet: Sheet } = doc.defaultView ?? globalThis;
+  return new Sheet();
+};
+
+/**
+ * Puts the editor's style into a page, as a constructed sheet: a strict policy refuses a `style` element. The styles of an
+ * application count only in its own editor. Gives what takes them away again.
+ */
+export function style(root: HTMLElement, styles: Styles = {}): () => void {
+  const doc = root.ownerDocument;
+  let base = sheets.get(doc);
+  if (!base) {
+    base = sheetOf(doc);
+    base.replaceSync(css);
+    sheets.set(doc, base);
+  }
+  const own = sheetOf(doc);
+  const name = root.dataset['richtext'] ?? '';
+  for (const [key, properties] of Object.entries(styles)) {
+    own.insertRule(`[data-richtext="${name}"] [data-style="${CSS.escape(key)}"]{}`);
+    const rule = own.cssRules[0] as CSSStyleRule;
+    for (const [property, value] of Object.entries(properties)) rule.style.setProperty(property, value);
+  }
+  const { adoptedStyleSheets: there } = doc;
+  doc.adoptedStyleSheets = [...there, ...(there.includes(base) ? [] : [base]), own];
+  return () => {
+    doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s) => s !== own);
+  };
+}

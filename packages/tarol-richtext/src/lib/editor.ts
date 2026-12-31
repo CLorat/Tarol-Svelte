@@ -1,0 +1,385 @@
+import { check, type TextError, type TextRules } from './check.js';
+import { drawsOf, kindsOf, type Extension } from './extension.js';
+import type { FormattedText, Names, Part, Run } from './form/types.js';
+import type { Lost } from './model/allowed.js';
+import type { Change } from './model/change.js';
+import type { commands } from './model/commands.js';
+import { type On } from './model/commands.js';
+import { keys, type KeyCommand } from './model/keys.js';
+import { caret, indexOf, isCaret, samePlace, type Point, type Selection } from './model/point.js';
+import { textOfRuns } from './model/runs.js';
+import { Session, type Hold } from './model/session.js';
+import { Page } from './view/page.js';
+import { style, type Styles } from './view/style.js';
+import type { Picture } from './view/view.js';
+
+export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension } from './extension.js';
+export type { TextError, TextRules, KindCheck } from './check.js';
+export type { Cell, Column, Data, FormattedText, Json, Line, Look, Names, Part, Row, Run } from './form/types.js';
+export type { Lost } from './model/allowed.js';
+export { Change, changeOf, type Block, type Origin, type Range, type Setting, type State } from './model/change.js';
+export type { Kinds } from './check.js';
+export type { Command, On } from './model/commands.js';
+export type { KeyCommand } from './model/keys.js';
+export type { CellPlace, Place, Point, Selection } from './model/point.js';
+export type { InputRule } from './model/rules.js';
+export type { Hold } from './model/session.js';
+export type {
+  ColumnCells,
+  LinesStep,
+  Members,
+  MoveStep,
+  PartsStep,
+  SetStep,
+  SplitStep,
+  Step,
+  TableMoveStep,
+  TableStep,
+  TextStep,
+} from './model/steps.js';
+export type { Styles } from './view/style.js';
+export type { Picture } from './view/view.js';
+
+/** What an editor needs, and whom it tells. */
+export interface EditorOptions {
+  /** The text as it is stored. */
+  readonly text: FormattedText;
+  /** What the field allows. */
+  readonly rules: TextRules;
+  /** The name of the field for a screen reader. */
+  readonly label: string;
+  /** What targets are called. */
+  readonly names?: Names;
+  /** Own kinds, commands and keys of the application. */
+  readonly extensions?: readonly Extension[];
+  /** What the styles of paragraphs and of text look like, by their key. */
+  readonly styles?: Styles;
+  /** The language of the text, for the spelling. */
+  readonly lang?: string;
+  /** Whether it can only be read now, for example while it is saved. */
+  readonly readOnly?: boolean;
+  /** Where the ids of pictures count: a picture isn't pasted into an editor of another scope. */
+  readonly scope?: string;
+  /** Where a picture is. */
+  readonly image?: (id: string) => Promise<Picture>;
+  /** The text changed. */
+  readonly onChange?: () => void;
+  /** Something else is selected, or the look for what is typed next is another one. */
+  readonly onSelect?: () => void;
+  /** Something wasn't allowed here and was left out of a paste. */
+  readonly onLost?: (lost: Lost) => void;
+  /** Something failed: an own kind that throws, a picture that isn't there. The text is whole. */
+  readonly onError?: (error: unknown) => void;
+  /** Ctrl+click on a target or a link. Without it a link opens in a new tab. */
+  readonly onFollow?: (run: Run) => void;
+}
+
+/** An open question: somebody typed `@` and looks for a target. */
+export interface Asked {
+  /** The kinds of targets that the field allows, with a comma between them. */
+  readonly target: string;
+  /** What was typed behind the `@`. */
+  readonly words: string;
+}
+
+/** A text that can be written in. */
+export interface Editor {
+  /** Puts the text into an element. Gives what takes it out again. */
+  mount(host: HTMLElement): () => void;
+  /** The text as it would be stored now: in normal form, without empty paragraphs at the end. */
+  stored(): FormattedText;
+  /** The parts as they are while somebody writes. */
+  parts(): readonly Part[];
+  /** What is selected. */
+  selection(): Selection;
+  /** Does a command. False if it can't be done here. */
+  run(name: string, arg?: unknown): boolean;
+  /** Whether a command can be done here. */
+  can(name: string, arg?: unknown): boolean;
+  /** Whether a command is on for what is selected, `mixed` if for a part of it. */
+  on(name: string, arg?: unknown): On;
+  /** Begins with another text. The history of the old one goes. */
+  load(text: FormattedText): void;
+  /** The text is stored now, and what it has may stay from here on. The history stays. */
+  saved(text: FormattedText): void;
+  /** A place that follows all changes, for something that comes later. */
+  hold(point: Point): Hold;
+  /** What would keep the text from being saved. */
+  toDos(): TextError[];
+  /** The open question of `@`. */
+  asked(): Asked | null;
+  /** Whether it can only be read now. */
+  readOnly: boolean;
+  /** What the field allows. */
+  rules: TextRules;
+  /** What targets are called. */
+  names: Names;
+  /** Puts the caret where it was. */
+  focus(): void;
+  /** Shows the part or the cell of an error, and puts the caret there. */
+  goTo(path: string): void;
+  /** Reads what the page has and nobody read yet. Commands and `stored` do it themselves. */
+  flush(): void;
+  /** How many parts and lines were drawn since the last call, for a test. */
+  drawn(): { parts: number; lines: number };
+  /** Lets everything go. */
+  destroy(): void;
+}
+
+const quiet = new Set(['select', 'selectAll']);
+
+/** Makes an editor. It needs no page until it is mounted. */
+export function createEditor(o: EditorOptions): Editor {
+  const { extensions = [] } = o;
+  let page: Page | undefined;
+  let unmount: (() => void) | undefined;
+  let question: Hold | undefined;
+  let textChanged = false;
+  let selected = false;
+  let telling = false;
+
+  const session = new Session({
+    text: o.text,
+    rules: o.rules,
+    kinds: kindsOf(extensions),
+    names: o.names ?? {},
+    commands: Object.assign({}, ...extensions.map((e) => e.commands ?? {})) as typeof commands,
+    inputRules: extensions.flatMap((e) => e.inputRules ?? []),
+    onChange(change) {
+      if (change.steps.length) textChanged = true;
+      selected = true;
+      ask(change);
+    },
+  });
+  session.readOnly = o.readOnly ?? false;
+  const table: Record<string, KeyCommand> = { ...keys };
+  for (const e of extensions)
+    for (const [name, what] of Object.entries(e.keys ?? {})) table[name] = typeof what === 'string' ? [what] : what;
+
+  /** Tells who listens. What they do in answer is told once more, not within. */
+  const done = (): void => {
+    if (telling) return;
+    telling = true;
+    try {
+      while (textChanged || selected) {
+        const changed = textChanged;
+        textChanged = selected = false;
+        if (changed) o.onChange?.();
+        o.onSelect?.();
+      }
+    } finally {
+      telling = false;
+    }
+  };
+  const failed = (e: unknown): void => {
+    if (o.onError) o.onError(e);
+    else reportError(e);
+  };
+
+  // --- "@"
+
+  const close = (): void => {
+    question?.release();
+    question = undefined;
+  };
+  /** The place of the sign and what stands behind it up to the caret, if the question is still open. */
+  const open = (): { readonly at: Point; readonly to: Point; readonly words: string } | undefined => {
+    const { parts, selection } = session.state;
+    if (!question) return undefined;
+    const at = question.point;
+    const text = textOfRuns(parts[indexOf(parts, at.part)]?.runs ?? []);
+    if (
+      !question.gone &&
+      isCaret(selection) &&
+      samePlace(selection.head, at) &&
+      selection.head.at > at.at &&
+      text[at.at] === '@'
+    ) {
+      const words = text.slice(at.at + 1, selection.head.at);
+      if (words.length <= 60 && !/[\n\ufffc]/.test(words)) return { at, to: selection.head, words };
+    }
+    return undefined;
+  };
+  function ask(change: Change): void {
+    if (question && !open()) close();
+    const last = change.steps.at(-1);
+    if (last?.do !== 'text' || !['type', 'compose'].includes(change.origin) || !change.setting.rules.targets?.length)
+      return;
+    const { selection } = change;
+    if (!isCaret(selection)) return;
+    const { part, at } = selection.head;
+    const line = textOfRuns(change.runs({ part }));
+    // behind a letter it is an address of mail
+    if (
+      !textOfRuns(last.insert).endsWith('@') ||
+      line[at - 1] !== '@' ||
+      /[\p{L}\p{N}._-]$/u.test(line.slice(0, at - 1))
+    )
+      return;
+    close();
+    question = session.hold({ part, at: at - 1 });
+  }
+
+  const prepare = (): void => {
+    page?.finish();
+    page?.flush();
+  };
+  const finish = (scroll = false): void => {
+    if (page) page.render(scroll);
+    else done();
+  };
+  const run = (name: string, arg?: unknown): boolean => {
+    prepare();
+    const asked = name === 'insertTarget' ? open() : undefined;
+    let did: boolean;
+    if (asked) {
+      const { state } = session;
+      const change = session.make(name, arg, {
+        ...state,
+        selection: { kind: 'text', anchor: asked.at, head: asked.to },
+      });
+      did = !!change;
+      if (change) session.commit(change);
+      close();
+    } else did = session.run(name, arg);
+    if (!did) return false;
+    finish(!quiet.has(name));
+    // from a toolbar with the focus still on a box in the text: the caret is in the text again. Not for the box itself
+    if (name !== 'data') page?.back();
+    return true;
+  };
+
+  return {
+    mount(host) {
+      unmount?.();
+      const mounted = new Page(host, {
+        session,
+        draws: drawsOf(extensions),
+        kinds: session.state.setting.kinds,
+        label: o.label,
+        lang: o.lang,
+        scope: o.scope,
+        image: o.image,
+        key: (name) => (Object.hasOwn(table, name) ? table[name] : undefined),
+        run,
+        done,
+        lost(lost) {
+          if (Object.values(lost).some((n) => n > 0)) o.onLost?.(lost);
+        },
+        escape() {
+          const was = !!open();
+          close();
+          if (was) o.onSelect?.();
+          return was;
+        },
+        follow(what) {
+          if (o.onFollow) o.onFollow(what);
+          else if (what.link) host.ownerDocument.defaultView?.open(what.link, '_blank', 'noopener,noreferrer');
+        },
+        error: failed,
+      });
+      const unstyle = style(mounted.root, o.styles);
+      page = mounted;
+      unmount = (): void => {
+        if (page !== mounted) return;
+        mounted.flush();
+        mounted.destroy();
+        unstyle();
+        page = undefined;
+        unmount = undefined;
+      };
+      return unmount;
+    },
+    stored() {
+      page?.flush();
+      return session.stored();
+    },
+    parts() {
+      page?.flush();
+      return session.state.parts;
+    },
+    selection() {
+      page?.flush();
+      return session.state.selection;
+    },
+    run,
+    can(name, arg) {
+      page?.flush();
+      return session.can(name, arg);
+    },
+    on(name, arg) {
+      page?.flush();
+      return session.on(name, arg);
+    },
+    load(text) {
+      prepare();
+      close();
+      session.load(text);
+      page?.editable();
+      selected = true;
+      finish();
+    },
+    saved: (text) => {
+      session.saved(text);
+    },
+    hold: (point) => session.hold(point),
+    toDos() {
+      page?.flush();
+      const { rules, kinds } = session.state.setting;
+      return check(rules, session.stored(), { stored: session.last, kinds });
+    },
+    asked() {
+      page?.flush();
+      const now = open();
+      return now ? { target: (session.state.setting.rules.targets ?? []).join(), words: now.words } : null;
+    },
+    get readOnly() {
+      return session.readOnly;
+    },
+    set readOnly(yes) {
+      if (yes === session.readOnly) return;
+      prepare();
+      session.readOnly = yes;
+      page?.editable();
+    },
+    get rules() {
+      return session.state.setting.rules;
+    },
+    set rules(rules) {
+      page?.flush();
+      session.rules(rules);
+      selected = true;
+      finish();
+    },
+    get names() {
+      return session.state.setting.names;
+    },
+    set names(names) {
+      page?.flush();
+      session.rules(session.state.setting.rules, names);
+      page?.view.renamed();
+      finish();
+    },
+    focus: () => page?.focus(),
+    goTo(path) {
+      const [part = ''] = path.split('/');
+      if (!run('select', caret({ part, at: 0 }))) return;
+      page?.focus();
+      page?.view.element(part)?.scrollIntoView({ block: 'center' });
+    },
+    flush() {
+      page?.flush();
+      page?.read();
+      finish();
+    },
+    drawn() {
+      const { parts = 0, lines = 0 } = page?.view.count ?? {};
+      if (page) Object.assign(page.view.count, { parts: 0, lines: 0 });
+      return { parts, lines };
+    },
+    destroy() {
+      unmount?.();
+      close();
+    },
+  };
+}

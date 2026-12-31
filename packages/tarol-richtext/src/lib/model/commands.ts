@@ -63,28 +63,38 @@ function freshLine(state: State, part: Part): Members & { readonly kind: string 
 const present = (members: Members & { readonly kind: string }): Members & { readonly kind: string } =>
   Object.fromEntries(Object.entries(members).filter(([, v]) => v !== null)) as Members & { readonly kind: string };
 
+/** The look that letters get which take the place of what is selected. */
+function lookOver(state: State): Look & Pick<Run, 'link'> {
+  const { from: start, to } = rangeOf(state.parts, state.selection);
+  const line = state.parts[indexOf(state.parts, start.part)];
+  if (!isLine(line, state.setting)) return state.next ?? {};
+  if (start.part === to.part) return lookForText(line.runs, start.at, to.at, state.next);
+  const end = start.at === lengthOfRuns(line.runs) ? start.at : start.at + 1;
+  return without(lookForText(line.runs, start.at, end, state.next), 'link');
+}
+
 /** Writes runs where the caret is, in the place of what is selected. */
 export function typeRuns(
   state: State,
   make: (look: Look & Pick<Run, 'link'>) => readonly Run[],
   origin: Origin,
 ): Change {
-  const { from: start, to } = rangeOf(state.parts, state.selection);
   const change = from(origin, changeOf(state));
   // the look comes from what stands there before it goes
-  const line = state.parts[indexOf(state.parts, start.part)];
-  const same = start.part === to.part && isLine(line, state.setting);
-  const look: Look & Pick<Run, 'link'> = same
-    ? lookForText(line.runs, start.at, to.at, state.next)
-    : isLine(line, state.setting)
-      ? lookForText(line.runs, start.at, start.at === lengthOfRuns(line.runs) ? start.at : start.at + 1, state.next)
-      : (state.next ?? {});
+  const runs = make(lookOver(state));
   const point = change.line();
-  if (!same) delete (look as { link?: string }).link;
-  const runs = make(look);
   change.text({ part: point.part }, point.at, point.at, runs);
   change.next = undefined;
   return change.caret(point.part, point.at + lengthOfRuns(runs));
+}
+
+/** Makes room for what somebody begins to compose: a line of its own, without what was selected, and the look for it. */
+export function makeRoom(state: State): Change {
+  const change = from('compose', changeOf(state));
+  const point = change.line();
+  change.caret(point.part, point.at);
+  change.next = lookOf(lookOver(state));
+  return change;
 }
 
 const insertText = (state: State, arg: unknown): Change | undefined => {
