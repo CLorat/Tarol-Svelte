@@ -30,7 +30,7 @@ import {
   type Point,
   type TextSelection,
 } from '../model/point.js';
-import { atom, lengthOfRuns, lookForText, nextPlace, runAt, textOfRuns } from '../model/runs.js';
+import { atom, lengthOfRuns, lookForText, nextPlace, runAt, sliceRuns, textOfRuns } from '../model/runs.js';
 import { sameCell, within } from '../model/cells.js';
 import { cellBeside } from '../model/table.js';
 import type { Gap } from '../model/objects.js';
@@ -142,6 +142,8 @@ export class Page {
   private readonly watch: MutationObserver;
   private readonly stop = new AbortController();
   private intent: Intent | undefined;
+  /** The letters that somebody took out last: when, and how they looked. */
+  private gone: { readonly time: number; readonly like: ReturnType<typeof lookForText> } | undefined;
   /** Whether a keyboard is at a word. */
   composing = false;
   /** The sign that was composed last. */
@@ -724,7 +726,20 @@ export class Page {
         this.session.select(selection);
     }
     this.intent = { command, selection: this.session.state.selection };
+    if (deletes[type] && from && to && samePlace(from, to)) {
+      const runs = this.runs(from) ?? [];
+      const link = runAt(runs, from.at)?.link;
+      const linked = link !== undefined && runAt(runs, to.at - 1)?.link === link;
+      this.gone = { time: e.timeStamp, like: { ...lookForText(runs, from.at, to.at), ...(linked ? { link } : {}) } };
+    }
     if (!e.cancelable) return;
+    if (typed && this.gone && this.session.history.canUndo && e.timeStamp - this.gone.time < 25) {
+      // no person is that fast: a keyboard without compositions puts a word right
+      e.preventDefault();
+      this.run(['insertText', { text, like: this.gone.like }]);
+      this.afterTyped(text ?? '');
+      return;
+    }
     if (text !== undefined && range && this.mayType(range, text)) return;
     const unit = (deletes[type]?.[1] as { unit?: string } | undefined)?.unit;
     if (unit === 'letter' && range && this.phone && this.mayDelete(range)) return;
@@ -912,6 +927,7 @@ export class Page {
   // --- composing
 
   private compose(): void {
+    this.letGo();
     this.flush();
     this.read(true);
     // who writes doesn't drag a handle any more: what goes now has to go from the selection of the page too, or the browser
@@ -922,8 +938,10 @@ export class Page {
     const { state } = session;
     const { selection: over } = state;
     this.session.history.close();
-    if (over.kind !== 'text' || !samePlace(over.anchor, over.head) || !this.runs(over.head)) {
-      // Chromium would make one element of two: they are one before it begins, and it goes on in there
+    const runs = over.kind === 'text' && samePlace(over.anchor, over.head) ? this.runs(over.head) : undefined;
+    const { from, to } = rangeOf(state.parts, over);
+    if (!runs || sliceRuns(runs, from.at, to.at).some((r) => r.text === undefined)) {
+      // Chromium would make one element of two, or write into the name of a target: they are gone before it begins
       session.commit(makeRoom(state));
       this.render();
     }
@@ -961,6 +979,8 @@ export class Page {
 
   private key(e: KeyboardEvent): void {
     // what a phone types has no key, and the Enter that ends a composition isn't ours
+    // a key can be quicker than the end of a press
+    this.letGo();
     if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified') return;
     this.flush();
     this.read();
@@ -1225,6 +1245,7 @@ export class Page {
   /** What was selected by pressing on it, until the button is let go. */
   private grip: TextSelection | undefined;
   private letGo(): void {
+    if (!this.grip) return;
     this.grip = undefined;
     if (!this.dragged) this.write(true);
   }

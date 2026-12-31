@@ -1,3 +1,4 @@
+import type { Spot } from '../src/lib/clipboard/drag.js';
 import type { TextRules } from '../src/lib/form/check.js';
 import type { Line, Part, Run } from '../src/lib/form/types.js';
 import type { Point, TextSelection } from '../src/lib/model/point.js';
@@ -204,6 +205,10 @@ export function randomSelection(d: Dice, state: State): TextSelection {
       : randomPoint(d, state),
   };
 }
+
+/** Somewhere to drop something: between letters, or above or below a part. */
+export const randomSpot = (d: Dice, state: State, whole = false): Spot =>
+  !whole && d.chance(0.7) ? randomPoint(d, state) : { part: d.one(state.parts).id, above: d.chance(0.5), instead: d.chance(0.3) };
 
 /** A command that somebody could give, or a wrong one. */
 export function randomCommand(d: Dice, state: State): readonly [name: string, arg?: unknown] {

@@ -54,6 +54,8 @@ function isWithin({ parts }: State, spot: Point, selection: TextSelection): bool
 export function drop(state: State, slice: Slice, spot: Spot, how: 'move' | 'copy', lost: Lost): Change | undefined {
   const { parts, selection } = state;
   const moves = how === 'move';
+  // a press in selected cells begins a new selection, so nobody drags them
+  if (selection.kind === 'cells') return undefined;
   if (!isGap(spot)) {
     if (isCaret(selection) || (moves && isWithin(state, spot, selection))) return undefined;
     // it begins with what is selected, so that undo selects it again
