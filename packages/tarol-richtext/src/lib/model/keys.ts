@@ -35,8 +35,8 @@ export const keys: Readonly<Record<string, KeyCommand>> = {
   'Alt+3': heading(3),
   'Alt+ArrowUp': ['move', { by: -1 }],
   'Alt+ArrowDown': ['move', { by: 1 }],
-  Tab: ['indent'],
-  'Shift+Tab': ['outdent'],
+  Tab: ['tab'],
+  'Shift+Tab': ['tab', { back: true }],
 };
 
 /** What a key is called in the table. A digit is the key it stands on, a letter is what it types. */

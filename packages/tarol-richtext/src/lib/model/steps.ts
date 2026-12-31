@@ -185,7 +185,15 @@ export function apply(parts: readonly Part[], step: Step): readonly Part[] {
   switch (step.do) {
     case 'text': {
       const line = lineAt(parts, step);
-      if (!line?.runs || step.from < 0 || step.to < step.from || step.to > lengthOfRuns(line.runs)) fail(step);
+      // a line of a cell may have been stored without its text: that is an empty one
+      if (
+        (!line?.runs && step.row === undefined) ||
+        !line ||
+        step.from < 0 ||
+        step.to < step.from ||
+        step.to > lengthOfRuns(line.runs ?? [])
+      )
+        fail(step);
       return changeLine(parts, step, (l) => ({
         ...l,
         runs: spliceRuns(l.runs ?? [], step.from, step.to, step.insert),

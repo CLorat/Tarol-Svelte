@@ -70,7 +70,13 @@ export function randomParts(d: Dice, most = 7): Part[] {
     above = kind === 'heading' ? 0 : level;
     const base = { id: id(), kind, ...(level ? { level } : {}) };
     const style = d.chance(0.2) ? { style: d.one(['note', 'warning']) } : {};
-    if (kind === 'image') out.push({ ...base, image: 'pic1', ...(d.chance(0.5) ? { alt: 'Hall' } : {}) });
+    if (kind === 'image')
+      out.push({
+        ...base,
+        image: 'pic1',
+        ...(d.chance(0.5) ? { alt: 'Hall' } : {}),
+        ...(d.chance(0.3) ? { width: 50 } : {}),
+      });
     else if (kind === 'table') out.push({ ...base, ...randomTable(d) });
     else if (kind === 'demo.assets') out.push({ ...base, alt: 'Servers', data: { type: 'server' } });
     else if (kind === 'later.block') out.push({ ...base, alt: 'New', data: { x: [1, { y: 2 }] } });
@@ -93,13 +99,27 @@ export function randomParts(d: Dice, most = 7): Part[] {
 }
 function randomTable(d: Dice): Partial<Part> {
   const columns = Array.from({ length: 1 + d.below(3) }, () => ({ id: id() }));
-  const line = (): Line => ({ kind: 'paragraph', runs: randomRuns(d) });
+  const lines = (n: number): Line[] => {
+    let above = 0;
+    return Array.from({ length: n }, () => {
+      const kind = d.one(['paragraph', 'paragraph', 'bullet', 'number']);
+      const level = kind === 'paragraph' ? d.below(above + 1) : 1 + d.below(Math.min(4, above + 1));
+      above = level;
+      return {
+        kind,
+        ...(level ? { level } : {}),
+        ...(kind === 'number' && d.chance(0.3) ? { start: 1 + d.below(5) } : {}),
+        ...(d.chance(0.1) ? { style: 'note' } : {}),
+        runs: randomRuns(d),
+      };
+    });
+  };
   return {
     columns,
     ...(d.chance(0.5) ? { head: true as const } : {}),
     rows: Array.from({ length: 1 + d.below(3) }, () => ({
       id: id(),
-      cells: columns.map(() => ({ lines: d.chance(0.3) ? [line(), line()] : [line()] })),
+      cells: columns.map(() => ({ lines: lines(d.chance(0.3) ? 1 + d.below(4) : 1) })),
     })),
   };
 }
@@ -125,16 +145,51 @@ export function randomRules(d: Dice): TextRules {
 }
 
 const isHigh = (c: string | undefined): boolean => c !== undefined && /^[\ud800-\udbff]$/.test(c);
+function randomAt(d: Dice, runs: readonly Run[]): number {
+  let at = d.below(lengthOfRuns(runs) + 1);
+  if (d.chance(0.3)) at = d.chance(0.5) ? 0 : lengthOfRuns(runs);
+  const text = runs.map((r) => r.text ?? '\ufffc').join('');
+  if (isHigh(text[at - 1])) at--;
+  return at;
+}
+/** A place in a cell. */
+function randomInTable(d: Dice, table: Part): Point {
+  const row = d.one(table.rows ?? []);
+  const x = d.below(row.cells.length);
+  const lines = row.cells[x]?.lines ?? [];
+  const line = d.below(lines.length);
+  return {
+    part: table.id,
+    row: row.id,
+    column: table.columns?.[x]?.id ?? '',
+    line,
+    at: randomAt(d, lines[line]?.runs ?? []),
+  };
+}
 export function randomPoint(d: Dice, state: State): Point {
   const part = d.one(state.parts);
+  if (part.rows && d.chance(0.85)) return randomInTable(d, part);
   if (!part.runs || part.kind.startsWith('later')) return { part: part.id, at: d.below(2) };
-  let at = d.below(lengthOfRuns(part.runs) + 1);
-  if (d.chance(0.3)) at = d.chance(0.5) ? 0 : lengthOfRuns(part.runs);
-  const text = part.runs.map((r) => r.text ?? '\ufffc').join('');
-  if (isHigh(text[at - 1])) at--;
-  return { part: part.id, at };
+  return { part: part.id, at: randomAt(d, part.runs) };
 }
 export function randomSelection(d: Dice, state: State): TextSelection {
+  const tables = state.parts.filter((p) => p.rows);
+  if (tables.length && d.chance(0.55)) {
+    // text in one cell, or cells
+    const table = d.one(tables);
+    const a = randomInTable(d, table);
+    const b = randomInTable(d, table);
+    const { row = '', column = '', line = 0 } = a;
+    if (d.chance(0.4))
+      return {
+        kind: 'cells',
+        part: table.id,
+        anchor: { row, column },
+        head: { row: b.row ?? '', column: b.column ?? '' },
+      };
+    if (d.chance(0.5)) return { kind: 'text', anchor: a, head: a };
+    return { kind: 'text', anchor: a, head: { ...a, line: d.below(line + 1), at: 0 } };
+  }
   const anchor = randomPoint(d, state);
   if (d.chance(0.1)) return { kind: 'part', part: anchor.part };
   if (d.chance(0.5)) return { kind: 'text', anchor, head: anchor };
@@ -161,6 +216,17 @@ export function randomCommand(d: Dice, state: State): readonly [name: string, ar
     { kind: 'demo.check' },
   ];
   const own = d.one(state.parts);
+  const op = { op: d.one(['before', 'after', 'remove', 'back', 'on', 'before', 'after', 'nothing']) };
+  if (state.selection.kind === 'cells' || (state.selection.kind === 'text' && state.selection.head.row)) {
+    if (d.chance(0.4))
+      return d.one<readonly [string, unknown?]>([
+        ['row', op],
+        ['column', op],
+        ['tab', { back: d.chance(0.4) }],
+        ['head'],
+        ['remove'],
+      ]);
+  }
   return d.one<readonly [string, unknown?]>([
     ['insertText', { text: d.one(pieces) }],
     ['insertText', { text: d.one(pieces) }],
@@ -194,5 +260,17 @@ export function randomCommand(d: Dice, state: State): readonly [name: string, ar
       { part: own.id, data: own.kind === 'demo.check' ? d.one([{ done: true }, null]) : { type: 'y' }, alt: 'Y' },
     ],
     ['selectAll'],
+    ['tab'],
+    ['remove'],
+    ['head'],
+    ['row', op],
+    ['column', op],
+    ['insertText', { text: d.one(['https://a.example/b ', '(www.a.example)', 'www.a.example. ']) }],
+    ['insertTable', { rows: d.below(4), columns: 1 + d.below(3), head: d.chance(0.5) }],
+    [
+      'insertImage',
+      { image: d.one(['pic1', 'pic2', '']), ...(d.chance(0.5) ? { alt: 'A\nhall', width: 5 + d.below(110) } : {}) },
+    ],
+    ['image', d.one([{ alt: 'New' }, { alt: null }, { width: 40 }, { width: null }, { image: 'pic3' }, {}])],
   ]);
 }

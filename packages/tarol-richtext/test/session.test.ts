@@ -194,7 +194,7 @@ describe('signs that a blank turns into something', () => {
       ],
     });
     s.select(caret({ part: 'aaaaaa', at: signs.length + 1 }));
-    return s.afterBlank() ? s.state.parts[0] : undefined;
+    return s.afterTyped(' ') ? s.state.parts[0] : undefined;
   };
   test('a list, a heading, a number', () => {
     expect(after('-')).toEqual({ id: 'aaaaaa', kind: 'bullet', level: 1, runs: [] });

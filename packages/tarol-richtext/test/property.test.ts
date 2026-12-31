@@ -90,7 +90,7 @@ describe('any commands on any text', () => {
             const was = session.state;
             expect(session.run(name, arg), 'can says what run does').toBe(can);
             if (!can) expect(session.state, 'what cannot be done does nothing').toBe(was);
-            if (name === 'insertText' && can) session.afterBlank();
+            if (name === 'insertText' && can) session.afterTyped((arg as { text: string }).text);
           }
           expect(check(rules, session.stored(), { stored, kinds: demo }), 'the check').toEqual([]);
           const there = session.state.parts.some((p) => p.id === hold.point.part);

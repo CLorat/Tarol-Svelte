@@ -23,6 +23,8 @@ export interface CommandArgs {
   indent: undefined;
   /** One up. */
   outdent: undefined;
+  /** What Tab does: in a table the next cell (or the one before), elsewhere one deeper (or one up). */
+  tab: { readonly back?: boolean } | undefined;
   /** The list begins anew with a number, or counts on. */
   start: { readonly at: number } | null;
   /** Past its neighbour. */

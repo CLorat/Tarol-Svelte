@@ -162,18 +162,31 @@ export function fit(change: Change, id: string, lost?: Lost): void {
   const had = hadOf(was);
   fitLine(change, { part: id }, part, had, lost);
   const { rows = [], columns = [] } = part;
-  for (const row of rows)
+  const places = change.cells.get(id);
+  if (!places) return;
+  const all = places.has('/');
+  // most changes are about one cell, and a table may have thousands
+  const byRow = new Set([...places].map((place) => place.split('/')[0]));
+  for (const row of rows) {
+    if (!all && !byRow.has('') && !byRow.has(row.id)) continue;
     row.cells.forEach((cell, x) => {
-      const place = { part: id, row: row.id, column: columns[x]?.id ?? '' };
-      let above = 0;
-      cell.lines.forEach((line, i) => {
-        const plain = line.kind !== 'paragraph' && !rules.lists && !had.lists;
-        if (plain) change.set({ ...place, line: i }, { kind: 'paragraph', start: null });
-        above = levelUnder(plain ? { kind: 'paragraph' } : line, above);
-        change.set({ ...place, line: i }, { level: above });
-        fitLine(change, { ...place, line: i }, line, had, lost);
-      });
+      const column = columns[x]?.id ?? '';
+      if (all || places.has(`${row.id}/${column}`) || places.has(`${row.id}/`) || places.has(`/${column}`))
+        fitCell(change, { part: id, row: row.id, column }, cell.lines, had, lost);
     });
+  }
+}
+
+/** Takes away what the lines of a cell may not have, and puts their levels right. */
+function fitCell(change: Change, place: Place, lines: readonly Line[], had: Had, lost?: Lost): void {
+  let above = 0;
+  lines.forEach((line, i) => {
+    const plain = line.kind !== 'paragraph' && !change.setting.rules.lists && !had.lists;
+    if (plain) change.set({ ...place, line: i }, { kind: 'paragraph', start: null });
+    above = levelUnder(plain ? { kind: 'paragraph' } : line, above);
+    if (above !== (line.level ?? 0)) change.set({ ...place, line: i }, { level: above });
+    fitLine(change, { ...place, line: i }, line, had, lost);
+  });
 }
 
 /** The rows of a table as lines, for a field without tables: no word is lost. */

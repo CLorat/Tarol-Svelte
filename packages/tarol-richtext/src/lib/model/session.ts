@@ -8,7 +8,7 @@ import { commands as builtin, type Command, type On } from './commands.js';
 import { History } from './history.js';
 import { finish, mend } from './normalise.js';
 import { caret, sameSelection, type Point, type TextSelection } from './point.js';
-import { inputRule, type InputRule } from './rules.js';
+import { inputRule, linkRule, type InputRule } from './rules.js';
 import { sameLook } from './runs.js';
 import { map } from './steps.js';
 
@@ -232,9 +232,15 @@ export class Session {
     this.options.onChange?.(change);
   }
 
-  /** What signs before a blank make: called after a blank was typed. */
-  afterBlank(): boolean {
-    const change = inputRule(this.state, this.options.inputRules, this.commands);
+  /**
+   * What typed signs make of themselves, called after somebody typed: signs before a blank a list or a heading, an address with
+   * something behind it a link. `typed` ends with what came last, a line break for Enter.
+   */
+  afterTyped(typed: string): boolean {
+    const last = typed.at(-1) ?? '';
+    const change =
+      (last === ' ' ? inputRule(this.state, this.options.inputRules, this.commands) : undefined) ??
+      linkRule(this.state, last);
     if (!change) return false;
     this.commit(change);
     return true;
