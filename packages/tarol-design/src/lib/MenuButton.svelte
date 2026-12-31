@@ -233,6 +233,7 @@
     border-color: currentColor;
   }
   kbd {
+    padding-inline-start: var(--t-space-4);
     font: inherit;
     color: var(--t-color-fg-muted);
   }

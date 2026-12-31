@@ -1,10 +1,12 @@
 {
   "name": "@clorat/tarol-richtext",
   "version": "0.1.0",
-  "description": "Formatted text for Tarol: its stored form, the check of a field's rules, and an editor of its own without a library.",
+  "description": "Formatted text for Tarol: its stored form, the check of a field's rules, an editor of its own without a library, and its Svelte components.",
   "license": "AGPL-3.0-only",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/CLorat/Tarol-Svelte.git",
@@ -26,6 +28,11 @@
       "types": "./dist/editor.d.ts",
       "default": "./dist/editor.js"
     },
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "default": "./dist/svelte/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -35,17 +42,25 @@
     "README.md"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && svelte-package -i src/lib -o dist && node ../../eng/doc-svelte-dts.mjs dist/svelte",
     "lab": "vite build -c lab/vite.config.ts",
     "e2e": "playwright test",
-    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json",
-    "size": "size-limit",
-    "check:package": "publint --strict && attw --pack . --profile esm-only",
-    "api:update": "api-extractor run --local && api-extractor run --local -c api-extractor.check.json && api-extractor run --local -c api-extractor.editor.json",
-    "api:check": "api-extractor run && api-extractor run -c api-extractor.check.json && api-extractor run -c api-extractor.editor.json"
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --output machine && tsc -p e2e/tsconfig.json",
+    "size": "node ../../eng/bundle-svelte.mjs dist/svelte/index.js .size/view.js FormattedTextView && size-limit",
+    "check:package": "publint --strict && attw --pack . --profile esm-only --exclude-entrypoints ./svelte",
+    "api:update": "api-extractor run --local && api-extractor run --local -c api-extractor.check.json && api-extractor run --local -c api-extractor.editor.json && api-extractor run --local -c api-extractor.svelte.json",
+    "api:check": "api-extractor run && api-extractor run -c api-extractor.check.json && api-extractor run -c api-extractor.editor.json && api-extractor run -c api-extractor.svelte.json"
+  },
+  "dependencies": {
+    "@clorat/tarol-design": "workspace:*"
+  },
+  "peerDependencies": {
+    "svelte": "^5.58.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.1"
+    "@playwright/test": "1.66.1",
+    "@size-limit/file": "14.3.0",
+    "svelte": "5.63.0"
   },
   "size-limit": [
     {

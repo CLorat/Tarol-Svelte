@@ -1,0 +1,17 @@
+@import '@clorat/tarol-design/tokens.css';
+
+body {
+  margin: 0;
+}
+.t-root {
+  min-block-size: 100vh;
+}
+main {
+  max-inline-size: 56rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
+.demo-assets {
+  padding: 0.5rem;
+  border: 1px dashed #767676;
+}

@@ -244,10 +244,20 @@ importers:
         version: 3.8.9
 
   packages/tarol-richtext:
+    dependencies:
+      '@clorat/tarol-design':
+        specifier: workspace:*
+        version: link:../tarol-design
     devDependencies:
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
+      '@size-limit/file':
+        specifier: 14.3.0
+        version: 14.3.0(size-limit@14.3.0)
+      svelte:
+        specifier: 5.63.0
+        version: 5.63.0(@typescript-eslint/types@8.77.0)
 
   packages/tarol-svelte:
     dependencies:
