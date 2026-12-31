@@ -99,7 +99,10 @@ describe('what a button shows', () => {
 
 describe('links, targets and own kinds', () => {
   const own: Kinds = {
-    blocks: { 'acme.box': { place: 'object' }, 'acme.sum': { place: 'object', alt: (d) => `sum ${String(Number(d['n']))}` } },
+    blocks: {
+      'acme.box': { place: 'object' },
+      'acme.sum': { place: 'object', alt: (d) => `sum ${String(Number(d['n']))}` },
+    },
     inlines: { 'acme.x': { alt: (d) => `x${String(Number(d['n']))}` }, 'acme.quiet': {} },
   };
   const all: TextRules = {

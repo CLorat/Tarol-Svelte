@@ -68,6 +68,11 @@ function starts(change: Change): void {
   const old = begins(was);
   const levelsWere = new Map(was.map((p) => [p.id, levelOf(p)]));
   const place = new Map(change.parts.map((p, i) => [p.id, i]));
+  // the upper of two joined lines goes on under the id of the lower one, if that has more text
+  for (const step of [...change.steps].reverse()) {
+    const now = step.do === 'join' && step.keep === 'below' ? place.get(step.part) : undefined;
+    if (step.do === 'join' && now !== undefined && !place.has(step.id)) place.set(step.id, now);
+  }
   const given = new Map<string, string>();
   const open: (string | undefined)[] = [];
   change.parts.forEach((p, i) => {
