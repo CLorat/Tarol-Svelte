@@ -59,3 +59,31 @@ test.describe('a selection that ends at an object', () => {
     expect(await robot.wrong()).toEqual([]);
   });
 });
+
+test('while the mouse is held over a picture, the selection stays where the browser has it', async ({ robot }) => {
+  const { page } = robot;
+  await robot.load('p on|e\nimg pic1 "Hall"\np two');
+  // how often somebody else than the browser sets it
+  await page.evaluate(() => {
+    const { prototype } = Selection;
+    const set = Reflect.get(prototype, 'setBaseAndExtent') as (...a: unknown[]) => void;
+    document.body.dataset['set'] = '0';
+    prototype.setBaseAndExtent = function (...a) {
+      document.body.dataset['set'] = String(Number(document.body.dataset['set']) + 1);
+      set.apply(this, a);
+    };
+  });
+  const times = () => page.evaluate(() => Number(document.body.dataset['set']));
+  const one = (await page.locator('[data-part]').first().boundingBox())!;
+  const picture = (await page.locator('[data-part] img').boundingBox())!;
+  await page.mouse.move(one.x + 5, one.y + one.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(picture.x + picture.width - 5, picture.y + picture.height - 5, { steps: 5 });
+  await page.waitForTimeout(100);
+  const before = await times();
+  await page.waitForTimeout(700);
+  expect(await times()).toBe(before);
+  await page.mouse.up();
+  await robot.settled();
+  expect(await robot.wrong()).toEqual([]);
+});

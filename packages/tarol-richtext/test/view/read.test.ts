@@ -180,6 +180,48 @@ describe('an editor', () => {
     expect(s.editor.run('insertText', { text: 'x' })).toBe(false);
   });
 
+  it('leaves the focus where it is when the application runs a command', () => {
+    const s = open(line('a', 'one'));
+    const search = document.createElement('input');
+    document.body.append(search);
+    search.focus();
+    s.editor.run('kind', { kind: 'bullet' });
+    expect(document.activeElement).toBe(search);
+    search.remove();
+  });
+
+  it('takes the focus back from a control that a command takes out of the text', () => {
+    const box: Part = { id: 'b', kind: 'demo.check', level: 1, alt: '[ ]', runs: [{ text: 'two' }] };
+    const s = open(line('a', 'one'), box);
+    s.root.querySelector('input')?.focus();
+    expect(document.activeElement).not.toBe(s.root);
+    s.editor.run('kind', { kind: 'bullet' });
+    expect(document.activeElement).toBe(s.root);
+  });
+
+  it('that is over listens to nothing any more', () => {
+    const s = (shown = show({ v: 1, parts: [line('a', 'one')] }));
+    const { root } = s;
+    s.editor.destroy();
+    document.body.append(root);
+    expect(say(root, 'formatBold')).toBe(true);
+    root.remove();
+  });
+
+  it('a click on the words of an own object selects it, one on its field does not', () => {
+    const table: Part = { id: 'b', kind: 'demo.assets', alt: 'All', data: { type: 'machine' } };
+    const s = open(line('a', 'one'), table);
+    const press = (on: Element): boolean =>
+      on.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    const own = s.part('b');
+    const button = document.createElement('button');
+    own.append(button);
+    press(button);
+    expect(s.editor.selection()).toMatchObject({ kind: 'text' });
+    press(own);
+    expect(s.editor.selection()).toEqual({ kind: 'part', part: 'b' });
+  });
+
   it('shows the part of an error, with the caret in it', () => {
     const s = open(line('a', 'one'), line('b', 'two'));
     s.editor.goTo('b');

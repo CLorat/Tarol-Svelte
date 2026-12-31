@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { check, isAddress, leadsOf } from '../src/lib/form/check.js';
-import type { Data, Part, Run } from '../src/lib/form/types.js';
+import type { Data, FormattedText, Part, Run } from '../src/lib/form/types.js';
 
 // What the samples of the contract leave open: each line here was found by breaking the check and seeing no test fail.
 
@@ -54,4 +54,41 @@ describe('the list of errors', () => {
     expect(codes([paragraph([bold, { text: 'b' }, bold])])).toEqual(['aaaaaa Text.NotAllowed bold']);
     expect(codes([paragraph([bold]), paragraph([bold], 'bbbbbb')])).toHaveLength(2);
   });
+});
+
+describe('the columns and rows of a table', () => {
+  const table = (columns: string[], rows: string[]): FormattedText => ({
+    v: 1,
+    parts: [
+      {
+        id: 'aaaaaa',
+        kind: 'table',
+        columns: columns.map((id) => ({ id })),
+        rows: rows.map((id) => ({ id, cells: columns.map(() => ({ lines: [{ kind: 'paragraph', runs: [] }] })) })),
+      },
+    ],
+  });
+  test('have ids of their own', () => {
+    const says = (columns: string[], rows: string[]) =>
+      check({ tables: true }, table(columns, rows)).map((e) => e.detail);
+    expect(says(['cccccc', 'dddddd'], ['rrrrrr'])).toEqual([]);
+    expect(says(['cccccc', 'NO'], ['rrrrrr'])).toEqual(['columns']);
+    expect(says(['cccccc', 'cccccc'], ['rrrrrr'])).toEqual(['columns']);
+    expect(says([], ['rrrrrr'])).toEqual(['columns']);
+    expect(says(['cccccc'], ['no'])).toEqual(['rows']);
+    expect(says(['cccccc'], ['rrrrrr', 'rrrrrr'])).toEqual(['rows']);
+    expect(says(['cccccc'], [])).toEqual(['rows']);
+  });
+});
+
+test('a run has only what belongs to its sort', () => {
+  const wrong: Run[] = [
+    { text: 'a', data: { x: 1 } },
+    { text: 'a', alt: 'x' },
+    { text: 'a', id: 'r1' },
+    { target: 'role', id: 'r1', data: { x: 1 } },
+    { target: 'role', id: 'r1', link: 'https://example.org' },
+  ];
+  for (const run of wrong)
+    expect(codes([paragraph([run])], { targets: ['role'], webLinks: true })).toContain('aaaaaa Text.Shape run');
 });
