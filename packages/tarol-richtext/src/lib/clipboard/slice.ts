@@ -24,7 +24,10 @@ import { addressIn } from '../model/rules.js';
 import { lengthOfRuns, sliceRuns } from '../model/runs.js';
 import { emptyCell, growBy, touchedOf, type Touched } from '../model/table.js';
 import { readSigns } from './signs.js';
-import { readTabs } from './tabs.js';
+import * as tabs from './tabs.js';
+
+/** Says what is cut, if it is told whom to say it. */
+const readTabs: (lines: readonly string[], lost: Lost) => Part | undefined = tabs.readTabs;
 
 /** A piece of a text, on its way to another place. */
 export interface Slice {
@@ -105,6 +108,19 @@ function sound(p: Part, { rules, kinds, names }: Setting, lost: Lost): readonly 
     .filter((line) => line.runs.some((r) => r.text));
 }
 
+/** What of a piece can come into a text. `keep`: the parts keep their ids. */
+export function takeIn(state: State, all: readonly Part[], keep: boolean, lost: Lost): readonly Part[] {
+  const { kinds } = state.setting;
+  const there = new Set(state.parts.map((p) => p.id));
+  return all
+    .filter((p) => {
+      const stays = !isNewer(p, kinds) || (keep && !there.has(p.id));
+      if (!stays) lost.newer++;
+      return stays;
+    })
+    .flatMap((p) => (keep ? [p] : sound(p, state.setting, lost).map((x) => ({ ...x, id: '' }))));
+}
+
 /**
  * Puts a piece of a text where the caret is, in the place of what is selected. One line stays in the line. Of more, the
  * first goes on in the line above the caret and the last in the one below it.
@@ -113,15 +129,7 @@ function sound(p: Part, { rules, kinds, names }: Setting, lost: Lost): readonly 
  * version can only be moved like this, never copied.
  */
 export function pasteSlice(state: State, { parts: all, open }: Slice, keep: boolean, lost: Lost): Change | undefined {
-  const { kinds } = state.setting;
-  const there = new Set(state.parts.map((p) => p.id));
-  const parts = all
-    .filter((p) => {
-      const stays = !isNewer(p, kinds) || (keep && !there.has(p.id));
-      if (!stays) lost.newer++;
-      return stays;
-    })
-    .flatMap((p) => (keep ? [p] : sound(p, state.setting, lost).map((x) => ({ ...x, id: '' }))));
+  const parts = takeIn(state, all, keep, lost);
   const [first] = parts;
   let last = parts.at(-1);
   if (!first || !last) return undefined;
@@ -312,7 +320,7 @@ export function pasteText(state: State, text: string, lost: Lost): Change | unde
     );
   }
   const here = rangeStart(state);
-  const table = state.setting.rules.tables ? readTabs(lines) : undefined;
+  const table = state.setting.rules.tables ? readTabs(lines, lost) : undefined;
   if (table) return pasteSlice(state, { parts: [table], open: [false, false] }, false, lost);
   // where the field has no lists, the signs stay as they were typed
   const list = state.setting.rules.lists ? readSigns(lines, here && isText(here) ? here : undefined) : undefined;

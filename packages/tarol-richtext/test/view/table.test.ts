@@ -264,7 +264,7 @@ describe('selected cells', () => {
     await keys('{Escape}');
     expect(handle('from')).toBeNull();
   });
-  it('are emptied by what is composed, and nothing of the cell with the caret is taken up', async () => {
+  it('are emptied by what is composed, and nothing of the cell with the caret is taken up', () => {
     const { table, root } = open(nine, cells(0, 0, 1, 1));
     const now = document.getSelection()!;
     expect(now.isCollapsed).toBe(true);

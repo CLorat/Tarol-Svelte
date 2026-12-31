@@ -129,7 +129,7 @@ function lab(testId: string, label: string): Lab {
       editor.saved(editor.stored());
     },
     readOnly: (yes) => (editor.readOnly = yes),
-    lost: () => lost,
+    lost: () => lost && Object.fromEntries(Object.entries(lost).filter(([, n]) => n)),
     toDos: () => editor.toDos(),
     asked: () => editor.asked(),
     upload: (ms, how = false) => ([takes, fails] = [ms, how]),

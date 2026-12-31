@@ -41,7 +41,7 @@ export interface Lab {
   saved(): void;
   readOnly(yes: boolean): void;
   /** What the last paste left out. */
-  lost(): Lost | null;
+  lost(): Partial<Lost> | null;
   toDos(): TextError[];
   asked(): { target: string; words: string } | null;
   /** How long each picture takes from now on, and whether it fails: `true` for the connection, else a code. */

@@ -1,7 +1,7 @@
 import { check, type TextError, type TextRules } from './form/check.js';
 import { drawsOf, guarded, kindsOf, type Extension } from './extension.js';
 import type { FormattedText, Names, Part, Run } from './form/types.js';
-import type { Lost } from './model/allowed.js';
+import { nothingLost, type Lost } from './model/allowed.js';
 import type { Change } from './model/change.js';
 import type { commands } from './model/commands.js';
 import { type On } from './model/commands.js';
@@ -9,6 +9,8 @@ import { keys, type KeyCommand } from './model/keys.js';
 import { caret, isCaret, lineAt, samePlace, sameSelection, type Point, type TextSelection } from './model/point.js';
 import { textOfRuns } from './model/runs.js';
 import { Session, type Hold } from './model/session.js';
+import { toolsOf } from './pictures/shrink.js';
+import { Uploads } from './pictures/uploads.js';
 import { Page } from './view/page.js';
 import { style, type Styles } from './view/style.js';
 import type { AskedKey, BoxOf, Opened } from './model/args.js';
@@ -203,10 +205,25 @@ export function createEditor(o: EditorOptions): Editor {
         if (part) objects.push(['selected', part]);
       }
       ask(change);
+      uploads.follow(change);
     },
     onLost: tell,
   });
   session.readOnly = o.readOnly ?? false;
+  const uploads: Uploads = new Uploads(session, {
+    send: o.upload,
+    tools: toolsOf(() => document, o.pictures),
+    changed() {
+      page?.uploads();
+      o.onUploads?.();
+    },
+    stored() {
+      finish();
+    },
+    waits: () => session.readOnly || (page?.composing ?? false),
+    lost: tell,
+    failed,
+  });
   const table: Record<string, KeyCommand> = { ...keys };
   for (const e of extensions)
     for (const [name, what] of Object.entries(e.keys ?? {})) table[name] = typeof what === 'string' ? [what] : what;
@@ -329,6 +346,9 @@ export function createEditor(o: EditorOptions): Editor {
       unmount?.();
       const mounted = new Page(host, {
         session,
+        uploads,
+        drawUpload: o.drawUpload,
+        pictureOf: o.pictureOf,
         draws: drawsOf(extensions),
         kinds: session.state.setting.kinds,
         label: o.label,
@@ -396,6 +416,7 @@ export function createEditor(o: EditorOptions): Editor {
     load(text) {
       prepare();
       close();
+      uploads.clear();
       session.load(text);
       page?.editable();
       selected = true;
@@ -418,11 +439,22 @@ export function createEditor(o: EditorOptions): Editor {
       close();
       tellAsked();
     },
-    // pictures on their way come with part 2 (docs/migration/richtext.md)
-    upload: () => [],
-    uploads: [],
-    busy: false,
-    marker: () => null,
+    upload(files, where = {}) {
+      prepare();
+      const lost = nothingLost();
+      const to = 'replace' in where ? where : uploads.gap('at' in where ? where.at : undefined);
+      const all = files.map((file) => ({ name: 'name' in file ? String(file.name) : '', file }));
+      const began = uploads.add(all, to, lost);
+      if (files.length > began.length) tell(lost);
+      return began;
+    },
+    get uploads() {
+      return uploads.all;
+    },
+    get busy() {
+      return uploads.busy;
+    },
+    marker: () => page?.marker ?? null,
     box: (of) => page?.box(of === 'asked' ? open()?.at : of),
     get element() {
       return page?.root;
@@ -435,6 +467,7 @@ export function createEditor(o: EditorOptions): Editor {
       prepare();
       session.readOnly = yes;
       page?.editable();
+      uploads.wake();
     },
     get rules() {
       return session.state.setting.rules;
@@ -472,6 +505,7 @@ export function createEditor(o: EditorOptions): Editor {
       return { parts, lines };
     },
     destroy() {
+      uploads.clear();
       unmount?.();
       close();
     },
