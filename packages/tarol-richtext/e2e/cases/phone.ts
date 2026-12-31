@@ -241,6 +241,30 @@ export const phone: Case[] = [
     to: 'p ax\np y\np z|b',
   },
   {
+    name: 'Gboard: a list copied elsewhere, from its clipboard',
+    from: 'p |',
+    do: [gboard({ lines: '1. x\n   - y\n2. z' })],
+    to: '# x\n-- y\n# z|',
+  },
+  {
+    name: 'Gboard: what was copied here, from its clipboard: all of it',
+    from: '# ^a *b* {role:r1}\n-- c\nh1 d|\np',
+    do: [press('Control+c'), press('Control+End'), gboard({ lines: '1. a b Driver\n   - c\nd' })],
+    to: '# a *b* {role:r1}\n-- c\nh1 d\n# a *b* {role:r1}\n-- c\nh1 d|',
+  },
+  {
+    name: 'Gboard: one line that was copied here, from its clipboard',
+    from: '# ^a *b* c|\np',
+    do: [press('Control+c'), press('Control+End'), gboard({ lines: 'a b c' })],
+    to: '# a *b* c\n# a *b* c|',
+  },
+  {
+    name: 'Gboard: a word that was copied here is typed: as it is typed',
+    from: 'p ^*ab*| c',
+    do: [press('Control+c'), press('Control+End'), gboard({ lines: 'ab' })],
+    to: 'p *ab* cab|',
+  },
+  {
     name: 'a keyboard takes out what is composed and puts it in again',
     from: 'p a |',
     do: [

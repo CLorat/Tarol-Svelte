@@ -105,6 +105,8 @@ export class Page {
   private readonly repairs = new Map<string, number[]>();
   private readonly given = new Set<string>();
   private cut: string | undefined;
+  /** What was copied here last: a phone's keyboard brings only its words back, as if they were typed. */
+  private copied: { readonly words: string; readonly own: string } | undefined;
   private readonly mac: boolean;
   private readonly phone: boolean;
 
@@ -489,8 +491,8 @@ export class Page {
       type === 'insertText' || type === 'insertReplacementText'
         ? (e.data ?? e.dataTransfer?.getData('text/plain') ?? '')
         : undefined;
-    if (text !== undefined && /[\r\n]/.test(text) && e.cancelable) {
-      // a phone's keyboard brings several lines from its own clipboard as typed text
+    if (text !== undefined && e.cancelable && (/[\r\n]/.test(text) || (/\S\s+\S/.test(text) && this.isCopied(text)))) {
+      // a phone's keyboard brings what is on its own clipboard as typed text
       e.preventDefault();
       this.pasteWords(text);
       return;
@@ -988,9 +990,12 @@ export class Page {
     const [only] = slice.parts;
     // one line is its words, without a sign of the list it came from
     const words = slice.parts.length === 1 && only?.runs ? [{ ...only, kind: 'paragraph', level: 0 }] : slice.parts;
-    data.setData(mime, JSON.stringify({ v: 1, piece, scope: this.o.scope, open: slice.open, parts: slice.parts }));
+    const own = JSON.stringify({ v: 1, piece, scope: this.o.scope, open: slice.open, parts: slice.parts });
+    data.setData(mime, own);
     data.setData('text/html', htmlOf(slice, names));
-    data.setData('text/plain', plain({ parts: words }, names));
+    const said = plain({ parts: words }, names);
+    data.setData('text/plain', said);
+    this.copied = { words: said.trim(), own };
     if (cut && !this.session.readOnly) {
       this.run(['backspace']);
       this.cut = piece;
@@ -1015,10 +1020,15 @@ export class Page {
     this.render(true);
     this.o.lost(lost);
   }
+  /** Whether these are the words that were copied here last; a keyboard may take the blanks at the ends away. */
+  private isCopied(text: string): boolean {
+    return this.copied?.words === text.replace(/\r\n?/g, '\n').trim();
+  }
   private pasteWords(text: string): void {
     this.finish();
     const lost = nothingLost();
-    const change = pasteText(this.session.state, text, lost);
+    const own = this.isCopied(text) ? this.pasteOwn(this.copied?.own ?? '', lost) : undefined;
+    const change = own ?? pasteText(this.session.state, text, lost);
     if (change) this.session.commit(change, lost);
     this.render(true);
     this.o.lost(lost);

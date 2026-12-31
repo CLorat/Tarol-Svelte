@@ -8,6 +8,7 @@ import { changeOf, isLine, rangeOf, type Change, type Setting, type State } from
 import { typeRuns } from '../model/commands.js';
 import { indexOf } from '../model/point.js';
 import { lengthOfRuns, sliceRuns } from '../model/runs.js';
+import { readSigns } from './signs.js';
 
 /** A piece of a text, on its way to another place. */
 export interface Slice {
@@ -140,7 +141,10 @@ function end(change: Change, parts: readonly Part[], after: string | null): Chan
   return change.caret(last.id, isLine(last, change.setting) ? lengthOfRuns(last.runs) : 1);
 }
 
-/** Puts plain text where the caret is. Each line becomes a part, or an item if the caret stands in a list. */
+/**
+ * Puts plain text where the caret is. Each line becomes a part, or an item if the caret stands in a list or the line begins
+ * with the sign of one: "1. ", "- ".
+ */
 export function pasteText(state: State, text: string, lost: Lost): Change | undefined {
   const lines = clean(text.replace(/\r\n?/g, '\n').normalize('NFC')).split('\n');
   // what is copied from a table or an editor often ends with a line break that nobody meant
@@ -152,6 +156,9 @@ export function pasteText(state: State, text: string, lost: Lost): Change | unde
   }
   const { from } = rangeOf(state.parts, state.selection);
   const here = state.parts[indexOf(state.parts, from.part)];
+  // where the field has no lists, the signs stay as they were typed
+  const list = state.setting.rules.lists ? readSigns(lines, here && line(here) ? here : undefined) : undefined;
+  if (list) return pasteSlice(state, { parts: list, open: [!isItem(list[0] ?? { kind: '' }), true] }, false, lost);
   const like =
     here && line(here)
       ? { kind: here.kind, level: levelOf(here), ...(here.style ? { style: here.style } : {}) }
