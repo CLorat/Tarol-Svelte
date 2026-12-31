@@ -87,7 +87,7 @@ describe('what is drawn', () => {
     // eslint-disable-next-line no-script-url -- it must not run
     const link = 'javascript:window.pwned=1';
     const parts: Part[] = [
-      { id: 'a', kind: 'paragraph', runs: [{ text: 'click ' }, { text: 'here', link }, { text: ' now' }] },
+      { id: 'aaaaaa', kind: 'paragraph', runs: [{ text: 'click ' }, { text: 'here', link }, { text: ' now' }] },
     ];
     shown = show({ v: 1, parts });
     expect(shown.root.querySelector('a')).toBeNull();
@@ -98,10 +98,11 @@ describe('what is drawn', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect('pwned' in window).toBe(false);
     // what is typed beside it doesn't take it out of the stored text
-    shown.editor.goTo('a');
+    shown.editor.goTo('aaaaaa');
     shown.editor.run('insertText', 'x');
     expect(shown.editor.parts()[0]?.runs?.[1]).toEqual({ text: 'here', link });
-    expect(shown.editor.toDos()).toEqual([]);
+    expect(shown.editor.errors()).toEqual([]);
+    expect(shown.editor.toDos().map((e) => e.code)).toEqual(['Text.Address']);
   });
   const open = (parts: readonly Part[], o?: Parameters<typeof show>[1]): Shown => (shown = show({ v: 1, parts }, o));
   const p = (id: string, text: string, more: Partial<Part> = {}): Part => ({

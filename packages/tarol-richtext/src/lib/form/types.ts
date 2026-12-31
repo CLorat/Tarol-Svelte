@@ -97,5 +97,8 @@ export interface FormattedText {
   readonly parts: readonly Part[];
 }
 
-/** What the targets of a text are called: kind, then id. Only what this reader may see. */
+/**
+ * What the targets of a text are called: kind, then id. Only what this reader may see. What stands under `""` is said of one
+ * that isn't there; without it `[role]`.
+ */
 export type Names = Readonly<Record<string, Readonly<Record<string, string>>>>;

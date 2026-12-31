@@ -140,9 +140,10 @@
   });
   $effect(() => {
     const all = Object.fromEntries(
-      [...new Set([...Object.keys(names), ...Object.keys(chosen)])].map((kind) => [
+      [...new Set([...(rules.targets ?? []), ...Object.keys(names), ...Object.keys(chosen)])].map((kind) => [
         kind,
-        { ...chosen[kind], ...names[kind] },
+        // in the words of the reading view, where a name is missing
+        { '': `[${say.own('target', kind)}]`, ...chosen[kind], ...names[kind] },
       ]),
     );
     if (editor && JSON.stringify(editor.names) !== JSON.stringify(all)) editor.names = all;

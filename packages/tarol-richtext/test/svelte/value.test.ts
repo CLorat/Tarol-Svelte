@@ -55,9 +55,9 @@ describe('the value', () => {
       text: root,
     } = await field({
       value: text(p('a', '', { runs: [{ target: 'role', id: 'x' }] })),
-      rules: { bold: true },
+      rules: { bold: true, targets: ['role'] },
     });
-    expect(root.textContent).toContain('[role]');
+    expect(root.textContent).toContain('[Role]');
     set({ names: { role: { x: 'Planner' } }, rules: { italic: true } });
     await frame();
     expect(root.textContent).toContain('Planner');

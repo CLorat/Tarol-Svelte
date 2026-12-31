@@ -6,7 +6,8 @@ import type { FormattedText, Line, Names, Part, Run } from './types.js';
 export function nameOf(names: Names | undefined, run: Run): string {
   const kind = run.target ?? '';
   const known = names && Object.hasOwn(names, kind) ? names[kind] : undefined;
-  return (known && Object.hasOwn(known, run.id ?? '') ? known[run.id ?? ''] : undefined) ?? `[${kind}]`;
+  const by = (id: string): string | undefined => (known && Object.hasOwn(known, id) ? known[id] : undefined);
+  return by(run.id ?? '') ?? by('') ?? `[${kind}]`;
 }
 
 /** Every run of a part, those in the cells of a table too. */

@@ -25,7 +25,7 @@ test("a command of an extension can't be done where the field doesn't allow what
   expect(allowed.parts()[0]?.kind).toBe('paragraph');
 });
 
-test('a kind that nobody registered is what is to do', () => {
+test('a kind that nobody registered can’t be made, and is nothing to do for a writer', () => {
   const e = createEditor({
     text: { v: 1, parts: [{ id: 'aaaaaa', kind: 'paragraph', runs: [{ text: 'x' }] }] },
     rules: { blocks: ['acme.check'] },
@@ -34,6 +34,7 @@ test('a kind that nobody registered is what is to do', () => {
   expect(e.run('insertBlock', { kind: 'acme.check', data: {} })).toBe(false);
   e.load({ v: 1, parts: [{ id: 'aaaaaa', kind: 'acme.check', alt: '[ ]' }] });
   // what is stored may stay
+  expect(e.errors()).toEqual([]);
   expect(e.toDos()).toEqual([]);
   expect(e.can('bold')).toBe(false);
 });

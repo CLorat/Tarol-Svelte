@@ -132,7 +132,10 @@ export interface Editor {
   hold(point: Point): Hold;
   /** What would keep the text from being saved. What was stored already may stay, although the field no longer allows it. */
   errors(): TextError[];
-  /** All that the field doesn't allow, also what was stored like that: a list for somebody who has the time, never a refusal. */
+  /**
+   * All that the field doesn't allow, also what was stored like that: a list for somebody who has the time, never a refusal.
+   * Without what a newer version wrote, about which nobody can do anything here.
+   */
   toDos(): TextError[];
   /** The open question of `@`. */
   asked(): Asked | null;
@@ -169,6 +172,8 @@ export interface Editor {
 }
 
 const quiet = new Set(['select', 'selectAll']);
+const news = new Set(['UnknownKind', 'UnknownMember', 'NewerPart', 'Version'].map((code) => `Text.${code}`));
+const isNews = ({ code }: TextError): boolean => news.has(code);
 
 /** Makes an editor. It needs no page until it is mounted. */
 export function createEditor(o: EditorOptions): Editor {
@@ -444,7 +449,8 @@ export function createEditor(o: EditorOptions): Editor {
     },
     hold: (point) => session.hold(point),
     errors: () => checked(session.last),
-    toDos: () => checked(),
+    // what a newer version wrote isn't for anybody here to do
+    toDos: () => [...checked(session.last).filter(isNews), ...checked().filter((e) => !isNews(e))],
     asked() {
       page?.flush();
       return asked();
