@@ -1,0 +1,17 @@
+{
+  "parts": [
+    "#2 Tyres",
+    "Check them **every day**, as [the rules](https://example.org/tyres) say. Never cold!",
+    "1.1 Look",
+    "-2 outside",
+    "-2 inside",
+    "1.1 Measure",
+    "table head",
+    "  Day | Bar",
+    "  Monday | 8",
+    "Then drive."
+  ],
+  "lost": {
+    "colours": 1
+  }
+}

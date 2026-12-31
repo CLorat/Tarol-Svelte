@@ -1,0 +1,14 @@
+{
+  "parts": [
+    "table head",
+    "  Load | Weight | Date | Checked by whoever is there at that time",
+    "  Pallet | 12.50 kg | 04.03.2026 | yes",
+    "  Drums\\nblue | 1,234,567 |  | 2",
+    "  Both together |  | _red_ | ",
+    "  A long text that runs over the empty cells beside it |  |  | "
+  ],
+  "lost": {
+    "colours": 1,
+    "cells": 1
+  }
+}

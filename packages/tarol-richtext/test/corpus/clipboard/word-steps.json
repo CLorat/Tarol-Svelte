@@ -1,0 +1,21 @@
+{
+  "parts": [
+    "#1 Unloading a truck",
+    "#1 Before you begin",
+    "Wear **safety shoes** and a _vest_. The dock carries 6 t/m², see [the rules](https://example.org/rules?dock=3&page=1).",
+    ".note Never lift alone.",
+    "#2 Steps",
+    "1.1 Close the dock leveller.",
+    "1.1 Check the load:",
+    "-2 the straps",
+    "-2 the **labels**",
+    "1 If one is missing, call the office.",
+    "1.1 Take the first pallet.",
+    "1.1 Set it down.",
+    "**When it rains**",
+    "Dry the ramp first."
+  ],
+  "lost": {
+    "headings": 1
+  }
+}

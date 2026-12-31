@@ -1,0 +1,14 @@
+{
+  "parts": [
+    "table head",
+    "  Load | Weight | Date | Note",
+    "  Pallet | 12.50 | 04/03/2026 | first\\nsecond",
+    "  Both together |  | _red_ | 2",
+    "  Long words that run over |  |  | 3"
+  ],
+  "lost": {
+    "colours": 1,
+    "hidden": 1,
+    "cells": 1
+  }
+}
