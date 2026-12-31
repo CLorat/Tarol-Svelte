@@ -219,8 +219,8 @@
   .t-menuitem span {
     flex: 1;
   }
-  /* a drawn sign, no letter: it isn't part of the name, `aria-checked` says it */
-  .t-menuitem[aria-checked]::before {
+  /* a drawn sign, no letter: it isn't part of the name, `aria-checked` says it; the others keep its place free */
+  .t-menu:has(> [aria-checked]) > .t-menuitem::before {
     content: '';
     width: 0.35em;
     height: 0.7em;
@@ -229,7 +229,7 @@
     border-width: 0 2px 2px 0;
     rotate: 45deg;
   }
-  .t-menuitem[aria-checked='true']::before {
+  .t-menu > .t-menuitem[aria-checked='true']::before {
     border-color: currentColor;
   }
   kbd {
