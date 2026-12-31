@@ -1,12 +1,18 @@
 // The robot's own eyes: the interface or the page is broken on purpose, and it has to notice. A check that was never seen to fail proves nothing.
 import { type } from './lib/actions.ts';
 import type { Part } from './lib/lab.ts';
+import { later, type Builder } from './lib/later.ts';
 import { expect, test } from './lib/test.ts';
 
 const text = 'h1 Title\n# one\n-- t*w*o\ntab a ¦ b\np three {role:r1}|';
 /** Changes what parts() says, and stored() with it. */
 const parts = (change: (p: Part[]) => void) => ({ change });
-const breaks: [name: string, what: { change: (p: Part[]) => void } | (() => void), seen: RegExp][] = [
+const breaks: [
+  name: string,
+  what: { change: (p: Part[]) => void } | (() => void),
+  seen: RegExp,
+  ...needs: Builder[],
+][] = [
   ['another text', parts((p) => (p[0]!.runs![0]!.text = 'Titel')), /page: p00001 shows/],
   ['another look', parts((p) => (p[1]!.runs![0]!.bold = true)), /page: p00002 shows/],
   ['another target', parts((p) => (p[4]!.runs![1]!.id = 'r2')), /page: p00005 shows/],
@@ -64,6 +70,55 @@ const breaks: [name: string, what: { change: (p: Part[]) => void } | (() => void
     () => ((p) => (window.lab.selection = () => p))({ kind: 'part', part: 'p00077' } as const),
     /isn't there/,
   ],
+  [
+    'another look in a cell',
+    parts((p) => (p[3]!.rows![0]!.cells[1]!.lines[0]!.runs[0]!.bold = true)),
+    /page: the table p00004 shows/,
+  ],
+  [
+    'the caret in another cell',
+    () => {
+      const inCell = (column: string, at: number) => ({ part: 'p00004', row: 'r00001', column, line: 0, at }) as const;
+      window.lab.select({ kind: 'text', anchor: inCell('c00001', 1), head: inCell('c00001', 1) });
+      window.lab.selection = () => ({ kind: 'text', anchor: inCell('c00002', 0), head: inCell('c00002', 0) });
+    },
+    /page: the head is at .*c00001.*not .*c00002/,
+    'engine',
+  ],
+  [
+    'a selected picture that nobody sees',
+    () => ((p) => (window.lab.selection = () => p))({ kind: 'part', part: 'p00004' } as const),
+    /page: selected are {2}and should be p00004/,
+  ],
+  [
+    'selected cells that nobody sees',
+    () =>
+      ((p) => (window.lab.selection = () => p))({
+        kind: 'cells',
+        part: 'p00004',
+        anchor: { row: 'r00001', column: 'c00001' },
+        head: { row: 'r00001', column: 'c00002' },
+      } as const),
+    /page: selected are {2}and should be r00001\/c00001,r00001\/c00002/,
+    'engine',
+  ],
+  [
+    'a picture on its way that nobody sees',
+    () => (window.lab.uploads = () => [{ id: 'u1', name: 'one.png', state: 'sending' }]),
+    /page: on their way are {2}and should be u1/,
+    'engine',
+  ],
+  [
+    'selected cells that are not there',
+    () =>
+      ((p) => (window.lab.selection = () => p))({
+        kind: 'cells',
+        part: 'p00004',
+        anchor: { row: 'r00001', column: 'c00001' },
+        head: { row: 'r00009', column: 'c00001' },
+      } as const),
+    /the selected cell .*r00009.* isn't there/,
+  ],
   ['a problem', () => (window.lab.problems = () => ['x']), /problem: x/],
   [
     'an exception',
@@ -91,10 +146,11 @@ const breaks: [name: string, what: { change: (p: Part[]) => void } | (() => void
   ],
 ];
 test.describe('the robot itself', () => {
-  for (const [name, what, seen] of breaks)
+  for (const [name, what, seen, ...needs] of breaks)
     test(`sees: ${name}`, async ({ robot }) => {
       await robot.load(text);
       expect(await robot.wrong()).toEqual([]);
+      test.skip(!!later(...needs), later(...needs));
       if (typeof what === 'function') await robot.page.evaluate(what);
       else {
         const { parts } = await robot.state();

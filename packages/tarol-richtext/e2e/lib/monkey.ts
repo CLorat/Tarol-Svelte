@@ -1,6 +1,7 @@
 // Random actions with a seed. A failure is made short and printed as a case that can be pasted into e2e/cases/.
-import type { Action, Keyboard, PhoneKey } from './actions.ts';
-import type { FormattedText, Part, Point, TextSelection } from './lab.ts';
+import type { Action, Cell, Keyboard, PhoneKey, Pic } from './actions.ts';
+import type { FormattedText, Part, Point, Run, TextSelection } from './lab.ts';
+import { there } from './later.ts';
 import { read, site, write } from './notation.ts';
 import { type Robot, type State } from './robot.ts';
 
@@ -44,31 +45,69 @@ export function start(d: Dice): FormattedText {
   return { v: 1, parts: read(d.one(texts)).parts };
 }
 
-const lengthOf = (p: Part) => (p.runs ?? []).reduce((n, r) => n + (r.text?.length ?? 1), 0);
-function point(d: Dice, parts: readonly Part[]): Point | undefined {
-  const lines = parts.filter((p) => p.runs);
-  if (!lines.length) return undefined;
-  const p = d.one(lines);
-  let at = d.upTo(lengthOf(p) + 1);
-  const text = (p.runs ?? []).map((r) => r.text ?? '\ufffc').join('');
+/** What a person brings from other programs. */
+const pages = [
+  '<p>one <b>two</b></p><ul><li>three<ol><li>four</li></ol></li></ul>',
+  '<table><tr><th>a</th><th>b</th></tr><tr><td>c</td><td><ul><li>d</li><li>e</li></ul></td></tr></table>',
+  '<h2>head</h2><p>see <a href="https://a.example/x">it</a></p><img src="https://a.example/x.png">',
+  '<table><tr><td colspan="2">wide</td></tr><tr><td>x</td><td><table><tr><td>y</td></tr></table></td></tr></table><p>after</p>',
+  '<ol start="4"><li>four</li></ol><p style="font-weight:700">bold <i>both</i></p>',
+  '<b>just</b> letters',
+];
+
+interface Place {
+  readonly of: Omit<Point, 'at'>;
+  readonly runs: readonly Run[];
+}
+/** Every line that a caret can be in, those in cells too. */
+const linesOf = (parts: readonly Part[]): Place[] =>
+  parts.flatMap((p): Place[] => {
+    if (p.runs) return [{ of: { part: p.id }, runs: p.runs }];
+    if (!p.rows || !there('engine')) return [];
+    return p.rows.flatMap((r) =>
+      r.cells.flatMap((c, x) =>
+        c.lines.map((l, line) => ({ of: { part: p.id, row: r.id, column: p.columns![x]!.id, line }, runs: l.runs })),
+      ),
+    );
+  });
+function point(d: Dice, parts: readonly Part[], among = linesOf(parts)): Point | undefined {
+  if (!among.length) return undefined;
+  const { of, runs } = d.one(among);
+  const text = runs.map((r) => r.text ?? '\ufffc').join('');
   // never inside a character
   const edges = [0, ...Array.from(new Intl.Segmenter('en').segment(text), (s) => s.index + s.segment.length)];
-  at = edges.findLast((e) => e <= at)!;
-  return { part: p.id, at };
+  const any = d.upTo(text.length + 1);
+  return { ...of, at: edges.findLast((e) => e <= any)! };
 }
 function selection(d: Dice, parts: readonly Part[]): TextSelection | undefined {
   const things = parts.filter((p) => !p.runs);
+  const tables = there('engine') ? parts.filter((p) => p.rows) : [];
+  if (tables.length && d.chance(0.2)) {
+    const t = d.one(tables);
+    const corner = () => ({ row: d.one(t.rows!).id, column: d.one(t.columns!).id });
+    return { kind: 'cells', part: t.id, anchor: corner(), head: corner() };
+  }
   if (things.length && d.chance(0.15)) return { kind: 'part', part: d.one(things).id };
   // a caret or an end of a selection may be beside a picture, a table or an application's own block too
   const any = (): Point | undefined =>
     things.length && d.chance(0.2) ? { part: d.one(things).id, at: d.upTo(2) } : point(d, parts);
   const head = any();
   if (!head) return undefined;
-  return { kind: 'text', anchor: d.chance(0.6) ? head : (any() ?? head), head };
+  if (d.chance(0.6)) return { kind: 'text', anchor: head, head };
+  // within one cell, or between lines outside of tables: from one cell to another is a selection of cells
+  const same = linesOf(parts).filter((l) => l.of.row === head.row && l.of.column === head.column);
+  const anchor = head.row
+    ? point(d, parts, same)
+    : (point(
+        d,
+        parts,
+        linesOf(parts).filter((l) => !l.of.row),
+      ) ?? head);
+  return { kind: 'text', anchor: anchor ?? head, head };
 }
 /** Some letters that stand on the screen, for the mouse. */
 function seen(d: Dice, parts: readonly Part[]): string | undefined {
-  const all = parts.flatMap((p) => (p.runs ?? []).flatMap((r) => (r.text ?? '').match(/[\p{L}\d]+/gu) ?? []));
+  const all = linesOf(parts).flatMap((l) => l.runs.flatMap((r) => (r.text ?? '').match(/[\p{L}\d]+/gu) ?? []));
   return all.length ? d.one(all) : undefined;
 }
 
@@ -78,7 +117,7 @@ export function next(d: Dice, now: State, phone: boolean): Action {
   const word = seen(d, now.parts);
   const side = () => d.one(['start', 'middle', 'end'] as const);
   const wordOr = (f: (w: string) => Action): Action => (word ? f(word) : key('End'));
-  const keyboard = d.one(['gboard', 'samsung', 'swiftkey'] as const satisfies readonly Keyboard[]);
+  const keyboard = d.one(['gboard', 'samsung', 'swiftkey', 'direct'] as const satisfies readonly Keyboard[]);
   const phoneKeys = (): PhoneKey[] =>
     Array.from({ length: 1 + d.upTo(5) }, () =>
       d.one<() => PhoneKey>([
@@ -95,10 +134,45 @@ export function next(d: Dice, now: State, phone: boolean): Action {
         () => 'enterInside',
         () => ({ enterWith: 'right' }),
         () => ({ lines: 'x\ny' }),
+        () => ({ held: 1 + d.upTo(9) }),
         () => 'fullStop',
       ])(),
     );
+  const table = now.parts.find((p) => p.rows);
+  const cell = (): Cell => [1 + d.upTo(table?.rows?.length ?? 1), 1 + d.upTo(table?.columns?.length ?? 1)];
+  const image = now.parts.filter((p) => p.kind === 'image');
+  const at = (): Point => point(d, now.parts) ?? { part: now.parts[0]!.id, at: 0 };
+  const pics = (): Pic[] => Array.from({ length: 1 + d.upTo(2) }, (_, i) => ({ name: `${i}.png` }));
+  const op = () => d.one(['before', 'after', 'remove', 'back', 'on']);
+  const inTables: [weight: number, make: () => Action][] = [
+    [4, () => run('insertTable', { rows: 1 + d.upTo(3), columns: 1 + d.upTo(3), head: d.chance(0.5) })],
+    [table ? 8 : 0, () => run(d.one(['row', 'column']), { op: op() })],
+    [table ? 1 : 0, () => run('head')],
+    [1, () => run('remove')],
+    [table ? 4 : 0, () => ({ cell: cell(), ...(d.chance(0.3) ? { mods: ['Shift'] } : {}) })],
+    [table ? 4 : 0, () => ({ cells: cell(), to: cell() })],
+    [table ? 5 : 0, () => key(d.one(['Tab', 'Shift+Tab']), 1 + d.upTo(4))],
+  ];
+  const withPictures: [weight: number, make: () => Action][] = [
+    [4, () => ({ send: pics(), ...(d.chance(0.5) ? { at: at() } : {}) })],
+    [2, () => ({ takes: d.one([0, 0, 30, 300]), fails: d.chance(0.3) })],
+    [now.uploads ? 3 : 0, () => ({ [d.one(['retry', 'cancel'])]: d.upTo(now.uploads) }) as Action],
+    [2, () => ({ arrive: true })],
+    [1, () => ({ saved: true })],
+    [2, () => ({ drop: { text: d.one(words) }, at: at() })],
+    [1, () => ({ drop: { files: pics() }, at: at() })],
+    [
+      3,
+      () =>
+        wordOr((w) => ({ carry: { words: w }, to: { words: seen(d, now.parts)!, side: side() }, copy: d.chance(0.3) })),
+    ],
+    [image.length ? 3 : 0, () => wordOr((w) => ({ carry: { part: d.one(image).id }, to: { words: w, side: side() } }))],
+    [image.length ? 2 : 0, () => run('image', { width: d.one([25, 50, 75, null]) })],
+  ];
   const all: [weight: number, make: () => Action][] = [
+    ...(there('engine') ? [...inTables, ...withPictures] : []),
+    [there('paste') ? 8 : 0, () => ({ outside: { html: d.one(pages), text: 'one two' } })],
+    [there('paste') ? 2 : 0, () => ({ paste: { 'text/html': d.one(pages), 'text/plain': 'one two' } })],
     [14, () => ({ type: d.one(words) })],
     [4, () => ({ type: ' ' })],
     [2, () => ({ type: d.one(['- ', '1. ', '3. ', '# ', '## ', '* ']) })],
@@ -216,10 +290,12 @@ export async function replay(robot: Robot, s: Script, say?: (what: string) => vo
     const wrong = [...(await arrived(robot, burst)), ...(await robot.wrong())];
     if (wrong.length) return wrong;
   }
+  if (there('engine')) await robot.arrived();
   const wrong = await robot.thereAndBack();
   return wrong.length ? wrong : robot.wrong();
 }
 /** What was written last stands before the caret: nothing typed gets lost, wherever the caret was. */
+const json = (of: Omit<Point, 'at'>) => [of.part, of.row, of.column, of.row && (of.line ?? 0)].join();
 async function arrived(robot: Robot, burst: Burst): Promise<string[]> {
   const a = burst.at(-1)!;
   const text = 'type' in a ? a.type : 'compose' in a ? a.commit : '';
@@ -229,8 +305,8 @@ async function arrived(robot: Robot, burst: Burst): Promise<string[]> {
   if (!text || /[ #*\-.]/.test(text)) return [];
   const { parts, selection } = await robot.state();
   if (selection?.kind !== 'text') return [`typed: "${text}" and then no caret in the text`];
-  const { part, at } = selection.head;
-  const runs = parts.find((p) => p.id === part)?.runs ?? [];
+  const { at, ...of } = selection.head;
+  const runs = linesOf(parts).find((l) => json(l.of) === json(of))?.runs ?? [];
   const before = runs
     .map((r) => r.text ?? '\ufffc')
     .join('')
@@ -273,6 +349,7 @@ export async function run(robot: Robot, seed: number, steps: number, phone: bool
     const wrong = [...(await arrived(robot, burst)), ...(await robot.wrong())];
     if (wrong.length) return { start: from, bursts, wrong };
   }
+  if (there('engine')) await robot.arrived();
   const wrong = [...(await robot.thereAndBack())];
   if (!wrong.length) wrong.push(...(await robot.wrong()));
   return wrong.length ? { start: from, bursts, wrong } : undefined;
@@ -283,7 +360,10 @@ const sort = (wrong: readonly string[]) => (wrong[0] ?? '').replace(/[\d"{[].*$/
 
 export async function shrink(robot: Robot, f: Failure, tries = 150): Promise<Failure> {
   let best = f;
+  // a failure that can't be made shorter in time is still told
+  const until = Date.now() + 120_000;
   const attempt = async (s: Script): Promise<boolean> => {
+    if (Date.now() > until) tries = 0;
     if (tries-- <= 0) return false;
     const wrong = await replay(robot, s);
     if (!wrong.length || sort(wrong) !== sort(f.wrong)) return false;

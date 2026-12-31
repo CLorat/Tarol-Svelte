@@ -1,6 +1,15 @@
 import type { CDPSession, ConsoleMessage, Page } from '@playwright/test';
-import type { Action, Where } from './actions.ts';
-import { everything, type FormattedText, type Part, type Rules, type Run, type TextSelection } from './lab.ts';
+import type { Action, Cell, Outside, Where } from './actions.ts';
+import {
+  everything,
+  type FormattedText,
+  type Part,
+  type Point,
+  type Rules,
+  type Run,
+  type TextSelection,
+} from './lab.ts';
+import { there } from './later.ts';
 import { read, write } from './notation.ts';
 import { other } from './others.ts';
 import { pace, Phone } from './phone.ts';
@@ -9,6 +18,16 @@ import { check, demo, json, numbers } from './reference.ts';
 export interface State {
   parts: Part[];
   selection: TextSelection | null;
+  /** How many pictures are on their way. */
+  uploads: number;
+}
+export interface Loading {
+  rules?: Rules;
+  kinds?: 'demo' | 'none';
+  readOnly?: boolean;
+  search?: 'slow' | 'fails';
+  /** What the server has, where that isn't the text itself (only the component): what is new in the text can be something to do. */
+  stored?: FormattedText;
 }
 /** What the page shows of one part, read from the promised DOM alone. */
 interface Shown {
@@ -51,10 +70,10 @@ export class Robot {
     await this.other?.close();
   }
 
-  async open(query = ''): Promise<void> {
+  async open(query = '', page = 'lab'): Promise<void> {
     // a slow phone: RICHTEXT_CPU=6 makes the page six times as slow
     if (slow > 1) await (await this.cdp()).send('Emulation.setCPUThrottlingRate', { rate: slow });
-    await this.page.goto(`/lab.html${query}`);
+    await this.page.goto(`/${page}.html${query}`);
     await this.page.evaluate(() => {
       for (const [name, on] of [
         ['compositionstart', 'yes'],
@@ -66,18 +85,17 @@ export class Robot {
   }
 
   /** Loads a text in the notation, or as it is stored. */
-  async load(
-    text: string | FormattedText,
-    o: { rules?: Rules; kinds?: 'demo' | 'none'; readOnly?: boolean } = {},
-  ): Promise<void> {
+  async load(text: string | FormattedText, o: Loading = {}): Promise<void> {
     // a keyboard remembers the word it composes: not the one of another text
     this.phone = undefined;
     const scene = typeof text === 'string' ? read(text) : { parts: text.parts, selection: null };
     this.loaded = typeof text === 'string' ? { v: 1, parts: scene.parts } : text;
     this.rules = o.rules ?? everything;
     await this.page.evaluate(
-      ({ lab, text, o, selection }) => {
+      async ({ lab, text, o, selection }) => {
         window[lab]!.load(text, o);
+        // the component loads the engine first
+        await window[lab]!.ready;
         delete document.body.dataset['composing'];
         if (selection) window[lab]!.select(selection);
       },
@@ -95,10 +113,14 @@ export class Robot {
     return this.page.evaluate((lab) => window[lab]!.settled(), this.lab);
   }
   async state(): Promise<State> {
-    return this.page.evaluate(async (lab) => {
-      await window[lab]!.settled();
-      return { parts: window[lab]!.parts(), selection: window[lab]!.selection() };
-    }, this.lab);
+    return this.page.evaluate(
+      async ({ lab, pictures }) => {
+        const l = window[lab]!;
+        await l.settled();
+        return { parts: l.parts(), selection: l.selection(), uploads: pictures ? l.uploads().length : 0 };
+      },
+      { lab: this.lab, pictures: there('engine') },
+    );
   }
   async written(): Promise<string> {
     const s = await this.state();
@@ -212,8 +234,11 @@ export class Robot {
         else if (/^.$/u.test(c)) await page.keyboard.type(c);
         // a flag or a family comes whole; its halves one by one would join a flag beside them, in any field of Chromium
         else await page.keyboard.insertText(c);
-    } else if ('run' in a) await this.run(a.run, a.arg);
-    else if ('select' in a)
+    } else if ('run' in a) {
+      // a button is pressed later than the key before it: the browser has told where the selection is
+      await page.evaluate(() => new Promise((done) => setTimeout(done)));
+      await this.run(a.run, a.arg);
+    } else if ('select' in a)
       await page.evaluate(
         ({ lab, s }) => {
           window[lab]!.select(s);
@@ -263,9 +288,126 @@ export class Robot {
     } else if ('paste' in a) {
       await this.clipboard(a.paste);
       await page.keyboard.press(a.plain ? 'Control+Shift+V' : 'Control+V');
-    } else if ('other' in a) await other(page, this.testId, a.other, a.words, a.by);
+    } else if ('takes' in a)
+      await page.evaluate(
+        ({ lab, a }) => {
+          window[lab]!.upload(a.takes, a.fails);
+        },
+        { lab: this.lab, a },
+      );
+    else if ('send' in a)
+      await page.evaluate(
+        async ({ lab, a }) => {
+          const l = window[lab]!;
+          const files = await Promise.all(
+            a.send.map((f) => l.picture(f.width ?? 40, f.height ?? 30, f.type, f.name ?? 'one.png')),
+          );
+          await l.settled();
+          l.send(files, a.replace ? { replace: a.replace } : a.at ? { at: a.at } : undefined);
+        },
+        { lab: this.lab, a },
+      );
+    else if ('retry' in a || 'cancel' in a)
+      await page.evaluate(
+        ({ lab, again, n }) => {
+          const id = window[lab]!.uploads()[n]?.id;
+          if (!id) throw new Error(`the ${n}. picture on its way isn't on the screen`);
+          if (again) window[lab]!.retry(id);
+          else window[lab]!.cancel(id);
+        },
+        { lab: this.lab, again: 'retry' in a, n: 'retry' in a ? a.retry : a.cancel },
+      );
+    else if ('arrive' in a) await this.arrived();
+    else if ('outside' in a)
+      await page.evaluate(
+        async ({ lab, what }) => {
+          const l = window[lab]!;
+          const files = await Promise.all(
+            (what.files ?? []).map((f) => l.picture(f.width ?? 40, f.height ?? 30, f.type, f.name)),
+          );
+          await l.settled();
+          l.paste({ ...what, files });
+        },
+        { lab: this.lab, what: a.outside },
+      );
+    else if ('drop' in a) await this.drop(a.drop, a.at, { over: a.over ?? false, copy: a.copy ?? false });
+    else if ('carry' in a) {
+      const from =
+        'part' in a.carry ? await this.middle(`[data-part="${a.carry.part}"] img`) : await this.place(a.carry);
+      const to = await this.place(a.to);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 8, from.y + 3, { steps: 3 });
+      if (a.copy) await page.keyboard.down('Control');
+      await page.mouse.move(to.x, to.y, { steps: 5 });
+      await page.mouse.up();
+      if (a.copy) await page.keyboard.up('Control');
+    } else if ('cells' in a) {
+      const from = await this.cell(a.cells);
+      const to = await this.cell(a.to);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 3 });
+      await page.mouse.move(to.x, to.y, { steps: 3 });
+      await page.mouse.up();
+    } else if ('cell' in a) {
+      const at = await this.cell(a.cell);
+      for (const m of a.mods ?? []) await page.keyboard.down(m);
+      await page.mouse.click(at.x, at.y);
+      for (const m of a.mods ?? []) await page.keyboard.up(m);
+    } else if ('readOnly' in a)
+      await page.evaluate(
+        ({ lab, yes }) => {
+          window[lab]!.readOnly(yes);
+        },
+        { lab: this.lab, yes: a.readOnly },
+      );
+    else if ('saved' in a)
+      await page.evaluate((lab) => {
+        window[lab]!.saved();
+      }, this.lab);
+    else if ('other' in a) await other(page, this.testId, a.other, a.words, a.by);
     else if ('focus' in a) await this.focus(a.focus === 'text' ? this.testId : a.focus);
     else await page.waitForTimeout(a.wait);
+  }
+
+  private async middle(selector: string): Promise<{ x: number; y: number }> {
+    const e = this.page.locator(`[data-testid="${this.testId}"] ${selector}`).first();
+    if (!(await e.count())) throw new Error(`${selector} isn't on the screen`);
+    await e.scrollIntoViewIfNeeded();
+    const box = (await e.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+  /** The middle of a cell of the first table. */
+  async cell([row, column]: Cell): Promise<{ x: number; y: number }> {
+    const { parts } = await this.state();
+    const table = parts.find((p) => p.rows)!;
+    return this.middle(`[data-cell="${table.rows![row - 1]!.id}/${table.columns![column - 1]!.id}"]`);
+  }
+  /** The pictures on their way, as a case says them. */
+  async left(): Promise<string[]> {
+    const all = await this.page.evaluate((lab) => window[lab]!.uploads(), this.lab);
+    return all.map((u) => [u.name, u.state, u.code].filter(Boolean).join(' '));
+  }
+  /** Until every picture is stored, or failed. */
+  async arrived(): Promise<void> {
+    await this.page.waitForFunction((lab) => window[lab]!.uploads().every((u) => u.state === 'failed'), this.lab, {
+      polling: 20,
+      timeout: 10_000,
+    });
+    await this.settled();
+  }
+  async drop(what: Outside, at: Point, o: { over?: boolean; copy?: boolean } = {}): Promise<void> {
+    await this.page.evaluate(
+      async ({ lab, what, at, o }) => {
+        const l = window[lab]!;
+        const files = await Promise.all(
+          (what.files ?? []).map((f) => l.picture(f.width ?? 40, f.height ?? 30, f.type, f.name)),
+        );
+        l.drop({ ...what, files }, at, o);
+      },
+      { lab: this.lab, what, at, o },
+    );
   }
 
   /** The handles of a phone's selection only tell the page where the selection is now. */
@@ -286,12 +428,21 @@ export class Robot {
   /** What must hold after every action, whatever it was. */
   async wrong(): Promise<string[]> {
     const bad = [...this.errors];
-    const { lab } = this;
-    const now = await this.page.evaluate(async (lab) => {
-      await window[lab]!.settled();
-      const l = window[lab]!;
-      return { parts: l.parts(), stored: l.stored(), selection: l.selection(), problems: l.problems() };
-    }, lab);
+    const look = () =>
+      this.page.evaluate(async (lab) => {
+        await window[lab]!.settled();
+        const l = window[lab]!;
+        return { parts: l.parts(), stored: l.stored(), selection: l.selection(), problems: l.problems() };
+      }, this.lab);
+    let now = await look();
+    let differs: string[];
+    // a picture may arrive between the two looks: then both are taken again
+    for (;;) {
+      differs = await this.differs(now.parts, now.selection);
+      const was = JSON.stringify(now);
+      now = await look();
+      if (JSON.stringify(now) === was) break;
+    }
     bad.push(...now.problems.map((p) => `problem: ${p}`));
     if (json(now.stored) !== JSON.stringify(now.stored))
       bad.push(`stored() isn't in normal form: ${JSON.stringify(now.stored)}`);
@@ -300,125 +451,140 @@ export class Robot {
     for (const e of check(this.rules, now.stored, this.loaded, undefined, demo))
       bad.push(`check: ${JSON.stringify(e)}`);
     if (now.selection) bad.push(...outside(now.parts, now.selection));
-    bad.push(...(await this.differs(now.parts, now.selection)));
+    bad.push(...differs);
     return bad;
   }
 
   /** What the page shows against what the text is. */
   private async differs(parts: readonly Part[], selection: TextSelection | null): Promise<string[]> {
-    const { shown, dom, tables, stray, composed } = await this.page.evaluate((id) => {
-      type Point = { part: string; at: number } | null;
-      const root = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
-      const text = root.matches('[contenteditable]')
-        ? root
-        : (root.querySelector<HTMLElement>('[contenteditable]') ?? root);
-      const thing = (e: Element) => e.matches('[data-target],[data-inline]');
-      /** the runs of a line; what isn't text and is no thing of ours in it is something beside the text */
-      const runs = (line: Element) => {
-        const out: Record<string, unknown>[] = [];
-        const walk = (n: Node, look: Record<string, unknown>) => {
-          if (n instanceof Text) {
-            const t = n.data.replaceAll('\ufeff', '');
-            if (!t) return;
-            const last = out.at(-1);
-            if (
-              last &&
-              'text' in last &&
-              JSON.stringify({ ...last, text: '' }) === JSON.stringify({ text: '', ...look })
-            )
-              last['text'] = `${String(last['text'])}${t}`;
-            else out.push({ text: t, ...look });
-            return;
-          }
-          if (!(n instanceof HTMLElement)) return;
-          if (thing(n)) {
-            const { link: _, ...own } = look;
-            const target = n.getAttribute('data-target');
-            out.push(
-              target
-                ? { target: target.slice(0, target.indexOf(':')), id: target.slice(target.indexOf(':') + 1), ...own }
-                : { inline: n.getAttribute('data-inline'), ...own },
-            );
-            return;
-          }
-          if (n.getAttribute('contenteditable') === 'false' || n.tagName === 'BR') return;
-          const more = { ...look };
-          if (n.tagName === 'STRONG') more['bold'] = true;
-          if (n.tagName === 'EM') more['italic'] = true;
-          if (n.hasAttribute('data-style')) more['style'] = n.getAttribute('data-style');
-          if (n.matches('a[href]')) more['link'] = n.getAttribute('href');
-          for (const c of n.childNodes) walk(c, more);
-        };
-        for (const c of line.childNodes) walk(c, {});
-        return out;
-      };
-      const length = (n: Node): number => {
-        if (n instanceof Text) return n.data.replaceAll('\ufeff', '').length;
-        if (n instanceof HTMLElement && thing(n)) return 1;
-        if (n instanceof HTMLElement && n.getAttribute('contenteditable') === 'false') return 0;
-        return Array.from(n.childNodes).reduce((s, c) => s + length(c), 0);
-      };
-      const place = (n: Node | null, offset: number): Point => {
-        const line = (n instanceof Element ? n : n?.parentElement)?.closest('[data-part]');
-        if (!n || !line || !text.contains(line)) return null;
-        const r = document.createRange();
-        r.setStart(line, 0);
-        r.setEnd(n, offset);
-        return { part: line.getAttribute('data-part')!, at: length(r.cloneContents()) };
-      };
-      const all = Array.from(text.querySelectorAll('[data-part]'));
-      const s = document.getSelection()!;
-      return {
-        // the line that is composed now
-        composed: document.body.dataset['composing']
-          ? s.focusNode?.parentElement?.closest('[data-part]')?.getAttribute('data-part')
-          : undefined,
-        shown: all.map((e) => {
-          const lists = [];
-          for (let p = e.parentElement; p && p !== text; p = p.parentElement) if (p.matches('ol,ul')) lists.push(p);
-          const item = e.closest('li');
-          return {
-            id: e.getAttribute('data-part')!,
-            tag: e.tagName,
-            depth: lists.length,
-            value: item?.querySelector('[data-part]') === e && lists[0]?.tagName === 'OL' ? item.value : 0,
-            list: lists[0]?.tagName ?? '',
-            style: e.getAttribute('data-style') ?? undefined,
-            // an application's own line is its one paragraph
-            runs: /^(P|H[1-6])$/.test(e.tagName)
-              ? runs(e)
-              : e.matches('[data-kind]:not([contenteditable=false])') && e.querySelector(':scope > p')
-                ? runs(e.querySelector(':scope > p')!)
-                : null,
+    const { shown, dom, tables, stray, composed, selected, onTheWay } = await this.page.evaluate(
+      ({ id, lab }) => {
+        type Point = { part: string; at: number; row?: string; column?: string; line?: number } | null;
+        const root = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+        const text = root.matches('[contenteditable]')
+          ? root
+          : (root.querySelector<HTMLElement>('[contenteditable]') ?? root);
+        const thing = (e: Element) => e.matches('[data-target],[data-inline]');
+        /** the runs of a line; what isn't text and is no thing of ours in it is something beside the text */
+        const runs = (line: Element) => {
+          const out: Record<string, unknown>[] = [];
+          const walk = (n: Node, look: Record<string, unknown>) => {
+            if (n instanceof Text) {
+              const t = n.data.replaceAll('\ufeff', '');
+              if (!t) return;
+              const last = out.at(-1);
+              if (
+                last &&
+                'text' in last &&
+                JSON.stringify({ ...last, text: '' }) === JSON.stringify({ text: '', ...look })
+              )
+                last['text'] = `${String(last['text'])}${t}`;
+              else out.push({ text: t, ...look });
+              return;
+            }
+            if (!(n instanceof HTMLElement)) return;
+            if (thing(n)) {
+              const { link: _, ...own } = look;
+              const target = n.getAttribute('data-target');
+              out.push(
+                target
+                  ? { target: target.slice(0, target.indexOf(':')), id: target.slice(target.indexOf(':') + 1), ...own }
+                  : { inline: n.getAttribute('data-inline'), ...own },
+              );
+              return;
+            }
+            if (n.getAttribute('contenteditable') === 'false' || n.tagName === 'BR') return;
+            const more = { ...look };
+            if (n.tagName === 'STRONG') more['bold'] = true;
+            if (n.tagName === 'EM') more['italic'] = true;
+            // a line of a cell can have the style of a paragraph, which isn't one of its letters
+            if (n.hasAttribute('data-style') && n.tagName !== 'P') more['style'] = n.getAttribute('data-style');
+            if (n.matches('a[href]')) more['link'] = n.getAttribute('href');
+            for (const c of n.childNodes) walk(c, more);
           };
-        }),
-        dom: {
-          anchor: place(s.anchorNode, s.anchorOffset),
-          head: place(s.focusNode, s.focusOffset),
-          inside: !!s.focusNode && text.contains(s.focusNode),
-          focus: document.activeElement === text,
-        },
-        tables: Object.fromEntries(
-          all
-            .filter((e) => e.querySelector('[data-cell]'))
-            .map((e) => [
-              e.getAttribute('data-part')!,
-              Array.from(e.querySelectorAll('[data-cell]')).map((c) => [
-                c.getAttribute('data-cell')!,
-                runs(c)
-                  .map((r) => (typeof r['text'] === 'string' ? r['text'] : '\ufffc'))
-                  .join(''),
+          for (const c of line.childNodes) walk(c, {});
+          return out;
+        };
+        const length = (n: Node): number => {
+          if (n instanceof Text) return n.data.replaceAll('\ufeff', '').length;
+          if (n instanceof HTMLElement && thing(n)) return 1;
+          if (n instanceof HTMLElement && n.getAttribute('contenteditable') === 'false') return 0;
+          return Array.from(n.childNodes).reduce((s, c) => s + length(c), 0);
+        };
+        const place = (n: Node | null, offset: number): Point => {
+          const line = (n instanceof Element ? n : n?.parentElement)?.closest('[data-part]');
+          if (!n || !line || !text.contains(line)) return null;
+          const r = document.createRange();
+          const cell = (n instanceof Element ? n : n.parentElement)?.closest('[data-cell]');
+          r.setStart(cell ?? line, 0);
+          r.setEnd(n, offset);
+          const part = line.getAttribute('data-part')!;
+          // in a cell: how many letters of it stand before
+          const at = length(r.cloneContents());
+          if (!cell) return { part, at };
+          const [row = '', column = ''] = cell.getAttribute('data-cell')!.split('/');
+          return { part, row, column, at };
+        };
+        const all = Array.from(text.querySelectorAll('[data-part]'));
+        const s = document.getSelection()!;
+        return {
+          // the line that is composed now
+          composed: document.body.dataset['composing']
+            ? s.focusNode?.parentElement?.closest('[data-part]')?.getAttribute('data-part')
+            : undefined,
+          shown: all.map((e) => {
+            const lists = [];
+            for (let p = e.parentElement; p && p !== text; p = p.parentElement) if (p.matches('ol,ul')) lists.push(p);
+            const item = e.closest('li');
+            return {
+              id: e.getAttribute('data-part')!,
+              tag: e.tagName,
+              depth: lists.length,
+              value: item?.querySelector('[data-part]') === e && lists[0]?.tagName === 'OL' ? item.value : 0,
+              list: lists[0]?.tagName ?? '',
+              style: e.getAttribute('data-style') ?? undefined,
+              // an application's own line is its one paragraph
+              runs: /^(P|H[1-6])$/.test(e.tagName)
+                ? runs(e)
+                : e.matches('[data-kind]:not([contenteditable=false])') && e.querySelector(':scope > p')
+                  ? runs(e.querySelector(':scope > p')!)
+                  : null,
+            };
+          }),
+          selected: Array.from(text.querySelectorAll('[data-selected]'), (e) =>
+            e.hasAttribute('data-cell') ? e.getAttribute('data-cell')! : (e.getAttribute('data-part') ?? e.tagName),
+          ),
+          onTheWay: {
+            drawn: Array.from(text.querySelectorAll('[data-upload]'), (e) => e.getAttribute('data-upload')!),
+            known: window[lab]!.uploads().map((u) => u.id),
+          },
+          dom: {
+            anchor: place(s.anchorNode, s.anchorOffset),
+            head: place(s.focusNode, s.focusOffset),
+            inside: !!s.focusNode && text.contains(s.focusNode),
+            focus: document.activeElement === text,
+          },
+          tables: Object.fromEntries(
+            all
+              .filter((e) => e.querySelector('[data-cell]'))
+              .map((e) => [
+                e.getAttribute('data-part')!,
+                Array.from(e.querySelectorAll('[data-cell]'), (c) => ({
+                  id: c.getAttribute('data-cell')!,
+                  runs: runs(c),
+                })),
               ]),
-            ]),
-        ),
-        // what an application's own kind draws is its own; the line that is composed is put right when the word is done
-        stray: Array.from(text.querySelectorAll('font,grammar-popup')).filter(
-          (e) =>
-            !e.closest('[contenteditable=false]') &&
-            !(document.body.dataset['composing'] && e.closest('[data-part]')?.contains(s.focusNode)),
-        ).length,
-      };
-    }, this.testId);
+          ),
+          // what an application's own kind draws is its own; the line that is composed is put right when the word is done
+          stray: Array.from(text.querySelectorAll('font,grammar-popup')).filter(
+            (e) =>
+              !e.closest('[contenteditable=false]') &&
+              !(document.body.dataset['composing'] && e.closest('[data-part]')?.contains(s.focusNode)),
+          ).length,
+        };
+      },
+      { id: this.testId, lab: this.lab },
+    );
     const bad: string[] = [];
     if (stray) bad.push('page: elements of another program are left in the text');
     const lines = shown as Shown[];
@@ -437,41 +603,51 @@ export class Robot {
       if (list && l.list !== list) bad.push(`page: ${p.id}, ${p.kind}, stands in a ${l.list}`);
       if (l.style !== p.style) bad.push(`page: ${p.id} has the style ${l.style}, not ${p.style}`);
       if (p.kind === 'number' && l.value !== n[i]) bad.push(`page: ${p.id} has the number ${l.value}, not ${n[i]}`);
-      if (p.rows) {
-        const want = p.rows.flatMap((r) =>
-          r.cells.map((c, x) => [
-            `${r.id}/${p.columns![x]!.id}`,
-            c.lines.map((q) => q.runs.map((r) => r.text ?? '\ufffc').join('')).join(''),
-          ]),
+      const plain = (rs: readonly Run[]) =>
+        JSON.stringify(
+          rs.map((r) =>
+            Object.entries(r)
+              .filter(([k]) => !['data', 'alt'].includes(k))
+              .sort(([a], [b]) => (a < b ? -1 : 1)),
+          ),
         );
-        if (JSON.stringify(tables[p.id]) !== JSON.stringify(want))
-          bad.push(`page: the table ${p.id} shows ${JSON.stringify(tables[p.id])}, not ${JSON.stringify(want)}`);
+      // while somebody composes, nothing but the letters has to be right in that line (contract 5.7): it is drawn when the word is done
+      const letters = (runs: readonly Run[]) => runs.map((r) => r.text ?? '\ufffc').join('');
+      if (p.rows) {
+        const say = p.id === composed ? letters : plain;
+        const want = p.rows.flatMap((r) =>
+          r.cells.map((c, x) => [`${r.id}/${p.columns![x]!.id}`, say(together(c.lines.flatMap((q) => q.runs)))]),
+        );
+        const there = tables[p.id]!.map((c) => [c.id, say(c.runs)]);
+        if (JSON.stringify(there) !== JSON.stringify(want))
+          bad.push(`page: the table ${p.id} shows ${JSON.stringify(there)}, not ${JSON.stringify(want)}`);
       } else if (p.runs && l.runs) {
-        const plain = (rs: readonly Run[]) =>
-          JSON.stringify(
-            rs.map((r) =>
-              Object.entries(r)
-                .filter(([k]) => !['data', 'alt'].includes(k))
-                .sort(([a], [b]) => (a < b ? -1 : 1)),
-            ),
-          );
-        // while somebody composes, nothing but the letters has to be right in that line (contract 5.7): it is drawn when the word is done
-        const letters = (runs: readonly Run[]) => runs.map((r) => r.text ?? '\ufffc').join('');
         if (p.id === composed ? letters(p.runs) !== letters(l.runs) : plain(p.runs) !== plain(l.runs))
           bad.push(`page: ${p.id} shows ${JSON.stringify(l.runs)}, not ${JSON.stringify(p.runs)}`);
       }
     });
-    if (
-      selection?.kind === 'text' &&
-      dom.inside &&
-      dom.focus &&
-      selection.anchor.row === undefined &&
-      selection.head.row === undefined
-    )
+    const marked =
+      selection?.kind === 'cells' ? cellsOf(parts, selection) : selection?.kind === 'part' ? [selection.part] : [];
+    if ((selection?.kind !== 'cells' || there('engine')) && dom.focus && marked.join() !== selected.join())
+      bad.push(`page: selected are ${selected.join()} and should be ${marked.join()}`);
+    if (there('engine') && onTheWay.drawn.toSorted().join() !== onTheWay.known.toSorted().join())
+      bad.push(`page: on their way are ${onTheWay.drawn.join()} and should be ${onTheWay.known.join()}`);
+    if (selection?.kind === 'text' && dom.inside && dom.focus)
       for (const end of ['anchor', 'head'] as const) {
-        const { part, at } = selection[end];
+        const { part, row, column, line = 0 } = selection[end];
+        let { at } = selection[end];
+        const p = parts.find((p) => p.id === part);
+        if (row !== undefined) {
+          const x = p?.columns?.findIndex((c) => c.id === column) ?? -1;
+          const lines = p?.rows?.find((r) => r.id === row)?.cells[x]?.lines ?? [];
+          at += lines.slice(0, line).reduce((n, l) => n + lengthOf(l.runs), 0);
+          const now = dom[end];
+          if (now?.part !== part || now.row !== row || now.column !== column || now.at !== at)
+            bad.push(`page: the ${end} is at ${JSON.stringify(now)}, not ${JSON.stringify({ part, row, column, at })}`);
+          continue;
+        }
         // beside a picture or a table there is no line of the text: the page has a place of its own for the caret
-        if (!parts.find((p) => p.id === part)?.runs) continue;
+        if (!p?.runs) continue;
         if (dom[end]?.part !== part || dom[end].at !== at)
           bad.push(`page: the ${end} is at ${JSON.stringify(dom[end])}, not ${JSON.stringify({ part, at })}`);
       }
@@ -498,14 +674,47 @@ export class Robot {
     const bad = [];
     const same = (a: string, b: string) =>
       json({ v: 1, parts: JSON.parse(a) as Part[] }) === json({ v: 1, parts: JSON.parse(b) as Part[] });
-    if (!same(back, start)) bad.push(`undo (${steps} times) ends at ${back}\n   and not at the start ${start}`);
+    // The history keeps the last 200 changes: from further on there is no way back to the start. Some undone at the end make it fewer; only a
+    // long run of the monkey comes there.
+    if (steps < 150 && !same(back, start))
+      bad.push(`undo (${steps} times) ends at ${back}\n   and not at the start ${start}`);
     if (!same(again, end)) bad.push(`redo (${steps} times) ends at ${again}\n   and not at ${end}`);
     return bad;
   }
 }
 
+/** Neighbours that differ only in their words as one, as the page shows them where one line of a cell ends and the next begins. */
+function together(runs: readonly Run[]): Run[] {
+  const out: Run[] = [];
+  const look = ({ text: _, ...rest }: Run) => JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
+  for (const r of runs) {
+    const last = out.at(-1);
+    if (last?.text !== undefined && r.text !== undefined && look(last) === look(r)) last.text += r.text;
+    else out.push({ ...r });
+  }
+  return out.filter((r) => r.text !== '');
+}
+/** The cells between the two corners, as the page names them. */
+export function cellsOf(parts: readonly Part[], s: TextSelection & { kind: 'cells' }): string[] {
+  const { rows = [], columns = [] } = parts.find((p) => p.id === s.part) ?? {};
+  const between = (all: readonly { id: string }[], a: string, b: string) => {
+    const [x, y] = [all.findIndex((i) => i.id === a), all.findIndex((i) => i.id === b)];
+    return all.slice(Math.min(x, y), Math.max(x, y) + 1);
+  };
+  return between(rows, s.anchor.row, s.head.row).flatMap((r) =>
+    between(columns, s.anchor.column, s.head.column).map((c) => `${r.id}/${c.id}`),
+  );
+}
 const lengthOf = (runs: readonly Run[] | undefined) => (runs ?? []).reduce((n, r) => n + (r.text?.length ?? 1), 0);
 function outside(parts: readonly Part[], s: TextSelection): string[] {
+  if (s.kind === 'cells') {
+    const table = parts.find((p) => p.id === s.part);
+    return [s.anchor, s.head].flatMap((c) =>
+      table?.rows?.some((r) => r.id === c.row) && table.columns!.some((x) => x.id === c.column)
+        ? []
+        : [`the selected cell ${JSON.stringify(c)} isn't there`],
+    );
+  }
   if (s.kind !== 'text') return parts.some((p) => p.id === s.part) ? [] : [`the selected part ${s.part} isn't there`];
   return [s.anchor, s.head].flatMap((q) => {
     const p = parts.find((x) => x.id === q.part);
