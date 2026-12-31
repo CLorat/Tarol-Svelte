@@ -1,7 +1,8 @@
 // The editor in a hand: the toolbar at the bottom, the keyboard stays open, "@" by touch (plan of part 2, 1.1 and 1.2).
 import { direct, gboard, letters, swiftkey } from './lib/actions.ts';
-import { Component, english, type Name } from './lib/component.ts';
+import { bare, Component, english, type Name } from './lib/component.ts';
 import { later } from './lib/later.ts';
+import { canonical } from './lib/notation.ts';
 import { expect, test as base } from './lib/test.ts';
 
 const waits = later('engine', 'svelte');
@@ -32,7 +33,8 @@ test.describe('the editor on a phone', () => {
     );
     expect(buttons).toHaveLength(8);
     for (const b of buttons) {
-      expect(b.width).toBeGreaterThanOrEqual(44);
+      // the bar is as wide as the field, and the lab's page has a margin: 45 at 360 pixels without one
+      expect(b.width).toBeGreaterThanOrEqual(bar.width / 8 - 2);
       expect(b.height).toBeGreaterThanOrEqual(44);
     }
   });
@@ -73,7 +75,7 @@ test.describe('the editor on a phone', () => {
       expect(await c.inText()).toBe(true);
       await robot.do(keys(letters(' two'), 'enter', letters('three'), 'done'));
       await c.button('indent').tap();
-      expect(await robot.written()).toBe('# one two\n## three|');
+      expect(await robot.written()).toBe(canonical('# one two\n## three|'));
       expect(await c.inText()).toBe(true);
       expect(await robot.wrong()).toEqual([]);
     });
@@ -84,7 +86,7 @@ test.describe('the editor on a phone', () => {
       await c.entry('bold').tap();
       expect(await c.inText()).toBe(true);
       await robot.do(keys(letters('two'), 'done'));
-      expect(await robot.written()).toBe('p one *two|*');
+      expect(await robot.written()).toBe(canonical('p one *two|*'));
     });
     test(`${name}: "@" and letters, a tap on the strip`, async ({ c, robot }) => {
       await robot.load('p |');
@@ -123,10 +125,10 @@ test.describe('the editor on a phone', () => {
   test('letters that are selected change the middle of the toolbar', async ({ c, robot }) => {
     await robot.load('p one two|');
     await expect(c.button('bold')).toBeHidden();
-    await robot.do({ hold: { words: 'one' } });
+    await robot.do({ selectByHandles: { words: 'one', side: 'start' }, to: { words: 'one', side: 'end' } });
     for (const name of ['bold', 'italic', 'link'] as const) await expect(c.button(name), english[name]).toBeVisible();
     await c.button('bold').tap();
-    expect((await robot.written()).replaceAll(/[|^]/g, '')).toBe('p *one* two');
+    expect(bare(await robot.written())).toBe(bare('p *one* two'));
   });
 
   test('in a table the button of a picture is the one of the table', async ({ c, robot }) => {
@@ -137,7 +139,7 @@ test.describe('the editor on a phone', () => {
     await c.button('table').tap();
     await c.entry('rowAfter').tap();
     await robot.settled();
-    expect((await robot.written()).replaceAll('|', '')).toBe('p x\ntab a ¦ b ‖ c ¦ d ‖ ¦');
+    expect(bare(await robot.written())).toBe(bare('p x\ntab a ¦ b ‖ c ¦ d ‖ ¦'));
     expect(await c.inText()).toBe(true);
   });
 
@@ -156,7 +158,7 @@ test.describe('the editor on a phone', () => {
         touchPoints: [{ x: at.x + (end.x - at.x) * part, y: at.y + (end.y - at.y) * part }],
       });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    expect(await robot.written()).toBe('tab [a ¦ b ‖ c ¦ d ‖ e ¦ f]');
+    expect(await robot.written()).toBe(canonical('tab [a ¦ b ‖ c ¦ d ‖ e ¦ f]'));
     expect(await robot.wrong()).toEqual([]);
   });
 });

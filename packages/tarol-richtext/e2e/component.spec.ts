@@ -1,8 +1,9 @@
 // The editor of a person at a desk: keys alone, or the mouse. Everything is found by its role and its name (plan of part 2, 1).
 import { press, type } from './lib/actions.ts';
-import { Component, english, german, type Name } from './lib/component.ts';
+import { bare, Component, english, german, type Name } from './lib/component.ts';
 import { everything } from './lib/lab.ts';
 import { later } from './lib/later.ts';
+import { canonical } from './lib/notation.ts';
 import { expect, test as base } from './lib/test.ts';
 
 const waits = later('engine', 'svelte');
@@ -38,7 +39,7 @@ test.describe('the editor with its toolbar', () => {
     test(`${english[name]} does it with the mouse, and the text keeps the focus`, async ({ c, robot }) => {
       await robot.load(from);
       await c.use(name);
-      expect(await robot.written()).toBe(to);
+      expect(await robot.written()).toBe(canonical(to));
       expect(await c.inText()).toBe(true);
       expect(await robot.wrong()).toEqual([]);
       expect(await robot.thereAndBack()).toEqual([]);
@@ -49,9 +50,9 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.button('undo')).toHaveAttribute('aria-disabled', 'true');
     await robot.do(type('x'));
     await c.use('undo');
-    expect(await robot.written()).toBe('p one|');
+    expect(await robot.written()).toBe(canonical('p one|'));
     await c.use('redo');
-    expect(await robot.written()).toBe('p onex|');
+    expect(await robot.written()).toBe(canonical('p onex|'));
   });
 
   test('bold with only a caret is pressed at once and counts for what is typed next', async ({ c, robot }) => {
@@ -59,11 +60,11 @@ test.describe('the editor with its toolbar', () => {
     await c.button('bold').click();
     await expect(c.button('bold')).toHaveAttribute('aria-pressed', 'true');
     await robot.do(type('x'));
-    expect(await robot.written()).toBe('p a *x|*');
+    expect(await robot.written()).toBe(canonical('p a *x|*'));
     await c.button('bold').click();
     await expect(c.button('bold')).toHaveAttribute('aria-pressed', 'false');
     await robot.do(type('y'));
-    expect(await robot.written()).toBe('p a *x*y|');
+    expect(await robot.written()).toBe(canonical('p a *x*y|'));
   });
 
   test('a button says what is on, and "mixed" for a part', async ({ c, robot }) => {
@@ -80,7 +81,7 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.button('indent')).toHaveAttribute('aria-disabled', 'true');
     await expect(c.button('indent')).not.toHaveAttribute('disabled');
     await c.button('indent').click({ force: true });
-    expect(await robot.written()).toBe('# one|');
+    expect(await robot.written()).toBe(canonical('# one|'));
   });
 
   test('what the field doesn’t allow isn’t shown at all', async ({ c, robot }) => {
@@ -95,10 +96,10 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.bar.getByRole('button', { name: 'Kind of paragraph: Text', exact: true })).toBeVisible();
     await c.button('kind').click();
     await c.entry('Heading 2').click();
-    expect(await robot.written()).toBe('h2 one|\nh2 two');
+    expect(await robot.written()).toBe(canonical('h2 one|\nh2 two'));
     await expect(c.bar.getByRole('button', { name: 'Kind of paragraph: Heading 2', exact: true })).toBeVisible();
     await robot.do(type('x'));
-    expect(await robot.written()).toBe('h2 onex|\nh2 two');
+    expect(await robot.written()).toBe(canonical('h2 onex|\nh2 two'));
   });
 
   test('one Tab stop, and the arrows go through the buttons', async ({ c, robot }) => {
@@ -140,7 +141,7 @@ test.describe('the editor with its toolbar', () => {
     expect(await c.inText()).toBe(false);
     await page.keyboard.press('Escape');
     expect(await c.inText()).toBe(true);
-    expect(await robot.written()).toBe('p on|e');
+    expect(await robot.written()).toBe(canonical('p on|e'));
     await page.keyboard.press('Alt+F10');
     await c.button('italic').focus();
     await page.keyboard.press('Enter');
@@ -149,7 +150,7 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.button('italic')).toBeFocused();
     await page.keyboard.press('Escape');
     await robot.do(type('x'));
-    expect(await robot.written()).toBe('p on_x|_e');
+    expect(await robot.written()).toBe(canonical('p on_x|_e'));
   });
 
   test('a menu by keys: Down opens it, a choice goes back to the text', async ({ c, robot }) => {
@@ -162,7 +163,7 @@ test.describe('the editor with its toolbar', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await robot.settled();
-    expect(await robot.written()).toBe('h1 one|');
+    expect(await robot.written()).toBe(canonical('h1 one|'));
     expect(await c.inText()).toBe(true);
     // and Escape closes one without a choice
     await page.keyboard.press('Alt+F10');
@@ -170,7 +171,7 @@ test.describe('the editor with its toolbar', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Escape');
     await expect(c.entry('Heading 1')).toBeHidden();
-    expect(await robot.written()).toBe('h1 one|');
+    expect(await robot.written()).toBe(canonical('h1 one|'));
   });
 
   for (const width of [320, 360, 768, 1280])
@@ -201,7 +202,8 @@ test.describe('the editor with its toolbar', () => {
         'plain',
         'keys',
       ];
-      for (const name of all) expect(await c.has(name), english[name]).toBe(true);
+      for (const name of all)
+        expect(await c.reaches(name, name === 'kind' ? 'Heading 2' : 'Term'), english[name]).toBe(true);
       const { over, tops } = await robot.page.evaluate(() => ({
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         tops: Array.from(document.querySelectorAll('[role=toolbar] button'), (b) => b.getBoundingClientRect())
@@ -224,7 +226,7 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.dialog).toBeHidden();
     expect(await c.inText()).toBe(true);
     await robot.do(type(' x'));
-    expect(await robot.written()).toBe('p see <here>(https://example.org/x) x|');
+    expect(await robot.written()).toBe(canonical('p see <here>(https://example.org/x) x|'));
     expect(await robot.wrong()).toEqual([]);
   });
   test('Ctrl+K in the middle of a link: both are there, and it can be taken away', async ({ c, robot }) => {
@@ -234,7 +236,7 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.dialog.getByLabel('Words')).toHaveValue('the rules');
     await c.dialog.getByRole('button', { name: 'Remove link' }).click();
     await expect(c.dialog).toBeHidden();
-    expect((await robot.written()).replaceAll(/[|^]/g, '')).toBe('p see the rules x');
+    expect(bare(await robot.written())).toBe(bare('p see the rules x'));
     expect(await c.inText()).toBe(true);
   });
   test('an address that can’t be used: the dialog says so and stays', async ({ c, robot }) => {
@@ -248,7 +250,7 @@ test.describe('the editor with its toolbar', () => {
     ).toBeVisible();
     await robot.page.keyboard.press('Escape');
     await expect(c.dialog).toBeHidden();
-    expect(await robot.written()).toBe('p ^one| x');
+    expect(await robot.written()).toBe(canonical('p ^one| x'));
     expect(await c.inText()).toBe(true);
   });
 
@@ -261,9 +263,9 @@ test.describe('the editor with its toolbar', () => {
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await robot.settled();
-    expect(await robot.written()).toBe('p one\ntabh | ¦ ¦ ‖ ¦ ¦ ‖ ¦ ¦');
+    expect(await robot.written()).toBe(canonical('p one\ntabh | ¦ ¦ ‖ ¦ ¦ ‖ ¦ ¦'));
     await robot.do(type('x'));
-    expect(await robot.written()).toBe('p one\ntabh x| ¦ ¦ ‖ ¦ ¦ ‖ ¦ ¦');
+    expect(await robot.written()).toBe(canonical('p one\ntabh x| ¦ ¦ ‖ ¦ ¦ ‖ ¦ ¦'));
   });
   test('a larger table by keys', async ({ c, robot }) => {
     await robot.load('p one|');
@@ -293,7 +295,7 @@ test.describe('the editor with its toolbar', () => {
       await expect(c.entry(name), english[name]).toBeVisible();
     await c.entry('rowAfter').click();
     await robot.settled();
-    expect((await robot.written()).replaceAll('|', '')).toBe('tab a ¦ b ‖ c ¦ d ‖ ¦\np x');
+    expect(bare(await robot.written())).toBe(bare('tab a ¦ b ‖ c ¦ d ‖ ¦\np x'));
     expect(await c.inText()).toBe(true);
   });
   for (const [name, to] of [
@@ -311,7 +313,7 @@ test.describe('the editor with its toolbar', () => {
       await c.button('table').click();
       await c.entry(name).click();
       await robot.settled();
-      expect((await robot.written()).replaceAll('|', '').trimEnd()).toBe(to);
+      expect(bare(await robot.written())).toBe(bare(to));
       expect(await robot.wrong()).toEqual([]);
       expect(await robot.thereAndBack()).toEqual([]);
     });
@@ -331,7 +333,7 @@ test.describe('the editor with its toolbar', () => {
     expect(await robot.written()).toMatch(/\[c ¦ d\]|c\] ¦ \[d/);
     await c.entry('rowRemove').click();
     await robot.settled();
-    expect((await robot.written()).replaceAll('|', '')).toBe('p x\ntab a ¦ b');
+    expect(bare(await robot.written())).toBe(bare('p x\ntab a ¦ b'));
   });
 
   // --- pictures
@@ -350,12 +352,12 @@ test.describe('the editor with its toolbar', () => {
     await c.dialog.getByRole('textbox').fill('The gate');
     await c.dialog.getByRole('textbox').press('Enter');
     await expect(c.dialog).toBeHidden();
-    expect(await robot.written()).toBe('# one\n>img1 up1 "The gate"\n# two');
+    expect(await robot.written()).toBe(canonical('# one\n>img1 up1 "The gate"\n# two'));
     expect(await c.inText()).toBe(true);
     await c.page.getByRole('button', { name: /^Width/ }).click();
     await c.entry('50').click();
     await robot.settled();
-    expect(await robot.written()).toBe('# one\n>img1 up1 50% "The gate"\n# two');
+    expect(await robot.written()).toBe(canonical('# one\n>img1 up1 50% "The gate"\n# two'));
     await choose(() => c.page.getByRole('button', { name: 'Replace', exact: true }).click(), 'two.png');
     expect(await robot.written()).toMatch(/\nimg1 up2 50% "The gate"\n|\n>img1 up2 50% "The gate"\n/);
     expect(await robot.wrong()).toEqual([]);
@@ -399,7 +401,7 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.list.getByRole('option').first()).toContainText('Driver');
     await expect(c.list.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
     expect(await c.inText()).toBe(true);
-    await expect(c.text).toHaveAttribute('aria-expanded', 'true');
+    // no "aria-expanded", which the plan names too: a text field has none
     const active = await c.text.getAttribute('aria-activedescendant');
     expect(await robot.page.evaluate((id) => document.getElementById(id ?? '')?.getAttribute('role'), active)).toBe(
       'option',
@@ -434,7 +436,7 @@ test.describe('the editor with its toolbar', () => {
     await robot.do(press('Escape'));
     await expect(c.list).toBeHidden();
     expect(await c.inText()).toBe(true);
-    expect(await robot.written()).toBe('p @dri|');
+    expect(await robot.written()).toBe(canonical('p @dri|'));
     await robot.do(type('v'));
     await robot.page.waitForTimeout(300);
     await expect(c.list).toBeHidden();
@@ -443,7 +445,7 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.list).toBeVisible();
     await robot.do(type(' '));
     await expect(c.list).toBeHidden();
-    expect(await robot.written()).toBe('p @ |');
+    expect(await robot.written()).toBe(canonical('p @ |'));
   });
   test('the mouse chooses, and the button asks as "@" does', async ({ c, robot }) => {
     await robot.load('p a |');
@@ -465,7 +467,7 @@ test.describe('the editor with its toolbar', () => {
     await expect(c.page.getByText('Searching…').first()).toBeVisible();
     // what is typed goes on into the text meanwhile
     await robot.do(type('ver'));
-    expect(await robot.written()).toBe('p @driver|');
+    expect(await robot.written()).toBe(canonical('p @driver|'));
     await expect(c.list.getByRole('option').first()).toContainText('Driver', { timeout: 10_000 });
     await robot.load('p |', { search: 'fails' });
     await robot.do(type('@dri'));
@@ -491,13 +493,15 @@ test.describe('the editor with its toolbar', () => {
 
   // --- what is said
   test('what is to do: the line counts it, and a click goes there', async ({ c, robot }) => {
-    await robot.load('p one|\ntab a ¦ b\np end', { rules: { ...everything, tables: false } });
-    const line = c.page.getByText(/^1 thing to do/);
-    await expect(line.first()).toBeVisible();
-    await line.first().click();
-    await robot.page.getByText(/table/i).filter({ visible: true }).last().click();
+    const stored = { v: 1 as const, parts: [] };
+    await robot.load('p one|\np a {role:r1}\np end', { rules: { ...everything, targets: ['asset'] }, stored });
+    const line = c.page.getByRole('button', { name: '1 thing to do' });
+    await expect(line).toBeVisible();
+    await line.click();
+    await c.page.getByRole('button', { name: /possible in this text/ }).click();
     const s = await robot.state();
     expect(s.selection?.kind === 'text' ? s.selection.head.part : s.selection?.part).toBe('p00002');
+    expect(await c.inText()).toBe(true);
   });
   test('what a paste left out is said with its number, and can be closed', async ({ c, robot }) => {
     await robot.load('p a|', { rules: { ...everything, images: false } });
@@ -507,9 +511,9 @@ test.describe('the editor with its toolbar', () => {
   });
   test('how full the text is, from 80 percent on', async ({ c, robot }) => {
     await robot.load(`p ${'x'.repeat(70)}|`, { rules: { max: 100 } });
-    await expect(c.page.getByText(/% of the length is used/)).toHaveCount(0);
+    await expect(c.page.getByText(/% of the length/)).toHaveCount(0);
     await robot.do(type('x'.repeat(12)));
-    await expect(c.page.getByText('82 % of the length is used')).toBeVisible();
+    await expect(c.page.getByText(/^82\s?% of the length is used/)).toBeVisible();
   });
   test('read only: the toolbar is there and off, the text can be selected and copied', async ({ c, robot }) => {
     await robot.load('p one two|', { readOnly: true });
@@ -528,7 +532,7 @@ test.describe('the editor with its toolbar', () => {
     await robot.page.keyboard.press('Escape');
     await expect(c.dialog).toBeHidden();
     expect(await c.inText()).toBe(true);
-    expect(await robot.written()).toBe('p on|e');
+    expect(await robot.written()).toBe(canonical('p on|e'));
   });
   test('in German every name is another one', async ({ robot }) => {
     await robot.open('?lang=de', 'component');

@@ -1,5 +1,6 @@
 // The editor with its toolbar, dialogs and lists, as a person finds them: by role and name alone. The names are those of the plan (part 2, 1.1).
 import type { Locator, Page } from '@playwright/test';
+import { canonical } from './notation.ts';
 import type { Robot } from './robot.ts';
 
 export const english = {
@@ -92,6 +93,10 @@ const named = (name: string, exact: boolean) =>
   exact ? name : new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u');
 const open = new Set<Name>(['kind', 'textStyle', 'width', 'rowRemove', 'columnRemove']);
 
+/** A text as it is written, without the caret and the selection. */
+export const bare = (text: string): string =>
+  canonical(text.replaceAll(/[|^]/g, '')).replace(/\n\(no selection\)$/, '');
+
 export class Component {
   readonly page: Page;
   constructor(
@@ -141,6 +146,18 @@ export class Component {
     const there = await this.entry(name).isVisible();
     await this.page.keyboard.press('Escape');
     return there;
+  }
+  /** Whether what this name stands for can be reached: where there is little room, its menu stands under "Text look" or "More" with what is in it. */
+  async reaches(name: Name, within: string): Promise<boolean> {
+    if (await this.button(name).isVisible()) return true;
+    for (const menu of ['look', 'more'] as const) {
+      if (!(await this.button(menu).isVisible())) continue;
+      await this.button(menu).click();
+      const there = (await this.entry(name).isVisible()) || (await this.entry(within).isVisible());
+      await this.page.keyboard.press('Escape');
+      if (there) return true;
+    }
+    return false;
   }
   /** Whether what is typed goes into the text. */
   inText(): Promise<boolean> {

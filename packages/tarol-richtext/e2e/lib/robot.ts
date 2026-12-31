@@ -26,6 +26,8 @@ export interface Loading {
   kinds?: 'demo' | 'none';
   readOnly?: boolean;
   search?: 'slow' | 'fails';
+  /** What the server has, where that isn't the text itself (only the component): what is new in the text can be something to do. */
+  stored?: FormattedText;
 }
 /** What the page shows of one part, read from the promised DOM alone. */
 interface Shown {
@@ -90,8 +92,10 @@ export class Robot {
     this.loaded = typeof text === 'string' ? { v: 1, parts: scene.parts } : text;
     this.rules = o.rules ?? everything;
     await this.page.evaluate(
-      ({ lab, text, o, selection }) => {
+      async ({ lab, text, o, selection }) => {
         window[lab]!.load(text, o);
+        // the component loads the engine first
+        await window[lab]!.ready;
         delete document.body.dataset['composing'];
         if (selection) window[lab]!.select(selection);
       },
