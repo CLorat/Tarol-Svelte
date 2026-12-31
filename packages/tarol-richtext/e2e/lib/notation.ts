@@ -5,18 +5,21 @@
 //   # one                       a numbered item, "##" one deeper; "#@5" begins the list at 5
 //   - two                       a bullet, "--" one deeper
 //   [ ] open   [x] done         the demo's checklist item; "[[x]]" one deeper
-//   img pic1 "Hall 2"           a picture; img1 belongs to an item
-//   tab a ¦ b ‖ c ¦ d           a table of two rows; tabh has a head; "⏎" in a cell begins a new line of it
+//   img pic1 50% "Hall 2"       a picture, half as wide as the text; img1 belongs to an item
+//   tab a ¦ b ‖ c ¦ d           a table of two rows; tabh has a head; "⏎" in a cell begins a new line of it, which may begin as above: "- one⏎# two"
+//   tab [a ¦ b ‖ c] ¦ d         selected cells: from the one with "[" to the one with "]", the corners of what is selected (here: a and c)
 //   obj All servers             the demo's live table
 //   json {…}                    anything else, as it is stored
 //
-//   *bold*  _italic_  ~term:words~  <words>(https://…)  {asset:a1}  {=a+b}  ⏎ line break  ⇥ tab  ␣ a blank at the end  ⍽ U+00A0  \* a sign as it is
+//   *bold*  _italic_  ~term:words~  <words>(https://…)  {asset:a1}  {=a+b}  ⏎ line break (↵ in a cell)  ⇥ tab  ␣ a blank at the end  ⍽ U+00A0  \* a sign as it is
 //   |  the caret, or the end of the selection that moves;  ^  its other end.  A selected object has ">" before it.
 import type { Line, Part, Point, Run, TextSelection } from './lab.ts';
 
 export const site = 'https://example.org';
-const signs = '*_~<>{}|^\\⏎⇥¦‖␣⍽';
-const said: Record<string, string> = { '⏎': '\n', '⇥': '\t', '␣': ' ', '⍽': '\u00a0' };
+const signs = '*_~<>{}|^\\⏎↵⇥¦‖␣⍽';
+/** How a line of a cell begins that is more than a plain paragraph. */
+const begins = /^(p[1-4]|p(?=\.)|-+|#+)(?:@(\d+))?(?:\.([a-z0-9-]+))?(?: |$)/;
+const said: Record<string, string> = { '⏎': '\n', '↵': '\n', '⇥': '\t', '␣': ' ', '⍽': '\u00a0' };
 
 interface Read {
   runs: Run[];
@@ -86,10 +89,26 @@ export interface Scene {
 /** The nth line has the id p00001, p00002, …; a table's columns are c00001… and its rows r00001… */
 export const idOf = (n: number): string => `p${String(n).padStart(5, '0')}`;
 
+function readLine(source: string, place: (r: Read) => Run[]): Line {
+  const m = begins.exec(source);
+  if (!m) return { kind: 'paragraph', runs: place(readRuns(source)) };
+  const sign = m[1]!;
+  const level = sign.startsWith('p') ? Number(sign[1] ?? 0) : sign.length;
+  return {
+    kind: sign.startsWith('p') ? 'paragraph' : sign.startsWith('-') ? 'bullet' : 'number',
+    ...(level ? { level } : {}),
+    ...(m[2] ? { start: Number(m[2]) } : {}),
+    ...(m[3] ? { style: m[3] } : {}),
+    runs: place(readRuns(source.slice(m[0].length))),
+  };
+}
+
 export function read(source: string): Scene {
   let caret: Point | undefined;
   let anchor: Point | undefined;
   let whole: string | undefined;
+  let from: { part: string; row: string; column: string } | undefined;
+  let to: typeof from;
   const lines = source
     .replace(/^\n/, '')
     .replace(/\n[ \t]*$/, '')
@@ -134,8 +153,15 @@ export function read(source: string): Scene {
     if ((m = /^(img|obj)([1-4]?)$/.exec(head))) {
       const level = m[2] ? { level: Number(m[2]) } : {};
       if (m[1] === 'obj') return { id, kind: 'demo.assets', ...level, alt: rest, data: { type: 'server' } };
-      const [, image, alt] = /^(\S+)(?: "(.*)")?$/.exec(rest)!;
-      return { id, kind: 'image', ...level, image: image!, ...(alt ? { alt } : {}) };
+      const [, image, width, alt] = /^(\S+)(?: (\d+)%)?(?: "(.*)")?$/.exec(rest)!;
+      return {
+        id,
+        kind: 'image',
+        ...level,
+        image: image!,
+        ...(alt ? { alt } : {}),
+        ...(width ? { width: Number(width) } : {}),
+      };
     }
     if ((m = /^tab(h?)([1-4]?)$/.exec(head))) {
       const rows = rest.split('‖').map((r) => r.split('¦').map((c) => c.trim()));
@@ -150,12 +176,13 @@ export function read(source: string): Scene {
           const row = `r${String(y + 1).padStart(5, '0')}`;
           return {
             id: row,
-            cells: r.map((c, x) => ({
-              lines: c.split('⏎').map((t, line) => ({
-                kind: 'paragraph',
-                runs: place(readRuns(t), { part: id, row, column: columns[x]!.id, line }),
-              })),
-            })),
+            cells: r.map((c, x) => {
+              const cell = { part: id, row, column: columns[x]!.id };
+              if (c.startsWith('[')) from = cell;
+              if (/(^|[^\\])\]$/.test(c)) to = cell;
+              const words = c.slice(from === cell ? 1 : 0, to === cell ? -1 : undefined);
+              return { lines: words.split('⏎').map((t, line) => readLine(t, (r) => place(r, { ...cell, line }))) };
+            }),
           };
         }),
       };
@@ -164,6 +191,10 @@ export function read(source: string): Scene {
     throw new Error(`"${l}" is no line of a text`);
   });
   if (whole) return { parts, selection: { kind: 'part', part: whole } };
+  if (from && to) {
+    const { part, ...anchor } = from;
+    return { parts, selection: { kind: 'cells', part, anchor, head: { row: to.row, column: to.column } } };
+  }
   if (!caret) return { parts, selection: null };
   return { parts, selection: { kind: 'text', anchor: anchor ?? caret, head: caret } };
 }
@@ -210,6 +241,20 @@ export function write(parts: readonly Part[], selection: TextSelection | null): 
     p?.part === part && p.row === row && p.column === column && p.line === line ? p.at : -1;
   const runs = (l: { runs?: Run[] }, part: string, row?: string, column?: string, line?: number) =>
     writeRuns(l.runs ?? [], at(text?.head, part, row, column, line), at(text?.anchor, part, row, column, line));
+  /** A cell as it is read: its lines, and whether what is selected begins or ends here. */
+  const cell = (lines: readonly Line[], part: string, row: string, column: string) => {
+    const at = (p: { row: string; column: string } | undefined) => p?.row === row && p.column === column;
+    const cells = selection?.kind === 'cells' && selection.part === part ? selection : undefined;
+    const words = lines.map((l, y) => {
+      const text = runs(l, part, row, column, y).replaceAll('⏎', '↵').replace(/^ /, '␣').replace(/[[\]]/g, '\\$&');
+      const { kind, level = 0, start, style } = l;
+      const sign = kind === 'bullet' ? '-'.repeat(level) : kind === 'number' ? '#'.repeat(level) : `p${level || ''}`;
+      const head = `${sign}${start ? `@${start}` : ''}${style ? `.${style}` : ''}`;
+      if (head !== 'p') return `${head} ${text}`.trimEnd();
+      return begins.test(text) ? `\\${text}` : text;
+    });
+    return `${at(cells?.anchor) ? '[' : ''}${words.join('⏎')}${at(cells?.head) ? ']' : ''}`;
+  };
   const out = parts.map((p) => {
     const level = p.level ?? 0;
     const known = 'id kind level start style runs image alt width columns head rows data'.split(' ');
@@ -226,12 +271,11 @@ export function write(parts: readonly Part[], selection: TextSelection | null): 
     else if (p.kind === 'demo.check')
       s = `${'['.repeat(level)}${p.data?.['done'] ? 'x' : ' '}${']'.repeat(level)} ${runs(p, p.id)}`;
     else if (p.kind === 'demo.assets') s = `obj${level || ''} ${p.alt}`;
-    else if (p.kind === 'image') s = `img${level || ''} ${p.image}${p.alt ? ` "${p.alt}"` : ''}`;
+    else if (p.kind === 'image')
+      s = `img${level || ''} ${p.image}${p.width ? ` ${p.width}%` : ''}${p.alt ? ` "${p.alt}"` : ''}`;
     else if (p.kind === 'table')
       s = `tab${p.head ? 'h' : ''}${level || ''} ${p
-        .rows!.map((r) =>
-          r.cells.map((c, x) => c.lines.map((l, y) => runs(l, p.id, r.id, p.columns![x]!.id, y)).join('⏎')).join(' ¦ '),
-        )
+        .rows!.map((r) => r.cells.map((c, x) => cell(c.lines, p.id, r.id, p.columns![x]!.id)).join(' ¦ '))
         .join(' ‖ ')}`;
     else s = '';
     if (!s) {
@@ -240,7 +284,9 @@ export function write(parts: readonly Part[], selection: TextSelection | null): 
     }
     return (selection?.kind === 'part' && selection.part === p.id ? '>' : '') + s.trimEnd();
   });
-  if (selection?.kind === 'cells') out.push(`cells ${JSON.stringify(selection)}`);
+  // both corners have to be there
+  if (selection?.kind === 'cells' && !/\[.*\]|\].*\[/s.test(out.find((_, i) => parts[i]?.id === selection.part) ?? ''))
+    out.push(`(no such cells: ${JSON.stringify(selection)})`);
   if (!selection) out.push('(no selection)');
   if (
     selection?.kind === 'text' &&

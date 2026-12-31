@@ -55,6 +55,8 @@ export function play(cases: readonly Case[]): void {
         const s = await robot.state();
         expect(write(s.parts, null), c.why).toBe(parts(c.to));
       } else expect(await robot.written(), c.why).toBe(canonical(c.to));
+      if (c.lost) expect(await robot.page.evaluate(() => window.lab.lost() ?? {}), 'what was left out').toEqual(c.lost);
+      if (c.left) expect(await robot.left(), 'on their way').toEqual(c.left);
       expect(await robot.wrong(), 'what must always hold').toEqual([]);
       if (!c.noUndo) {
         expect(await robot.thereAndBack(), 'undo to the start, redo to the end').toEqual([]);

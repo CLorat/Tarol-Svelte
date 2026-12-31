@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { clipboard } from './cases/clipboard.ts';
 import { composing } from './cases/composing.ts';
 import { deleting } from './cases/deleting.ts';
+import { links } from './cases/links.ts';
 import { lists } from './cases/lists.ts';
 import { marks } from './cases/marks.ts';
 import { selecting } from './cases/selecting.ts';
+import { pictures } from './cases/pictures.ts';
+import { tables } from './cases/tables.ts';
 import { typing } from './cases/typing.ts';
 import { undoing } from './cases/undoing.ts';
 import type { Part as Stored } from '../src/lib/form/types.ts';
 import type { Action } from './lib/actions.ts';
+import { later } from './lib/later.ts';
 import { everything, type Part } from './lib/lab.ts';
 import { canonical, read, write } from './lib/notation.ts';
 import { NeedsPage, Player, type Doing } from '../test/play.ts';
@@ -34,10 +38,15 @@ for (const [name, cases] of Object.entries({
   undoing,
   clipboard,
   composing,
+  tables,
+  pictures,
+  links,
 }))
   describe(`${name}, without a page`, () => {
     for (const c of cases)
       it(c.name, ({ skip }) => {
+        const waits = later(...(c.needs ?? []));
+        if (waits) skip(waits);
         const scene = read(c.from);
         const player = new Player({ v: 1, parts: scene.parts as Stored[] }, c.rules ?? everything, scene.selection);
         const first = JSON.stringify(player.session.state.parts);
