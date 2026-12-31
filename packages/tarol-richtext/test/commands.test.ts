@@ -52,6 +52,32 @@ describe('Backspace and Delete with the caret beside a picture', () => {
   });
 });
 
+describe('a picture that is selected', () => {
+  test('is selected as a whole when the selection goes from one side of it to the other', () => {
+    const s = begin([text('aaaaaa', 'one'), image('pppppp')], caret('aaaaaa', 1));
+    s.select({ kind: 'text', anchor: { part: 'pppppp', at: 1 }, head: { part: 'pppppp', at: 0 } });
+    expect(s.state.selection).toEqual(object('pppppp'));
+  });
+  test('gets another picture, words and a width, and loses the last two again', () => {
+    const s = begin([text('aaaaaa', 'one'), { ...image('pppppp'), alt: 'Hall' }], object('pppppp'));
+    const now = (arg: unknown): Partial<Part> | undefined => {
+      s.run('image', arg);
+      return s.state.parts[1];
+    };
+    const bare = image('pppppp');
+    expect(now({ width: 40 })).toEqual({ ...bare, alt: 'Hall', width: 40 });
+    // no width that a text can have: it stays as it is
+    for (const width of ['wide', 9, 101, 50.5]) expect(now({ width })).toMatchObject({ width: 40 });
+    expect(now({ image: 'p2' })).toEqual({ ...bare, image: 'p2', alt: 'Hall', width: 40 });
+    expect(now({ width: null })).toEqual({ ...bare, image: 'p2', alt: 'Hall' });
+    expect(now({ alt: null })).toEqual({ ...bare, image: 'p2' });
+    expect(now({ image: '' })).toEqual({ ...bare, image: 'p2' });
+    expect(s.can('image', {})).toBe(false);
+    s.select(caret('aaaaaa', 1));
+    expect(s.can('image', { width: 40 })).toBe(false);
+  });
+});
+
 describe('a command that has nothing to do', () => {
   const parts = [text('aaaaaa', 'one'), image('pppppp')];
   test("can't be done, and nothing can be undone after it", () => {

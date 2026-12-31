@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { check } from '../src/lib/form/check.js';
+import { drop, isWhole } from '../src/lib/clipboard/drag.js';
 import { pasteSlice, sliceOf, type Slice } from '../src/lib/clipboard/slice.js';
 import { toJson } from '../src/lib/form/normal.js';
 import type { FormattedText, Part } from '../src/lib/form/types.js';
@@ -9,11 +10,17 @@ import { apply, invert } from '../src/lib/model/steps.js';
 import { Session } from '../src/lib/model/session.js';
 import { demo } from './demo.js';
 import { names } from './play.js';
-import { Dice, randomCommand, randomParts, randomPoint, randomRules, randomSelection } from './random.js';
+import { Dice, randomCommand, randomParts, randomPoint, randomRules, randomSelection, randomSpot } from './random.js';
 
 const rounds = Number(process.env['ROUNDS'] ?? 1500);
 const from = Number(process.env['SEED'] ?? 1);
 const json = (parts: readonly Part[]): string => JSON.stringify(parts);
+
+/** All letters of a part, with those of its cells. */
+const wordsOf = (p: Part): string[] =>
+  [...(p.rows ?? []).flatMap((r) => r.cells.flatMap((c) => c.lines)), p].flatMap((l) =>
+    (l.runs ?? []).map((r) => r.text ?? '@'),
+  );
 
 /** What must hold after every change, whatever it was. */
 function holds(change: Change): void {
@@ -80,6 +87,30 @@ describe('any commands on any text', () => {
             did.push(['paste']);
             const change = pasteSlice(session.state, slice.slice, slice.cut, nothingLost());
             if (change) session.commit(change, nothingLost());
+          } else if (d.chance(0.1)) {
+            const taken = sliceOf(session.state);
+            // what is whole goes between parts
+            const spot = randomSpot(d, session.state, taken && isWhole(taken));
+            const how = d.chance(0.7) ? 'move' : 'copy';
+            did.push(['drag', how, spot]);
+            const lost = nothingLost();
+            const was = session.state.selection;
+            const change = taken && drop(session.state, taken, spot, how, lost);
+            if (change?.steps.length) {
+              expect(change.before.selection, 'undo selects what was dragged').toEqual(was);
+              const words = (): string =>
+                session.state.parts
+                  .flatMap(wordsOf)
+                  .join('')
+                  .replace(/[^a-z@]/g, '')
+                  .split('')
+                  .sort()
+                  .join('');
+              const before = words();
+              session.commit(change, lost);
+              const nothing = Object.values(lost).every((n) => n === 0);
+              if (how === 'move' && nothing) expect(words(), 'nothing gets lost on the way').toBe(before);
+            }
           } else if (d.chance(0.06)) {
             did.push(['undo or redo']);
             session.run(d.one(['undo', 'redo']));
@@ -90,7 +121,7 @@ describe('any commands on any text', () => {
             const was = session.state;
             expect(session.run(name, arg), 'can says what run does').toBe(can);
             if (!can) expect(session.state, 'what cannot be done does nothing').toBe(was);
-            if (name === 'insertText' && can) session.afterBlank();
+            if (name === 'insertText' && can) session.afterTyped((arg as { text: string }).text);
           }
           expect(check(rules, session.stored(), { stored, kinds: demo }), 'the check').toEqual([]);
           const there = session.state.parts.some((p) => p.id === hold.point.part);

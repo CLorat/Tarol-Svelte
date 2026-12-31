@@ -63,7 +63,7 @@
     {
       "name": "the editor, with everything it needs (brotli)",
       "path": "dist/editor.js",
-      "limit": "30 kB",
+      "limit": "45 kB",
       "brotli": true
     }
   ]

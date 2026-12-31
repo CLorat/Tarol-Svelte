@@ -1,9 +1,10 @@
-import { allowsKind, blockOf, hadOf, inlineOf, isAddress, limits } from '../form/check.js';
+import { allowsKind, blockOf, hadOf, inlineOf, isAddress, isNewer, limits } from '../form/check.js';
 import { newId } from '../form/ids.js';
 import { clean } from '../form/letters.js';
 import { endOf, isItem, isOwn, levelOf, numbers, without } from '../form/lists.js';
 import type { Data, Look, Part, Run } from '../form/types.js';
 import { allowsLink, allowsLook, altOf, kindMembers } from './allowed.js';
+import { cellOf, eachCell, inside, within } from './cells.js';
 import {
   blockOfSelection,
   changeOf,
@@ -17,7 +18,8 @@ import {
   type Origin,
   type State,
 } from './change.js';
-import { indexOf, isCaret, type Point, type TextSelection } from './point.js';
+import { gapOf, putIn, roomForPicture } from './objects.js';
+import { indexOf, isCaret, lineAt, samePlace, type Place, type Point, type TextSelection } from './point.js';
 import {
   dressRuns,
   lengthOfRuns,
@@ -30,6 +32,7 @@ import {
   textOfRuns,
 } from './runs.js';
 import type { Members } from './steps.js';
+import { emptyTable, nextCell, removeAt, reshape, tableOf, widen } from './table.js';
 
 /** Whether something is on for what is selected; `mixed` for a part of it. */
 export type On = boolean | 'mixed';
@@ -107,8 +110,40 @@ export function goOn(change: Change, over: TextSelection): Change {
 
 /** Takes out what stands between the two ends of a selection. */
 export function takeOut(state: State, selection: TextSelection): Change {
-  return goOn(from('delete', changeOf(state)).cut(rangeOf(state.parts, selection)), selection);
+  const take = (s: State, over: TextSelection): Change =>
+    goOn(from('delete', changeOf(s)).cut(rangeOf(s.parts, over)), over);
+  // the change begins with what is selected now, also when something else goes
+  return (cellOf(selection) && within(state, (s) => take(s, s.selection), { selection })) ?? take(state, selection);
 }
+
+/** Takes out what the selected cells have; the caret stands in the first, and goes on in the look that was there. */
+function emptied(state: State): Change {
+  const change = changeOf(state);
+  const { selection } = state;
+  if (selection.kind !== 'cells') return change;
+  const look = lookOver(inside(state));
+  const point = change.line();
+  change.caret(point, 0);
+  if (Object.keys(look).length) change.next = lookOf(look);
+  return change;
+}
+
+/** Something that is written over what is selected, cells too. */
+function writing(make: (state: State, arg: unknown) => Change | undefined): Command['run'] {
+  return (state, arg) => {
+    if (state.selection.kind !== 'cells') return within(state, (s) => make(s, arg));
+    const change = emptied(state);
+    const more = within(change.after, (s) => make(s, arg));
+    if (more) change.origin = more.origin;
+    return more && change.then(more);
+  };
+}
+
+/** A command for lines and letters: in a cell it works as in a text of its own, over cells on all of their lines. */
+const forLines = (command: Command): Command => ({
+  run: (state, arg, asking) => within(state, (s) => command.run(s, arg, asking)),
+  ...(command.on ? { on: (state, arg) => command.on?.(inside(state), arg) ?? false } : {}),
+});
 
 /** Writes runs where the caret is, in the place of what is selected. */
 export function typeRuns(
@@ -116,6 +151,10 @@ export function typeRuns(
   make: (look: Look & Pick<Run, 'link'>) => readonly Run[],
   origin: Origin,
 ): Change {
+  if (state.selection.kind === 'cells' || cellOf(state.selection)) {
+    const written = writing((s) => typeRuns(s, make, origin))(state);
+    if (written) return written;
+  }
   const change = from(origin, changeOf(state));
   // the look comes from what stands there before it goes
   const runs = make(lookOver(state));
@@ -127,6 +166,8 @@ export function typeRuns(
 
 /** Makes room for what somebody begins to compose: a line of its own, without what was selected, and the look for it. */
 export function makeRoom(state: State): Change {
+  if (state.selection.kind === 'cells') return from('compose', emptied(state));
+  if (cellOf(state.selection)) return within(state, makeRoom) ?? changeOf(state);
   const change = from('compose', changeOf(state));
   const point = change.line();
   change.caret(point.part, point.at);
@@ -137,7 +178,16 @@ export function makeRoom(state: State): Change {
 const insertText = (state: State, arg: unknown): Change | undefined => {
   const typed = clean(text(argOf(arg)['text']) ?? '');
   if (!typed) return undefined;
-  return typeRuns(state, ({ link, ...look }) => [{ text: typed, ...look, ...(link ? { link } : {}) }], 'type');
+  // a word that a keyboard put right: it looks as the one that it took out right before, and one undo gives that back
+  const like = argOf(arg)['like'] as (Look & Pick<Run, 'link'>) | undefined;
+  return typeRuns(
+    state,
+    (now) => {
+      const { link, ...look } = like ?? now;
+      return [{ text: typed, ...look, ...(link ? { link } : {}) }];
+    },
+    like ? 'delete' : 'type',
+  );
 };
 
 function enter(state: State): Change | undefined {
@@ -340,7 +390,9 @@ const nesting = (p: Part): number => levelOf(p) - (isItem(p) ? 1 : 0);
 
 const move = (state: State, arg: unknown): Change | undefined => {
   const by = argOf(arg)['by'];
-  const { parts } = state;
+  const { parts, selection } = state;
+  if (selection.kind === 'cells' || cellOf(selection))
+    return reshape(state, 'rows', by === -1 ? 'back' : by === 1 && 'on');
   const [first, behind] = blockOfSelection(state);
   const top = parts[first];
   if (!top) return undefined;
@@ -472,9 +524,32 @@ export function linkAt(state: State): { part: string; from: number; to: number; 
   return { part: at.part.id, from: a, to: b, address };
 }
 
+/** Writes words with an address, in the place of the link with the caret or of what is selected. */
+function linkWords(state: State, address: string, words: string): Change | undefined {
+  const around = linkAt(state);
+  const change = changeOf(state);
+  if (around) {
+    const { from: a, to: b } = around;
+    const at = { part: around.part };
+    change.select({ kind: 'text', anchor: { ...at, at: a }, head: { ...at, at: b } });
+  }
+  const { rules, stored } = state.setting;
+  const { from: start } = rangeOf(change.parts, change.selection);
+  if (!allowsLink(rules, hadOf(stored.get(start.part)), address)) return undefined;
+  // words are one line, and a blank at their end would be linked too
+  const said = words.replace(/\s+/gu, ' ').trim();
+  if (!said) return undefined;
+  return change.then(
+    typeRuns(without(change.after, 'next'), (look) => [{ text: said, ...lookOf(look), link: address }], 'command'),
+  );
+}
+
 const link: Command = {
   run(state, arg, asking = false) {
-    const address = arg === null ? null : text(arg);
+    const { address: to, words } = argOf(arg);
+    if (typeof to === 'string' && typeof words === 'string')
+      return isAddress(to) ? linkWords(state, to, words) : undefined;
+    const address = arg === null ? null : text(to ?? arg);
     if (address === undefined || (address !== null && !isAddress(address))) return undefined;
     const around = linkAt(state);
     const { rules, stored } = state.setting;
@@ -516,6 +591,17 @@ const insertTarget = (state: State, arg: unknown): Change | undefined => {
   return typeRuns(state, (look) => [{ target, id, ...lookOf(look) }], 'command');
 };
 
+/** An `@` for somebody who asks by a button. Words that are selected stay behind it: they are what is looked for. */
+const ask = (state: State): Change | undefined => {
+  if (!state.setting.rules.targets?.length) return undefined;
+  const { from: a, to: b } = rangeOf(state.parts, state.selection);
+  const runs = lineAt(state.parts, a)?.runs;
+  const words = runs && samePlace(a, b) ? textOfRuns(sliceRuns(runs, a.at, b.at)) : '';
+  if (!runs || !words || words.length > 60 || /[\n\ufffc]/.test(words)) return insertText(state, { text: '@' });
+  const change = from('type', changeOf(state));
+  return change.text(a, a.at, a.at, [{ text: '@' }]).caret(a, b.at + 1);
+};
+
 const insertInline = (state: State, arg: unknown): Change | undefined => {
   const { kind: inline, data, alt } = argOf(arg);
   if (typeof inline !== 'string' || !state.setting.rules.inlines?.includes(inline)) return undefined;
@@ -534,36 +620,84 @@ const insertBlock = (state: State, arg: unknown): Change | undefined => {
   if (typeof name !== 'string' || !state.setting.rules.blocks?.includes(name)) return undefined;
   const own = blockOf(state.setting.kinds, { kind: name });
   if (!own) return undefined;
-  if (own.place === 'line') return kind.run(state, arg);
+  if (own.place === 'line') return within(state, (s) => kind.run(s, arg));
   const says = own.alt?.((data as Data | undefined) ?? {}) ?? text(alt);
   if (!says) return undefined;
-  const change = changeOf(state);
-  const { last } = rangeOf(state.parts, state.selection);
-  const here = state.parts[last];
-  const level = levelOf(here ?? { kind: '' });
   const id = newId();
-  change.insert(here?.id ?? null, [
-    { id, kind: name, alt: says, ...(data ? { data: data as Data } : {}), ...(level ? { level } : {}) },
-  ]);
-  // the empty paragraph that the caret stood in was the place for it
-  if (here?.kind === 'paragraph' && here.runs?.length === 0) change.remove(last);
-  return change.select({ kind: 'part', part: id });
+  const block: Part = { id, kind: name, alt: says, ...(data ? { data: data as Data } : {}) };
+  return putIn(changeOf(state), gapOf(state), block).select({ kind: 'part', part: id });
+};
+
+const insertTable = (state: State, arg: unknown): Change | undefined => {
+  const { rows, columns, head } = argOf(arg);
+  const [down, across] = [whole(rows) ?? 0, whole(columns) ?? 0];
+  if (down < 1 || down > limits.rows || across < 1 || across > limits.columns) return undefined;
+  if (tableOf(state) && state.selection.kind !== 'part') return undefined;
+  if (!allowsKind(state.setting.rules, { kind: 'table' })) return undefined;
+  const table = emptyTable(down, across, head === true);
+  const [row, column] = [table.rows?.[0]?.id ?? '', table.columns?.[0]?.id ?? ''];
+  return putIn(changeOf(state), gapOf(state), table).caret({ part: table.id, row, column, line: 0 }, 0);
+};
+
+const isWidth = (x: unknown): x is number => whole(x) !== undefined && Number(x) >= 10 && Number(x) <= 100;
+
+const insertImage = (state: State, arg: unknown): Change | undefined => {
+  const { image, alt, width } = argOf(arg);
+  if (typeof image !== 'string' || !image || !roomForPicture(state)) return undefined;
+  const id = newId();
+  const picture: Part = {
+    id,
+    kind: 'image',
+    image,
+    ...(typeof alt === 'string' ? { alt } : {}),
+    ...(isWidth(width) ? { width } : {}),
+  };
+  return putIn(changeOf(state), gapOf(state, true), picture).select({ kind: 'part', part: id });
+};
+
+/** Changes what a picture has that is selected: another picture, its description, its width. */
+const image = (state: State, arg: unknown): Change | undefined => {
+  const { selection, parts } = state;
+  const part = selection.kind === 'part' ? parts[indexOf(parts, selection.part)] : undefined;
+  if (part?.kind !== 'image' || isNewer(part, state.setting.kinds)) return undefined;
+  const { image: other, alt, width } = argOf(arg);
+  return did(
+    changeOf(state).set(part.id, {
+      ...(typeof other === 'string' && other ? { image: other } : {}),
+      ...(typeof alt === 'string' || alt === null ? { alt } : {}),
+      ...(isWidth(width) || width === null ? { width } : {}),
+    }),
+  );
+};
+
+/** Takes out the object that is selected, or the table that the selection stands in. */
+const remove = (state: State): Change | undefined => {
+  const { selection, parts } = state;
+  const at = selection.kind === 'part' ? indexOf(parts, selection.part) : (tableOf(state)?.at ?? -1);
+  return at < 0 ? undefined : from('delete', removeAt(changeOf(state), at));
+};
+
+const head: Command = {
+  run(state) {
+    const { table } = tableOf(state) ?? {};
+    return table && did(changeOf(state).set(table.id, { head: table.head ? null : true }));
+  },
+  on: (state) => tableOf(state)?.table.head === true,
 };
 
 /** Writes the data of an own block, or of an own inline by its place, and what it says. */
 const data = (state: State, arg: unknown): Change | undefined => {
-  const { part: id, at, data: next, alt } = argOf(arg);
+  const { part: id, row, column, line, at, data: next, alt } = argOf(arg);
   const part = state.parts[indexOf(state.parts, text(id) ?? '')];
   if (!part || typeof next !== 'object') return undefined;
   const change = changeOf(state);
   const value = next as Data | null;
   if (typeof at === 'number') {
-    const run = runAt(part.runs ?? [], at);
+    const place = (row === undefined ? { part: part.id } : { part: part.id, row, column, line }) as Place;
+    const run = runAt(lineAt(state.parts, place)?.runs ?? [], at);
     const says = run && (inlineOf(state.setting.kinds, run)?.alt?.(value ?? {}) ?? text(alt) ?? run.alt);
     if (!run?.inline || !says) return undefined;
-    return change.text({ part: part.id }, at, at + 1, [
-      { ...without(run, 'data'), alt: says, ...(value ? { data: value } : {}) },
-    ]);
+    return change.text(place, at, at + 1, [{ ...without(run, 'data'), alt: says, ...(value ? { data: value } : {}) }]);
   }
   const own = blockOf(state.setting.kinds, part);
   if (!own) return undefined;
@@ -578,46 +712,71 @@ const everything = (state: State): TextSelection => {
   return settle(state.parts, { kind: 'text', anchor: point(first, 0), head: point(last, end) }, state.setting);
 };
 
+/** What Enter does over cells: nothing is lost, and the caret is in the last of them. */
+const intoCell = (state: State): Change | undefined => {
+  const { selection } = state;
+  if (selection.kind !== 'cells') return undefined;
+  return changeOf(state).caret({ part: selection.part, ...selection.head, line: 0 }, 0);
+};
+/** Takes something out: what stands in all selected cells, or beside the caret. */
+const erasing = (state: State, unit: 'letter' | 'word' | 'line', back: boolean): Change | undefined =>
+  state.selection.kind === 'cells'
+    ? did(from('delete', changeOf(state)).clear())
+    : within(state, (s) => erase(s, unit, back));
+
 /** What the editor can do. Undo and redo aren't among them: they belong to the editor, not to a state. */
 export const commands: Readonly<Record<string, Command>> = {
-  insertText: { run: insertText },
-  enter: { run: enter },
-  lineBreak: { run: lineBreak },
-  backspace: { run: (state) => erase(state, 'letter', true) },
-  forward: { run: (state) => erase(state, 'letter', false) },
+  insertText: { run: writing(insertText) },
+  enter: { run: (state) => intoCell(state) ?? within(state, enter) },
+  lineBreak: { run: (state) => intoCell(state) ?? within(state, lineBreak) },
+  backspace: { run: (state) => erasing(state, 'letter', true) },
+  forward: { run: (state) => erasing(state, 'letter', false) },
   delete: {
     run(state, arg) {
       const { unit = 'letter', back = false } = argOf(arg);
-      return unit === 'letter' || unit === 'word' || unit === 'line' ? erase(state, unit, back === true) : undefined;
+      return unit === 'letter' || unit === 'word' || unit === 'line' ? erasing(state, unit, back === true) : undefined;
     },
   },
-  kind,
-  indent: { run: indent },
-  outdent: { run: outdent },
-  start,
+  kind: forLines(kind),
+  indent: { run: (state) => eachCell(state, indent) },
+  outdent: { run: (state) => eachCell(state, outdent) },
+  tab: {
+    run(state, arg) {
+      const back = argOf(arg)['back'] === true;
+      if (state.selection.kind === 'cells' || cellOf(state.selection)) return nextCell(state, back);
+      return back ? outdent(state) : indent(state);
+    },
+  },
+  start: forLines(start),
   move: { run: move },
-  style,
-  textStyle,
-  bold: toggle('bold'),
-  italic: toggle('italic'),
-  plain: { run: plainLook },
-  link,
-  insertTarget: { run: insertTarget },
-  insertInline: { run: insertInline },
+  style: forLines(style),
+  textStyle: forLines(textStyle),
+  bold: forLines(toggle('bold')),
+  italic: forLines(toggle('italic')),
+  plain: forLines({ run: plainLook }),
+  link: forLines(link),
+  insertTarget: { run: writing(insertTarget) },
+  ask: { run: writing(ask) },
+  insertInline: { run: writing(insertInline) },
   insertBlock: { run: insertBlock },
+  insertTable: { run: insertTable },
+  row: { run: (state, arg) => reshape(state, 'rows', argOf(arg)['op']) },
+  column: { run: (state, arg) => reshape(state, 'columns', argOf(arg)['op']) },
+  head,
+  insertImage: { run: insertImage },
+  image: { run: image },
+  remove: { run: remove },
   data: { run: data },
   select: {
     run(state, arg) {
-      const wanted = arg as TextSelection;
-      const cell = wanted.kind === 'cells' || (wanted.kind === 'text' && (wanted.anchor.row ?? wanted.head.row));
-      // a cell can't be written in yet, and the whole table is something else than what was asked for
-      if (cell) return undefined;
-      const change = changeOf(state).select(wanted);
+      const change = changeOf(state).select(arg as TextSelection);
       change.next = undefined;
       return change;
     },
   },
-  selectAll: { run: (state) => changeOf(state).select(everything(state)) },
+  selectAll: {
+    run: (state) => changeOf(state).select(widen(state) ?? everything(state)),
+  },
 };
 
 /** The number that an item would get at a place if it counted on. */

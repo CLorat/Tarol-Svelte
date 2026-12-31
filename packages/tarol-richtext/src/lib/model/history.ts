@@ -1,14 +1,14 @@
 import type { Look } from '../form/types.js';
 import type { Change, Origin, State } from './change.js';
 import { changeOf } from './change.js';
-import { isCaret, samePlace, sameSelection, type TextSelection } from './point.js';
+import { caret, isCaret, samePlace, sameSelection, type TextSelection } from './point.js';
 import { textOfRuns } from './runs.js';
 import { invert, type Step } from './steps.js';
 
 /** Changes that one undo takes back together. */
 interface Group {
   steps: Step[];
-  readonly before: TextSelection;
+  before: TextSelection;
   after: TextSelection;
   readonly nextBefore: Look | undefined;
   readonly origin: Origin;
@@ -58,6 +58,10 @@ export class History {
       last.after = change.selection;
       last.time = time;
       last.letters += typed.length;
+      // a word that a keyboard put right: undo gives back the one there was, and the caret behind it, not selected
+      const { before } = last;
+      if (typed && change.origin === 'delete' && before.kind === 'text')
+        last.before = caret(before.anchor.at > before.head.at ? before.anchor : before.head);
     } else {
       if (last) last.closed = true;
       this.done.push({

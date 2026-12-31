@@ -1,19 +1,22 @@
 import { check, type TextError, type TextRules } from './form/check.js';
 import { drawsOf, guarded, kindsOf, type Extension } from './extension.js';
 import type { FormattedText, Names, Part, Run } from './form/types.js';
-import type { Lost } from './model/allowed.js';
-import type { Change } from './model/change.js';
+import { nothingLost, type Lost } from './model/allowed.js';
+import { isLine, type Change } from './model/change.js';
 import type { commands } from './model/commands.js';
 import { type On } from './model/commands.js';
 import { keys, type KeyCommand } from './model/keys.js';
-import { caret, indexOf, isCaret, samePlace, sameSelection, type Point, type TextSelection } from './model/point.js';
+import { caret, isCaret, lineAt, samePlace, sameSelection, type Point, type TextSelection } from './model/point.js';
 import { textOfRuns } from './model/runs.js';
 import { Session, type Hold } from './model/session.js';
+import { toolsOf } from './pictures/shrink.js';
+import { Uploads } from './pictures/uploads.js';
 import { Page } from './view/page.js';
 import { style, type Styles } from './view/style.js';
-import type { Picture } from './view/view.js';
+import type { AskedKey, BoxOf, Opened } from './model/args.js';
+import type { DrawUpload, Picture, PictureLimits, SendPicture, Upload } from './pictures.js';
 
-export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension } from './extension.js';
+export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension, PasteRule, ToolbarEntry } from './extension.js';
 export type { TextError, TextRules, KindCheck } from './form/check.js';
 export type { Cell, Column, Data, FormattedText, Json, Line, Look, Names, Part, Row, Run } from './form/types.js';
 export type { Lost } from './model/allowed.js';
@@ -38,7 +41,8 @@ export type {
   TextStep,
 } from './model/steps.js';
 export type { Styles } from './view/style.js';
-export type { Picture } from './view/view.js';
+export type { AskedKey, BoxOf, CommandArgs, Opened, TableOp } from './model/args.js';
+export type { DrawUpload, Picture, PictureLimits, SendPicture, Sending, Upload, UploadDrawing } from './pictures.js';
 
 /** What an editor needs, and whom it tells. */
 export interface EditorOptions {
@@ -62,6 +66,14 @@ export interface EditorOptions {
   readonly scope?: string;
   /** Where a picture is. */
   readonly image?: (id: string) => Promise<Picture>;
+  /** Stores a picture. Without it no picture can come in, only move and go. */
+  readonly upload?: SendPicture;
+  /** How large a picture may be when it is sent. */
+  readonly pictures?: PictureLimits;
+  /** The picture itself of an id from another `scope`: it is pasted from there, and is stored here anew. Without it it is left out. */
+  readonly pictureOf?: (id: string, scope: string) => Promise<Blob>;
+  /** Draws a picture on its way. Without it there is only a bar. */
+  readonly drawUpload?: DrawUpload;
   /** The text changed. */
   readonly onChange?: () => void;
   /** Something else is selected, or the look for what is typed next is another one. */
@@ -74,6 +86,18 @@ export interface EditorOptions {
   readonly onError?: (error: unknown) => void;
   /** Ctrl+click on a target or a link. Without it a link opens in a new tab. */
   readonly onFollow?: (run: Run) => void;
+  /** A picture on its way came, went on, failed, was stored or went. */
+  readonly onUploads?: () => void;
+  /** Somebody typed `@`, went on, or is done with it: then `null`. */
+  readonly onAsked?: (asked: Asked | null) => void;
+  /** A key while a question is open. True if it was used, for the list of what was found. */
+  readonly onAskedKey?: (key: AskedKey) => boolean;
+  /** Somebody asks by a key for the toolbar (Alt+F10), an address (Ctrl+K), or what a picture or a table has (F2). */
+  readonly onOpen?: (what: Opened) => void;
+  /** The page shows what the text is: what stands beside parts of it may have to move. */
+  readonly onDrawn?: () => void;
+  /** How many pixels of the window something else covers, such as a toolbar: the caret isn't left there. */
+  readonly covered?: () => { readonly above: number; readonly below: number };
 }
 
 /** An open question: somebody typed `@` and looks for a target. */
@@ -110,6 +134,20 @@ export interface Editor {
   toDos(): TextError[];
   /** The open question of `@`. */
   asked(): Asked | null;
+  /** Ends the question of `@`. What was typed stays. */
+  closeAsked(): void;
+  /** Sends pictures, and puts them at a place, or where the caret is; or one in the place of another. */
+  upload(files: readonly Blob[], where?: { readonly at?: Point } | { readonly replace: string }): readonly Upload[];
+  /** The pictures on their way, those that failed among them. */
+  readonly uploads: readonly Upload[];
+  /** Whether a picture is on its way. One that failed isn't. */
+  readonly busy: boolean;
+  /** Where what somebody drags over the text would come to. */
+  marker(): Point | null;
+  /** Where something is in the window. */
+  box(of: BoxOf): DOMRect | undefined;
+  /** The element with the text, for attributes that say what belongs to it. Its content is the editor's. */
+  readonly element: HTMLElement | undefined;
   /** Whether it can only be read now. */
   readOnly: boolean;
   /** What the field allows. */
@@ -167,10 +205,25 @@ export function createEditor(o: EditorOptions): Editor {
         if (part) objects.push(['selected', part]);
       }
       ask(change);
+      uploads.follow(change);
     },
     onLost: tell,
   });
   session.readOnly = o.readOnly ?? false;
+  const uploads: Uploads = new Uploads(session, {
+    send: o.upload,
+    tools: toolsOf(() => document, o.pictures),
+    changed() {
+      page?.uploads();
+      o.onUploads?.();
+    },
+    stored() {
+      finish();
+    },
+    waits: () => session.readOnly || (page?.composing ?? false),
+    lost: tell,
+    failed,
+  });
   const table: Record<string, KeyCommand> = { ...keys };
   for (const e of extensions)
     for (const [name, what] of Object.entries(e.keys ?? {})) table[name] = typeof what === 'string' ? [what] : what;
@@ -184,6 +237,7 @@ export function createEditor(o: EditorOptions): Editor {
         const changed = textChanged;
         textChanged = selected = false;
         if (changed) o.onChange?.();
+        tellAsked();
         for (const [what, part] of objects.splice(0)) o.onObject?.(what, part);
         o.onSelect?.();
       }
@@ -194,16 +248,26 @@ export function createEditor(o: EditorOptions): Editor {
 
   // --- "@"
 
+  const textIn = (parts: readonly Part[], { at, to }: { readonly at: Point; readonly to: Point }): string =>
+    textOfRuns(lineAt(parts, at)?.runs ?? []).slice(at.at, to.at);
+
   const close = (): void => {
     question?.release();
     question = undefined;
+  };
+  let told: string | undefined;
+  const tellAsked = (): void => {
+    const now = asked();
+    if (now?.words === told) return;
+    told = now?.words;
+    o.onAsked?.(now);
   };
   /** The place of the sign and what stands behind it up to the caret, if the question is still open. */
   const open = (): { readonly at: Point; readonly to: Point; readonly words: string } | undefined => {
     const { parts, selection } = session.state;
     if (!question) return undefined;
     const at = question.point;
-    const text = textOfRuns(parts[indexOf(parts, at.part)]?.runs ?? []);
+    const text = textOfRuns(lineAt(parts, at)?.runs ?? []);
     if (
       !question.gone &&
       isCaret(selection) &&
@@ -216,6 +280,10 @@ export function createEditor(o: EditorOptions): Editor {
     }
     return undefined;
   };
+  const asked = (): Asked | null => {
+    const now = open();
+    return now ? { target: (session.state.setting.rules.targets ?? []).join(), words: now.words } : null;
+  };
   function ask(change: Change): void {
     if (question && !open()) close();
     const last = change.steps.at(-1);
@@ -223,8 +291,8 @@ export function createEditor(o: EditorOptions): Editor {
       return;
     const { selection } = change;
     if (!isCaret(selection)) return;
-    const { part, at } = selection.head;
-    const line = textOfRuns(change.runs({ part }));
+    const { at } = selection.head;
+    const line = textOfRuns(change.runs(selection.head));
     // behind a letter it is an address of mail
     if (
       !textOfRuns(last.insert).endsWith('@') ||
@@ -233,32 +301,49 @@ export function createEditor(o: EditorOptions): Editor {
     )
       return;
     close();
-    question = session.hold({ part, at: at - 1 });
+    question = session.hold({ ...selection.head, at: at - 1 });
   }
+
+  /** The question for an `@` that a button wrote, also behind a letter or before words. */
+  const askHere = (): void => {
+    const { parts, selection } = session.state;
+    if (!isCaret(selection)) return;
+    const { head } = selection;
+    const at = textOfRuns(lineAt(parts, head)?.runs ?? []).lastIndexOf('@', head.at - 1);
+    close();
+    if (at >= 0) question = session.hold({ ...head, at });
+  };
 
   const prepare = (): void => {
     page?.finish();
     page?.flush();
+    // what a key selected right before is told late
+    page?.read();
   };
   const finish = (scroll = false): void => {
     if (page) page.render(scroll);
     else done();
   };
   const run = (name: string, arg?: unknown): boolean => {
+    page?.flush();
+    const asking = name === 'insertTarget' ? open() : undefined;
     prepare();
-    const asked = name === 'insertTarget' ? open() : undefined;
+    // a composition ends when the focus goes for a moment, and who hears of that may close the question
+    const { parts } = session.state;
+    const answered = asking && textIn(parts, asking) === `@${asking.words}` ? asking : undefined;
     let did: boolean;
-    if (asked) {
+    if (answered) {
       const { state } = session;
       const change = session.make(name, arg, {
         ...state,
-        selection: { kind: 'text', anchor: asked.at, head: asked.to },
+        selection: { kind: 'text', anchor: answered.at, head: answered.to },
       });
       did = !!change;
       if (change) session.commit(change);
       close();
     } else did = session.run(name, arg);
     if (!did) return false;
+    if (name === 'ask') askHere();
     finish(!quiet.has(name));
     // from a toolbar with the focus still on a box in the text: the caret is in the text again. Not for the box itself
     if (name !== 'data') page?.back();
@@ -270,6 +355,9 @@ export function createEditor(o: EditorOptions): Editor {
       unmount?.();
       const mounted = new Page(host, {
         session,
+        uploads,
+        drawUpload: o.drawUpload,
+        pictureOf: o.pictureOf,
         draws: drawsOf(extensions),
         kinds: session.state.setting.kinds,
         label: o.label,
@@ -284,8 +372,17 @@ export function createEditor(o: EditorOptions): Editor {
           const was = !!open();
           close();
           if (was) o.onSelect?.();
+          tellAsked();
           return was;
         },
+        askedKey: (name) => !!o.onAskedKey && !!open() && o.onAskedKey(name),
+        open(what) {
+          o.onOpen?.(what);
+          return !!o.onOpen;
+        },
+        drawn: () => o.onDrawn?.(),
+        covered: o.covered,
+        paste: extensions.flatMap((e) => e.paste ?? []),
         follow(what) {
           if (o.onFollow) o.onFollow(what);
           else if (what.link) host.ownerDocument.defaultView?.open(what.link, '_blank', 'noopener,noreferrer');
@@ -328,6 +425,7 @@ export function createEditor(o: EditorOptions): Editor {
     load(text) {
       prepare();
       close();
+      uploads.clear();
       session.load(text);
       page?.editable();
       selected = true;
@@ -344,8 +442,31 @@ export function createEditor(o: EditorOptions): Editor {
     },
     asked() {
       page?.flush();
-      const now = open();
-      return now ? { target: (session.state.setting.rules.targets ?? []).join(), words: now.words } : null;
+      return asked();
+    },
+    closeAsked() {
+      close();
+      tellAsked();
+    },
+    upload(files, where = {}) {
+      prepare();
+      const lost = nothingLost();
+      const to = 'replace' in where ? where : uploads.gap('at' in where ? where.at : undefined);
+      const all = files.map((file) => ({ name: 'name' in file ? String(file.name) : '', file }));
+      const began = uploads.add(all, to, lost);
+      if (files.length > began.length) tell(lost);
+      return began;
+    },
+    get uploads() {
+      return uploads.all;
+    },
+    get busy() {
+      return uploads.busy;
+    },
+    marker: () => page?.marker ?? null,
+    box: (of) => page?.box(of === 'asked' ? open()?.at : of),
+    get element() {
+      return page?.root;
     },
     get readOnly() {
       return session.readOnly;
@@ -355,6 +476,7 @@ export function createEditor(o: EditorOptions): Editor {
       prepare();
       session.readOnly = yes;
       page?.editable();
+      uploads.wake();
     },
     get rules() {
       return session.state.setting.rules;
@@ -376,10 +498,15 @@ export function createEditor(o: EditorOptions): Editor {
     },
     focus: () => page?.focus(),
     goTo(path) {
-      const [part = ''] = path.split('/');
-      if (!run('select', caret({ part, at: 0 }))) return;
+      const [part = '', row, column] = path.split('/');
+      const place = row !== undefined && column !== undefined ? { part, row, column, line: 0 } : { part };
+      const { parts, setting } = session.state;
+      const there = parts.find((p) => p.id === part);
+      // a picture, or a table as a whole, is selected: there is nowhere in it to write
+      const whole = row === undefined && there && !isLine(there, setting);
+      if (!run('select', whole ? { kind: 'part', part } : caret({ ...place, at: 0 }))) return;
       page?.focus();
-      page?.view.element(part)?.scrollIntoView({ block: 'center' });
+      (page?.view.line(place) ?? page?.view.element(part))?.scrollIntoView({ block: 'center', inline: 'nearest' });
     },
     flush() {
       page?.flush();
@@ -392,6 +519,7 @@ export function createEditor(o: EditorOptions): Editor {
       return { parts, lines };
     },
     destroy() {
+      uploads.clear();
       unmount?.();
       close();
     },

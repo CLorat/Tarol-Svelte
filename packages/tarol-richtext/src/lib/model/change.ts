@@ -1,7 +1,7 @@
 import { newId } from '../form/ids.js';
 import { builtin, byId, endOf, isItem, levelOf, without } from '../form/lists.js';
 import { bareInline, blockOf, isNewer, type Kinds, type TextRules } from '../form/check.js';
-import type { Line, Look, Names, Part, Run } from '../form/types.js';
+import type { Column, Line, Look, Names, Part, Row, Run } from '../form/types.js';
 import { runsOf } from '../form/words.js';
 import {
   caret,
@@ -12,6 +12,8 @@ import {
   placeOf,
   samePlace,
   samePoint,
+  cellsOf,
+  type CellPlace,
   type Place,
   type Point,
   type TextSelection,
@@ -28,7 +30,7 @@ export interface Setting {
   /** What targets are called. */
   readonly names: Names;
   /** The stored parts by their id: what they have may stay. */
-  readonly stored: ReadonlyMap<string, Part>;
+  readonly stored: Pick<ReadonlyMap<string, Part>, 'get'>;
   /** The own inlines of the stored text: they may stand anywhere. */
   readonly inlines: ReadonlySet<string>;
 }
@@ -66,6 +68,13 @@ export type Origin = 'type' | 'compose' | 'delete' | 'command' | 'paste' | 'drop
 export const isLine = (p: Part | undefined, setting: Setting): p is Part & { readonly runs: readonly Run[] } =>
   p?.runs !== undefined && !isNewer(p, setting.kinds);
 
+/** Whether a part is a table that can be changed. */
+export const isTable = (
+  p: Part | undefined,
+  setting: Setting,
+): p is Part & { readonly rows: readonly Row[]; readonly columns: readonly Column[] } =>
+  p?.kind === 'table' && !!p.rows?.length && !!p.columns?.length && !isNewer(p, setting.kinds);
+
 /** A part with what belongs to it: from its place to the place behind the last. */
 export type Block = readonly [from: number, to: number];
 
@@ -97,9 +106,22 @@ export function rangeOf(parts: readonly Part[], selection: TextSelection): TextR
     : { from: head, to: anchor, first: b, last: a };
 }
 
+/** The nearest place in a table for a point in one of its cells. */
+function inTable({ id, rows, columns }: Part & { rows: readonly Row[]; columns: readonly Column[] }, p: Point): Point {
+  const row = rows.find((r) => r.id === p.row) ?? rows[0];
+  const x = Math.max(
+    0,
+    columns.findIndex((c) => c.id === p.column),
+  );
+  const lines = row?.cells[x]?.lines ?? [];
+  const line = Math.min(Math.max(0, p.line ?? 0), Math.max(0, lines.length - 1));
+  const at = Math.min(Math.max(0, p.at), lengthOfRuns(lines[line]?.runs ?? []));
+  return { part: id, row: row?.id ?? '', column: columns[x]?.id ?? '', line, at };
+}
+
 /**
  * The nearest selection that can stand in a text: points in a line, or beside an object. A caret beside an object goes
- * into the line there if there is one, and a table is selected whole.
+ * into the line there if there is one. Text from one cell to another is cells; from a cell to somewhere else, the whole table.
  */
 export function settle(parts: readonly Part[], selection: TextSelection, setting: Setting): TextSelection {
   const first = parts[0];
@@ -109,18 +131,44 @@ export function settle(parts: readonly Part[], selection: TextSelection, setting
     const i = indexOf(parts, p.part);
     const part = parts[i];
     if (!part) return [{ part: first.id, at: 0 }, 0];
+    if (p.row !== undefined && isTable(part, setting)) return [inTable(part, p), i];
     const most = isLine(part, setting) ? lengthOfRuns(part.runs) : 1;
     return [{ part: part.id, at: Math.min(Math.max(0, p.at), most) }, i];
   };
   if (selection.kind !== 'text') {
     const i = indexOf(parts, selection.part);
-    if (i < 0) return caret({ part: first.id, at: 0 });
-    return line(i) ? caret({ part: selection.part, at: 0 }) : { kind: 'part', part: selection.part };
+    const part = parts[i];
+    if (!part) return caret({ part: first.id, at: 0 });
+    if (line(i)) return caret({ part: selection.part, at: 0 });
+    if (selection.kind === 'cells' && isTable(part, setting)) {
+      const [anchor, head] = [selection.anchor, selection.head].map((c): CellPlace => {
+        const { row = '', column = '' } = inTable(part, { part: part.id, ...c, at: 0 });
+        return { row, column };
+      }) as [CellPlace, CellPlace];
+      return { kind: 'cells', part: part.id, anchor, head };
+    }
+    return { kind: 'part', part: selection.part };
   }
-  if (selection.anchor.row !== undefined && selection.anchor.part === selection.head.part)
-    return settle(parts, { kind: 'part', part: selection.anchor.part }, setting);
-  const [anchor, a] = point(selection.anchor);
-  const [head, b] = point(selection.head);
+  const [from, a] = point(selection.anchor);
+  const [to, b] = point(selection.head);
+  let [anchor, head] = [from, to];
+  if (anchor.row !== undefined || head.row !== undefined) {
+    if (a === b && anchor.row !== undefined && head.row !== undefined) {
+      const { row, column = '' } = anchor;
+      return row === head.row && column === head.column
+        ? { kind: 'text', anchor, head }
+        : {
+            kind: 'cells',
+            part: anchor.part,
+            anchor: { row, column },
+            head: { row: head.row, column: head.column ?? '' },
+          };
+    }
+    if (a === b) return { kind: 'part', part: anchor.part };
+    const side = (p: Point, before: boolean): Point => (p.row === undefined ? p : { part: p.part, at: before ? 0 : 1 });
+    anchor = side(anchor, a < b);
+    head = side(head, b < a);
+  }
   if (a === b && !line(a) && anchor.at !== head.at) return { kind: 'part', part: anchor.part };
   if (!samePoint(anchor, head) || line(a)) return { kind: 'text', anchor, head };
   const beside = a + (anchor.at ? 1 : -1);
@@ -159,6 +207,11 @@ export class Change {
   origin: Origin = 'command';
   /** The parts that steps touched. */
   readonly touched = new Set<string>();
+  /**
+   * What steps touched in tables, by the table's id: a cell as `row/column`, a row as `row/`, a column as `/column`, and `/` for
+   * all of it. After a letter in one cell nobody has to look through all of them.
+   */
+  readonly cells = new Map<string, Set<string>>();
   /** Whether more than the text of lines changed. */
   shape = false;
 
@@ -184,7 +237,13 @@ export class Change {
     const was = this.parts;
     this.parts = apply(was, step);
     this.steps.push(step);
-    if (step.do !== 'text') this.shape = true;
+    const inside = cellsTouched(step);
+    for (const [table, places] of inside) {
+      const cells = this.cells.get(table) ?? new Set();
+      this.cells.set(table, cells);
+      for (const place of places) cells.add(place);
+    }
+    if (step.do !== 'text' && step.do !== 'lines' && !(step.do === 'set' && inside.length)) this.shape = true;
     if ('ids' in step && step.do === 'move') for (const id of step.ids) this.touched.add(id);
     else if (step.do === 'insert' || step.do === 'remove') for (const p of step.parts) this.touched.add(p.id);
     else {
@@ -235,7 +294,11 @@ export class Change {
   set(place: string | Place, members: Members): this {
     const at = typeof place === 'string' ? { part: place } : place;
     const line = lineAt(this.parts, at);
-    const wanted: Members = members.level === 0 ? { ...members, level: null } : members;
+    const wanted = Object.fromEntries(
+      Object.entries(members)
+        .filter(([name]) => at.row === undefined || inCells.includes(name))
+        .map(([name, value]) => [name, name === 'level' && value === 0 ? null : value]),
+    ) as Members;
     if (!line || !changes(line, wanted)) return this;
     if (members.kind && members.kind !== line.kind && !this.canBe({ ...line, ...wanted } as Part, at)) return this;
     return this.step({ do: 'set', ...at, members: wanted, was: wereOf(line, wanted) });
@@ -252,7 +315,7 @@ export class Change {
   }
 
   /** Exchanges lines of a cell, from the one at a place. */
-  private lines({ part, row = '', column = '', line = 0 }: Place, was: readonly Line[], lines: readonly Line[]): this {
+  lines({ part, row = '', column = '', line = 0 }: Place, was: readonly Line[], lines: readonly Line[]): this {
     return this.step({ do: 'lines', part, row, column, from: line, was, lines });
   }
 
@@ -338,11 +401,24 @@ export class Change {
     return this.select(caret({ ...(typeof place === 'string' ? { part: place } : place), at }));
   }
 
-  /** Takes out what is selected. The parts at both ends become one, with the kind of the first. */
+  /** Takes out what is selected. The parts at both ends become one, with the kind of the first; cells are empty then. */
   clear(): this {
+    const { selection } = this;
+    if (selection.kind === 'cells') {
+      const table = this.part(selection.part);
+      for (const cell of table ? cellsOf(table, selection) : []) this.empty(cell);
+      return this;
+    }
     const range = rangeOf(this.parts, this.selection);
     if (!isCaret(this.selection)) this.cut(range);
     return this;
+  }
+
+  /** Takes out all that a cell has. */
+  empty(cell: Place): this {
+    const was = cellAt(this.parts, cell);
+    if (was.length === 1 && was[0]?.kind === 'paragraph' && !was[0].style && !was[0].runs?.length) return this;
+    return this.lines({ ...cell, line: 0 }, was, [{ kind: 'paragraph', runs: [] }]);
   }
 
   /** Takes out everything between two points. In a table both have to stand in one cell. */
@@ -400,12 +476,14 @@ export class Change {
    * a picture isn't lost by one key.
    */
   line(): Point {
-    if (this.selection.kind === 'text') this.clear();
+    if (this.selection.kind !== 'part') this.clear();
+    if (this.selection.kind === 'cells')
+      this.caret({ part: this.selection.part, ...this.firstCell(this.selection), line: 0 }, 0);
     const { selection } = this;
     const at = selection.kind === 'text' ? selection.head : { part: selection.part, at: 1 };
     const i = indexOf(this.parts, at.part);
     const part = this.parts[i];
-    if (!part || isLine(part, this.setting)) return at;
+    if (!part || at.row !== undefined || isLine(part, this.setting)) return at;
     const id = newId();
     const level = levelOf(part);
     this.insert(at.at ? part.id : (this.parts[i - 1]?.id ?? null), [
@@ -414,7 +492,26 @@ export class Change {
     this.caret(id, 0);
     return { part: id, at: 0 };
   }
+
+  private firstCell(selection: Extract<TextSelection, { kind: 'cells' }>): CellPlace {
+    const table = this.part(selection.part);
+    const [{ row, column } = selection.head] = table ? cellsOf(table, selection) : [];
+    return { row, column };
+  }
 }
+
+/** The cells, rows or columns that a step brings or changes, by their table. */
+function cellsTouched(step: Step): [table: string, places: readonly string[]][] {
+  if (step.do === 'insert') return step.parts.filter((p) => p.rows).map((p) => [p.id, ['/']]);
+  if (step.do === 'text' || step.do === 'set' || step.do === 'lines')
+    return step.row === undefined ? [] : [[step.part, [`${step.row}/${step.column ?? ''}`]]];
+  if ((step.do !== 'rows' && step.do !== 'columns') || step.op !== 'in') return [];
+  const { rows = [], columns = [] } = step;
+  return [[step.part, [...rows.map((r) => `${r.id}/`), ...columns.map((c) => `/${c.column.id}`)]]];
+}
+
+/** What a line of a cell may have besides its text. */
+export const inCells = ['kind', 'level', 'start', 'style'];
 
 /** Begins a change of a state. */
 export const changeOf = (state: State): Change => new Change(state);

@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 // works there: supported are Chrome and Edge, on the desktop and on Android.
 const executablePath = process.env['RICHTEXT_CHROMIUM'];
 const launchOptions = executablePath ? { executablePath } : {};
+// another port, where two of them run at once
+const port = process.env['RICHTEXT_PORT'] ?? '5199';
 const permissions = ['clipboard-read', 'clipboard-write'];
 const others = process.env['RICHTEXT_BROWSERS'] === 'all';
 
@@ -16,7 +18,7 @@ export default defineConfig({
   retries: 0,
   timeout: 30_000,
   reporter: [['list']],
-  use: { baseURL: 'http://127.0.0.1:5199', trace: 'off' },
+  use: { baseURL: `http://127.0.0.1:${port}`, trace: 'off' },
   projects: [
     {
       name: 'chromium',
@@ -33,7 +35,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm lab && pnpm exec vite preview -c lab/vite.config.ts',
-    url: 'http://127.0.0.1:5199/lab.html',
+    url: `http://127.0.0.1:${port}/lab.html`,
     reuseExistingServer: !process.env['CI'],
     timeout: 60_000,
   },
