@@ -33,7 +33,8 @@ description: >-
 5. Dialogs: `<Dialog bind:open title>` on the native `<dialog>`: it starts at the body's first input, of a `RadioGroup` at
    the chosen button (`autofocus` on another element wins; without an input, or with one below the window, at its first
    button), Escape and backdrop close it (unless
-   `dismissible={false}`), focus returns to the opener. Put actions in the `footer` snippet.
+   `dismissible={false}`), focus returns to the opener. Put actions in the `footer` snippet. `describedby`: the id
+   of the body's text that is read out with the title.
 6. Toasts: `getToasts().show(text, { kind: 'success' | 'info' | 'error' })` inside a ThemeRoot; errors stay until dismissed
    and are announced assertively.
 7. Buttons are `type="button"` unless you say `type="submit"`; `loading` sets `aria-busy` and

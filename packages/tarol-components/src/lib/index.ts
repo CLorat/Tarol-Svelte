@@ -72,6 +72,7 @@ export {
 } from './screens.js';
 export type {
   ChangeShape,
+  ColumnModel,
   DurationUnits,
   FieldKind,
   FieldShape,

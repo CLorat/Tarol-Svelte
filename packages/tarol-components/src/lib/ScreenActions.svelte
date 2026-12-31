@@ -2,8 +2,9 @@
   @component
   The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list
   read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an "Actions"
-  menu (without those the model puts on a record's rows). The caller's roles decide which are offered. Each opens its
-  form (`CommandForm`) in a Dialog: a change with the view's id (`id`) and values, sending the version the edit starts
+  menu (without those the model puts on a record's rows). The caller's roles decide which are offered, on a view read also
+  the record's `state` (a member of `view`'s value; without one, or without the action's `states`, any is offered). Each
+  opens its form (`CommandForm`) in a Dialog, under the model's help for it (the text `<label>.help`): a change with the view's id (`id`) and values, sending the version the edit starts
   from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the
   app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes
   or offers. Needs a ScreenApp.
@@ -21,6 +22,7 @@
 <script lang="ts">
   import type { Created } from '@clorat/tarol-client';
   import { Button, Dialog, getMessages, MenuButton } from '@clorat/tarol-design';
+  import { tick } from 'svelte';
   import CommandForm from './CommandForm.svelte';
   import { getScreenContext } from './screen-context.js';
   import {
@@ -54,7 +56,9 @@
   const allowed = $derived.by((): ScreenActionModel[] => {
     if (!own || !model) return [];
     const may = ctx.app.actions(own, ctx.roles);
-    return model.kind === 'list' ? createActions(own, model, may) : changeActions(model, may);
+    return model.kind === 'list'
+      ? createActions(own, model, may)
+      : changeActions(model, may, (view?.value as { readonly state?: unknown } | undefined)?.state);
   });
   // a command on the rows of a view's records is offered on its rows, not in the menu
   const menu = $derived(allowed.filter((a) => !ctx.app.reads[read]?.rowActions?.some((r) => r.request === a.request)));
@@ -63,12 +67,27 @@
   // the version the row's values are of: the view may read a newer one while the form is open
   let noted = $state<number | undefined>();
   let open = $state(false);
+  let place = $state<HTMLElement>();
+  const uid = $props.id();
   const label = (a: ScreenActionModel): string => text(ctx.texts, [a.label], humanize(a.request));
   const ids = (a: ScreenActionModel): Record<string, string> => {
     const s = ctx.api.shapes.changes[a.request];
     const p = s ? idParam(s, a.aggregate) : undefined;
     return p && id !== undefined ? { [p]: id } : {};
   };
+
+  // a button or an entry that the record's state takes away takes the focus with it: on with what is left there
+  function keep(): void {
+    const page = place?.ownerDocument;
+    if (page?.activeElement === page?.body) (place?.querySelector('button') ?? place)?.focus();
+  }
+  let offered: readonly ScreenActionModel[] = [];
+  $effect.pre(() => {
+    // somebody else's change may take away what has the focus
+    if (offered.some((a) => !menu.includes(a)) && place?.contains(place.ownerDocument.activeElement))
+      void tick().then(keep);
+    offered = menu;
+  });
 
   /** Opens a command's form (one the roles may run), with the values a row fixes or offers. */
   export function start(request: string, values: ScreenActionPreset = {}): void {
@@ -102,21 +121,28 @@
       {/each}
     </div>
   {/if}
-{:else if menu.length > 0}
-  <MenuButton
-    items={menu.map((a) => ({ id: a.request, label: label(a) }))}
-    onselect={(request) => {
-      start(request);
-    }}
-  >
-    {t('ui.actions')}
-  </MenuButton>
+{:else if menu.length > 0 || (running ?? place)}
+  <!-- once there it stays, for the place of the keyboard when a state leaves no command: the button is gone then -->
+  <div class="t-screen-menu" tabindex="-1" bind:this={place}>
+    {#if menu.length > 0}
+      <MenuButton
+        items={menu.map((a) => ({ id: a.request, label: label(a) }))}
+        onselect={(request) => {
+          start(request);
+        }}
+      >
+        {t('ui.actions')}
+      </MenuButton>
+    {/if}
+  </div>
 {/if}
 {#if running}
   {const a = $derived(running)}
   {const given = $derived(Object.keys(preset.fixed ?? {}).length + Object.keys(preset.choices ?? {}).length > 0)}
-  <Dialog bind:open title={label(a)}>
+  {const help = $derived(text(ctx.texts, [`${a.label}.help`], ''))}
+  <Dialog bind:open title={label(a)} describedby={help ? `${uid}-help` : undefined} onclose={keep}>
     {#if open}
+      {#if help}<p id="{uid}-help" class="t-screen-help">{help}</p>{/if}
       <!-- a row's form follows nothing, but its `from` makes the page read the newer row after a refusal -->
       <CommandForm
         command={a.request}
@@ -151,5 +177,12 @@
     justify-content: end;
     gap: var(--t-space-2);
     margin-bottom: var(--t-space-2);
+  }
+  .t-screen-menu {
+    display: flex;
+    outline: none;
+  }
+  .t-screen-help {
+    margin: 0 0 var(--t-space-4);
   }
 </style>

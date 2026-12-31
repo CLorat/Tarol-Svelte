@@ -4,6 +4,15 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added (docs/migration/meridian-requests-3.md)
+
+- tarol-components: a list leaves out a column that the model marks `hidden`; its rows still carry it. `ReadModel.columns` holds names or
+  `{ name, hidden }` now: code that reads the names from it has to take both.
+- tarol-components: the "Actions" menu and the buttons on a record's rows offer only the commands that can be called in the record's state
+  (`states` of an action, `state` of the view).
+- tarol-components: a command's help (`command.<Command>.help` in the model's texts) stands above its form and is read out with the dialog's
+  title. A `Dialog` of your own does the same with `describedby`.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

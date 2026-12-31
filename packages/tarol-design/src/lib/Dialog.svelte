@@ -14,6 +14,8 @@
     open?: boolean | undefined;
     /** The heading, the dialog's accessible name. */
     title: string;
+    /** The id of the text in the body that says what it is about: read out with the title when it opens. */
+    describedby?: string | undefined;
     /** Backdrop click and Escape close it. Default `true`. */
     dismissible?: boolean | undefined;
     /** The body. */
@@ -24,17 +26,17 @@
     onclose?: (() => void) | undefined;
   }
 
-  let { open = $bindable(false), title, dismissible = true, children, footer, onclose }: Props = $props();
+  let { open = $bindable(false), title, describedby, dismissible = true, children, footer, onclose }: Props = $props();
   const t = getMessages();
   const id = $props.id();
   let dialog = $state<HTMLDialogElement>();
-  let opener: Element | null = null;
+  let opener: HTMLElement | null = null;
 
   $effect(() => {
     const d = dialog;
     if (!d) return;
     if (open && !d.open) {
-      opener = d.ownerDocument.activeElement; // the window the dialog is in (Undock)
+      opener = d.ownerDocument.activeElement as HTMLElement | null; // the window the dialog is in (Undock)
       d.showModal();
       // the browser starts at the button that closes it; whoever came to type starts at the first input, of radio buttons at
       // the chosen one, as Tab does
@@ -49,7 +51,7 @@
 
   function closed(): void {
     open = false;
-    if (opener instanceof HTMLElement) opener.focus();
+    opener?.focus();
     opener = null;
     onclose?.();
   }
@@ -59,6 +61,7 @@
   bind:this={dialog}
   class="t-dialog"
   aria-labelledby="{id}-title"
+  aria-describedby={describedby}
   onclose={closed}
   oncancel={(e) => {
     if (!dismissible) e.preventDefault();

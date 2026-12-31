@@ -113,6 +113,8 @@ export interface ScreenActionModel {
   readonly aggregate: string;
   /** `create` for a creating command, else `change`. */
   readonly kind: 'create' | 'change';
+  /** The states of the aggregate it can be called in (`Active`); left out when it can in any, or it has none. */
+  readonly states?: readonly string[];
 }
 
 /** A screen of the manifest. */
@@ -160,14 +162,22 @@ export interface FigureModel {
   readonly tab?: string;
 }
 
-/** What the model says about a read beyond its schema: a list's visible columns, its reference and copied columns. */
+/** A list's column of which the model says more than its name (`columns name, mayCreate hidden`). */
+export interface ColumnModel {
+  /** The column's name, a field of the row. */
+  readonly name: string;
+  /** The row carries it, the default list doesn't show it. It hides nothing from who reads the list. */
+  readonly hidden?: true;
+}
+
+/** What the model says about a read beyond its schema: a list's columns, its reference and copied columns. */
 export interface ReadModel {
   /** A view or a list. */
   readonly kind: 'view' | 'list';
   /** The aggregate it reads. */
   readonly aggregate: string;
-  /** A list's visible columns, in order. */
-  readonly columns?: readonly string[];
+  /** A list's columns, in order: the name, or with it that the column isn't shown. */
+  readonly columns?: readonly (string | ColumnModel)[];
   /** Column → the aggregate it refers to. */
   readonly references?: Readonly<Record<string, string>>;
   /** Copied column → the reference column it was copied through. */
@@ -535,9 +545,21 @@ export function createActions(
   );
 }
 
-/** The actions a detail offers: the screen's changing actions on the view's aggregate. */
-export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[] {
-  return allowed.filter((a) => a.kind === 'change' && a.aggregate === read.aggregate);
+/**
+ * The actions a detail offers: the screen's changing actions on the view's aggregate, of them those that can be called in
+ * the record's `state` (the view's member of that name); all when it isn't known.
+ */
+export function changeActions(
+  read: ScreenReadModel,
+  allowed: readonly ScreenActionModel[],
+  state?: unknown,
+): ScreenActionModel[] {
+  return allowed.filter(
+    (a) =>
+      a.kind === 'change' &&
+      a.aggregate === read.aggregate &&
+      (typeof state !== 'string' || (a.states?.includes(state) ?? true)),
+  );
 }
 
 /** A sort member of a list for a column: the column's name in PascalCase (`startedAt` → `StartedAt`), or none. */

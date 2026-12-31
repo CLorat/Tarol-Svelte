@@ -270,6 +270,14 @@
         "doc": "The heading, the dialog's accessible name."
       },
       {
+        "name": "describedby",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The id of the text in the body that says what it is about: read out with the title when it opens."
+      },
+      {
         "name": "dismissible",
         "type": "boolean",
         "optional": true,
@@ -2680,7 +2688,7 @@
   "ScreenActions": {
     "package": "@clorat/tarol-components",
     "name": "ScreenActions",
-    "doc": "The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an \"Actions\" menu (without those the model puts on a record's rows). The caller's roles decide which are offered. Each opens its form (`CommandForm`) in a Dialog: a change with the view's id (`id`) and values, sending the version the edit starts from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes or offers. Needs a ScreenApp.",
+    "doc": "The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an \"Actions\" menu (without those the model puts on a record's rows). The caller's roles decide which are offered, on a view read also the record's `state` (a member of `view`'s value; without one, or without the action's `states`, any is offered). Each opens its form (`CommandForm`) in a Dialog, under the model's help for it (the text `<label>.help`): a change with the view's id (`id`) and values, sending the version the edit starts from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes or offers. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -2928,7 +2936,7 @@
   "ScreenDetail": {
     "package": "@clorat/tarol-components",
     "name": "ScreenDetail",
-    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). A photo of the view (`photos`) is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so. A change's photo input named like it shows it in the form, kept unless another is chosen. Below the fields, each related list (`related`) the roles may read: the rows of another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.",
+    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles and the record's state allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). A photo of the view (`photos`) is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so. A change's photo input named like it shows it in the form, kept unless another is chosen. Below the fields, each related list (`related`) the roles may read: the rows of another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -2960,7 +2968,7 @@
   "ScreenList": {
     "package": "@clorat/tarol-components",
     "name": "ScreenList",
-    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. A list with tabs (`tabs` of the read) shows \"All\" and each tab, whose fixed query values replace their filters. With `fixed` it is a list inside another page (a detail's related list): those values fixed and their columns left out (with the names copied through them), an `h2`, no actions, no tabs. Needs a ScreenApp.",
+    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (columns that aren't `hidden`, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. A list with tabs (`tabs` of the read) shows \"All\" and each tab, whose fixed query values replace their filters. With `fixed` it is a list inside another page (a detail's related list): those values fixed and their columns left out (with the names copied through them), an `h2`, no actions, no tabs. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {

@@ -75,7 +75,7 @@ column: Column<Readonly<Record<string, unknown>>>
 ]>;
 
 // @public
-export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[];
+export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[], state?: unknown): ScreenActionModel[];
 
 // @public
 export function changeEventId(change: Pick<Change, 'event' | 'streamType'>): string;
@@ -167,6 +167,12 @@ export interface Column<T = unknown> {
     text?(row: T): string;
     readonly width?: string;
     readonly wrap?: boolean;
+}
+
+// @public
+export interface ColumnModel {
+    readonly hidden?: true;
+    readonly name: string;
 }
 
 // Warning: (ae-forgotten-export) The symbol "Props_15" needs to be exported by the entry point index.d.ts
@@ -630,7 +636,7 @@ export function readableName(name: string): string;
 // @public
 export interface ReadModel {
     readonly aggregate: string;
-    readonly columns?: readonly string[];
+    readonly columns?: readonly (string | ColumnModel)[];
     readonly copies?: Readonly<Record<string, string>>;
     readonly kind: 'view' | 'list';
     readonly photos?: readonly PhotoModel[];
@@ -736,6 +742,7 @@ export interface ScreenActionModel {
     readonly kind: 'create' | 'change';
     readonly label: string;
     readonly request: string;
+    readonly states?: readonly string[];
 }
 
 // @public
