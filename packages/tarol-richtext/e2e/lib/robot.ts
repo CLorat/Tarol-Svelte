@@ -207,8 +207,11 @@ export class Robot {
     else if ('type' in a) {
       // letters of a real keyboard: the phone's one finishes its word before them
       await this.phone?.press('gboard', ['done']);
-      for (const c of a.type)
-        await (c === '\n' ? page.keyboard.press('Enter', { delay: pace }) : page.keyboard.type(c));
+      for (const { segment: c } of new Intl.Segmenter('en').segment(a.type))
+        if (c === '\n') await page.keyboard.press('Enter', { delay: pace });
+        else if (/^.$/u.test(c)) await page.keyboard.type(c);
+        // a flag or a family comes whole; its halves one by one would join a flag beside them, in any field of Chromium
+        else await page.keyboard.insertText(c);
     } else if ('run' in a) await this.run(a.run, a.arg);
     else if ('select' in a)
       await page.evaluate(
