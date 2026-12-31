@@ -2,11 +2,9 @@
 import { press, type } from './lib/actions.ts';
 import { bare, Component, english, german, type Name } from './lib/component.ts';
 import { everything } from './lib/lab.ts';
-import { later } from './lib/later.ts';
 import { canonical } from './lib/notation.ts';
 import { expect, test as base } from './lib/test.ts';
 
-const waits = later('engine', 'svelte');
 const test = base.extend<{ c: Component }>({
   c: async ({ robot }, use) => {
     await robot.page.setViewportSize({ width: 1280, height: 720 });
@@ -21,8 +19,6 @@ const png = Buffer.from(
 );
 
 test.describe('the editor with its toolbar', () => {
-  test.skip(!!waits, waits);
-
   const does: [name: Name, from: string, to: string][] = [
     ['bold', 'p ^one| two', 'p *^one|* two'],
     ['italic', 'p ^one| two', 'p _^one|_ two'],
@@ -555,7 +551,7 @@ test.describe('the editor with its toolbar', () => {
     await robot.load('# eins\n# zwei|');
     await expect(c.bar).toBeVisible();
     await expect(
-      c.bar.getByRole('button', { name: 'Absatzart: Nummerierte Liste' }).or(c.button('kind')),
+      c.bar.getByRole('button', { name: 'Absatzart: Nummerierung' }).or(c.button('kind')),
     ).toBeVisible();
     for (const name of [
       'undo',

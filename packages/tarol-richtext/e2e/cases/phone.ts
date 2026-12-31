@@ -561,7 +561,6 @@ export const without: Case[] = [
     from: 'p a <see teh|> b',
     do: [direct({ enterWith: 'the' })],
     to: 'p a <see the>\np |␣b',
-    needs: ['engine'],
     why: 'the keyboard takes the word out and puts another one in, at once: for a person a letter was put right',
   },
   {
@@ -569,14 +568,12 @@ export const without: Case[] = [
     from: 'p a <teh|> b',
     do: [direct({ enterWith: 'the' })],
     to: 'p a <the>\np |␣b',
-    needs: ['engine'],
   },
   {
     name: 'a word put right, then undone: first the one word, then the other',
     from: 'p a |',
     do: [direct(letters('teh'), { correct: 'the' }), run('undo')],
     to: 'p a teh|',
-    needs: ['engine'],
     why: 'the correction is one thing that somebody may not want; what was typed must come back',
   },
   {

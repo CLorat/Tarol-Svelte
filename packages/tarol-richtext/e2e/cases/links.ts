@@ -229,4 +229,4 @@ const cases: Case[] = [
   },
 ];
 
-export const links: Case[] = cases.map((c): Case => ({ needs: ['engine'], ...c }));
+export const links: Case[] = cases;

@@ -317,7 +317,6 @@ const cases: Case[] = [
     from: 'p a|',
     do: [{ outside: { html: '<meta charset="utf-8"><img src="https://example.org/a.png">', files: [{}] } }, arrive],
     to: 'p a|\nimg up1',
-    needs: ['engine', 'paste'],
     lost: {},
   },
   {
@@ -377,4 +376,4 @@ const limits: Case[] = [
   },
 ];
 
-export const pictures: Case[] = [...cases, ...limits].map((c): Case => ({ needs: ['engine'], ...c }));
+export const pictures: Case[] = [...cases, ...limits];

@@ -158,14 +158,12 @@ export const composing: Case[] = [
   },
   {
     name: 'over a target selected as a word at the start of a line',
-    needs: ['engine'],
     from: 'p {role:r1}|a',
     do: [press('Shift+Control+ArrowLeft'), compose(['に', 'にほ', '日本'])],
     to: 'p 日本|a',
   },
   {
     name: 'over a target selected as a word in the middle of a line',
-    needs: ['engine'],
     from: 'p a {role:r1}| b',
     do: [press('Shift+Control+ArrowLeft'), compose(['に', 'にほ', '日本'])],
     to: 'p a 日本| b',

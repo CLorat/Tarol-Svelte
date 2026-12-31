@@ -1,11 +1,9 @@
 // The editor in a hand: the toolbar at the bottom, the keyboard stays open, "@" by touch (plan of part 2, 1.1 and 1.2).
 import { direct, gboard, letters, swiftkey } from './lib/actions.ts';
 import { bare, Component, english, type Name } from './lib/component.ts';
-import { later } from './lib/later.ts';
 import { canonical } from './lib/notation.ts';
 import { expect, test as base } from './lib/test.ts';
 
-const waits = later('engine', 'svelte');
 const test = base.extend<{ c: Component }>({
   c: async ({ robot }, use) => {
     const was = robot.page.viewportSize()!;
@@ -18,8 +16,6 @@ const test = base.extend<{ c: Component }>({
 });
 
 test.describe('the editor on a phone', () => {
-  test.skip(!!waits, waits);
-
   test('the toolbar stands at the bottom, one line of large buttons', async ({ c, robot }) => {
     await robot.load(`${'p line\n'.repeat(40)}p end|`);
     const bar = (await c.bar.boundingBox())!;

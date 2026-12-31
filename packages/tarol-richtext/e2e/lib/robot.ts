@@ -9,7 +9,6 @@ import {
   type Run,
   type TextSelection,
 } from './lab.ts';
-import { there } from './later.ts';
 import { read, write } from './notation.ts';
 import { other } from './others.ts';
 import { pace, Phone } from './phone.ts';
@@ -113,14 +112,11 @@ export class Robot {
     return this.page.evaluate((lab) => window[lab]!.settled(), this.lab);
   }
   async state(): Promise<State> {
-    return this.page.evaluate(
-      async ({ lab, pictures }) => {
-        const l = window[lab]!;
-        await l.settled();
-        return { parts: l.parts(), selection: l.selection(), uploads: pictures ? l.uploads().length : 0 };
-      },
-      { lab: this.lab, pictures: there('engine') },
-    );
+    return this.page.evaluate(async (lab) => {
+      const l = window[lab]!;
+      await l.settled();
+      return { parts: l.parts(), selection: l.selection(), uploads: l.uploads().length };
+    }, this.lab);
   }
   async written(): Promise<string> {
     const s = await this.state();
@@ -628,9 +624,9 @@ export class Robot {
     });
     const marked =
       selection?.kind === 'cells' ? cellsOf(parts, selection) : selection?.kind === 'part' ? [selection.part] : [];
-    if ((selection?.kind !== 'cells' || there('engine')) && dom.focus && marked.join() !== selected.join())
+    if (dom.focus && marked.join() !== selected.join())
       bad.push(`page: selected are ${selected.join()} and should be ${marked.join()}`);
-    if (there('engine') && onTheWay.drawn.toSorted().join() !== onTheWay.known.toSorted().join())
+    if (onTheWay.drawn.toSorted().join() !== onTheWay.known.toSorted().join())
       bad.push(`page: on their way are ${onTheWay.drawn.join()} and should be ${onTheWay.known.join()}`);
     if (selection?.kind === 'text' && dom.inside && dom.focus)
       for (const end of ['anchor', 'head'] as const) {

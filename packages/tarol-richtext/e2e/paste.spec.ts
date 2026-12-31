@@ -1,12 +1,10 @@
 // Formatted text of other programs into every place. The samples are made up, after what these programs are known to write; whether the real ones write
 // so is for a person to try. Each goes over the system's clipboard and Ctrl+V.
-import { later } from './lib/later.ts';
 import { everything, type Part, type Rules, type Run } from './lib/lab.ts';
 import { canonical, read, write } from './lib/notation.ts';
 import { paste, press } from './lib/actions.ts';
 import { expect, test } from './lib/test.ts';
 
-const waits = later('paste');
 const office = 'xmlns:o="urn:schemas-microsoft-com:office:office"';
 const item = (level: number, sign: string, words: string) =>
   `<p class=MsoListParagraphCxSpMiddle style='margin-left:36.0pt;text-indent:-18.0pt;mso-list:l0 level${level} lfo1'><![if !supportLists]><span style='mso-list:Ignore'>${sign}<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp; </span></span><![endif]>${words}<o:p></o:p></p>`;
@@ -97,7 +95,7 @@ const samples: Sample[] = [
     words: ['Press', 'here', 'or', 'there'],
   },
 ];
-const places: Record<string, { from: string; keeps: string[]; needs?: 'engine' }> = {
+const places: Record<string, { from: string; keeps: string[] }> = {
   'an empty text': { from: 'p |', keeps: [] },
   'the middle of a line': { from: 'p be|fore\np z1', keeps: ['be', 'fore', 'z1'] },
   'an item': { from: '# z1 |\n-- z2\n# z3', keeps: ['z1', 'z2', 'z3'] },
@@ -107,9 +105,9 @@ const places: Record<string, { from: string; keeps: string[]; needs?: 'engine' }
   'a bold word': { from: 'p *z1|z2*', keeps: ['z1', 'z2'] },
   'a link': { from: 'p <z1|z2>', keeps: ['z1', 'z2'] },
   'a selection of several parts': { from: 'p z1^x1\n# x2\nimg pic1\np x3|z2', keeps: ['z1', 'z2'] },
-  'a cell': { from: 'tab | ¦ z1 ‖ z2 ¦ z3\np z4', keeps: ['z4'], needs: 'engine' },
-  'an item of a cell': { from: 'tab z0 ¦ - z1 | ‖ z2 ¦ z3', keeps: ['z0'], needs: 'engine' },
-  'selected cells': { from: 'tab [a ¦ b ‖ c ¦ d] ‖ z1 ¦ z2', keeps: ['z1', 'z2'], needs: 'engine' },
+  'a cell': { from: 'tab | ¦ z1 ‖ z2 ¦ z3\np z4', keeps: ['z4'] },
+  'an item of a cell': { from: 'tab z0 ¦ - z1 | ‖ z2 ¦ z3', keeps: ['z0'] },
+  'selected cells': { from: 'tab [a ¦ b ‖ c ¦ d] ‖ z1 ¦ z2', keeps: ['z1', 'z2'] },
 };
 const plainRules: Rules = {};
 /** All words of a text in their order, the parts and cells apart. */
@@ -130,8 +128,6 @@ function inOrder(text: string, all: readonly string[]): string[] {
 const clipboard = (s: Sample) => paste({ 'text/html': s.html, 'text/plain': s.words.join('\n') });
 
 test.describe('formatted text of other programs', () => {
-  test.skip(!!waits, waits);
-
   for (const s of samples) {
     test(s.name, async ({ robot }) => {
       await robot.load('p |');
@@ -146,8 +142,7 @@ test.describe('formatted text of other programs', () => {
 
     test(`${s.name}: into every place`, async ({ robot }) => {
       test.setTimeout(60_000);
-      for (const [place, { from, keeps, needs }] of Object.entries(places)) {
-        if (needs && later(needs)) continue;
+      for (const [place, { from, keeps }] of Object.entries(places)) {
         await test.step(place, async () => {
           await robot.load(from);
           await robot.do(clipboard(s));

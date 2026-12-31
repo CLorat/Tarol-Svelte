@@ -1,7 +1,6 @@
 // Random actions with a seed. A failure is made short and printed as a case that can be pasted into e2e/cases/.
 import type { Action, Cell, Keyboard, PhoneKey, Pic } from './actions.ts';
 import type { FormattedText, Part, Point, Run, TextSelection } from './lab.ts';
-import { there } from './later.ts';
 import { read, site, write } from './notation.ts';
 import { type Robot, type State } from './robot.ts';
 
@@ -63,7 +62,7 @@ interface Place {
 const linesOf = (parts: readonly Part[]): Place[] =>
   parts.flatMap((p): Place[] => {
     if (p.runs) return [{ of: { part: p.id }, runs: p.runs }];
-    if (!p.rows || !there('engine')) return [];
+    if (!p.rows) return [];
     return p.rows.flatMap((r) =>
       r.cells.flatMap((c, x) =>
         c.lines.map((l, line) => ({ of: { part: p.id, row: r.id, column: p.columns![x]!.id, line }, runs: l.runs })),
@@ -81,7 +80,7 @@ function point(d: Dice, parts: readonly Part[], among = linesOf(parts)): Point |
 }
 function selection(d: Dice, parts: readonly Part[]): TextSelection | undefined {
   const things = parts.filter((p) => !p.runs);
-  const tables = there('engine') ? parts.filter((p) => p.rows) : [];
+  const tables = parts.filter((p) => p.rows);
   if (tables.length && d.chance(0.2)) {
     const t = d.one(tables);
     const corner = () => ({ row: d.one(t.rows!).id, column: d.one(t.columns!).id });
@@ -170,9 +169,10 @@ export function next(d: Dice, now: State, phone: boolean): Action {
     [image.length ? 2 : 0, () => run('image', { width: d.one([25, 50, 75, null]) })],
   ];
   const all: [weight: number, make: () => Action][] = [
-    ...(there('engine') ? [...inTables, ...withPictures] : []),
-    [there('paste') ? 8 : 0, () => ({ outside: { html: d.one(pages), text: 'one two' } })],
-    [there('paste') ? 2 : 0, () => ({ paste: { 'text/html': d.one(pages), 'text/plain': 'one two' } })],
+    ...inTables,
+    ...withPictures,
+    [8, () => ({ outside: { html: d.one(pages), text: 'one two' } })],
+    [2, () => ({ paste: { 'text/html': d.one(pages), 'text/plain': 'one two' } })],
     [14, () => ({ type: d.one(words) })],
     [4, () => ({ type: ' ' })],
     [2, () => ({ type: d.one(['- ', '1. ', '3. ', '# ', '## ', '* ']) })],
@@ -290,7 +290,7 @@ export async function replay(robot: Robot, s: Script, say?: (what: string) => vo
     const wrong = [...(await arrived(robot, burst)), ...(await robot.wrong())];
     if (wrong.length) return wrong;
   }
-  if (there('engine')) await robot.arrived();
+  await robot.arrived();
   const wrong = await robot.thereAndBack();
   return wrong.length ? wrong : robot.wrong();
 }
@@ -349,7 +349,7 @@ export async function run(robot: Robot, seed: number, steps: number, phone: bool
     const wrong = [...(await arrived(robot, burst)), ...(await robot.wrong())];
     if (wrong.length) return { start: from, bursts, wrong };
   }
-  if (there('engine')) await robot.arrived();
+  await robot.arrived();
   const wrong = [...(await robot.thereAndBack())];
   if (!wrong.length) wrong.push(...(await robot.wrong()));
   return wrong.length ? { start: from, bursts, wrong } : undefined;

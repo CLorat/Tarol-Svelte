@@ -1,12 +1,10 @@
 // What a table does that no line of a case can say: what can be done where, what is drawn, what goes on the clipboard, and the fingers of a phone.
 import { press, run, type } from './lib/actions.ts';
 import { everything, type Part, type TextSelection } from './lib/lab.ts';
-import { later } from './lib/later.ts';
 import { idOf, write } from './lib/notation.ts';
 import { cellsOf } from './lib/robot.ts';
 import { expect, test } from './lib/test.ts';
 
-const waits = later('engine');
 const grid = (rows: number, columns: number) =>
   `tab ${Array.from({ length: rows }, (_, y) => Array.from({ length: columns }, (_, x) => `${y + 1}.${x + 1}`).join(' ¦ ')).join(' ‖ ')}`;
 const inCell = (row: number, column: number, at = 0) => ({
@@ -24,8 +22,6 @@ const caret = (row: number, column: number, at = 0): TextSelection => ({
 const all = ['before', 'after', 'remove', 'back', 'on'] as const;
 
 test.describe('tables', () => {
-  test.skip(!!waits, waits);
-
   test('what can be done with rows and columns, by where the caret is', async ({ robot }) => {
     const can = async (command: string) =>
       Object.fromEntries(await Promise.all(all.map(async (op) => [op, await robot.can(command, { op })] as const)));
@@ -189,7 +185,6 @@ test.describe('tables', () => {
   });
 
   test('selected cells as others got them, and back again', async ({ robot }) => {
-    test.skip(!!later('paste'), later('paste'));
     await robot.load('tabh [Load ¦ Straps ‖ *Pallet* ¦ - one⏎- two] ‖ c ¦ d');
     await robot.do(press('Control+c'));
     // without what the editor itself knows about it: only the HTML that a word processor would take

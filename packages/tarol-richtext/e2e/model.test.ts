@@ -12,7 +12,6 @@ import { typing } from './cases/typing.ts';
 import { undoing } from './cases/undoing.ts';
 import type { Part as Stored } from '../src/lib/form/types.ts';
 import type { Action } from './lib/actions.ts';
-import { later } from './lib/later.ts';
 import { everything, type Part } from './lib/lab.ts';
 import { canonical, read, write } from './lib/notation.ts';
 import { NeedsPage, Player, type Doing } from '../test/play.ts';
@@ -46,8 +45,6 @@ for (const [name, cases] of Object.entries({
   describe(`${name}, without a page`, () => {
     for (const c of cases)
       it(c.name, ({ skip }) => {
-        const waits = later(...(c.needs ?? []));
-        if (waits) skip(waits);
         const scene = read(c.from);
         const player = new Player({ v: 1, parts: scene.parts as Stored[] }, c.rules ?? everything, scene.selection);
         const first = JSON.stringify(player.session.state.parts);

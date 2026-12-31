@@ -1,9 +1,7 @@
 // Dragging by a real mouse where the place decides, and what the page shows while something hangs over it.
-import { later } from './lib/later.ts';
 import type { Robot } from './lib/robot.ts';
 import { expect, test } from './lib/test.ts';
 
-const waits = later('engine');
 /** Takes a part by its middle and lets it go at another one, at a part of its height. */
 async function carry(robot: Robot, from: string, to: string, at: number, x = 0.3): Promise<void> {
   const { page } = robot;
@@ -18,8 +16,6 @@ async function carry(robot: Robot, from: string, to: string, at: number, x = 0.3
 const part = (n: number) => `[data-part="p0000${n}"]`;
 
 test.describe('dragging', () => {
-  test.skip(!!waits, waits);
-
   for (const [name, from, moved, target, at, to] of [
     [
       'a picture to the lower half of a step: into it',

@@ -1,10 +1,8 @@
 // What becomes of a picture before it is sent, what the page shows meanwhile, and what the system's own clipboard gives.
 import type { Page } from '@playwright/test';
 import { press, type } from './lib/actions.ts';
-import { later } from './lib/later.ts';
 import { expect, test } from './lib/test.ts';
 
-const waits = later('engine');
 const sent = (page: Page) =>
   page.evaluate(() =>
     window.lab.sent().map(({ name, type, bytes, width, height }) => ({ name, type, bytes, width, height })),
@@ -36,8 +34,6 @@ async function send(page: Page, width: number, height: number, type: string, noi
 }
 
 test.describe('pictures', () => {
-  test.skip(!!waits, waits);
-
   for (const [name, w, h, type, noise, width, height, as] of [
     ['a small drawing stays as large as it is, and PNG', 300, 200, 'image/png', false, 300, 200, /png/],
     ['a wide photo is made smaller', 4000, 1000, 'image/jpeg', false, 2000, 500, /jpeg/],

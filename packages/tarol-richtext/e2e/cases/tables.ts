@@ -721,7 +721,7 @@ const cases: Case[] = [
   },
 ];
 
-/** What is pasted into cells: needs what reads it as well. */
+/** What is pasted into cells. */
 const pasted: Case[] = [
   {
     name: 'words with tabs, into a cell: fills from there',
@@ -824,7 +824,4 @@ const pasted: Case[] = [
   },
 ];
 
-export const tables: Case[] = [
-  ...cases.map((c): Case => ({ needs: ['engine'], ...c })),
-  ...pasted.map((c): Case => ({ needs: ['engine', 'paste'], ...c })),
-];
+export const tables: Case[] = [...cases, ...pasted];

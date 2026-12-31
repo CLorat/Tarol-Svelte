@@ -123,7 +123,6 @@ const cases: Case[] = [
     do: [{ drop: { html: 'x <b>y</b>', text: 'x y' }, at: at(1, 1) }],
     to: 'p ax *y*b',
     anyCaret: true,
-    needs: ['engine', 'paste'],
   },
   {
     name: 'nothing is dropped into a text that nobody may change',
@@ -141,4 +140,4 @@ const cases: Case[] = [
   },
 ];
 
-export const dragging: Case[] = cases.map((c): Case => ({ needs: ['engine'], ...c }));
+export const dragging: Case[] = cases;

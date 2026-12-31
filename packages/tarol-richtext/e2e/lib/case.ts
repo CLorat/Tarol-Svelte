@@ -1,6 +1,5 @@
 import type { Action } from './actions.ts';
 import type { Rules } from './lab.ts';
-import type { Builder } from './later.ts';
 
 export interface Case {
   readonly name: string;
@@ -21,6 +20,4 @@ export interface Case {
   readonly lost?: Readonly<Record<string, number>>;
   /** The pictures that are still on their way in the end: "name state code". */
   readonly left?: readonly string[];
-  /** What has to be there before it can run. */
-  readonly needs?: readonly Builder[];
 }

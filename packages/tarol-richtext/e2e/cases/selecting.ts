@@ -1,6 +1,5 @@
 import { click, press, run, type } from '../lib/actions.ts';
 import type { Case } from '../lib/case.ts';
-import { there } from '../lib/later.ts';
 
 export const selecting: Case[] = [
   // --- the caret, by keys
@@ -334,17 +333,6 @@ export const selecting: Case[] = [
     do: [click('Servers'), click('Lorries')],
     to: 'p one\nobj Servers\n>obj Lorries',
   },
-  // since part 2 a click goes into the cell (cases/tables.ts): when the engine is there, this one can go
-  ...(there('engine')
-    ? []
-    : [
-        {
-          name: 'a table that begins the text is selected by a click on its first row',
-          from: 'tab a ¦ b ‖ c ¦ d\np below|',
-          do: [press('Control+Home'), click('a', 'middle')],
-          to: '>tab a ¦ b ‖ c ¦ d\np below',
-        },
-      ]),
   {
     name: 'ArrowDown over a picture keeps the column',
     from: 'p one t|wo\nimg pic1 "Hall"\np one two',

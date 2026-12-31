@@ -55,7 +55,7 @@ export const german: Record<Name, string> = {
   bold: 'Fett',
   italic: 'Kursiv',
   textStyle: 'Stil',
-  number: 'Nummerierte Liste',
+  number: 'Nummerierung',
   bullet: 'Aufzählung',
   outdent: 'Weniger einrücken',
   indent: 'Weiter einrücken',
