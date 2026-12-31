@@ -24,10 +24,7 @@ import { addressIn } from '../model/rules.js';
 import { lengthOfRuns, sliceRuns } from '../model/runs.js';
 import { emptyCell, growBy, touchedOf, type Touched } from '../model/table.js';
 import { readSigns } from './signs.js';
-import * as tabs from './tabs.js';
-
-/** Says what is cut, if it is told whom to say it. */
-const readTabs: (lines: readonly string[], lost: Lost) => Part | undefined = tabs.readTabs;
+import { readTabs } from './tabs.js';
 
 /** A piece of a text, on its way to another place. */
 export interface Slice {
