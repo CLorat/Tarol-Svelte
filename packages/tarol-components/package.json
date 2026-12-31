@@ -40,6 +40,7 @@
   "dependencies": {
     "@clorat/tarol-client": "workspace:*",
     "@clorat/tarol-design": "workspace:*",
+    "@clorat/tarol-richtext": "workspace:*",
     "@clorat/tarol-svelte": "workspace:*"
   },
   "peerDependencies": {
@@ -107,7 +108,7 @@
     {
       "name": "ChangeForm + FormField",
       "path": ".size/form.js",
-      "limit": "3.5 kB",
+      "limit": "3.6 kB",
       "gzip": true
     },
     {
@@ -167,7 +168,7 @@
     {
       "name": "CommandForm (with ReferenceField; tarol-design external)",
       "path": ".size/commandform.js",
-      "limit": "10.02 kB",
+      "limit": "11.6 kB",
       "gzip": true
     }
   ]

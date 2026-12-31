@@ -4,3 +4,12 @@ export { isItem, numbers, outline, type OutlineItem, type OutlineList, type Outl
 export { mark, normal, toJson } from './form/normal.js';
 export { read } from './form/read.js';
 export { filled, lengthOf, markdown, nameOf, plain, search } from './form/words.js';
+export type {
+  TextCellChange,
+  TextChange,
+  TextColumnChange,
+  TextComparison,
+  TextPartChange,
+  TextRowChange,
+  TextRunChange,
+} from './form/comparison.js';

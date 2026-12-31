@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@clorat/tarol-client": "workspace:*",
+    "@clorat/tarol-richtext": "workspace:*",
     "@clorat/tarol-svelte": "workspace:*"
   }
 }

@@ -109,3 +109,11 @@ See [../migration/figures.md](../migration/figures.md).
 |---|---|---|---|---|---|---|
 | BC-35 | P1 | **A list's facet counts**: `?facets=state,categories` on a generated list answers `facets` (per facet the values held by every row of the filters and the caller's scope, with their counts, most frequent first, at most 500) and `facetsCapped`, typed in the OpenAPI document | a start page counted one page of rows in the browser and was wrong past 200 rows (Tarol Atlas 47) | Tarol-Net `Tarol.Queries` (`ListQuery.Facets`), `Tarol.Queries.Npgsql`, `Tarol.Changes.AspNetCore` | figures in ScreenApp | built in Tarol-Net on the branch `claude/list-facets` (`docs/migration/queries.md` §28 there), not merged |
 | BC-36 | P1 | **The audit list takes several kinds**: `?kind=Created&kind=Changed&kind=Removed`, and the `kind` parameter an array in the OpenAPI document; today it takes one value, and the last of a repeated key [verified by reading: `AuditEndpoints.cs`] | 50 refused calls of anyone fill a page and hide the changes of an object (Tarol Meridian) | `Tarol.Audit/AuditEndpoints.cs`, `AuditQuery`, both stores | `changeHistory(…, { changesOnly: true })`, which compiles only with a client generated from such a server | merged (Tarol-Net #247), not released |
+
+## Found while building the editor for formatted text (2026-12-31)
+
+See [../migration/richtext-2-svelte.md](../migration/richtext-2-svelte.md).
+
+| # | Pri | Change | Why the client needs it | Where | Blocks | Status |
+|---|---|---|---|---|---|---|
+| BC-37 | P1 | **Which field of the view fills an input**: the manifest says for `startedFrom: String` with `guard current: input.startedFrom == mark(text)` that the view's `textMark` goes in, as it was when the form was opened; the default form then sends it and shows no field | the form shows an ordinary text field for it, which nobody can fill, so the default screens can't be used for a text that two people may change [verified by reading: `docs/language.md`, "Formatted text", and `CommandForm`] | Tarol-Language, generator-ui (`screens.ts`: per command and input the field of the view) | such a command in the default screens; the application gives the input with `inputs` meanwhile | open |

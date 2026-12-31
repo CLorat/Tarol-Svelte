@@ -18,7 +18,15 @@ export interface Lab {
   ready: Promise<void>;
   load(
     text: FormattedText,
-    o?: { rules?: TextRules; kinds?: 'demo' | 'none'; names?: Names; readOnly?: boolean; scope?: string },
+    o?: {
+      rules?: TextRules;
+      kinds?: 'demo' | 'none';
+      names?: Names;
+      readOnly?: boolean;
+      scope?: string;
+      /** How the search of the component's lab answers. */
+      search?: 'slow' | 'fails';
+    },
   ): void;
   stored(): FormattedText;
   parts(): readonly Part[];
