@@ -1,0 +1,182 @@
+import { describe, expect, test } from 'vitest';
+import type { Part } from '../src/lib/form/types.js';
+import {
+  beside,
+  blockOfSelection,
+  changeOf,
+  linesOfSelection,
+  ownerOf,
+  settingOf,
+  settle,
+} from '../src/lib/model/change.js';
+import { caret, type Selection } from '../src/lib/model/point.js';
+
+const text = (id: string, words = '', more: Partial<Part> = {}): Part => ({
+  id,
+  kind: 'paragraph',
+  runs: words ? [{ text: words }] : [],
+  ...more,
+});
+const image = (id: string): Part => ({ id, kind: 'image', image: 'p1' });
+const setting = settingOf({ images: true, lists: true, headings: [1] }, {}, {}, []);
+const range = (a: string, from: number, b: string, to: number): Selection => ({
+  kind: 'text',
+  anchor: { part: a, at: from },
+  head: { part: b, at: to },
+});
+const at = (part: string, x: number): Selection => caret({ part, at: x });
+const object = (part: string): Selection => ({ kind: 'part', part });
+
+describe('a selection comes to rest', () => {
+  const parts = [text('aaaaaa', 'one'), image('pppppp'), image('qqqqqq'), text('bbbbbb', 'two')];
+  const rest = (s: Selection, list = parts): Selection => settle(list, s, setting);
+
+  test('in a line: within its letters', () => {
+    expect(rest(at('aaaaaa', 2))).toEqual(at('aaaaaa', 2));
+    expect(rest(at('aaaaaa', 9))).toEqual(at('aaaaaa', 3));
+    expect(rest(at('aaaaaa', -1))).toEqual(at('aaaaaa', 0));
+  });
+  test('of a part that is gone: at the start of the text', () => {
+    expect(rest(at('zzzzzz', 2))).toEqual(at('aaaaaa', 0));
+    expect(rest(object('zzzzzz'))).toEqual(at('aaaaaa', 0));
+  });
+  test('beside a picture: in the line there', () => {
+    expect(rest(at('pppppp', 0))).toEqual(at('aaaaaa', 3));
+    expect(rest(at('qqqqqq', 1))).toEqual(at('bbbbbb', 0));
+  });
+  test('between two pictures: one place, not two', () => {
+    expect(rest(at('pppppp', 1))).toEqual(at('pppppp', 1));
+    expect(rest(at('qqqqqq', 0))).toEqual(at('pppppp', 1));
+  });
+  test('beside a picture at the edge of the text: there', () => {
+    expect(rest(at('pppppp', 0), [image('pppppp')])).toEqual(at('pppppp', 0));
+    expect(rest(at('pppppp', 1), [image('pppppp')])).toEqual(at('pppppp', 1));
+  });
+  test('from before a picture to behind it: the picture; a line is never an object', () => {
+    expect(rest(range('pppppp', 0, 'pppppp', 1))).toEqual(object('pppppp'));
+    expect(rest(range('pppppp', 1, 'pppppp', 0))).toEqual(object('pppppp'));
+    expect(rest(object('aaaaaa'))).toEqual(at('aaaaaa', 0));
+  });
+  test('over several parts: as it is, in its direction', () => {
+    expect(rest(range('bbbbbb', 1, 'pppppp', 0))).toEqual(range('bbbbbb', 1, 'pppppp', 0));
+  });
+  test('in a cell: the table, as long as cells are not written in', () => {
+    const cell = { part: 'tttttt', row: 'rrrrrr', column: 'cccccc', line: 0, at: 0 };
+    const table: Part = {
+      id: 'tttttt',
+      kind: 'table',
+      columns: [{ id: 'cccccc' }],
+      rows: [{ id: 'rrrrrr', cells: [{ lines: [{ kind: 'paragraph', runs: [] }] }] }],
+    };
+    expect(rest(caret(cell), [table])).toEqual(object('tttttt'));
+  });
+});
+
+describe('the place beside parts that go', () => {
+  test('is the end of the line above, else the start of the one below, else beside a picture', () => {
+    const line = text('aaaaaa', 'one');
+    const [p, q] = [image('pppppp'), image('qqqqqq')];
+    expect(beside([line, p, text('bbbbbb')], 1, 2, setting)).toEqual({ part: 'aaaaaa', at: 3 });
+    expect(beside([p, q, line], 1, 2, setting)).toEqual({ part: 'aaaaaa', at: 0 });
+    expect(beside([p, q], 1, 2, setting)).toEqual({ part: 'pppppp', at: 1 });
+    expect(beside([p, q], 0, 1, setting)).toEqual({ part: 'qqqqqq', at: 0 });
+    expect(beside([p], 0, 1, setting)).toBeNull();
+  });
+});
+
+describe('a change', () => {
+  const begin = (parts: Part[], selection: Selection) => changeOf({ parts, selection, setting });
+  const words = (parts: readonly Part[]): string[] =>
+    parts.map((p) => (p.runs ? p.runs.map((r) => r.text).join('') : `<${p.kind}>`));
+
+  test('that does nothing makes no step', () => {
+    const c = begin([text('aaaaaa', 'one')], at('aaaaaa', 0));
+    c.text({ part: 'aaaaaa' }, 1, 1, [])
+      .set('aaaaaa', { kind: 'paragraph' })
+      .insert(null, [])
+      .remove(1, 1)
+      .then(undefined);
+    c.set('aaaaaa', { level: 0 }).move([0, 1], null).split('zzzzzz', 0).join('aaaaaa').clear();
+    expect(c.steps).toEqual([]);
+  });
+  test('takes the selection along: a caret goes behind what comes, a range takes nothing in', () => {
+    const parts = [text('aaaaaa', 'one')];
+    const come = (s: Selection, x: number) =>
+      begin(parts, s).text({ part: 'aaaaaa' }, x, x, [{ text: 'XY' }]).selection;
+    expect(come(at('aaaaaa', 1), 1)).toEqual(at('aaaaaa', 3));
+    expect(come(range('aaaaaa', 1, 'aaaaaa', 2), 1)).toEqual(range('aaaaaa', 3, 'aaaaaa', 4));
+    expect(come(range('aaaaaa', 1, 'aaaaaa', 2), 2)).toEqual(range('aaaaaa', 1, 'aaaaaa', 2));
+    expect(come(range('aaaaaa', 2, 'aaaaaa', 1), 1)).toEqual(range('aaaaaa', 4, 'aaaaaa', 3));
+  });
+  test('that takes a selected picture out leaves the caret beside it', () => {
+    const parts = [text('aaaaaa', 'one'), image('pppppp'), text('bbbbbb')];
+    expect(begin(parts, object('pppppp')).remove(1).selection).toEqual(at('aaaaaa', 3));
+  });
+  test('that joins with something other than a line does nothing', () => {
+    expect(begin([text('aaaaaa'), image('pppppp')], at('aaaaaa', 0)).join('aaaaaa').steps).toEqual([]);
+    expect(begin([image('pppppp'), text('aaaaaa')], at('aaaaaa', 0)).join('pppppp').steps).toEqual([]);
+  });
+  test('that joins keeps the id of the one with more text, and the kind of the upper one', () => {
+    const [short, long] = [text('aaaaaa', 'a', { kind: 'heading', level: 1 }), text('bbbbbb', 'long')];
+    expect(begin([short, long], at('aaaaaa', 0)).join('aaaaaa').parts).toMatchObject([
+      { id: 'bbbbbb', kind: 'heading', level: 1, runs: [{ text: 'along' }] },
+    ]);
+  });
+  test('that clears from and to a picture takes it only when the selection covers it', () => {
+    const parts = [image('pppppp'), text('aaaaaa', 'one'), image('qqqqqq')];
+    const cleared = (s: Selection): string[] => words(begin(parts, s).clear().parts);
+    expect(cleared(range('pppppp', 0, 'aaaaaa', 1))).toEqual(['ne', '<image>']);
+    expect(cleared(range('pppppp', 1, 'aaaaaa', 1))).toEqual(['<image>', 'ne', '<image>']);
+    expect(cleared(range('aaaaaa', 1, 'qqqqqq', 0))).toEqual(['<image>', 'o', '<image>']);
+    expect(cleared(range('aaaaaa', 1, 'qqqqqq', 1))).toEqual(['<image>', 'o']);
+    expect(cleared(range('qqqqqq', 0, 'pppppp', 1))).toEqual(['<image>', '<image>']);
+    expect(cleared(range('qqqqqq', 1, 'pppppp', 0))).toEqual(['']);
+  });
+  test('gives a line to write in: below a selected picture, above one when the caret is there', () => {
+    const line = (s: Selection): string[] => {
+      const c = begin([image('pppppp')], s);
+      const point = c.line();
+      expect(c.selection).toEqual(caret(point));
+      return words(c.parts);
+    };
+    expect(line(object('pppppp'))).toEqual(['<image>', '']);
+    expect(line(at('pppppp', 1))).toEqual(['<image>', '']);
+    expect(line(at('pppppp', 0))).toEqual(['', '<image>']);
+  });
+  test('puts a part whose id is taken in with another id', () => {
+    const c = begin([text('aaaaaa')], at('aaaaaa', 0)).insert('aaaaaa', [text('aaaaaa', 'x'), text('bbbbbb')]);
+    expect(new Set(c.parts.map((p) => p.id)).size).toBe(3);
+    expect(c.parts[2]?.id).toBe('bbbbbb');
+  });
+});
+
+describe('what a selection touches', () => {
+  const parts = [
+    text('aaaaaa', 'a', { kind: 'bullet', level: 1 }),
+    text('bbbbbb', 'b', { kind: 'bullet', level: 2 }),
+    text('cccccc', 'c', { level: 1 }),
+    text('dddddd', 'd', { kind: 'bullet', level: 1 }),
+    text('eeeeee', 'e'),
+    text('ffffff', 'f', { level: 1 }),
+  ];
+  const state = (selection: Selection) => ({ parts, selection, setting });
+
+  test('goes with all that belongs to it', () => {
+    expect(blockOfSelection(state(at('aaaaaa', 0)))).toEqual([0, 3]);
+    expect(blockOfSelection(state(at('bbbbbb', 0)))).toEqual([1, 2]);
+    expect(blockOfSelection(state(range('bbbbbb', 0, 'dddddd', 1)))).toEqual([1, 4]);
+  });
+  test("ends before a part that it only comes up to; one that is all of a part's start counts", () => {
+    expect(blockOfSelection(state(range('bbbbbb', 0, 'dddddd', 0)))).toEqual([1, 3]);
+    expect(linesOfSelection(state(range('dddddd', 0, 'eeeeee', 0))).map((p) => p.id)).toEqual(['dddddd']);
+    expect(linesOfSelection(state(range('dddddd', 0, 'eeeeee', 1))).map((p) => p.id)).toEqual(['dddddd', 'eeeeee']);
+    expect(linesOfSelection(state(at('eeeeee', 0))).map((p) => p.id)).toEqual(['eeeeee']);
+  });
+  test('the item that a line belongs to is the nearest one that is not deeper', () => {
+    expect(ownerOf(parts, 2)?.id).toBe('aaaaaa');
+    expect(ownerOf(parts, 1)?.id).toBe('aaaaaa');
+    expect(ownerOf(parts, 4)).toBeUndefined();
+    // a line without a level ends the list
+    expect(ownerOf(parts, 5)).toBeUndefined();
+  });
+});
