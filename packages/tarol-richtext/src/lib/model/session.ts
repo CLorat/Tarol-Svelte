@@ -2,11 +2,11 @@ import type { FormattedText, Names, Part } from '../form/types.js';
 import type { Kinds, TextRules } from '../form/check.js';
 import { newId } from '../form/ids.js';
 import { normal, normalPart, partJson } from '../form/normal.js';
-import type { Lost } from './allowed.js';
+import { nothingLost, type Lost } from './allowed.js';
 import { changeOf, settingOf, type Change, type Origin, type State } from './change.js';
 import { commands as builtin, type Command, type On } from './commands.js';
 import { History } from './history.js';
-import { finish } from './normalise.js';
+import { finish, mend } from './normalise.js';
 import { caret, sameSelection, type Point, type Selection } from './point.js';
 import { inputRule, type InputRule } from './rules.js';
 import { sameLook } from './runs.js';
@@ -40,6 +40,8 @@ export interface SessionOptions {
   readonly now?: () => number;
   /** Is called after each change, with what changed. */
   readonly onChange?: (change: Change) => void;
+  /** Is called when undo couldn't bring everything back. */
+  readonly onLost?: (lost: Lost) => void;
 }
 
 /** The parts to begin with: each has an id of its own, and there is one at least. */
@@ -64,7 +66,9 @@ export class Session {
   /** Whether nothing may be changed. */
   readOnly = false;
   private beside: FormattedText;
-  private readonly holds = new Set<{ point: Point; gone: boolean }>();
+  /** Whether the field or the stored text is another one than when the history began. */
+  private moved = false;
+  private readonly holds = new Set<{ point: Point; gone: boolean; was?: Point | undefined }>();
   private readonly commands: Readonly<Record<string, Command>>;
   private readonly now: () => number;
 
@@ -91,9 +95,11 @@ export class Session {
   load(text: FormattedText): void {
     [this.beside, this.state] = this.begin(text, this.state.setting);
     this.history = new History();
+    this.moved = false;
     for (const hold of this.holds) {
       hold.point = { part: this.state.parts[0]?.id ?? '', at: 0 };
       hold.gone = true;
+      hold.was = undefined;
     }
   }
 
@@ -121,6 +127,7 @@ export class Session {
 
   /** The field allows something else now, or targets have other names. */
   rules(rules: TextRules, names: Names = this.state.setting.names): void {
+    this.moved = true;
     this.state = { ...this.state, setting: settingOf(rules, this.state.setting.kinds, names, this.beside.parts) };
   }
 
@@ -170,9 +177,19 @@ export class Session {
   run(name: string, arg?: unknown, origin?: Origin): boolean {
     if ((this.readOnly || this.foreign) && !free.has(name)) return false;
     if (name === 'undo' || name === 'redo') {
-      const change = this.history[name](this.state);
-      if (change) this.keep(change);
-      return !!change;
+      const lost = nothingLost();
+      const change = this.history[name](
+        this.state,
+        this.moved
+          ? (now): void => {
+              mend(now, lost);
+            }
+          : undefined,
+      );
+      if (!change) return false;
+      this.keep(change, false);
+      this.options.onLost?.(lost);
+      return true;
     }
     const change = this.changeFor(name, arg);
     if (!change) return false;
@@ -187,18 +204,28 @@ export class Session {
     this.keep(finish(change, lost));
   }
 
-  /** Keeps a change as it is: undo, and what somebody still composes, isn't brought into order. */
-  keep(change: Change): void {
+  /**
+   * Keeps a change as it is: undo, and what somebody still composes, isn't brought into order. `record`: whether one can take
+   * it back.
+   */
+  keep(change: Change, record = true): void {
     const { before } = change;
     if (change.steps.length === 0 && !sameSelection(change.selection, before.selection)) change.next = undefined;
     for (const hold of this.holds)
       for (const step of change.steps) {
+        const { was } = hold;
+        if (was && step.do === 'insert' && step.parts.some((p) => p.id === was.part)) {
+          // undo brought back what it stood in
+          Object.assign(hold, { point: was, gone: false, was: undefined });
+          continue;
+        }
         const { point, gone } = map(hold.point, step, 1);
+        if (gone && !hold.gone && step.do === 'remove') hold.was = hold.point;
         hold.point = point;
         hold.gone ||= gone;
       }
     this.state = change.after;
-    if (change.origin !== 'undo' && change.origin !== 'remote') this.history.add(change, this.now());
+    if (record) this.history.add(change, this.now());
     this.options.onChange?.(change);
   }
 
@@ -217,7 +244,7 @@ export class Session {
 
   /** A place that follows all changes. */
   hold(point: Point): Hold {
-    const hold = { point, gone: false, release: (): void => void this.holds.delete(hold) };
+    const hold = { point, gone: false, was: undefined, release: (): void => void this.holds.delete(hold) };
     this.holds.add(hold);
     return hold;
   }

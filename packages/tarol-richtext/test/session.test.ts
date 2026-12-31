@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { TextRules } from '../src/lib/form/check.js';
+import { check, type TextRules } from '../src/lib/form/check.js';
 import type { FormattedText, Part } from '../src/lib/form/types.js';
 import { plain } from '../src/lib/form/words.js';
+import type { Lost } from '../src/lib/model/allowed.js';
 import { caret } from '../src/lib/model/point.js';
 import { Session, type SessionOptions } from '../src/lib/model/session.js';
 
@@ -104,6 +105,54 @@ describe('another text, and the one that was saved', () => {
     type(s, 'y');
     expect(s.state.parts[0]?.runs).toEqual([{ text: 'xy', bold: true }]);
     expect(s.can('undo')).toBe(true);
+  });
+});
+
+describe('undo after the text was saved', () => {
+  const demoOld: Part = { id: 'bbbbbb', kind: 'later.block', alt: 'New' };
+  test('brings nothing back that the field no longer allows: the text could not be saved again', () => {
+    const lost: Lost[] = [];
+    const s = begin(
+      texts(line('aaaaaa', '', { runs: [{ text: 'bold', bold: true }] }), demoOld),
+      {},
+      { onLost: (l) => lost.push(l) },
+    );
+    const whole = s.stored();
+    s.select({ kind: 'text', anchor: { part: 'aaaaaa', at: 0 }, head: { part: 'aaaaaa', at: 4 } });
+    s.run('bold');
+    s.select({ kind: 'part', part: 'bbbbbb' });
+    s.run('backspace');
+    s.saved(s.stored());
+    const end = s.stored();
+    expect(s.run('undo')).toBe(true);
+    expect(plain(s.state)).toBe('bold');
+    expect(lost.map((l) => l.newer)).toEqual([1]);
+    s.run('undo');
+    expect(s.state.parts[0]?.runs).toEqual([{ text: 'bold' }]);
+    expect(check({}, s.stored(), { stored: s.last })).toEqual([]);
+    // what was put right isn't in the way of the rest
+    expect(s.run('redo') && s.run('redo')).toBe(true);
+    expect(s.stored()).toEqual(end);
+    // and if the first text is stored again, it comes back whole
+    s.saved(whole);
+    s.run('undo');
+    s.run('undo');
+    expect(s.stored()).toEqual(whole);
+  });
+  test('and something new after it goes on from what is there', () => {
+    const s = begin(texts(line('aaaaaa', '', { runs: [{ text: 'bold', bold: true }] })), {});
+    s.select({ kind: 'text', anchor: { part: 'aaaaaa', at: 0 }, head: { part: 'aaaaaa', at: 4 } });
+    s.run('bold');
+    s.saved(s.stored());
+    s.run('undo');
+    s.select(caret({ part: 'aaaaaa', at: 4 }));
+    type(s, 'er');
+    expect(words(s)).toBe('bolder');
+    s.run('undo');
+    expect(words(s)).toBe('bold');
+    expect(check({}, s.stored(), { stored: s.last })).toEqual([]);
+    s.run('redo');
+    expect(words(s)).toBe('bolder');
   });
 });
 

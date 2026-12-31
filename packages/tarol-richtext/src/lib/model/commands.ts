@@ -574,7 +574,11 @@ export const commands: Readonly<Record<string, Command>> = {
   data: { run: data },
   select: {
     run(state, arg) {
-      const change = changeOf(state).select(arg as Selection);
+      const wanted = arg as Selection;
+      const cell = wanted.kind === 'cells' || (wanted.kind === 'text' && (wanted.anchor.row ?? wanted.head.row));
+      // a cell can't be written in yet, and the whole table is something else than what was asked for
+      if (cell) return undefined;
+      const change = changeOf(state).select(wanted);
       change.next = undefined;
       return change;
     },

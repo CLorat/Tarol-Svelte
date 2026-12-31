@@ -53,7 +53,7 @@ interface Seen {
 
 const sortOf = (p: Part, kinds: Kinds): string => {
   if (isNewer(p, kinds)) return 'newer';
-  if (p.kind === 'heading') return `h${String((p.level ?? 1) + 1)}`;
+  if (p.kind === 'heading') return `h${String(Math.min(3, Math.max(1, p.level ?? 1)) + 1)}`;
   return ['paragraph', 'bullet', 'number'].includes(p.kind) ? 'p' : p.kind;
 };
 /** What decides where a part stands: only if it changes do lists have to be looked at. */

@@ -1,5 +1,5 @@
 import { refused } from './letters.js';
-import { builtin, isItem, isOwn, levelOf, without } from './lists.js';
+import { builtin, byId, isItem, isOwn, levelOf, without } from './lists.js';
 import { members, normal, partJson, sorted, toJson, unknownIn } from './normal.js';
 import type { Data, FormattedText, Json, Line, Part, Run } from './types.js';
 import { lengthOf, runsOf } from './words.js';
@@ -305,7 +305,7 @@ export function errorsOf(
   const fresh = [...leadsOf(parts, kinds)].filter((x) => !led.has(x)).length;
   if (fresh > limits.targets) return alone('TooManyTargets', `${String(fresh)}/${String(limits.targets)}`);
 
-  const old = new Map(before.map((p) => [p.id, p]));
+  const old = byId(before);
   const oldInlines = new Set(
     before
       .flatMap(runsOf)
@@ -459,7 +459,7 @@ export function errorsOf(
   const stoodUnder = new Map<string, number>();
   let above = 0;
   for (const p of before) {
-    stoodUnder.set(p.id, above);
+    if (!stoodUnder.has(p.id)) stoodUnder.set(p.id, above);
     above = levelOf(p);
   }
 

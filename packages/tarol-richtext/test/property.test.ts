@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { check } from '../src/lib/form/check.js';
 import { pasteSlice, sliceOf, type Slice } from '../src/lib/clipboard/slice.js';
 import { toJson } from '../src/lib/form/normal.js';
-import type { Part } from '../src/lib/form/types.js';
+import type { FormattedText, Part } from '../src/lib/form/types.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
 import { settle, type Change } from '../src/lib/model/change.js';
 import { apply, invert } from '../src/lib/model/steps.js';
@@ -41,6 +41,8 @@ describe('any commands on any text', () => {
       const rules = randomRules(d);
       const text = { v: 1, parts: first };
       const did: unknown[] = [];
+      let stored: FormattedText = text;
+      let saves = 0;
       let time = 0;
       let slice: { slice: Slice; cut: boolean } | undefined;
       const session = new Session({
@@ -63,7 +65,12 @@ describe('any commands on any text', () => {
             did.push(['select', selection]);
             session.select(selection);
           }
-          if (d.chance(0.08)) {
+          if (d.chance(0.06)) {
+            did.push(['saved']);
+            stored = session.stored();
+            session.saved(stored);
+            saves++;
+          } else if (d.chance(0.08)) {
             const cut = d.chance(0.5);
             const taken = sliceOf(session.state);
             did.push([cut ? 'cut' : 'copy']);
@@ -72,7 +79,7 @@ describe('any commands on any text', () => {
           } else if (slice && d.chance(0.12)) {
             did.push(['paste']);
             const change = pasteSlice(session.state, slice.slice, slice.cut, nothingLost());
-            if (change) session.commit(change);
+            if (change) session.commit(change, nothingLost());
           } else if (d.chance(0.06)) {
             did.push(['undo or redo']);
             session.run(d.one(['undo', 'redo']));
@@ -85,14 +92,18 @@ describe('any commands on any text', () => {
             if (!can) expect(session.state, 'what cannot be done does nothing').toBe(was);
             if (name === 'insertText' && can) session.afterBlank();
           }
-          expect(check(rules, session.stored(), { stored: text, kinds: demo }), 'the check').toEqual([]);
+          expect(check(rules, session.stored(), { stored, kinds: demo }), 'the check').toEqual([]);
           const there = session.state.parts.some((p) => p.id === hold.point.part);
           expect(there, 'a held place stays in the text').toBe(true);
         }
         const end = json(session.state.parts);
         let steps = 0;
-        while (session.run('undo')) steps++;
-        expect(json(session.state.parts), 'back at the start').toBe(start);
+        while (session.run('undo')) {
+          steps++;
+          expect(check(rules, session.stored(), { stored, kinds: demo }), 'the check after undo').toEqual([]);
+        }
+        // after a save the text may have to be another one than at the start: what the field forbids doesn't come back
+        if (!saves) expect(json(session.state.parts), 'back at the start').toBe(start);
         for (; steps > 0; steps--) expect(session.run('redo')).toBe(true);
         expect(json(session.state.parts), 'at the end again').toBe(end);
       } catch (e) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { changeOf } from '../src/lib/model/change.js';
 import { nameOfKey, type Key } from '../src/lib/model/keys.js';
 import { textOfRuns } from '../src/lib/model/runs.js';
 import { Player } from './play.js';
@@ -70,6 +71,18 @@ describe('one undo', () => {
     expect(n).toBe(200);
   });
 
+  it('that fails leaves the text and the history as they are', () => {
+    const p = player('one', 'two');
+    p.do({ type: 'x' });
+    // somebody else changed the text beside the history
+    p.session.keep(changeOf(p.session.state).remove(1), false);
+    const { state } = p.session;
+    expect(() => p.session.run('undo')).toThrow(RangeError);
+    expect(p.session.state).toBe(state);
+    expect(p.session.can('undo')).toBe(true);
+    expect(p.session.can('redo')).toBe(false);
+  });
+
   it('can be done again until something else is done', () => {
     const p = player('a');
     p.do({ type: 'b' });
@@ -97,6 +110,16 @@ describe('a place that is held', () => {
     p.session.select(at(hold.point.part, 0, 5));
     p.press('Backspace');
     expect(hold.gone).toBe(true);
+  });
+
+  it('is where it was again when undo brings its part back', () => {
+    const p = player('one', 'two', 'three');
+    const hold = p.session.hold({ part: 'p1', at: 2 });
+    p.session.select(at('p0', 3));
+    p.session.commit(changeOf(p.session.state).remove(1));
+    expect(hold).toMatchObject({ gone: true, point: { part: 'p0', at: 3 } });
+    p.press('Control+z');
+    expect(hold).toMatchObject({ gone: false, point: { part: 'p1', at: 2 } });
   });
 });
 

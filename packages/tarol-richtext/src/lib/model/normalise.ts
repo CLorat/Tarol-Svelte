@@ -19,6 +19,15 @@ export function finish(change: Change, lost?: Lost): Change {
   return change;
 }
 
+/**
+ * Brings what undo gave back into order, after the text was saved or the field changed: what it had may not come back if the
+ * field no longer allows it, or nobody could save the text any more.
+ */
+export function mend(change: Change, lost: Lost): void {
+  for (const id of change.touched) fit(change, id, lost);
+  levels(change);
+}
+
 /** A table without rows or columns goes. */
 function emptyTables(change: Change): void {
   change.parts.forEach((p) => {

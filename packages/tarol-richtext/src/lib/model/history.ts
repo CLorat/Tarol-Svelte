@@ -24,10 +24,15 @@ const most = 200;
 const pause = 1000;
 const long = 20;
 
+/** The steps that take others back. */
+const back = (steps: readonly Step[]): Step[] => steps.map(invert).reverse();
+
 /** What was done, and what was taken back. */
 export class History {
   private undone: Group[] = [];
   private done: Group[] = [];
+  /** What had to be put right behind the last undo or redo: it isn't in any group, and goes first when the next one comes. */
+  private mended: Step[] = [];
 
   /** Whether there is something to take back. */
   get canUndo(): boolean {
@@ -44,17 +49,19 @@ export class History {
     if (change.steps.length === 0) return;
     this.undone = [];
     const last = this.done.at(-1);
+    const steps = [...this.mended, ...change.steps];
+    this.mended = [];
     const step = change.steps.at(-1);
     const typed = step?.do === 'text' ? textOfRuns(step.insert) : '';
     if (last && this.goesOn(last, change, time)) {
-      last.steps.push(...change.steps);
+      last.steps.push(...steps);
       last.after = change.selection;
       last.time = time;
       last.letters += typed.length;
     } else {
       if (last) last.closed = true;
       this.done.push({
-        steps: [...change.steps],
+        steps,
         before: change.before.selection,
         after: change.selection,
         nextBefore: change.before.next,
@@ -91,29 +98,44 @@ export class History {
   }
 
   /** Takes the last group back. */
-  undo(state: State): Change | undefined {
-    const group = this.done.pop();
-    if (!group) return undefined;
-    this.undone.push(group);
-    const change = changeOf(state);
-    for (const step of [...group.steps].reverse()) change.step(invert(step));
-    return this.end(change, group.before, group.nextBefore);
+  undo(state: State, mend?: (change: Change) => void): Change | undefined {
+    const group = this.done.at(-1);
+    const change = group && this.go(state, back(group.steps), group.before, group.nextBefore, mend);
+    if (group && change) {
+      this.done.pop();
+      this.undone.push(group);
+    }
+    return change;
   }
 
   /** Does the last undone group again. */
-  redo(state: State): Change | undefined {
-    const group = this.undone.pop();
-    if (!group) return undefined;
-    group.closed = true;
-    this.done.push(group);
-    const change = changeOf(state);
-    for (const step of group.steps) change.step(step);
-    return this.end(change, group.after, undefined);
+  redo(state: State, mend?: (change: Change) => void): Change | undefined {
+    const group = this.undone.at(-1);
+    const change = group && this.go(state, group.steps, group.after, undefined, mend);
+    if (group && change) {
+      group.closed = true;
+      this.undone.pop();
+      this.done.push(group);
+    }
+    return change;
   }
 
-  private end(change: Change, selection: Selection, next: Look | undefined): Change {
+  /** `mend` brings what comes back into order. If a step doesn't fit, this throws and nothing has happened. */
+  private go(
+    state: State,
+    steps: readonly Step[],
+    selection: Selection,
+    next: Look | undefined,
+    mend?: (change: Change) => void,
+  ): Change {
+    const change = changeOf(state);
+    for (const step of [...back(this.mended), ...steps]) change.step(step);
+    const count = change.steps.length;
     change.origin = 'undo';
     change.next = next;
-    return change.select(selection);
+    mend?.(change);
+    change.select(selection);
+    this.mended = change.steps.slice(count);
+    return change;
   }
 }

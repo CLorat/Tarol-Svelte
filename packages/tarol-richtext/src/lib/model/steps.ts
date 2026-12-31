@@ -110,6 +110,11 @@ export interface TableStep {
   readonly rows?: readonly Row[];
   /** The columns. */
   readonly columns?: readonly ColumnCells[];
+  /**
+   * What their cells belong to: the ids of the columns for rows, of the rows for columns. The table may have others by now; a
+   * cell stands where its id is, and is empty where nobody knew one.
+   */
+  readonly across: readonly string[];
   /** Where a point in a removed one goes. */
   readonly to: Point | null;
 }
@@ -244,12 +249,20 @@ function changeTable(parts: readonly Part[], step: TableStep | TableMoveStep): r
   const table = parts[i];
   if (!table?.rows || !table.columns) fail(step);
   const { rows, columns } = table;
+  const empty: Cell = { lines: [] };
+  const across = step.op === 'in' ? step.across : [];
+  const under = (cells: readonly Cell[], ids: readonly { readonly id: string }[]): Cell[] =>
+    ids.map(({ id }) => cells[across.indexOf(id)] ?? empty);
   if (step.do === 'rows') {
     const now =
       step.op === 'move'
         ? put(without(rows, step.ids), step.after, pick(rows, step.ids))
         : step.op === 'in'
-          ? put(rows, step.after, step.rows ?? [])
+          ? put(
+              rows,
+              step.after,
+              (step.rows ?? []).map((r) => ({ ...r, cells: under(r.cells, columns) })),
+            )
           : without(
               rows,
               (step.rows ?? []).map((r) => r.id),
@@ -257,7 +270,7 @@ function changeTable(parts: readonly Part[], step: TableStep | TableMoveStep): r
     return parts.with(i, normalPart({ ...table, rows: now }));
   }
   const items: { readonly id: string; readonly column: Column; readonly cells: readonly Cell[] }[] = columns.map(
-    (column, x) => ({ id: column.id, column, cells: rows.map((r) => r.cells[x] ?? { lines: [] }) }),
+    (column, x) => ({ id: column.id, column, cells: rows.map((r) => r.cells[x] ?? empty) }),
   );
   const now =
     step.op === 'move'
@@ -266,7 +279,7 @@ function changeTable(parts: readonly Part[], step: TableStep | TableMoveStep): r
         ? put(
             items,
             step.after,
-            (step.columns ?? []).map((c) => ({ id: c.column.id, ...c })),
+            (step.columns ?? []).map((c) => ({ id: c.column.id, column: c.column, cells: under(c.cells, rows) })),
           )
         : without(
             items,
@@ -277,7 +290,7 @@ function changeTable(parts: readonly Part[], step: TableStep | TableMoveStep): r
     normalPart({
       ...table,
       columns: now.map((c) => c.column),
-      rows: rows.map((r, y) => normalRow({ ...r, cells: now.map((c) => c.cells[y] ?? { lines: [] }) })),
+      rows: rows.map((r, y) => normalRow({ ...r, cells: now.map((c) => c.cells[y] ?? empty) })),
     }),
   );
 }

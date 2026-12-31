@@ -30,7 +30,10 @@ export interface CellPlace {
   readonly column: string;
 }
 
-/** What is selected: text (a caret if both ends are the same), one whole part, or cells of a table. */
+/**
+ * What is selected: text (a caret if both ends are the same), one whole part, or cells of a table. In a cell nobody can
+ * select yet: `select` refuses it.
+ */
 export type Selection =
   | { readonly kind: 'text'; readonly anchor: Point; readonly head: Point }
   | { readonly kind: 'part'; readonly part: string }
@@ -62,10 +65,13 @@ export const placeOf = (point: Point): Place => without(point, 'at');
 /** Where a part stands; -1 if it is gone. */
 export const indexOf = (parts: readonly Part[], id: string): number => parts.findIndex((p) => p.id === id);
 
-/** The line at a place. */
-export function lineAt(parts: readonly Part[], place: Place): Line | undefined {
+/** The lines of the cell that a place stands in. */
+export function cellAt(parts: readonly Part[], place: Place): readonly Line[] {
   const part = parts[indexOf(parts, place.part)];
-  if (place.row === undefined) return part;
   const column = part?.columns?.findIndex((c) => c.id === place.column) ?? -1;
-  return part?.rows?.find((r) => r.id === place.row)?.cells[column]?.lines[place.line ?? 0];
+  return part?.rows?.find((r) => r.id === place.row)?.cells[column]?.lines ?? [];
 }
+
+/** The line at a place. */
+export const lineAt = (parts: readonly Part[], place: Place): Line | undefined =>
+  place.row === undefined ? parts[indexOf(parts, place.part)] : cellAt(parts, place)[place.line ?? 0];

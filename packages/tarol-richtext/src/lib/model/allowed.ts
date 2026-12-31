@@ -98,8 +98,15 @@ export function fit(change: Change, id: string, lost?: Lost): void {
   const { setting } = change;
   const { rules, stored, kinds } = setting;
   const old = change.part(id);
-  if (!old || isNewer(old, kinds)) return;
   const was = stored.get(id);
+  if (!old) return;
+  if (isNewer(old, kinds)) {
+    // nobody here can make one: it can only stay
+    if (!lost || was) return;
+    lost.newer++;
+    change.remove(change.parts.indexOf(old));
+    return;
+  }
   // another program may have written a rank that there isn't
   if (old.kind === 'heading') change.set(id, { level: Math.min(3, Math.max(1, old.level ?? 1)) });
   let part = change.part(id) ?? old;

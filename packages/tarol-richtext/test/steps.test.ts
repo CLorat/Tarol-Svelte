@@ -64,13 +64,22 @@ const steps: Record<string, Step> = {
     was: table.rows![0]!.cells[0]!.lines.slice(1),
     lines: cell('new').lines,
   },
-  'rows in': { do: 'rows', op: 'in', part: 'tttttt', after: 'rrrrrr', rows: [newRow], to: null },
+  'rows in': {
+    do: 'rows',
+    op: 'in',
+    part: 'tttttt',
+    after: 'rrrrrr',
+    rows: [newRow],
+    across: ['cccccc', 'dddddd'],
+    to: null,
+  },
   'rows out': {
     do: 'rows',
     op: 'out',
     part: 'tttttt',
     after: null,
     rows: [table.rows![0]!],
+    across: ['cccccc', 'dddddd'],
     to: inCell('ssssss', 'cccccc', 0, 0),
   },
   'rows move': { do: 'rows', op: 'move', part: 'tttttt', ids: ['rrrrrr'], after: 'ssssss', wasAfter: null },
@@ -80,6 +89,7 @@ const steps: Record<string, Step> = {
     part: 'tttttt',
     after: null,
     columns: [{ column: { id: 'nnnnnn' }, cells: [cell('x'), cell('y')] }],
+    across: ['rrrrrr', 'ssssss'],
     to: null,
   },
   'columns out': {
@@ -88,6 +98,7 @@ const steps: Record<string, Step> = {
     part: 'tttttt',
     after: 'cccccc',
     columns: [{ column: { id: 'dddddd' }, cells: [cell('b'), cell('d')] }],
+    across: ['rrrrrr', 'ssssss'],
     to: inCell('rrrrrr', 'cccccc', 0, 0),
   },
   'columns move': { do: 'columns', op: 'move', part: 'tttttt', ids: ['dddddd'], after: null, wasAfter: 'cccccc' },
@@ -157,6 +168,21 @@ describe('a step', () => {
     test(`that doesn't fit is refused: ${name}`, () => {
       expect(() => apply(parts, step)).toThrow(RangeError);
     });
+});
+
+describe('rows and columns that come back into a table that changed meanwhile', () => {
+  const words = (all: readonly Part[]): string =>
+    all[1]!.rows!.map((r) => r.cells.map((c) => c.lines[0]!.runs![0]?.text ?? '').join(' ')).join(' | ');
+  test('stand under their columns, and are empty where nobody knew the column', () => {
+    const gone = apply(parts, steps['rows out']!);
+    expect(words(apply(apply(gone, steps['columns in']!), invert(steps['rows out']!)))).toBe(' one b | y c d');
+    expect(words(apply(apply(gone, steps['columns move']!), invert(steps['rows out']!)))).toBe('b one | d c');
+  });
+  test('and so do the cells of a column', () => {
+    const gone = apply(parts, steps['columns out']!);
+    expect(words(apply(apply(gone, steps['rows in']!), invert(steps['columns out']!)))).toBe('one b | x  | c d');
+    expect(words(apply(apply(gone, steps['rows move']!), invert(steps['columns out']!)))).toBe('c d | one b');
+  });
 });
 
 describe('where a place goes', () => {

@@ -61,7 +61,8 @@ export function search(text: FormattedText): string {
 
 /** Whether something in the text can be seen. A text of another version is: nobody may take it for an empty one. */
 export function filled(text: FormattedText): boolean {
-  const seen = (r: Run): boolean => r.text === undefined || /\S/.test(r.text);
+  // the next line, U+0085, is a blank to the server
+  const seen = (r: Run): boolean => r.text === undefined || /[^\s\x85]/.test(r.text);
   return text.v !== 1 || text.parts.some((p) => (p.runs || p.rows ? runsOf(p).some(seen) : true));
 }
 
@@ -78,11 +79,11 @@ const escape = (s: string): string => s.replace(/[\\`*_~[\]<>|#]|&(?=[A-Za-z][A-
 const broken = (s: string): string => escape(s).replaceAll('\n', '<br>');
 const oneLine = (s: string): string => escape(s).replaceAll('\n', ' ');
 
-const isBlank = (sign: string): boolean => /^\s$/.test(sign);
+const isBlank = (sign: string): boolean => /^[\s\x85]$/.test(sign);
 /** Whether a sign is part of a word, so that a star behind it could end bold. */
-const isLetter = (sign: string): boolean => !/^[\s\p{P}\p{S}]$/u.test(sign);
+const isLetter = (sign: string): boolean => !/^[\s\x85\p{P}\p{S}]$/u.test(sign);
 /** Whether every reader of Markdown sees the end of a word here. For a euro sign or an emoji they differ. */
-const parts = (sign: string): boolean => /^(?:\s|(?![\u{10000}-\u{10ffff}])\p{P}|(?=[ -~])\p{S})$/u.test(sign);
+const parts = (sign: string): boolean => /^(?:[\s\x85]|(?![\u{10000}-\u{10ffff}])\p{P}|(?=[ -~])\p{S})$/u.test(sign);
 const firstOf = (s: string): string => String.fromCodePoint(s.codePointAt(0) ?? 0);
 const lastOf = (s: string): string => Array.from(s.slice(-2)).at(-1) ?? '';
 
@@ -103,7 +104,7 @@ function joined(runs: readonly Run[]): Run[] {
 /** A text with its looks. The signs stand at the words: `** x**` is no bold in Markdown. */
 function looked(r: Run, before?: Run, after?: Run): string {
   const text = r.text ?? '';
-  const core = text.trim();
+  const core = text.replace(/^[\s\x85]+|[\s\x85]+$/g, '');
   if (!core || !(r.bold || r.italic)) return broken(text);
   const at = text.indexOf(core);
   const [blank, rest] = [text.slice(0, at), text.slice(at + core.length)];

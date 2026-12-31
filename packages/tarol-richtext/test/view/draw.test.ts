@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { demo } from '../../lab/demo.js';
 import { drawsOf, kindsOf, type Extension } from '../../src/lib/extension.js';
-import type { Part } from '../../src/lib/form/types.js';
+import type { FormattedText, Part } from '../../src/lib/form/types.js';
 import { Session } from '../../src/lib/model/session.js';
 import { View } from '../../src/lib/view/view.js';
 import { names } from '../play.js';
 import { Dice, randomCommand, randomParts, randomRules, randomSelection } from '../random.js';
+import words from '../corpus/words.json' with { type: 'json' };
 import { drawnAnew, lostPlaces, pageOf, show, type Shown } from './page.js';
 
 const rounds = 600;
@@ -58,6 +59,29 @@ describe('any commands on any text, in the page', () => {
 describe('what is drawn', () => {
   let shown: Shown | undefined;
   afterEach(() => shown?.end());
+
+  it('any stored text can be shown and written in, also one that nobody checked', () => {
+    const odd: Part[] = [
+      { id: 'b', kind: 'bullet', runs: [{ text: 'an item without a level' }] },
+      { id: 'c', kind: 'heading', level: 9, runs: [{ text: 'a rank that there is not' }] },
+      { id: 'd', kind: 'number', level: -2, runs: [{ text: 'above the top' }] },
+    ];
+    const texts = [...words.words.map((c) => c.text as unknown as FormattedText), { v: 1, parts: odd }];
+    for (const text of texts) {
+      shown = show(text);
+      expect(shown.errors).toEqual([]);
+      const ids = shown.editor.parts().map((x) => x.id);
+      for (const id of ids) {
+        shown.editor.goTo(id);
+        expect(shown.editor.run('insertText', { text: '§' }), id).toBe(true);
+      }
+      expect(shown.root.textContent.split('§')).toHaveLength(ids.length + 1);
+      expect(shown.errors).toEqual([]);
+      shown.end();
+    }
+    shown = show({ v: 1, parts: odd });
+    expect(shown.part('c').tagName).toBe('H4');
+  });
 
   it('an address that is none stays in the text, and never gets into a link', async () => {
     const link = 'javascript:window.pwned=1';

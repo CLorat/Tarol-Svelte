@@ -66,7 +66,7 @@ export interface EditorOptions {
   readonly onChange?: () => void;
   /** Something else is selected, or the look for what is typed next is another one. */
   readonly onSelect?: () => void;
-  /** Something wasn't allowed here and was left out of a paste. */
+  /** Something wasn't allowed here and was left out of a paste, or of what undo brings back into a text that was saved since. */
   readonly onLost?: (lost: Lost) => void;
   /** Something failed: an own kind that throws, a picture that isn't there. The text is whole. */
   readonly onError?: (error: unknown) => void;
@@ -138,6 +138,9 @@ export function createEditor(o: EditorOptions): Editor {
   let selected = false;
   let telling = false;
 
+  const tell = (lost: Lost): void => {
+    if (Object.values(lost).some((n) => n > 0)) o.onLost?.(lost);
+  };
   const session = new Session({
     text: o.text,
     rules: o.rules,
@@ -150,6 +153,7 @@ export function createEditor(o: EditorOptions): Editor {
       selected = true;
       ask(change);
     },
+    onLost: tell,
   });
   session.readOnly = o.readOnly ?? false;
   const table: Record<string, KeyCommand> = { ...keys };
@@ -263,9 +267,7 @@ export function createEditor(o: EditorOptions): Editor {
         key: (name) => (Object.hasOwn(table, name) ? table[name] : undefined),
         run,
         done,
-        lost(lost) {
-          if (Object.values(lost).some((n) => n > 0)) o.onLost?.(lost);
-        },
+        lost: tell,
         escape() {
           const was = !!open();
           close();

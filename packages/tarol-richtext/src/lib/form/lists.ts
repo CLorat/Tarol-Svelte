@@ -20,6 +20,10 @@ export function without<T extends object, K extends keyof T>(from: T, ...names: 
 /** How deep a line stands in a list, 0 to 4. */
 export const levelOf = (p: Line): number => (p.kind === 'heading' ? 0 : Math.min(4, Math.max(0, p.level ?? 0)));
 
+/** Things by their id. Of two with one id the first counts, as for the server. */
+export const byId = <T extends { readonly id: string }>(list: readonly T[]): Map<string, T> =>
+  new Map(list.toReversed().map((x) => [x.id, x]));
+
 /** How deep a line may stand under one of level `above`: as deep as it is, if that fits. */
 export const levelUnder = (p: Line, above: number): number =>
   isItem(p) ? Math.max(1, Math.min(above + 1, levelOf(p))) : Math.min(above, levelOf(p));
@@ -69,7 +73,8 @@ export function outline(lines: readonly Line[]): OutlineNode[] {
   let open: Open[] = [];
   const under = (level: number): OutlineNode[] => open[level - 1]?.items.at(-1)?.under ?? top;
   lines.forEach((line, at) => {
-    const level = levelOf(line);
+    // an item that nobody gave a level is one all the same
+    const level = isItem(line) ? Math.max(1, levelOf(line)) : levelOf(line);
     if (!isItem(line)) {
       open = open.slice(0, level);
       under(open.length).push(at);

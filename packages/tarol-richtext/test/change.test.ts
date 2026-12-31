@@ -6,10 +6,11 @@ import {
   changeOf,
   linesOfSelection,
   ownerOf,
+  rangeOf,
   settingOf,
   settle,
 } from '../src/lib/model/change.js';
-import { caret, type Selection } from '../src/lib/model/point.js';
+import { caret, type Point, type Selection } from '../src/lib/model/point.js';
 
 const text = (id: string, words = '', more: Partial<Part> = {}): Part => ({
   id,
@@ -178,5 +179,36 @@ describe('what a selection touches', () => {
     expect(ownerOf(parts, 4)).toBeUndefined();
     // a line without a level ends the list
     expect(ownerOf(parts, 5)).toBeUndefined();
+  });
+});
+
+describe('a change in a cell of a table', () => {
+  const line = (words: string) => ({ kind: 'paragraph', runs: words ? [{ text: words }] : [] });
+  const table: Part = {
+    id: 'tttttt',
+    kind: 'table',
+    columns: [{ id: 'cccccc' }, { id: 'dddddd' }],
+    rows: [{ id: 'rrrrrr', cells: [{ lines: [line('one'), line('two')] }, { lines: [line('x')] }] }],
+  };
+  const place = (line: number, column = 'cccccc') => ({ part: 'tttttt', row: 'rrrrrr', column, line });
+  const begin = () => changeOf({ parts: [table], selection: object('tttttt'), setting });
+  const cells = (parts: readonly Part[]): string =>
+    parts[0]!.rows![0]!.cells.map((c) => c.lines.map((l) => l.runs?.[0]?.text ?? '').join('/')).join(' | ');
+  const cut = (a: Point, b: Point): string => {
+    const c = begin();
+    return cells(c.cut(rangeOf(c.parts, { kind: 'text', anchor: a, head: b })).parts);
+  };
+
+  test('splits a line and joins it again, as in a part', () => {
+    const c = begin().split(place(0), 1);
+    expect(cells(c.parts)).toBe('o/ne/two | x');
+    expect(cells(c.join(place(0)).parts)).toBe('one/two | x');
+    expect(cells(c.join(place(0)).parts)).toBe('onetwo | x');
+    expect(cells(c.join(place(0)).parts), 'nothing is below').toBe('onetwo | x');
+  });
+  test('takes out what is between two places of a cell, in both directions, and never the table', () => {
+    expect(cut({ ...place(0), at: 1 }, { ...place(0), at: 2 })).toBe('oe/two | x');
+    expect(cut({ ...place(1), at: 1 }, { ...place(0), at: 2 })).toBe('onwo | x');
+    expect(cut({ ...place(0), at: 0 }, { ...place(0, 'dddddd'), at: 1 })).toBe('one/two | x');
   });
 });

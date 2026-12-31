@@ -1,14 +1,16 @@
 import { newId } from '../form/ids.js';
-import { builtin, endOf, isItem, levelOf, without } from '../form/lists.js';
+import { builtin, byId, endOf, isItem, levelOf, without } from '../form/lists.js';
 import { bareInline, blockOf, isNewer, type Kinds, type TextRules } from '../form/check.js';
-import type { Look, Names, Part, Run } from '../form/types.js';
+import type { Line, Look, Names, Part, Run } from '../form/types.js';
 import { runsOf } from '../form/words.js';
 import {
   caret,
+  cellAt,
   indexOf,
   isCaret,
   lineAt,
   placeOf,
+  samePlace,
   samePoint,
   type Place,
   type Point,
@@ -36,7 +38,7 @@ export const settingOf = (rules: TextRules, kinds: Kinds, names: Names, stored: 
   rules,
   kinds,
   names,
-  stored: new Map(stored.map((p) => [p.id, p])),
+  stored: byId(stored),
   inlines: new Set(
     stored
       .flatMap(runsOf)
@@ -58,7 +60,7 @@ export interface State {
 }
 
 /** Where a change comes from. */
-export type Origin = 'type' | 'compose' | 'delete' | 'command' | 'paste' | 'drop' | 'undo' | 'rule' | 'remote';
+export type Origin = 'type' | 'compose' | 'delete' | 'command' | 'paste' | 'drop' | 'undo' | 'rule';
 
 /** Whether a part has a line that can be written in. */
 export const isLine = (p: Part | undefined, setting: Setting): p is Part & { readonly runs: readonly Run[] } =>
@@ -88,7 +90,9 @@ export function rangeOf(parts: readonly Part[], selection: Selection): Range {
   const { anchor, head } = selection;
   const a = indexOf(parts, anchor.part);
   const b = anchor.part === head.part ? a : indexOf(parts, head.part);
-  return a < b || (a === b && anchor.at <= head.at)
+  // within a cell the lines come before the letters
+  const by = (anchor.line ?? 0) - (head.line ?? 0) || anchor.at - head.at;
+  return a < b || (a === b && by <= 0)
     ? { from: anchor, to: head, first: a, last: b }
     : { from: head, to: anchor, first: b, last: a };
 }
@@ -244,8 +248,21 @@ export class Change {
     return !!p.runs && (place === 'line' || builtin.includes(p.kind));
   }
 
-  /** Splits a part. The longer half keeps the id; `lower` is what the lower half becomes. */
-  split(id: string, at: number, lower?: Members & { readonly kind: string }): this {
+  /** Exchanges lines of a cell, from the one at a place. */
+  private lines({ part, row = '', column = '', line = 0 }: Place, was: readonly Line[], lines: readonly Line[]): this {
+    return this.step({ do: 'lines', part, row, column, from: line, was, lines });
+  }
+
+  /** Splits a line. In a part the longer half keeps the id; `lower` is what the lower half becomes. */
+  split(place: string | Place, at: number, lower?: Members & { readonly kind: string }): this {
+    const from = typeof place === 'string' ? { part: place } : place;
+    const id = from.part;
+    if (from.row !== undefined) {
+      const line = lineAt(this.parts, from);
+      if (!line?.runs) return this;
+      const below = { ...without(line, 'start'), ...lower, runs: sliceRuns(line.runs, at) } as Line;
+      return this.lines(from, [line], [{ ...line, runs: sliceRuns(line.runs, 0, at) }, below]);
+    }
     const part = this.part(id);
     if (!part?.runs) return this;
     const same = without(part, 'id', 'runs', 'start');
@@ -253,8 +270,16 @@ export class Change {
     return this.step({ do: 'split', part: id, id: newId(), keep, at, lower: (lower ?? same) as SplitStep['lower'] });
   }
 
-  /** Joins a part with the one below. The one with more text keeps its id, the upper one its kind. */
-  join(upperId: string): this {
+  /** Joins a line with the one below. The upper one keeps its kind; of two parts the one with more text keeps its id. */
+  join(place: string | Place): this {
+    const from = typeof place === 'string' ? { part: place } : place;
+    const upperId = from.part;
+    if (from.row !== undefined) {
+      const { line = 0 } = from;
+      const [one, two] = cellAt(this.parts, from).slice(line, line + 2);
+      if (!one?.runs || !two?.runs) return this;
+      return this.lines(from, [one, two], [{ ...one, runs: [...one.runs, ...two.runs] }]);
+    }
     const i = indexOf(this.parts, upperId);
     const upper = this.parts[i];
     const below = this.parts[i + 1];
@@ -306,8 +331,8 @@ export class Change {
   }
 
   /** Puts the caret somewhere. */
-  caret(part: string, at: number): this {
-    return this.select(caret({ part, at }));
+  caret(place: string | Place, at: number): this {
+    return this.select(caret({ ...(typeof place === 'string' ? { part: place } : place), at }));
   }
 
   /** Takes out what is selected. The parts at both ends become one, with the kind of the first. */
@@ -317,8 +342,21 @@ export class Change {
     return this;
   }
 
-  /** Takes out everything between two points. */
+  /** Takes out everything between two points. In a table both have to stand in one cell. */
   cut({ from, to, first, last }: Range): this {
+    if (from.row !== undefined || to.row !== undefined) {
+      if (!samePlace({ ...from, line: 0 }, { ...to, line: 0 })) return this;
+      const { line: a = 0 } = from;
+      const { line: b = 0 } = to;
+      if (a < b) {
+        this.text(placeOf(to), 0, to.at, []);
+        this.text(placeOf(from), from.at, lengthOfRuns(this.runs(from)), []);
+        const was = cellAt(this.parts, from).slice(a, b + 1);
+        const runs = [...(was[0]?.runs ?? []), ...(was.at(-1)?.runs ?? [])];
+        this.lines(from, was, [{ ...was[0], kind: was[0]?.kind ?? 'paragraph', runs }]);
+      } else this.text(placeOf(from), from.at, to.at, []);
+      return this.caret(placeOf(from), from.at);
+    }
     const above = this.parts[first];
     const below = this.parts[last];
     if (!above || !below) return this;

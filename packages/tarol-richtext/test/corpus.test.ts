@@ -7,12 +7,14 @@ import {
   mark,
   markdown,
   numbers,
+  outline,
   plain,
   read,
   search,
   toJson,
   type FormattedText,
   type Names,
+  type OutlineNode,
 } from '../src/lib/index.js';
 import { demo } from './demo.js';
 
@@ -97,6 +99,12 @@ describe('the words', () => {
       expect(numbers(text.parts)).toEqual(c.numbers);
       expect(filled(text)).toBe(c.filled);
       expect(lengthOf(text)).toBe(c.length);
+      // each part stands in the outline once, in its order, also in a text that nobody checked
+      const places = (nodes: readonly OutlineNode[]): number[] =>
+        nodes.flatMap((n) =>
+          typeof n === 'number' ? [n] : n.items.flatMap((x) => [...(x.at < 0 ? [] : [x.at]), ...places(x.under)]),
+        );
+      expect(places(outline(text.parts))).toEqual(text.parts.map((_, i) => i));
     });
 });
 

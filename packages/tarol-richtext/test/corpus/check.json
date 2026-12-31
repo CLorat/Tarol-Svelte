@@ -304,7 +304,7 @@
       "errors": [] },
     { "name": "an address needs a host",
       "rules": {"headings":[1,2,3],"lists":true,"tables":true,"images":true,"bold":true,"italic":true,"webLinks":true,"targets":["asset","role"],"paragraphStyles":["note","warning"],"textStyles":["term"],"blocks":["demo.check","demo.assets"],"inlines":["demo.formula"]},
-      "text": {"v":1,"parts":[{"id":"aaaaa1","kind":"paragraph","runs":[{"text":"x","link":"https://:80/"}]},{"id":"aaaaa2","kind":"paragraph","runs":[{"text":"x","link":"https://."}]},{"id":"aaaaa3","kind":"paragraph","runs":[{"text":"x","link":"https://["}]},{"id":"aaaaa4","kind":"paragraph","runs":[{"text":"x","link":"https://%zz"}]},{"id":"aaaaa5","kind":"paragraph","runs":[{"text":"x","link":"https://a%40b.example/"}]},{"id":"aaaaa6","kind":"paragraph","runs":[{"text":"x","link":"https://a:999999/"}]},{"id":"aaaaa7","kind":"paragraph","runs":[{"text":"x","link":"https://a:b"}]},{"id":"aaaaa8","kind":"paragraph","runs":[{"text":"x","link":"https://127.0.0.1:65535/"}]},{"id":"aaaaa9","kind":"paragraph","runs":[{"text":"x","link":"http://[::1]:8080?q"}]},{"id":"aaab01","kind":"paragraph","runs":[{"text":"x","link":"https://a_b.example#x"}]}]},
+      "text": {"v":1,"parts":[{"id":"aaaaa1","kind":"paragraph","runs":[{"text":"x","link":"https://:80/"}]},{"id":"aaaaa2","kind":"paragraph","runs":[{"text":"x","link":"https://."}]},{"id":"aaaaa3","kind":"paragraph","runs":[{"text":"x","link":"https://["}]},{"id":"aaaaa4","kind":"paragraph","runs":[{"text":"x","link":"https://%zz"}]},{"id":"aaaaa5","kind":"paragraph","runs":[{"text":"x","link":"https://a%40b.example/"}]},{"id":"aaaaa6","kind":"paragraph","runs":[{"text":"x","link":"https://a:999999/"}]},{"id":"aaaaa7","kind":"paragraph","runs":[{"text":"x","link":"https://a:b"}]},{"id":"aaaaa8","kind":"paragraph","runs":[{"text":"x","link":"https://127.0.0.1:65535/"}]},{"id":"aaaaa9","kind":"paragraph","runs":[{"text":"x","link":"http://[::1]:8080?q"}]},{"id":"aaab01","kind":"paragraph","runs":[{"text":"x","link":"https://a_b.example#x"}]},{"id":"aaab02","kind":"paragraph","runs":[{"text":"x","link":"https://\u00fcber.example/"}]}]},
       "known": ["asset:0197a000-0000-7000-8000-000000000001","role:warehouse-manager","image:0197a000-0000-7000-8000-0000000000aa"],
       "errors": [{"path":"aaaaa1","code":"Text.Address","detail":"https://:80/"},{"path":"aaaaa2","code":"Text.Address","detail":"https://."},{"path":"aaaaa3","code":"Text.Address","detail":"https://["},{"path":"aaaaa4","code":"Text.Address","detail":"https://%zz"},{"path":"aaaaa5","code":"Text.Address","detail":"https://a%40b.example/"},{"path":"aaaaa6","code":"Text.Address","detail":"https://a:999999/"},{"path":"aaaaa7","code":"Text.Address","detail":"https://a:b"}] },
     { "name": "characters nobody sees: reserved ones, and variants",
@@ -385,6 +385,12 @@
       "rules": {"headings":[1,2,3],"lists":true,"tables":true,"images":true,"bold":true,"italic":true,"webLinks":true,"targets":["asset","role"],"paragraphStyles":["note","warning"],"textStyles":["term"],"blocks":["demo.check","demo.assets"],"inlines":["demo.formula"]},
       "text": {"v":1,"parts":[{"id":"aaaaa1","kind":"table","columns":[{"id":"ca0001","width":3}],"rows":[{"id":"ra0001","tall":true,"cells":[{"lines":[{"kind":"paragraph","align":"left","runs":[{"text":"x","shade":1}]}],"big":1}]}]}]},
       "known": ["asset:0197a000-0000-7000-8000-000000000001","role:warehouse-manager","image:0197a000-0000-7000-8000-0000000000aa"],
-      "errors": [{"path":"aaaaa1","code":"Text.UnknownMember","detail":"width"}] }
+      "errors": [{"path":"aaaaa1","code":"Text.UnknownMember","detail":"width"}] },
+    { "name": "two stored parts with one id: the first one is what it had",
+      "rules": {},
+      "stored": {"v":1,"parts":[{"id":"aaaaa1","kind":"paragraph","runs":[{"text":"x","bold":true}]},{"id":"aaaaa1","kind":"paragraph","runs":[{"text":"y","italic":true}]}]},
+      "text": {"v":1,"parts":[{"id":"aaaaa1","kind":"paragraph","runs":[{"text":"xx","bold":true},{"text":"y","italic":true}]}]},
+      "known": [],
+      "errors": [{"path":"aaaaa1","code":"Text.NotAllowed","detail":"italic"}] }
   ]
 }
