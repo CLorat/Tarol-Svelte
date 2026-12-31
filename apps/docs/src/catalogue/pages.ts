@@ -1,6 +1,8 @@
 import type { Component } from 'svelte';
 import CommandForm from './examples/CommandForm.svelte';
 import CommandFormSource from './examples/CommandForm.svelte?raw';
+import FieldConflict from './examples/FieldConflict.svelte';
+import FieldConflictSource from './examples/FieldConflict.svelte?raw';
 import Figures from './examples/Figures.svelte';
 import FiguresSource from './examples/Figures.svelte?raw';
 import Findings from './examples/Findings.svelte';
@@ -165,9 +167,9 @@ export const pages: readonly CataloguePage[] = [
       ['type', 'filters and opens the list'],
       ['Arrow Down/Up', 'opens the list, moves the active option (wraps); focus stays in the input'],
       ['Alt+Arrow Down', 'opens without moving'],
-      ['Enter', 'chooses the active option'],
+      ['Enter', 'chooses the active option, else the one a typed text can only mean; sends the form when nothing is left to choose'],
       ['Escape', 'closes the list; a second Escape clears the text'],
-      ['Tab', 'leaves; a half-typed text is reset to the chosen option'],
+      ['Tab', 'leaves; a half-typed text is reset to the chosen option, or stays with bind:text'],
     ],
   },
   {
@@ -310,6 +312,15 @@ export const pages: readonly CataloguePage[] = [
   },
   { name: 'ChangeForm', example: ChangeForm, source: ChangeFormSource, keys: [['Enter', 'submits from any field']] },
   { name: 'FormField', example: ChangeForm, source: ChangeFormSource, keys: [tab] },
+  {
+    name: 'FieldConflict',
+    example: FieldConflict,
+    source: FieldConflictSource,
+    keys: [
+      ['Tab', 'from the field to "Use the new value", then "Keep mine"'],
+      ['Enter, Space', 'decides; the focus goes back to the field'],
+    ],
+  },
   { name: 'PhotoField', example: PhotoField, source: PhotoFieldSource, keys: [tab] },
   {
     name: 'ScanField',

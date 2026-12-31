@@ -8,6 +8,7 @@
 <script lang="ts">
   import { getMessages, ScanInput } from '@clorat/tarol-design';
   import { at, type Form, type Rule } from '@clorat/tarol-svelte';
+  import FieldConflict from './FieldConflict.svelte';
   import { setAt } from './paths.js';
 
   interface Props {
@@ -61,4 +62,5 @@
       form.touch(path);
     }}
   />
+  <FieldConflict {form} {path} text={(theirs: string | null) => theirs ?? ''} />
 </div>

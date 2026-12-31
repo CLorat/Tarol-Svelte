@@ -60,13 +60,14 @@ description: >-
 
 What the defaults do:
 
-* **List** per list read: the model's columns and labels (`field.<Aggregate>.<column>`), enum labels, enum and boolean
+* **List** per list read: the model's columns but the `hidden` ones (still in `row`, readable by whoever reads the list) and labels (`field.<Aggregate>.<column>`), enum labels, enum and boolean
   filters as chips, sortable columns from the list's `sort`, the first column links to the detail, a reference column (or the
   copied name standing for it) links to the referenced detail. Creating commands of the screen are buttons opening
   `CommandForm` in a `Dialog`; after success the app opens the new record.
 * **Detail** per view (`/route/:id`; a per-tenant aggregate's view at the screen's route): every field, references as
   links by name, a record or a list of records as a table (`field.<Record>.<member>` headers, references inside linked by
-  name), the screen's changing commands in an "Actions" menu; each form starts from the view and sends its version.
+  name), the screen's changing commands in an "Actions" menu, those the view's `state` allows (an action's
+  `states`); each form starts from the view and sends its version. `command.<Command>.help` stands above the form.
   A command on a list of records' rows (`rowActions`) is a button on each row whose `when` member is true, its form
   filled from the row. It sends the version of the row it was opened on: after another person's change it is refused, the
   page reads the newer row, and the command is opened again there.
@@ -113,7 +114,7 @@ What the defaults do:
 
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:
-`(form, path, label)`; set `form.values[path]` and call `form.touch(path)`), `routes` (`(params)`), `nav` (extra `<li>`
+`(form, path, label)`; set `form.values[path]`, call `form.touch(path)`, and put a `FieldConflict` beside the control), `routes` (`(params)`), `nav` (extra `<li>`
 entries before the screens), `navGroups` (`{ Landscape: snippet }`: `<li>` entries after a group's screens), `actions` (header), `home` (the route of `#/`), `base` (the hash path the app lives below when the page has a
 hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
 
@@ -132,8 +133,9 @@ A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions rea
 | A hand-written findings page with its own timer and message lookup | not needed: `findings` on `ScreenApp`, `extra` for the app's own |
 | A short `refresh` (1 s) so an alert shows at once, or `refresh: 0` once `live` is set | `live` for writes; `refresh` stays for clock-only findings |
 | `toLocaleString()` in a `cells` override, or restyling `.t-shell-*` for a menu head | the browser's locale; use `notation`, `formatValue(…, ctx.format)`, `navHead`/`navFoot`/`navClosed` |
+| Filtering `app.actions` by the record's state, or replacing `columns` in the app | the model says both: `states` come from its commands, `hidden` stands at the column |
 | Copying ScreenDetail's id lookup and Dialog into a page of one's own | `ScreenActions` |
-| Expecting the picker to search the whole list | it filters the first 200 rows (lists have no text query yet: Tarol-Svelte BC-30) |
+| Expecting the picker to search the whole list | it filters the first 200 rows, and Enter takes the exact name only where there are more (lists have no text query yet: Tarol-Svelte BC-30) |
 | A `navGroups` entry for a page of the app, with `navFold` | its group folds while its page is shown: declare the page in the model |
 | `Undock` around single pages, or `window.open` | `windows={PageWindows}` |
 | Hiding a screen to protect data | hiding is cosmetic; the server's access rules decide |

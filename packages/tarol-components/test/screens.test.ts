@@ -170,6 +170,19 @@ describe('what a role sees', () => {
     // staff may not start a rental (only riders may)
     expect(createActions(mine, list, app.actions(mine, ['staff']))).toEqual([]);
   });
+
+  it('offers on a detail what can be called in the state, and everything where the state is not known', () => {
+    const view = screen('MyRentalsScreen').reads[1]!;
+    const action = (request: string, states?: readonly string[]) =>
+      ({ request, label: '', aggregate: 'Rental', kind: 'change', ...(states ? { states } : {}) }) as const;
+    const all = [action('note'), action('returnBike', ['Active', 'Overdue']), action('reopen', ['Returned'])];
+    const offered = (state?: unknown): string[] => changeActions(view, all, state).map((a) => a.request);
+    expect(offered('Overdue')).toEqual(['note', 'returnBike']);
+    expect(offered('Returned')).toEqual(['note', 'reopen']);
+    expect(offered('Lost')).toEqual(['note']);
+    for (const unknown of [undefined, null]) expect(offered(unknown)).toEqual(['note', 'returnBike', 'reopen']);
+    expect(changeActions(view, [action('never', [])], 'Active')).toEqual([]);
+  });
 });
 
 describe('values', () => {

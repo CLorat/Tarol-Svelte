@@ -44,7 +44,8 @@ description: >-
    until chosen; `placeholder` for a select; without `required` a select can go back to `null`), `date` (`YYYY-MM-DD`) and `time` (`HH:mm`), both `null` when empty. A row of
    a list is a path too: `path="windows[{i}].to"` gets the server's `windows[3].to` error.
    With `changeForm(…, { from: () => view.value })`, a field changed on the server while being edited shows "Use the
-   new value" / "Keep mine".
+   new value" / "Keep mine"; until that is decided a save is refused. An input of your own needs the same: put
+   `<FieldConflict {form} path text={(theirs: string[]) => theirs.join(', ')} />` beside the control, both in one element.
 5. `AppShell title nav actions` gives the skip link and the landmarks; pages go in its children. Below 40rem a
    menu button opens `nav`, `actions` and `navFoot` as a full-screen menu that closes on a link or a hash change; do not
    write your own hamburger. `navPosition="bottom"` makes the nav a bottom bar there instead (a `<ul>` of a few links); the page then scrolls in `main`

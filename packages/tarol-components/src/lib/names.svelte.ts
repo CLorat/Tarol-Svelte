@@ -6,11 +6,12 @@ import type { ScreenContext } from './screen-context.js';
  * Reads the picker list (Tarol-Language's `pickers`) of each aggregate once, and returns the name of a record by its id,
  * or `undefined` while it loads or when the first page (200 rows) doesn't have it. A picker whose label is itself a
  * reference (`labelRef`, e.g. a quality event named by its goods) is named through that aggregate's picker, one step
- * deep. Call it while a component initialises.
+ * deep. With `when` nothing is read before it says so. Call it while a component initialises.
  */
 export function referenceNames(
   ctx: ScreenContext,
   aggregates: readonly string[],
+  when: () => boolean = () => true,
 ): (aggregate: string, id: string) => string | undefined {
   const requests = ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>;
   const lists: Record<string, List<Readonly<Record<string, unknown>>>> = {};
@@ -21,7 +22,7 @@ export function referenceNames(
   for (const a of [...aggregates, ...via].filter((x, i, all) => all.indexOf(x) === i)) {
     const picker = ctx.app.pickers[a];
     const build = picker ? requests[picker.list] : undefined;
-    if (build) lists[a] = list(() => build({ limit: 200 }));
+    if (build) lists[a] = list(() => (when() ? build({ limit: 200 }) : null));
   }
   const own = (aggregate: string, id: string): string | undefined => {
     const label = ctx.app.pickers[aggregate]?.label;

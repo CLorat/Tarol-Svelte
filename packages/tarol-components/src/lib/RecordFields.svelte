@@ -9,11 +9,14 @@
 <script lang="ts">
   import { Button, getMessages } from '@clorat/tarol-design';
   import { at, type Form, type Rule } from '@clorat/tarol-svelte';
+  import FieldConflict from './FieldConflict.svelte';
   import FormField from './FormField.svelte';
   import ReferenceField from './ReferenceField.svelte';
+  import { referenceNames } from './names.svelte.js';
   import { setAt } from './paths.js';
   import { getScreenContext } from './screen-context.js';
   import { blankRecord, enumValues, fieldKind, memberLabel, text, type FieldShape } from './screens.js';
+  import { words } from './words.js';
 
   interface Props {
     /** The form. */
@@ -33,7 +36,7 @@
   let { form, path, label, shape, multiple = false, rules = {} }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
-  const record = $derived((multiple ? shape.of : shape) ?? { type: 'record', fields: {} });
+  const record = $derived((multiple ? shape.of : shape) ?? shape);
   const members = $derived(Object.entries(record.fields ?? {}));
   const rows = $derived(multiple ? ((at(form.values, path) as unknown[] | null | undefined) ?? []) : [undefined]);
   const prefix = (i: number): string => (multiple ? `${path}[${String(i)}]` : path);
@@ -45,77 +48,105 @@
     }));
   const picker = (s: FieldShape): boolean => ctx.app.pickers[s.id ?? s.of?.id ?? ''] !== undefined;
 
+  // the names in somebody else's value, read only when there is one
+  // svelte-ignore state_referenced_locally
+  const names = referenceNames(
+    ctx,
+    members.flatMap(([, s]) => s.id ?? s.of?.id ?? []),
+    () => form.conflict(path) !== undefined,
+  );
+  // as the inputs show it, member by member, also the members without an input: they may be all that changed
+  const say = (s: FieldShape, v: unknown): string =>
+    Array.isArray(v)
+      ? v.map((x) => say(s.of ?? s, x)).join(', ')
+      : v && typeof v === 'object'
+        ? Object.entries(v)
+            .map(([m, x]) => `${memberLabel(s, m, ctx.texts)}: ${say(s.fields?.[m] ?? s, x) || t('ui.historyNone')}`)
+            .join('; ')
+        : (names(s.id ?? '', v as string) ?? words(v, s.type, options(s), t));
+
   function set(next: unknown[]): void {
     setAt(form.values, path, next);
     form.touch(path);
   }
-  // one record starts with its members (null when empty), so each input has a place to write to
-  $effect(() => {
-    if (!multiple && (at(form.values, path) === null || at(form.values, path) === undefined))
-      setAt(form.values, path, blankRecord(record));
+  // one record starts with its members (null when empty), so each input has a place to write to. Until one is written to it is
+  // the null it stands for: what somebody else saved there is taken as in any untouched field
+  let blank = false;
+  $effect.pre(() => {
+    if (multiple) return;
+    const now = at(form.values, path);
+    const none = blankRecord(record);
+    if (!now) setAt(form.values, path, none);
+    blank = !now || (blank && JSON.stringify(now) === JSON.stringify(none));
+    if (blank) form.resolve(path, 'theirs');
   });
 </script>
 
-<fieldset class="t-record">
-  <legend>{label}</legend>
-  {#each rows, i}
-    <div class="t-record-row" role="group" aria-label={multiple ? t('ui.entry', { n: i + 1 }) : undefined}>
-      <div class="t-record-members">
-        {#each members as [m, s] (m)}
-          {const kind = $derived(fieldKind(s, undefined, picker(s)))}
-          {const p = $derived(`${prefix(i)}.${m}`)}
-          {#if kind === 'reference'}
-            <ReferenceField
-              {form}
-              path={p}
-              label={memberLabel(record, m, ctx.texts)}
-              aggregate={s.id ?? ''}
-              required={!s.nullable && !s.optional}
-              rules={rulesOf(m)}
-            />
-          {:else if kind === 'text' || kind === 'number' || kind === 'date' || kind === 'datetime' || kind === 'time' || kind === 'checkbox' || kind === 'select'}
-            <FormField
-              {form}
-              path={p}
-              label={memberLabel(record, m, ctx.texts)}
-              type={kind}
-              options={options(s)}
-              placeholder={kind === 'select' ? t('ui.choose') : undefined}
-              rules={rulesOf(m)}
-              required={!s.nullable && !s.optional && kind !== 'checkbox'}
-            />
-          {:else}
-            <p class="t-record-missing" role="note">
-              {t('ui.inputMissing', { name: memberLabel(record, m, ctx.texts) })}
-            </p>
-          {/if}
-        {/each}
+<div>
+  <fieldset class="t-record">
+    <legend>{label}</legend>
+    {#each rows, i}
+      <div class="t-record-row" role="group" aria-label={multiple ? t('ui.entry', { n: i + 1 }) : undefined}>
+        <div class="t-record-members">
+          {#each members as [m, s] (m)}
+            {const kind = $derived(fieldKind(s, undefined, picker(s)))}
+            {const name = $derived(memberLabel(record, m, ctx.texts))}
+            {const p = $derived(`${prefix(i)}.${m}`)}
+            {#if kind === 'reference'}
+              <ReferenceField
+                {form}
+                path={p}
+                label={name}
+                aggregate={s.id ?? ''}
+                required={!s.nullable && !s.optional}
+                rules={rulesOf(m)}
+              />
+            {:else if kind === 'text' || kind === 'number' || kind === 'date' || kind === 'datetime' || kind === 'time' || kind === 'checkbox' || kind === 'select'}
+              <FormField
+                {form}
+                path={p}
+                label={name}
+                type={kind}
+                options={options(s)}
+                placeholder={kind === 'select' ? t('ui.choose') : undefined}
+                rules={rulesOf(m)}
+                required={!s.nullable && !s.optional && kind !== 'checkbox'}
+              />
+            {:else}
+              <p class="t-record-missing" role="note">
+                {t('ui.inputMissing', { name })}
+              </p>
+            {/if}
+          {/each}
+        </div>
+        {#if multiple}
+          <!-- below the members, so it never wraps in among them; the row's group names the entry -->
+          <Button
+            variant="secondary"
+            onclick={() => {
+              set(rows.filter((__, j) => j !== i));
+            }}
+          >
+            {t('ui.removeEntry')}
+          </Button>
+        {/if}
       </div>
-      {#if multiple}
-        <!-- below the members, so it never wraps in among them; the row's group names the entry -->
-        <Button
-          variant="secondary"
-          onclick={() => {
-            set(rows.filter((__, j) => j !== i));
-          }}
-        >
-          {t('ui.removeEntry')}
-        </Button>
-      {/if}
-    </div>
-  {/each}
-  {#if multiple}
-    <Button
-      variant="secondary"
-      onclick={() => {
-        set([...rows, blankRecord(record)]);
-      }}
-    >
-      {t('ui.add')}
-    </Button>
-  {/if}
-  {#if form.error(path)}<p class="t-record-error">{t(form.error(path) ?? '')}</p>{/if}
-</fieldset>
+    {/each}
+    {#if multiple}
+      <Button
+        variant="secondary"
+        onclick={() => {
+          set([...rows, blankRecord(record)]);
+        }}
+      >
+        {t('ui.add')}
+      </Button>
+    {/if}
+    {#if form.error(path)}<p class="t-record-error">{t(form.error(path) ?? '')}</p>{/if}
+  </fieldset>
+  <!-- a member's own field never says it: a conflict is about the whole record, or the whole list -->
+  <FieldConflict {form} {path} text={(theirs) => say(shape, theirs)} />
+</div>
 
 <style>
   .t-record {

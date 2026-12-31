@@ -3,7 +3,7 @@
   The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record),
   each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a
   record or a list of records as a table (`RecordTable`).
-  The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog,
+  The screen's changing actions on the aggregate that the caller's roles and the record's state allow form a menu; each opens its form in a Dialog,
   with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list
   of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values
   (filled, or offered as the only choice). A photo of the view (`photos`)
@@ -92,7 +92,7 @@
     const value = via && typeof raw === 'string' ? (names(via, raw) ?? raw) : raw;
     return typeof value === 'string' && value !== '' ? value : text(ctx.texts, [screen.title], humanize(screen.name));
   };
-  const allowed = $derived(changeActions(read, ctx.app.actions(screen, ctx.roles)));
+  const allowed = $derived(changeActions(read, ctx.app.actions(screen, ctx.roles), view.value?.['state']));
   // a command on rows is offered on its rows only, where the caller may run it
   const onRows = $derived(
     (model?.rowActions ?? []).flatMap((r) => {

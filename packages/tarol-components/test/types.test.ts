@@ -1,6 +1,13 @@
-import type { List } from '@clorat/tarol-svelte';
+import type { Form, List } from '@clorat/tarol-svelte';
 import { describe, expect, it } from 'vitest';
-import type { Column, DataTableProps, GraphProps } from '../src/lib/index.js';
+import type {
+  Column,
+  DataTableProps,
+  FieldConflictProps,
+  GraphProps,
+  ReadModel,
+  ScreenActionModel,
+} from '../src/lib/index.js';
 import type { Row } from './fake.js';
 
 // Type tests: svelte-check (`pnpm typecheck`) fails on an unused @ts-expect-error, so each line must stay an error.
@@ -29,6 +36,26 @@ export const needs: GraphProps<System, { source: string; target: string; links: 
 };
 // @ts-expect-error an edge names its ends `source` and `target` (node keys)
 export const wrongEdge: GraphProps<System, { from: string; to: string }> = { ...graph, edges: [] };
+
+// as Tarol-Language writes them (`as const`): columns with one that is hidden, and the states of a command
+const roles = { kind: 'list', aggregate: 'Role', columns: ['name', { name: 'key', hidden: true }] } as const;
+export const read: ReadModel = roles;
+const retire = {
+  request: 'retireRole',
+  label: 'command.RetireRole',
+  aggregate: 'Role',
+  kind: 'change',
+  states: ['Active'],
+} as const;
+export const command: ScreenActionModel = retire;
+
+// an input of the app's own (`inputs` of ScreenApp) hands its form on, and says the value in the member's own type
+declare const given: Form<Record<string, unknown>, unknown>;
+export const notice = (): FieldConflictProps<string[]> => ({
+  form: given,
+  path: 'includes',
+  text: (theirs: string[]) => theirs.join(', '),
+});
 
 describe('DataTableProps', () => {
   it('is checked by svelte-check (this file compiles only with the errors above)', () => {

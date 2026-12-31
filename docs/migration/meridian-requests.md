@@ -139,7 +139,7 @@ Seen on the way, unchanged:
 
 * The text of `Stream.VersionConflict` says "Reload and try again". In a dialog that means: close it and open it again.
 * The "changed meanwhile" notice is `FormField`'s. In a `CommandForm` a conflict on a reference, a record, a list, a choice of several or a
-  photo is not shown, so such a form is refused until it is opened again.
+  photo is not shown, so such a form is refused until it is opened again (since [step 46](meridian-requests-3.md) each of them shows it; a view carries no photo).
 * `ReferenceField`, `ScanField` and `PhotoField` still show the client rule's bounds for a server error.
 * `all()` and `readAll` have no `key`: a row that moves between two of their pages may be there twice.
 * `ScreenList` cannot use `sort.reverse`: the document does not say which member sorts the other way (BC-31).

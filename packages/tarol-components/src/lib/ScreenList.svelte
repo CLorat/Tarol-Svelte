@@ -1,7 +1,7 @@
 <!--
   @component
   The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row
-  schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail;
+  schema (`shapes`) and the model (columns that aren't `hidden`, references, copies, texts). A row's first column links to its detail;
   a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean
   is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog.
   A list with tabs (`tabs` of the read) shows "All" and each tab, whose fixed query values replace their filters. With
@@ -59,8 +59,13 @@
   const model = ctx.app.reads[read.request];
   // svelte-ignore state_referenced_locally
   const build = (ctx.api.requests as Readonly<Record<string, ((q: object) => ReadRequest) | undefined>>)[read.request];
+  // a hidden column is in the rows for the app's own cells: it isn't shown, and nothing is read to name it
+  const listed = model?.columns ?? Object.keys(shape.fields).filter((k) => k !== 'id');
+  const hidden = new Set(listed.flatMap((c) => (typeof c === 'object' && c.hidden ? [c.name] : [])));
+  const shown = <T,>(of: Readonly<Record<string, T>> = {}): Record<string, T> =>
+    Object.fromEntries(Object.entries(of).filter(([c]) => !hidden.has(c)));
   const references = model?.references ?? {};
-  const copies = model?.copies ?? {};
+  const copies = shown(model?.copies);
   const Agg = model?.aggregate ?? '';
   const label = (name: string): string =>
     text(
@@ -69,16 +74,16 @@
       humanize(name),
     );
   // a member typed User is shown by the person's name (S-15)
-  const users = model?.users ?? [];
+  const users = (model?.users ?? []).filter((u) => !hidden.has(u));
   const shapeOf = (name: string) =>
     users.includes(name) ? withUser(shape.fields[name]) : withReference(shape.fields[name], references[name]);
   // a reference column that a copied name follows is shown by the name (the id says nothing to a person)
   const followed = new Set(Object.values(copies));
   // a list inside a page leaves out what the page fixes: the column, and the names copied through it (Tarol Atlas 19)
   const isFixed = (c: string): boolean => fixed !== undefined && (c in fixed || (copies[c] ?? '') in fixed);
-  const visible = (model?.columns ?? Object.keys(shape.fields).filter((k) => k !== 'id')).filter(
-    (c) => !followed.has(c) && !isFixed(c),
-  );
+  const visible = listed
+    .map((c) => (typeof c === 'object' ? c.name : c))
+    .filter((c) => !hidden.has(c) && !followed.has(c) && !isFixed(c));
   // the model's references, and those inside the records a column shows (a fixed child's asset type), read once by name
   const inRecords = Object.fromEntries(
     visible.flatMap((c) => {
@@ -86,7 +91,7 @@
       return f && (f.type === 'record' || (f.type === 'list' && f.of?.type === 'record')) ? [[c, f] as const] : [];
     }),
   );
-  const names = referenceNames(ctx, referencedAggregates(inRecords, references));
+  const names = referenceNames(ctx, referencedAggregates(inRecords, shown(references)));
   const columns: Column<Row>[] = visible.map((name) => {
     const s = shapeOf(name);
     const sort = sortOf(shape, name);
