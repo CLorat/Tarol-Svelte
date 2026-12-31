@@ -4,8 +4,8 @@ Formatted text for [Tarol](https://github.com/CLorat/Tarol-Net): a form to store
 an editor. Headings, bullets and numbers up to four levels deep, bold, italic, the application's own styles, web addresses,
 links to things of the application, undo, and blocks and signs of the application's own. No dependency.
 
-**Supported: current Chrome and Edge, on desktop and Android. Others are not tested yet.** No real phone has tried it so far:
-the tests play the keyboards of Android phones through the browser's debugging protocol.
+**Supported: current Chrome and Edge, on desktop and Android. Others are not tested yet.** One real Android phone has tried it;
+the tests play the keyboards of others through the browser's debugging protocol.
 
 This is the engine. It has no toolbar and no dialogs yet: an application, or the next step of this package, brings them.
 
@@ -88,6 +88,6 @@ An extension brings blocks and signs with what draws them, commands, keys and si
 ## Not yet
 
 Tables, pictures and own objects are drawn, kept, selected, moved and taken out, but not changed. HTML from Word, Excel or
-a web page comes in as plain text. No dragging, no toolbar, no Svelte component.
+a web page comes in as plain text, its lists by their signs. No dragging, no toolbar, no Svelte component.
 
 Licence: AGPL-3.0-only, or a commercial licence from the copyright holder.

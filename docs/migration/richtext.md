@@ -1,4 +1,4 @@
-# Step 46: an editor for formatted text, part 1: the engine
+# Step 48: an editor for formatted text, part 1: the engine
 
 The owner decided on 2026-12-31 to build the editor for formatted text ourselves, with a stored form of our own, instead of putting one
 on a library: "Go full self Made". `Tarol.RichText` is the same form on the server. This step is the new package `@clorat/tarol-richtext`
@@ -21,7 +21,8 @@ All of it is new; no other package changes.
   `TextRange`: `Selection` and `Range` are the browser's. `onObject` tells of a picture that is selected or gone, `onFollow` of a link
   that somebody follows, `onLost` of what a paste or an undo couldn't bring.
 * **The clipboard**: out in the package's own form, as clean HTML and as plain text; in from its own form and plain text. An HTML from
-  another program comes in as its plain text.
+  another program comes in as its plain text, where lines that begin with "1. ", "- " or "• " are the items of a list. A phone's
+  keyboard types what is on its own clipboard, without a paste: what was copied in this editor comes back whole nevertheless.
 * **No dependency**, no code of an editor library.
 
 How it works, for whoever changes it:
@@ -65,8 +66,10 @@ The rest was read. Many are second safeguards or only save time; where one was a
 tested less closely than the model's**: about half of its conditions can be broken without a fixed test failing.
 
 **Phones [verified] only by simulation.** The e2e tests play Gboard, Samsung Keyboard and SwiftKey through Chromium's debugging protocol: from
-the browser on it is the code that runs on Android. What the keyboards send is written from what is known of them **[unverified]**. No real phone
-was tried.
+the browser on it is the code that runs on Android. What the keyboards send is written from what is known of them. **One real phone was tried** (owner, 2026-12-31: Android, Chrome's
+WebView 159): writing, lists, moving and deleting were right **[verified]**. It sent every letter as `insertText`, without a composition, and
+the list on its keyboard's clipboard as typed text, which came in as paragraphs; that is fixed. The robot doesn't play a keyboard without
+compositions yet. Other phones and keyboards are **[unverified]**.
 
 **Firefox and WebKit [unverified].** The CI job `richtext-other-browsers` shows what works there and fails nothing. It has not run yet.
 
@@ -97,7 +100,7 @@ a word beside a target, a suggestion taken from the bar, two blanks, Backspace h
 | `./editor`, with the form and the check | 29.3 kB | 30 kB |
 
 The design had planned 25 kB for the editor. The rest is what Chrome and phones need beside pictures and targets, and 2 kB of it what
-the reviews asked for: checking what is pasted, undo after a save, own kinds that fail, F2. The budget is the owner's to confirm (SV-64). An app that has no editor loads none of it.
+the reviews asked for: checking what is pasted, undo after a save, own kinds that fail, F2. The budget is the owner's to confirm (SV-66). An app that has no editor loads none of it.
 
 Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs on a busy machine **[verified]**: opening 66 ms; a letter
 0.7 ms of script and 11 ms with everything the browser does; Enter 3 ms of script; undo 4 ms; `stored()` 0.1 ms; bold over the whole text

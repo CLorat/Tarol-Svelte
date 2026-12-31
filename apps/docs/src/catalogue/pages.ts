@@ -1,6 +1,8 @@
 import type { Component } from 'svelte';
 import CommandForm from './examples/CommandForm.svelte';
 import CommandFormSource from './examples/CommandForm.svelte?raw';
+import FieldConflict from './examples/FieldConflict.svelte';
+import FieldConflictSource from './examples/FieldConflict.svelte?raw';
 import Figures from './examples/Figures.svelte';
 import FiguresSource from './examples/Figures.svelte?raw';
 import Findings from './examples/Findings.svelte';
@@ -165,9 +167,9 @@ export const pages: readonly CataloguePage[] = [
       ['type', 'filters and opens the list'],
       ['Arrow Down/Up', 'opens the list, moves the active option (wraps); focus stays in the input'],
       ['Alt+Arrow Down', 'opens without moving'],
-      ['Enter', 'chooses the active option'],
+      ['Enter', 'chooses the active option, else the one a typed text can only mean; sends the form when nothing is left to choose'],
       ['Escape', 'closes the list; a second Escape clears the text'],
-      ['Tab', 'leaves; a half-typed text is reset to the chosen option'],
+      ['Tab', 'leaves; a half-typed text is reset to the chosen option, or stays with bind:text'],
     ],
   },
   {
@@ -310,6 +312,15 @@ export const pages: readonly CataloguePage[] = [
   },
   { name: 'ChangeForm', example: ChangeForm, source: ChangeFormSource, keys: [['Enter', 'submits from any field']] },
   { name: 'FormField', example: ChangeForm, source: ChangeFormSource, keys: [tab] },
+  {
+    name: 'FieldConflict',
+    example: FieldConflict,
+    source: FieldConflictSource,
+    keys: [
+      ['Tab', 'from the field to "Use the new value", then "Keep mine"'],
+      ['Enter, Space', 'decides; the focus goes back to the field'],
+    ],
+  },
   { name: 'PhotoField', example: PhotoField, source: PhotoFieldSource, keys: [tab] },
   {
     name: 'ScanField',
@@ -354,7 +365,7 @@ export const pages: readonly CataloguePage[] = [
     source: PageWindowsSource,
     keys: [['Tab, Enter', "the button before the page: opens it in a window of its own; there, shows the window or brings the page back"]],
   },
-  { name: 'ScreenList', example: ScreenList, source: ScreenListSource, keys: [['as ListScreen', 'the list, its filters and the creating buttons']] },
+  { name: 'ScreenList', example: ScreenList, source: ScreenListSource, keys: [['as ListScreen', 'the list, its search, its filters and the creating buttons']] },
   { name: 'ScreenDetail', example: ScreenDetail, source: ScreenDetailSource, keys: [['as MenuButton', 'the "Actions" menu of the changes']] },
   {
     name: 'ScreenActions',
@@ -367,7 +378,7 @@ export const pages: readonly CataloguePage[] = [
     name: 'ReferenceField',
     example: ReferenceField,
     source: ReferenceFieldSource,
-    keys: [['as Combobox', 'the list filters the loaded rows as the user types']],
+    keys: [['as Combobox', 'the list has what the server finds as the user types']],
   },
   { name: 'RecordFields', example: RecordFields, source: RecordFieldsSource, keys: [['Tab', 'each member, then Remove, then Add']] },
   { name: 'RecordTable', example: RecordTable, source: RecordTableSource, keys: [['Tab', 'the links of the references']] },

@@ -75,7 +75,7 @@ column: Column<Readonly<Record<string, unknown>>>
 ]>;
 
 // @public
-export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[]): ScreenActionModel[];
+export function changeActions(read: ScreenReadModel, allowed: readonly ScreenActionModel[], state?: unknown): ScreenActionModel[];
 
 // @public
 export function changeEventId(change: Pick<Change, 'event' | 'streamType'>): string;
@@ -128,6 +128,7 @@ export interface ChangeTexts {
     readonly actor: string;
     readonly event: string;
     field(name: string): string;
+    readonly item: string | null;
     readonly target: string;
     readonly time: string;
 }
@@ -167,6 +168,12 @@ export interface Column<T = unknown> {
     text?(row: T): string;
     readonly width?: string;
     readonly wrap?: boolean;
+}
+
+// @public
+export interface ColumnModel {
+    readonly hidden?: true;
+    readonly name: string;
 }
 
 // Warning: (ae-forgotten-export) The symbol "Props_15" needs to be exported by the entry point index.d.ts
@@ -245,6 +252,21 @@ export interface DurationUnits {
     readonly hour: string;
     readonly minute: string;
     readonly second: string;
+}
+
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const FieldConflict: $$IsomorphicComponent_4;
+
+// @public
+export type FieldConflict<V> = InstanceType<typeof FieldConflict<V>>;
+
+// @public
+export interface FieldConflictProps<V> {
+    form: Pick<Form<object, unknown>, 'conflict' | 'resolve'>;
+    path: string;
+    text: (theirs: V) => string;
 }
 
 // @public
@@ -355,10 +377,10 @@ export type FormField = ReturnType<typeof FormField>;
 // @public
 export function getScreenContext(): ScreenContext;
 
-// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_5" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Graph: $$IsomorphicComponent_4;
+export const Graph: $$IsomorphicComponent_5;
 
 // @public
 export type Graph<N, E extends GraphEdge> = InstanceType<typeof Graph<N, E>>;
@@ -494,10 +516,10 @@ export function listRoute(screens: readonly ScreenModel[], request: string, tab?
 // @public
 export function listRows<T>(rows: readonly T[], columns: readonly Column<T>[], filters: readonly RowFilter<T>[], state: RowState, tabs?: readonly ListTabModel[]): T[];
 
-// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_5" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_6" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const ListScreen: $$IsomorphicComponent_5;
+export const ListScreen: $$IsomorphicComponent_6;
 
 // @public
 export type ListScreen<T> = InstanceType<typeof ListScreen<T>>;
@@ -512,6 +534,7 @@ export type ListScreenProps<T> = {
     cell?: Snippet<[NoInfer<T>, Column<NoInfer<T>>]> | undefined;
     chosen?: Readonly<Record<string, ChosenValue>> | undefined;
     search?: string | null | undefined;
+    searchIn?: readonly string[] | undefined;
     sort?: string | undefined;
     sortDirection?: SortDirection | undefined;
     csv?: string | undefined;
@@ -630,7 +653,7 @@ export function readableName(name: string): string;
 // @public
 export interface ReadModel {
     readonly aggregate: string;
-    readonly columns?: readonly string[];
+    readonly columns?: readonly (string | ColumnModel)[];
     readonly copies?: Readonly<Record<string, string>>;
     readonly kind: 'view' | 'list';
     readonly photos?: readonly PhotoModel[];
@@ -641,6 +664,7 @@ export interface ReadModel {
         readonly label: string;
     }[];
     readonly rowActions?: readonly RowActionModel[];
+    readonly search?: readonly string[];
     readonly title?: string;
     readonly users?: readonly string[];
 }
@@ -736,6 +760,7 @@ export interface ScreenActionModel {
     readonly kind: 'create' | 'change';
     readonly label: string;
     readonly request: string;
+    readonly states?: readonly string[];
 }
 
 // @public

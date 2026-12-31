@@ -147,7 +147,7 @@ and `@clorat/tarol-svelte`: `DataTable` arrow keys, the detail layout, the searc
   list is `popover="manual"`: focus stays in the input and it is shown and hidden by the input's state.
 * Combobox follows the APG "list autocomplete" pattern: `aria-activedescendant`, the list never takes focus; pointerdown on
   an option is prevented so a click keeps the focus in the input. Leaving the field resets a half-typed text to the chosen
-  option's label (a typed text is never a value). The "no results" / "loading" text is a `role=status` **next to** the
+  option's label (a typed text is never a value; since step 46 it stays where an app binds `text`, SV-64). The "no results" / "loading" text is a `role=status` **next to** the
   listbox: inside it, axe reports `aria-required-children` (found by the test, fixed).
 * Tabs use automatic activation (selection follows focus): panels here are cheap to render (the app's own snippet).
 * DateField is the native `input type=date` (localized format and picker from the browser), as §8 planned. Its value is

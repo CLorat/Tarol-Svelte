@@ -19,6 +19,11 @@ export interface HistoryRow {
   readonly target: string;
   /** The object's stream. */
   readonly stream: string;
+  /**
+   * The item of a list inside the object, for an event that names one (Tarol.Audit's `[AuditItem]`): a text or an id as it is,
+   * any other key as JSON; absent for a row about the object itself.
+   */
+  readonly item?: string | null | undefined;
   /** The stored event alias (`software_system.renamed`, an entity's `rental.damage.reported`). */
   readonly event?: string | null | undefined;
   /** The field (its JSON name); absent for an event without an audited member. */
@@ -62,15 +67,17 @@ export interface Change<R extends HistoryRow = HistoryRow> {
   readonly target: string;
   /** The object's stream. */
   readonly stream: string;
+  /** The item of a list inside the object that the event is about (a field's key), or `null`: the object itself. */
+  readonly item: string | null;
   /** The stored event alias, as the server sends it (`item.renamed`). */
   readonly event: string;
   /** The event's name without the stream type: `renamed`, an entity's `damage.reported`. */
   readonly name: string;
   /** The rows' kind: `Created`, `Changed`, `Removed` (`Read`, `Denied` only with the history's `access` option). */
   readonly kind: string;
-  /** The event created the object (its first event). */
+  /** The event created the object (its first event), or the {@link Change.item} it names. */
   readonly created: boolean;
-  /** The event removed the object (`[AuditRemoved]`). */
+  /** The event removed the object, or the {@link Change.item} it names (`[AuditRemoved]`). */
   readonly removed: boolean;
   /** The fields it set, sorted by name; empty for a lifecycle step. */
   readonly fields: readonly ChangedField[];
@@ -133,15 +140,15 @@ export function mergePages<R extends HistoryRow>(chunks: readonly { rows: readon
 }
 
 /**
- * Groups rows into changes, one per event (the rows of an event share its time, target and alias), newest first. `Read`
- * and `Denied` rows are left out unless `access` is set.
+ * Groups rows into changes, one per event (the rows of an event share its time, target, alias and item), newest first.
+ * `Read` and `Denied` rows are left out unless `access` is set.
  */
 export function toChanges<R extends HistoryRow>(rows: readonly R[], access = false): Change<R>[] {
   const groups: Record<string, R[]> = {};
   const order: string[] = [];
   for (const r of rows) {
     if (!access && (r.kind === 'Read' || r.kind === 'Denied')) continue;
-    const key = `${r.at}|${r.target}|${r.event ?? ''}|${r.kind === 'Read' || r.kind === 'Denied' ? r.id : ''}`;
+    const key = `${r.at}|${r.target}|${r.event ?? ''}|${r.kind === 'Read' || r.kind === 'Denied' ? r.id : ''}${r.item == null ? '' : `|${r.item}`}`;
     const group = groups[key];
     if (group) group.push(r);
     else {
@@ -182,6 +189,7 @@ export function toChanges<R extends HistoryRow>(rows: readonly R[], access = fal
         streamType: first.streamType,
         target: first.target,
         stream: first.stream,
+        item: first.item ?? null,
         event,
         name,
         kind: first.kind,

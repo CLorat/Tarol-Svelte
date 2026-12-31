@@ -182,6 +182,35 @@ describe('changeHistory', () => {
     expect(changes[0]?.event).toBe('item.retired');
   });
 
+  it('keeps two items of a list apart that one save changed, and says which', () => {
+    // one commit: the events share their time, object and alias
+    const relabelled = (item: string, after: string): HistoryRow => ({
+      ...row('t1', 2, 'field_relabelled', 'label', null, after),
+      id: item,
+      item,
+    });
+    const changes = toChanges([
+      relabelled('height', 'Height'),
+      { ...relabelled('height', 'cm'), id: 'height-unit', field: 'unit' },
+      relabelled('weight', 'Weight'),
+      { ...row('t1', 1, 'field_retired'), id: 'none', item: '' }, // a key may be empty: it is one
+      row('t1', 0, 'renamed', 'name', 'a', 'b'), // about the object itself
+    ]);
+    expect(changes.map((c) => [c.item, c.fields.map((f) => [f.field, f.after])])).toEqual([
+      ['weight', [['label', 'Weight']]],
+      [
+        'height',
+        [
+          ['label', 'Height'],
+          ['unit', 'cm'],
+        ],
+      ],
+      ['', []],
+      [null, [['name', 'b']]],
+    ]);
+    expect(new Set(changes.map((c) => c.key)).size).toBe(4);
+  });
+
   it('marks the sides the server withheld (BC-28) and keeps the value as sent', () => {
     const [c] = toChanges([{ ...row('t1', 1, 'renamed', 'firstName', null, null), withheld: ['before', 'after'] }]);
     expect(c?.fields[0]).toEqual({

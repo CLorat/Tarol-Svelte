@@ -94,7 +94,7 @@ const ok = <T>(value: T, version?: number): Result<T> => ({
 });
 
 /**
- * An in-memory TarolClient for the catalogue (no backend): `GET /auctions` (keyset pages, `sort`, the filters `settled` and `seller`, `facets`), `GET /auctions/{id}`,
+ * An in-memory TarolClient for the catalogue (no backend): `GET /auctions` (keyset pages, `sort`, the filters `settled` and `seller`, the search `q`, `facets`), `GET /auctions/{id}`,
  * `GET /search?q=`, `GET /findings`, `GET /history` (the audit log of an auction), the admin entry below `/tarol/admin`, and changes that succeed after 300 ms, except a bid below the
  * reserve (400 `amount: Range`).
  */
@@ -113,7 +113,9 @@ export function demoClient(): TarolClient {
         const rows = auctions.filter(
           (a) =>
             (q['settled'] === undefined || settled(a) === q['settled']) &&
-            (q['seller'] === undefined || a.seller === q['seller']),
+            (q['seller'] === undefined || a.seller === q['seller']) &&
+            // [Contains] of Tarol-Net: a part of one of the texts, in upper or lower case
+            [a.title, a.seller].some((x) => x.toLowerCase().includes(String(q['q'] ?? '').toLowerCase())),
         );
         const sorted = [...rows].sort((a, b) =>
           q['sort'] === 'Title' ? a.title.localeCompare(b.title) : b.highestBid - a.highestBid,

@@ -45,6 +45,52 @@ built against Tarol-Net `0.8.0-beta.13` (read its changelog: users not seen for 
 `0.8.0-beta.14` and in lockstep with `@clorat/tarol` `0.8.0-beta.14`.
 `0.8.0-beta.15` keeps an edit form from overwriting another person's change behind a proxy that compresses, and makes dialogs, choices and
 lists easier to use with the keyboard; built against Tarol-Net `0.8.0-beta.15` and in lockstep with `@clorat/tarol` `0.8.0-beta.15`.
+`0.8.0-beta.16` searches a list and a reference on the server, names the item of a list in the change history, and offers a command only where it
+can be called; built against Tarol-Net `0.8.0-beta.16` and in lockstep with `@clorat/tarol` `0.8.0-beta.16`.
+
+### Added in 0.8.0-beta.16 (docs/migration/meridian-requests-3.md)
+
+- tarol-components: a list leaves out a column that the model marks `hidden`; its rows still carry it. `ReadModel.columns` holds names or
+  `{ name, hidden }` now: code that reads the names from it has to take both.
+- tarol-components: the "Actions" menu and the buttons on a record's rows offer only the commands that can be called in the record's state
+  (`states` of an action, `state` of the view).
+- tarol-components: a command's help (`command.<Command>.help` in the model's texts) stands above its form and is read out with the dialog's
+  title. A `Dialog` of your own does the same with `describedby`.
+- tarol-design: `Combobox bind:text` is the text in the box. Bound, it stays when the box is left, so an app can see that something is typed and
+  not chosen; `''` takes it back.
+- tarol-design: `Combobox more` says that there may be more options than these, so Enter takes the exact name only. It is on with `filter={false}`;
+  pass `more={false}` when the options are every match. `ReferenceField` sets it while its list has more rows than it read.
+- tarol-components: `FieldConflict`, the "changed meanwhile" notice of a form with `from` for an input of your own. `FormField` had it alone;
+  `ReferenceField`, `RecordFields`, `ScanField` and `CommandForm`'s lists and choices have it now too.
+
+### Added in 0.8.0-beta.16 (docs/migration/items-and-search.md)
+
+- tarol-svelte: `Change.item`, the item of a list inside the object that an event is about (`[AuditItem]` of Tarol.Audit), or `null`.
+  tarol-components: `ChangeHistory` starts the entry with it, and `ChangeTexts.item` has it for a `change` snippet.
+- tarol-components: a list that the model searches (`search name, key`; `ReadModel.search`) has a search box in `ScreenApp`: the server looks for the
+  text (`?q=`). `ListScreen searchIn` shows it over a `list` of your own. It needs a Tarol-Net with `[Contains]`.
+- tarol-components: `ReferenceField` asks the server for what is typed where the model searches the picker's list by the column that names its
+  rows. It looked through the first 200 rows only.
+- tarol-design: `Combobox empty` replaces "No matches.", for example with the reason why a search failed.
+
+### Changed in 0.8.0-beta.16
+
+- tarol-design: Enter in a `Combobox` whose options are `loading` chooses when they are there, unless somebody types on, presses Escape or
+  leaves the box. This holds for `ReferenceField` and `SearchBox` too.
+- tarol-components: `ListScreen` over a `list` says when a read failed. The rows of the read before stood there without a word.
+- tarol-design: Enter in a `Combobox` with a text that is typed and not chosen no longer sends the form. It chooses the option of exactly that
+  name, else the only one shown, else it shows the list (SV-64). The next Enter sends. This holds for `ReferenceField` and `SearchBox` too.
+- tarol-components: the "changed meanwhile" notice says a value as the field shows it (a choice's text, yes or no, a date and a number in the
+  page's language, — for nothing), and after the decision the focus is in the field.
+
+### Fixed in 0.8.0-beta.16
+
+- tarol-design: a text that is the name of the choice was wiped from a `Combobox` as soon as the options were those of another text: "Zeno" on
+  the way to "Zenobia".
+- tarol-svelte: two items of a list that one save changed were one change with every field twice, and `ChangeHistory` broke at it.
+- tarol-design: with `filter={false}` a text typed after a choice was wiped by the server's answer to it, in `SearchBox` too.
+- tarol-components: a generated form whose reference, record, list, choices or scanned text somebody else had changed too was refused until it was
+  closed. It asks now which value counts, and saves.
 
 ### Added in 0.8.0-beta.15 (docs/migration/meridian-requests.md)
 

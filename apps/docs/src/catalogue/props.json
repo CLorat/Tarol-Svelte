@@ -82,7 +82,7 @@
   "Combobox": {
     "package": "@clorat/tarol-design",
     "name": "Combobox",
-    "doc": "A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter chooses it, Escape closes the list and a second Escape clears the text (neither closes a dialog around it; an Escape in a box that was not used since it got the focus does nothing), Alt+Arrow Down opens without moving. The list opens above the input where there is no room below it. Leaving the field restores the chosen option's label. The text follows the value however it is set (bound by another input, or chosen before its options arrived) while the user isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).",
+    "doc": "A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter chooses it, Escape closes the list and a second Escape clears the text (neither closes a dialog around it; an Escape in a box that was not used since it got the focus does nothing), Alt+Arrow Down opens without moving. Enter on a text that is typed and not chosen takes the option of exactly that name, else the only one shown, and never sends the form around it; while the options of the text are `loading`, it does so when they are there. The list opens above the input where there is no room below it. Leaving the field restores the chosen option's label; with `bind:text` it keeps what is typed, and the app knows that something is typed and not chosen. The text follows the value however it is set (bound by another input, or chosen before its options arrived) while the user isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search). Where there may be `more` options than these, Enter takes the exact name only.",
     "extends": "",
     "props": [
       {
@@ -110,12 +110,28 @@
         "doc": "The chosen option's value, or `null` (bindable)."
       },
       {
+        "name": "text",
+        "type": "string",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The text in the box (bindable): bound to a text (`''` at first), it stays when the box is left. It is the chosen option's label once one is chosen. The value stays until another is chosen or the box is emptied by hand: `''` from the app takes back what is typed, to the choice's label or to nothing."
+      },
+      {
         "name": "filter",
         "type": "((option: ComboboxOption, text: string) => boolean) | false",
         "optional": true,
         "bindable": false,
         "default": null,
         "doc": "Filters `options` by the text (default: contains, ignoring case), or `false` when `options` are already filtered."
+      },
+      {
+        "name": "more",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "filter === false",
+        "doc": "There may be more options than `options` (a first page). Default: with `filter={false}`; `false` when they are every match."
       },
       {
         "name": "onquery",
@@ -139,7 +155,15 @@
         "optional": true,
         "bindable": false,
         "default": "false",
-        "doc": "Shows the loading text instead of \"no results\" while the app fetches options."
+        "doc": "The app fetches options: shows the loading text instead of \"no results\", and Enter waits for them."
+      },
+      {
+        "name": "empty",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Replaces \"no results\" where there is no option to show (already translated), e.g. that the search failed."
       },
       {
         "name": "hint",
@@ -268,6 +292,14 @@
         "bindable": false,
         "default": null,
         "doc": "The heading, the dialog's accessible name."
+      },
+      {
+        "name": "describedby",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The id of the text in the body that says what it is about: read out with the title when it opens."
       },
       {
         "name": "dismissible",
@@ -1456,7 +1488,7 @@
   "ChangeHistory": {
     "package": "@clorat/tarol-components",
     "name": "ChangeHistory",
-    "doc": "The change history of `changeHistory(...)` (`@clorat/tarol-svelte`): an ordered list, newest first, one item per event with its time, actor (and on whose behalf), event and the fields it set, before → after. Every label comes from the messages (`event.<Stream>.<Event>`, `field.<Owner>.<field>`, `enum.<Type>.<Value>`), falling back to a readable name; ids are named by `label`; dates and numbers follow `locale`; a value the server withheld is shown as withheld. Loading, empty and error states come from QueryState, older changes from \"Load more\".",
+    "doc": "The change history of `changeHistory(...)` (`@clorat/tarol-svelte`): an ordered list, newest first, one entry per event with its time, actor (and on whose behalf), event and the fields it set, before → after. An event about an item of a list inside the object starts with that item (`height: Field relabelled`): its key, or its name for an id. Every label comes from the messages (`event.<Stream>.<Event>`, `field.<Owner>.<field>`, `enum.<Type>.<Value>`), falling back to a readable name; ids are named by `label`; dates and numbers follow `locale`; a value the server withheld is shown as withheld. Loading, empty and error states come from QueryState, older changes from \"Load more\".",
     "extends": "",
     "props": [
       {
@@ -1473,7 +1505,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "Names an id (a target, a reference in a value, an actor): sync, async, or batched with `batchLabels`. `undefined` shows the id itself. Each id is asked once."
+        "doc": "Names an id (a target, an item that is an id, a reference in a value, an actor): sync, async, or batched with `batchLabels`. `undefined` shows the id itself. Each id is asked once."
       },
       {
         "name": "enums",
@@ -1778,6 +1810,38 @@
         "bindable": false,
         "default": null,
         "doc": "A side column (related lists, history); below the content on narrow screens."
+      }
+    ]
+  },
+  "FieldConflict": {
+    "package": "@clorat/tarol-components",
+    "name": "FieldConflict",
+    "doc": "What somebody else saved in a field that is being changed here, with \"Use the new value\" and \"Keep mine\": the notice of a `changeForm(..., { from })` for one path, said politely. The form's own inputs have it; an input of your own puts it beside its control, in one element that holds both. While a field waits for the choice every save is refused (`Stream.VersionConflict`), so an input without it leaves no way out. After the choice the focus is in the control.",
+    "extends": "",
+    "props": [
+      {
+        "name": "form",
+        "type": "Pick<Form<object, unknown>, 'conflict' | 'resolve'>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The form from `changeForm(...)`."
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The member the form holds (a record's or a list's own name: a conflict is about the whole of it)."
+      },
+      {
+        "name": "text",
+        "type": "(theirs: V) => string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The other one's value in words, as the control shows it (a name, not an id); `''` reads as nothing (—)."
       }
     ]
   },
@@ -2128,7 +2192,7 @@
   "ListScreen": {
     "package": "@clorat/tarol-components",
     "name": "ListScreen",
-    "doc": "A list page: the title with \"n of m\", a search and a row of filter chips, the DataTable with sortable headers, and \"Download CSV\" of exactly the rows shown. A chip is a filter's button: it shows the label, or \"label: value\" when a value is chosen, and opens a menu of \"All\" and the values (with the number of rows each keeps over `rows`, a field to narrow them above 8); a `multiple` filter's menu has a checkbox per value and stays open, a row with any of them is kept (\"label: first +n\"); on a narrow screen the menu is a sheet at the bottom. \"Clear filters\" follows the chips while one is set. Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV has the rows loaded so far. With `tabs` (the model's tabs of fixed filters) it shows \"All\" and a tab each; a tab hides the chips of the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`, bindable). `query` replaces the search field (an app's ListQuery). The rule over `rows` is `listRows` (list-rows.ts). Needs a ThemeRoot (texts).",
+    "doc": "A list page: the title with \"n of m\", a search and a row of filter chips, the DataTable with sortable headers, and \"Download CSV\" of exactly the rows shown. A chip is a filter's button: it shows the label, or \"label: value\" when a value is chosen, and opens a menu of \"All\" and the values (with the number of rows each keeps over `rows`, a field to narrow them above 8); a `multiple` filter's menu has a checkbox per value and stays open, a row with any of them is kept (\"label: first +n\"); on a narrow screen the menu is a sheet at the bottom. \"Clear filters\" follows the chips while one is set. Over `rows` in memory everything runs in the browser: the filters keep the rows having the chosen value, the search keeps the rows with the text in any column's `text`, the headers sort by `sortBy`. Over a `list` the backend does it: `chosen` (bindable) holds the filters' values for the list's query, the headers select the backend sort, and the CSV has the rows loaded so far; with `searchIn` it has the search too, and `search` (bindable) follows the typing once it pauses. A read that failed is said above the rows, which are then those of the read before. With `tabs` (the model's tabs of fixed filters) it shows \"All\" and a tab each; a tab hides the chips of the filters it fixes. Over `rows` a tab keeps the rows whose filter of the same key has its value (one of its values for a set); over a `list` the caller puts the selected tab's `query` into the list's query (`tab`, bindable). `query` replaces the search field (an app's ListQuery). The rule over `rows` is `listRows` (list-rows.ts). Needs a ThemeRoot (texts).",
     "extends": "",
     "props": [
       {
@@ -2193,7 +2257,15 @@
         "optional": true,
         "bindable": true,
         "default": "''",
-        "doc": "The search text (bindable). Over `rows` only: a list has no text filter (use SearchBox)."
+        "doc": "The search text as it is typed (bindable). Over a `list` with `searchIn`, its query reads it: `q: search.trim() || undefined`."
+      },
+      {
+        "name": "searchIn",
+        "type": "readonly string[]",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Over a `list` whose query takes a part of a text (Tarol-Net's `[Contains]`): shows the search, whose placeholder names these (the labels of what the backend looks in). Over `rows` the search is always there."
       },
       {
         "name": "sort",
@@ -2544,7 +2616,7 @@
   "ReferenceField": {
     "package": "@clorat/tarol-components",
     "name": "ReferenceField",
-    "doc": "A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row), filtering the rows it loaded as the user types; the text box shows the name of the value however it was set. The chosen references of a list are shown as removable entries below the box. Needs a ScreenApp around it. The list has no text query (Tarol-Svelte docs/backend/changes.md BC-30), so it searches the first page (200 rows).",
+    "doc": "A form field holding a reference to another aggregate (an id, `x-tarol-id`), or with `multiple` a list of them: a `Combobox` over the aggregate's picker list (Tarol-Language's `pickers`: the list and the column naming a row); the text box shows the name of the value however it was set. The chosen references of a list are shown as removable entries below the box. Needs a ScreenApp around it. Where the model searches that list by the column naming its rows (`search` of the read), the server is asked for what is typed. Elsewhere it looks through the first page (200 rows) only, and Enter takes the exact name where the list goes on.",
     "extends": "",
     "props": [
       {
@@ -2680,7 +2752,7 @@
   "ScreenActions": {
     "package": "@clorat/tarol-components",
     "name": "ScreenActions",
-    "doc": "The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an \"Actions\" menu (without those the model puts on a record's rows). The caller's roles decide which are offered. Each opens its form (`CommandForm`) in a Dialog: a change with the view's id (`id`) and values, sending the version the edit starts from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes or offers. Needs a ScreenApp.",
+    "doc": "The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an \"Actions\" menu (without those the model puts on a record's rows). The caller's roles decide which are offered, on a view read also the record's `state` (a member of `view`'s value; without one, or without the action's `states`, any is offered). Each opens its form (`CommandForm`) in a Dialog, under the model's help for it (the text `<label>.help`): a change with the view's id (`id`) and values, sending the version the edit starts from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the app opens the new record's detail. `start` opens a command's form from elsewhere (a button on a row) with values it fixes or offers. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -2928,7 +3000,7 @@
   "ScreenDetail": {
     "package": "@clorat/tarol-components",
     "name": "ScreenDetail",
-    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). A photo of the view (`photos`) is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so. A change's photo input named like it shows it in the form, kept unless another is chosen. Below the fields, each related list (`related`) the roles may read: the rows of another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.",
+    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`). The screen's changing actions on the aggregate that the caller's roles and the record's state allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). A photo of the view (`photos`) is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so. A change's photo input named like it shows it in the form, kept unless another is chosen. Below the fields, each related list (`related`) the roles may read: the rows of another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -2960,7 +3032,7 @@
   "ScreenList": {
     "package": "@clorat/tarol-components",
     "name": "ScreenList",
-    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (visible columns, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). The screen's creating actions open their form in a Dialog. A list with tabs (`tabs` of the read) shows \"All\" and each tab, whose fixed query values replace their filters. With `fixed` it is a list inside another page (a detail's related list): those values fixed and their columns left out (with the names copied through them), an `h2`, no actions, no tabs. Needs a ScreenApp.",
+    "doc": "The default page of a list read: a ListScreen over the backend list, its columns, labels, sorts and filters from the row schema (`shapes`) and the model (columns that aren't `hidden`, references, copies, texts). A row's first column links to its detail; a reference column, or the copied name that follows it, links to the referenced detail. A filter of an enum or a boolean is a choice (a set filter sends the chosen value as its set). A list the model searches (`search`) has a box above it. The screen's creating actions open their form in a Dialog. A list with tabs (`tabs` of the read) shows \"All\" and each tab, whose fixed query values replace their filters. With `fixed` it is a list inside another page (a detail's related list): those values fixed and their columns left out (with the names copied through them), an `h2`, no actions, no tabs. Needs a ScreenApp.",
     "extends": "",
     "props": [
       {

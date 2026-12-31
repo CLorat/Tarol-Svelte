@@ -33,7 +33,8 @@ description: >-
 5. Dialogs: `<Dialog bind:open title>` on the native `<dialog>`: it starts at the body's first input, of a `RadioGroup` at
    the chosen button (`autofocus` on another element wins; without an input, or with one below the window, at its first
    button), Escape and backdrop close it (unless
-   `dismissible={false}`), focus returns to the opener. Put actions in the `footer` snippet.
+   `dismissible={false}`), focus returns to the opener. Put actions in the `footer` snippet. `describedby`: the id
+   of the body's text that is read out with the title.
 6. Toasts: `getToasts().show(text, { kind: 'success' | 'info' | 'error' })` inside a ThemeRoot; errors stay until dismissed
    and are announced assertively.
 7. Buttons are `type="button"` unless you say `type="submit"`; `loading` sets `aria-busy` and
@@ -42,8 +43,11 @@ description: >-
    An `item(option)` snippet renders an option's content (e.g. a second line); render text, never `{@html}`.
    In a dialog the first Escape closes the list, the second empties the text, the third closes the dialog; in a box that was
    not used since it got the focus the first one closes the dialog and the choice stays.
-   For a server search pass `filter={false}`, fetch in `onquery(text)` and set `options`; `loading` shows the loading
-   text. Dates: `<DateField bind:value>` binds `'YYYY-MM-DD' | null` (a backend `DateOnly`).
+   Enter on a text that is typed and not chosen takes the option of that name, else the only one shown, and never sends the
+   form. `bind:text` (start it `''`) keeps such a text when the box is left: stop the submit while one is left, `text = ''`
+   takes it back (to the chosen option's label where one is chosen).
+   For a server search pass `filter={false}` (Enter then takes the exact name only; `more={false}` when the options are every match, `more` for a first page the box filters itself), fetch in `onquery(text)` and set `options`; `loading` shows the loading
+   text, and Enter waits for the options; `empty` says why there are none (the search failed). Dates: `<DateField bind:value>` binds `'YYYY-MM-DD' | null` (a backend `DateOnly`).
 9. Actions in a menu: `<MenuButton items={[{ id, label, disabled? }]} onselect={(id) => …}>Actions</MenuButton>`; never a
    `<select>` for actions. Sections: `<Tabs label tabs={[{ id, label }]} bind:selected>{#snippet children(id)}…{/snippet}</Tabs>`.
    Keyboard (arrows, Home/End, Escape, focus return) is built in; do not add your own key handlers, and
@@ -93,7 +97,8 @@ description: >-
 | `<ThemeRoot locale="de">` without `messages={de}` | the `lang` attribute is German but the built-in texts stay English |
 | literal text in a shipped component | `eng/check-text.mjs` fails CI (philosophy P7) |
 | Tailwind's preflight in the app | resets elements globally; tarol-design needs none |
-| `<Combobox bind:value>` read as the typed text | `value` is the chosen option's `value` or `null`; a half-typed text is reset on blur |
+| `<Combobox bind:value>` read as the typed text | `value` is the chosen option's `value` or `null`; a half-typed text is reset on blur, `bind:text` keeps it |
+| a key handler so that Enter in a `Combobox` doesn't send the form | not needed: Enter chooses the exact or only match first |
 | `Combobox` with server results but without `filter={false}` | the server's results are filtered again by label and may vanish |
 | `disabled={busy}` on the button that was pressed | it loses the focus, and a keyboard starts again at the top of the page; use `loading={busy}` |
 | `<select>` or `Combobox` for actions | use `MenuButton`; a menu runs commands, a combobox chooses a value |

@@ -3,10 +3,14 @@
   A combobox (WAI-ARIA APG editable combobox with list autocomplete) on the native `popover`: typing filters the options
   and opens the list; Arrow Down/Up move the active option (focus stays in the input, `aria-activedescendant`), Enter
   chooses it, Escape closes the list and a second Escape clears the text (neither closes a dialog around it; an Escape
-  in a box that was not used since it got the focus does nothing), Alt+Arrow Down opens without moving. The list opens
-  above the input where there is no room below it. Leaving the field restores the chosen option's label. The text
+  in a box that was not used since it got the focus does nothing), Alt+Arrow Down opens without moving. Enter on a text that
+  is typed and not chosen takes the option of exactly that name, else the only one shown, and never sends the form around
+  it; while the options of the text are `loading`, it does so when they are there. The list opens above the input where there
+  is no room below it. Leaving the field restores the chosen option's label;
+  with `bind:text` it keeps what is typed, and the app knows that something is typed and not chosen. The text
   follows the value however it is set (bound by another input, or chosen before its options arrived) while the user
   isn't typing. With `filter={false}` the app supplies `options` for the text it gets in `onquery` (a server search).
+  Where there may be `more` options than these, Enter takes the exact name only.
 -->
 <script module lang="ts">
   /** One option. */
@@ -19,7 +23,7 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Field from './Field.svelte';
   import { getMessages } from './messages.js';
 
@@ -30,14 +34,24 @@
     options: readonly ComboboxOption[];
     /** The chosen option's value, or `null` (bindable). */
     value?: string | null | undefined;
+    /**
+     * The text in the box (bindable): bound to a text (`''` at first), it stays when the box is left. It is the chosen option's
+     * label once one is chosen. The value stays until another is chosen or the box is emptied by hand: `''` from the app takes
+     * back what is typed, to the choice's label or to nothing.
+     */
+    text?: string | undefined;
     /** Filters `options` by the text (default: contains, ignoring case), or `false` when `options` are already filtered. */
     filter?: ((option: ComboboxOption, text: string) => boolean) | false | undefined;
+    /** There may be more options than `options` (a first page). Default: with `filter={false}`; `false` when they are every match. */
+    more?: boolean | undefined;
     /** Called with the text whenever it changes (for a server search). */
     onquery?: ((text: string) => void) | undefined;
     /** Called after an option was chosen. */
     onchange?: ((value: string | null) => void) | undefined;
-    /** Shows the loading text instead of "no results" while the app fetches options. */
+    /** The app fetches options: shows the loading text instead of "no results", and Enter waits for them. */
     loading?: boolean | undefined;
+    /** Replaces "no results" where there is no option to show (already translated), e.g. that the search failed. */
+    empty?: string | undefined;
     /** Help text under the input. */
     hint?: string | undefined;
     /** The error text, already translated. */
@@ -54,10 +68,13 @@
     label,
     options,
     value = $bindable(null),
+    text = $bindable<string>(),
     filter,
+    more = filter === false,
     onquery,
     onchange,
     loading = false,
+    empty,
     hint,
     error,
     required = false,
@@ -67,17 +84,24 @@
   const t = getMessages();
   const id = $props.id();
   const labelOf = (v: string | null | undefined): string => options.find((o) => o.value === v)?.label ?? '';
-  let text = $state('');
-  // the value and its label last shown: a change of either from outside shows the label (typing changes neither)
-  let shownFor: [string | null | undefined, string] | undefined;
+  // given from the start, or the app doesn't read it
+  const keeps = (text as string | undefined) !== undefined;
+  // the value and its label last shown: a change of the value from outside shows the label, and so does one of the label (the
+  // options arrived) unless something is typed. So does an empty text that the app wrote: by hand the box itself is empty.
+  // Options without the value (those of another text) have no label for it: the text and the label last shown stay
+  let shownFor: [unknown, string] = [keeps ? value : NaN, ''];
+  let box = $state<HTMLInputElement>();
   $effect.pre(() => {
     const label = labelOf(value);
-    if (shownFor?.[0] !== value || shownFor[1] !== label) text = label;
-    shownFor = [value, label];
+    if ((!text && box?.value) || shownFor[0] !== value || (label && label !== shownFor[1] && text === shownFor[1]))
+      text = label;
+    shownFor = [value, label || (text && shownFor[1])];
   });
   let open = $state(false);
   // since the box got the focus its list was open: an Escape before that is not meant for the text
   let used = false;
+  // Enter was pressed for options that are on their way
+  let entered = false;
   let active = $state(-1);
   let list = $state<HTMLDivElement>();
 
@@ -88,21 +112,23 @@
   );
 
   $effect(() => {
-    const l = list;
-    if (!l) return;
-    if (open && !l.matches(':popover-open')) l.showPopover();
-    else if (!open && l.matches(':popover-open')) l.hidePopover();
+    if (list && open !== list.matches(':popover-open')) list.togglePopover(open);
   });
   $effect(() => {
     if (active >= 0) list?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' });
   });
 
+  $effect(() => {
+    if (!loading && entered) untrack(enter);
+  });
+
   function show(): void {
     open = used = true;
+    entered = false;
   }
 
   function hide(): void {
-    open = false;
+    open = entered = false;
     active = -1;
   }
 
@@ -124,38 +150,54 @@
     onquery?.(text);
   }
 
+  /** The one option the text can mean: of exactly its name, else the only one there is. */
+  function only(): ComboboxOption | undefined {
+    const name = (s: string): string => s.trim().toLocaleLowerCase();
+    const same = shown.filter((o) => name(o.label) === name(text));
+    const [one, another] = same.length > 0 || more || loading ? same : shown;
+    return another ? undefined : one;
+  }
+
+  /** Chooses the active option, else the one that can be meant; shows the list where there is none. */
+  function enter(): void {
+    const meant = shown[active] ?? only();
+    if (meant) choose(meant);
+    else {
+      show();
+      entered = loading;
+    }
+  }
+
   function keydown(e: KeyboardEvent): void {
     const count = shown.length;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (!open) show();
+      show();
       if (!e.altKey && count > 0) active = (active + 1) % count;
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (!open) show();
+      show();
       if (count > 0) active = active <= 0 ? count - 1 : active - 1;
-    } else if (e.key === 'Enter') {
-      const option = shown[active];
-      if (open && option) {
-        e.preventDefault();
-        choose(option);
-      }
+    } else if (e.key === 'Enter' && !e.isComposing) {
+      // nothing is typed, or what is chosen already: the form's key
+      if (!shown[active] && (!text.trim() || text === labelOf(value))) return;
+      e.preventDefault();
+      enter();
     } else if (e.key === 'Escape' && (open || (used && text !== ''))) {
       e.preventDefault(); // used here: a dialog around the box stays open
-      if (open) hide();
-      else {
+      if (!open) {
         text = '';
         input();
-        hide();
       }
+      hide();
     }
   }
 
   function blur(): void {
     hide();
     used = false;
-    // the text always shows the chosen option; a half-typed text is not a value
-    text = labelOf(value);
+    // the text shows the chosen option, unless the app reads what is typed; a half-typed text is not a value
+    if (!keeps || !text.trim()) text = labelOf(value);
   }
 </script>
 
@@ -163,6 +205,7 @@
   {#snippet control(c)}
     <input
       {...c}
+      bind:this={box}
       type="text"
       role="combobox"
       class="t-input t-combobox"
@@ -170,7 +213,7 @@
       aria-autocomplete="list"
       aria-expanded={open}
       aria-controls="{id}-list"
-      aria-activedescendant={open && active >= 0 ? `${id}-option-${String(active)}` : undefined}
+      aria-activedescendant={active >= 0 ? `${id}-option-${String(active)}` : undefined}
       {required}
       {placeholder}
       style:anchor-name="--{id}"
@@ -206,7 +249,7 @@
     {/each}
   </div>
   <div role="status" class="t-option-empty" hidden={shown.length > 0}>
-    {#if shown.length === 0}{loading ? t('ui.loading') : t('ui.noResults')}{/if}
+    {#if shown.length === 0}{loading ? t('ui.loading') : (empty ?? t('ui.noResults'))}{/if}
   </div>
 </div>
 

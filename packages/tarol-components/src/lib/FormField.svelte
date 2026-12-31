@@ -7,18 +7,11 @@
   "Use the new value" / "Keep mine"; the input and the focus stay as they are.
 -->
 <script lang="ts">
-  import {
-    Button,
-    Checkbox,
-    DateField,
-    getMessages,
-    NumberField,
-    RadioGroup,
-    Select,
-    TextField,
-  } from '@clorat/tarol-design';
+  import { Checkbox, DateField, getMessages, NumberField, RadioGroup, Select, TextField } from '@clorat/tarol-design';
   import { at, type Form, type Rule } from '@clorat/tarol-svelte';
+  import FieldConflict from './FieldConflict.svelte';
   import { setAt } from './paths.js';
+  import { words } from './words.js';
 
   interface Props {
     /** The form from `changeForm(...)`. */
@@ -81,12 +74,8 @@
   const error = $derived(
     code === undefined
       ? undefined
-      : bounds
-        ? t(code, { min: bounds[1], max: bounds[2] })
-        : t(code, { min: rule?.min, max: rule?.max }),
+      : t(code, { min: bounds ? bounds[1] : rule?.min, max: bounds ? bounds[2] : rule?.max }),
   );
-  // the field binds a text or a number input, so the server's value is a string, a number or null
-  const conflict = $derived(form.conflict(path));
   // this field shows `path`: a client error on it is not the form's (TS-12)
   $effect(() => form.register(path));
   // `datetime`: the instant as the browser's local `YYYY-MM-DDTHH:mm`, and back to ISO 8601 (UTC) for the backend
@@ -198,36 +187,5 @@
     />
   {/if}
   <!-- the value changed on the server while the user edits it (SV-26): keep the input, say so politely, let them choose -->
-  <div role="status" class="t-field-changed">
-    {#if conflict}
-      <span>{t('ui.changed', { theirs: (conflict.theirs ?? '') as string | number })}</span>
-      <Button
-        variant="secondary"
-        onclick={() => {
-          form.resolve(path, 'theirs');
-        }}
-      >
-        {t('ui.takeTheirs')}
-      </Button>
-      <Button
-        variant="secondary"
-        onclick={() => {
-          form.resolve(path, 'mine');
-        }}
-      >
-        {t('ui.keepMine')}
-      </Button>
-    {/if}
-  </div>
+  <FieldConflict {form} {path} text={(theirs) => words(theirs, type, options, t)} />
 </div>
-
-<style>
-  /* one line of small text with the two buttons inline: the content below moves by as little as possible (CLS) */
-  .t-field-changed {
-    font-size: var(--t-text-sm);
-  }
-
-  .t-field-changed :global(button) {
-    margin-inline-start: var(--t-space-2);
-  }
-</style>

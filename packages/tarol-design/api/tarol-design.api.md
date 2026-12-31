@@ -34,7 +34,7 @@ export type Checkbox = ReturnType<typeof Checkbox>;
 // Warning: (ae-forgotten-export) The symbol "Props_3" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const Combobox: Component<Props_3, {}, "value">;
+export const Combobox: Component<Props_3, {}, "value" | "text">;
 
 // @public
 export type Combobox = ReturnType<typeof Combobox>;
