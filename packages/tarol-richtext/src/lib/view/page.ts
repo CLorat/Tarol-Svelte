@@ -981,11 +981,11 @@ export class Page {
   // --- keys
 
   private key(e: KeyboardEvent): void {
-    // what a phone types has no key, and the Enter that ends a composition isn't ours
-    this.gone = undefined;
     // a key can be quicker than the end of a press
     this.letGo();
+    // what a phone types has no key, and the Enter that ends a composition isn't ours
     if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified') return;
+    this.gone = undefined;
     this.flush();
     this.read();
     this.leave();
