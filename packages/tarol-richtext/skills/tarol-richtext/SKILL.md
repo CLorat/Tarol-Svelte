@@ -97,7 +97,8 @@ export const checklist: Extension = {
 };
 ```
 
-`now.set` is a step like every other one: undo takes it back. A command returns a `Change` and changes nothing itself. What a new
+`now.set` is a step like every other one: undo takes it back. A command returns a `Change` and changes nothing itself;
+`run(state, arg, asking)` is also called to ask whether it can: a command that goes through many lines may stop at the first then. What a new
 kind can't have (`start`, `style`) goes by itself, and `alt` is said anew from the data; a line never becomes an object.
 The field's rules have to name the kind: `blocks: ['acme.check']`.
 

@@ -18,7 +18,17 @@ import {
   type State,
 } from './change.js';
 import { indexOf, isCaret, type Point, type TextSelection } from './point.js';
-import { dressRuns, lengthOfRuns, lookForText, lookOf, nextPlace, runAt, sameLook, textOfRuns } from './runs.js';
+import {
+  dressRuns,
+  lengthOfRuns,
+  lookForText,
+  lookOf,
+  nextPlace,
+  runAt,
+  sameLook,
+  sliceRuns,
+  textOfRuns,
+} from './runs.js';
 import type { Members } from './steps.js';
 
 /** Whether something is on for what is selected; `mixed` for a part of it. */
@@ -26,8 +36,11 @@ export type On = boolean | 'mixed';
 
 /** Something that the editor can do. It gives a change, or nothing if it can't be done here. */
 export interface Command {
-  /** Makes the change. It must not do anything else: the editor also calls it to ask whether it can be done. */
-  run(state: State, arg?: unknown): Change | undefined;
+  /**
+   * Makes the change. It must not do anything else: the editor also calls it to ask whether it can be done. With `asking` that is
+   * all it wants to know, and a command that goes through many lines may stop at the first that it changes.
+   */
+  run(state: State, arg?: unknown, asking?: boolean): Change | undefined;
   /** Whether it is on for what is selected. */
   on?(state: State, arg?: unknown): On;
 }
@@ -281,7 +294,7 @@ const isKind = (p: Part, arg: Arg): boolean =>
   p.kind === arg['kind'] && (p.kind !== 'heading' || arg['level'] === undefined || p.level === arg['level']);
 
 const kind: Command = {
-  run(state, arg) {
+  run(state, arg, asking = false) {
     const wanted = argOf(arg);
     const lines = linesOfSelection(state);
     const again = lines.length > 0 && wanted['kind'] !== 'paragraph' && lines.every((p) => isKind(p, wanted));
@@ -292,6 +305,7 @@ const kind: Command = {
       const { rules, stored } = state.setting;
       const next = { kind: members.kind ?? '', ...(members.level ? { level: members.level } : {}) };
       if (allowsKind(rules, next, stored.get(p.id))) change.set(p.id, members);
+      if (asking && change.steps.length > 0) break;
     }
     return did(change);
   },
@@ -344,17 +358,19 @@ const move = (state: State, arg: unknown): Change | undefined => {
 };
 
 const style: Command = {
-  run(state, arg) {
+  run(state, arg, asking = false) {
     const key = arg === null ? null : text(arg);
     if (key === undefined) return undefined;
     const { rules, stored } = state.setting;
     const change = changeOf(state);
-    for (const p of linesOfSelection(state))
+    for (const p of linesOfSelection(state)) {
       if (
         ['paragraph', 'bullet', 'number'].includes(p.kind) &&
         (key === null || rules.paragraphStyles?.includes(key) || hadOf(stored.get(p.id)).styles.has(key))
       )
         change.set(p.id, { style: key });
+      if (asking && change.steps.length > 0) break;
+    }
     return did(change);
   },
   on: (state, arg) => all(linesOfSelection(state).map((p) => (p.style ?? null) === (arg ?? null))),
@@ -370,12 +386,25 @@ function lookHere(state: State): Look {
 /** Whether every letter that is selected has something. */
 function letters(state: State, has: (r: Run) => boolean, counts: (r: Run) => boolean = () => true): On {
   if (isCaret(state.selection)) return has(lookHere(state));
-  const runs = stretches(state).flatMap(({ part, from: a, to: b }) => dressRuns(part.runs, a, b, (r) => r));
-  return all(runs.filter(counts).map(has));
+  let [some, others] = [false, false];
+  for (const { part, from: a, to: b } of stretches(state)) {
+    for (const r of sliceRuns(part.runs, a, b))
+      if (r.text !== '' && counts(r)) {
+        if (has(r)) some = true;
+        else others = true;
+      }
+    if (some && others) return 'mixed';
+  }
+  return some;
 }
 
 /** Changes the look of what is selected, or of what is typed next. A line that may not have it stays as it is. */
-function dress(state: State, may: (part: Part) => boolean, change: (r: Run) => Run): Change | undefined {
+function dress(
+  state: State,
+  asking: boolean,
+  may: (part: Part) => boolean,
+  change: (r: Run) => Run,
+): Change | undefined {
   const out = changeOf(state);
   if (isCaret(state.selection)) {
     const at = here(state);
@@ -388,16 +417,18 @@ function dress(state: State, may: (part: Part) => boolean, change: (r: Run) => R
     const runs = dressRuns(part.runs, a, b, change);
     if (JSON.stringify(runs) !== JSON.stringify(dressRuns(part.runs, a, b, (r) => r)))
       out.text({ part: part.id }, a, b, runs);
+    if (asking && out.steps.length > 0) break;
   }
   return did(out);
 }
 
 const toggle = (look: 'bold' | 'italic'): Command => ({
-  run(state) {
+  run(state, _, asking = false) {
     const off = letters(state, (r) => !!r[look]) === true;
     const { rules, stored } = state.setting;
     return dress(
       state,
+      asking,
       (p) => off || allowsLook(rules, hadOf(stored.get(p.id)), look),
       (r) => (off ? without(r, look) : { ...r, [look]: true }),
     );
@@ -406,12 +437,13 @@ const toggle = (look: 'bold' | 'italic'): Command => ({
 });
 
 const textStyle: Command = {
-  run(state, arg) {
+  run(state, arg, asking = false) {
     const key = arg === null ? null : text(arg);
     if (key === undefined) return undefined;
     const { rules, stored } = state.setting;
     return dress(
       state,
+      asking,
       (p) => key === null || allowsLook(rules, hadOf(stored.get(p.id)), { style: key }),
       (r) => (key === null ? without(r, 'style') : { ...r, style: key }),
     );
@@ -419,9 +451,10 @@ const textStyle: Command = {
   on: (state, arg) => letters(state, (r) => (r.style ?? null) === (arg ?? null)),
 };
 
-const plainLook = (state: State): Change | undefined =>
+const plainLook = (state: State, _: unknown, asking = false): Change | undefined =>
   dress(
     state,
+    asking,
     () => true,
     (r) => without(r, 'bold', 'italic', 'style'),
   );
@@ -440,7 +473,7 @@ export function linkAt(state: State): { part: string; from: number; to: number; 
 }
 
 const link: Command = {
-  run(state, arg) {
+  run(state, arg, asking = false) {
     const address = arg === null ? null : text(arg);
     if (address === undefined || (address !== null && !isAddress(address))) return undefined;
     const around = linkAt(state);
@@ -458,6 +491,7 @@ const link: Command = {
       );
       if (JSON.stringify(runs) !== JSON.stringify(dressRuns(part.runs, a, b, (r) => r)))
         change.text({ part: part.id }, a, b, runs);
+      if (asking && change.steps.length > 0) break;
     }
     return did(change);
   },

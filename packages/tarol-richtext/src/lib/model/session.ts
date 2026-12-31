@@ -131,11 +131,11 @@ export class Session {
     this.state = { ...this.state, setting: settingOf(rules, this.state.setting.kinds, names, this.beside.parts) };
   }
 
-  private changeFor(name: string, arg: unknown): Change | undefined {
+  private changeFor(name: string, arg: unknown, asking = false): Change | undefined {
     if ((this.readOnly || this.foreign) && !free.has(name)) return undefined;
     if (name === 'undo') return this.history.canUndo ? changeOf(this.state) : undefined;
     if (name === 'redo') return this.history.canRedo ? changeOf(this.state) : undefined;
-    return Object.hasOwn(this.commands, name) ? this.commands[name]?.run(this.state, arg) : undefined;
+    return Object.hasOwn(this.commands, name) ? this.commands[name]?.run(this.state, arg, asking) : undefined;
   }
 
   /** Makes the change of a command for a state, without keeping it. */
@@ -147,10 +147,13 @@ export class Session {
 
   /** Whether a command can be done now: it is made, but not kept, so the answer is never another one than `run`'s. */
   can(name: string, arg?: unknown): boolean {
-    const change = this.changeFor(name, arg);
-    if (!change) return false;
-    if (name === 'undo' || name === 'redo') return true;
-    return !this.isNothing(finish(change)) || free.has(name);
+    // what a line gets may be taken back by the field: only then all of them are asked
+    for (const asking of [true, false]) {
+      const change = this.changeFor(name, arg, asking);
+      if (!change) return false;
+      if (name === 'undo' || name === 'redo' || free.has(name) || !this.isNothing(finish(change))) return true;
+    }
+    return false;
   }
 
   /** Whether a change leaves all as it is, also one that was taken back because the field doesn't allow it. */

@@ -50,11 +50,11 @@ How it works, for whoever changes it:
 | the cases of the browser, played on the model | `e2e/model.test.ts` | the same table as with real keys, in Node |
 | pieces that no editor wrote | `test/clipboard.test.ts` | 3,000 texts with members of the wrong kind, pasted: the server takes every result. `PIECES` |
 | the page | `test/view/*` (Vitest in Chromium) | 600 random texts: drawn step by step = drawn anew; writing by other programs; axe without a violation |
-| real keys, mouse, clipboard, phone keyboards | `e2e/` (Playwright, on the built page `lab/` under a strict policy) | 718 tests; written by another person from the contract alone, who knew the editor only by its test interface |
+| real keys, mouse, clipboard, phone keyboards | `e2e/` (Playwright, on the built page `lab/` under a strict policy) | 718 tests; the cases were written from the contract alone, against the test interface, without a look at the editor's code |
 | random writing with all of it | `e2e/monkey.spec.ts` | `RICHTEXT_MONKEY_SEED`, `_RUNS`, `_STEPS`; a failure is made short and says how to play it again |
 
 **How far the tests notice a mistake [verified].** Each of the 47 places where the check reports an error was taken out once: a test failed each
-time. Of the rest a sample was broken, one place at a time (a condition always or never true, a statement gone, half of an `and`):
+time. Of the rest a sample was broken, one place at a time (a condition always or never true, a statement gone, half of an `and`). This was measured before the reviews, so the code that came with them isn't in the numbers:
 
 | | Broken | Noticed | |
 |---|---|---|---|
@@ -99,9 +99,9 @@ a word beside a target, a suggestion taken from the bar, two blanks, Backspace h
 The design had planned 25 kB for the editor. The rest is what Chrome and phones need beside pictures and targets, and 2 kB of it what
 the reviews asked for: checking what is pasted, undo after a save, own kinds that fail, F2. The budget is the owner's to confirm (SV-64). An app that has no editor loads none of it.
 
-Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs on a busy machine **[verified]**: opening 76 ms; a letter
-0.6 ms of script and 7 ms with everything the browser does; Enter 4 ms of script; undo 2.5 ms; `stored()` 0.2 ms; bold over the whole text
-187 ms. With the machine at eight times its cores the same took three to four times as long.
+Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs on a busy machine **[verified]**: opening 66 ms; a letter
+0.7 ms of script and 11 ms with everything the browser does; Enter 3 ms of script; undo 4 ms; `stored()` 0.1 ms; bold over the whole text
+95 ms. With the machine at eight times its cores the same took three to four times as long.
 
 ## 4. Limits
 
@@ -111,9 +111,12 @@ Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs o
 * HTML from Word, Excel or a web page loses its formatting. No dragging: the browser's own is switched off.
 * Changes by another person at the same time are not merged. The steps are made for it, nothing uses them so.
 * Right click, Copy on a selected picture is probably grey, as the browser sees only a caret there; Ctrl+C works **[unverified]**.
-* Asking 13 buttons whether they can be pressed takes 0.3 s when 1,500 paragraphs are selected, 2 ms with a caret.
+* Asking 13 buttons whether they can be pressed takes 45 ms when 1,500 paragraphs are selected, nearly all of it for `outdent`; 3 ms with a
+  caret (measured in Node).
 * An application can't draw something of its own over the text yet, such as the caret of another person or an upload that runs.
 * A table is drawn as a whole: a change in one with 200 rows and 12 columns takes 37 ms **[verified by a review]**.
+* A block that an extension begins with signs (`inputRules`) doesn't begin in a paragraph that belongs to an item of a list.
+* `markdown` writes an address that `isAddress` refuses as a link, as the server does. Whoever makes HTML of it has to check it.
 * What undo can't bring back after a save, because the field forbids it now, is only counted in `onLost`.
 * An address that is pasted over a word, or typed, stays text: only the command `link` makes a link.
 * Arrow up or down out of a word that is being composed: Chromium forgets the column when the word ends, so the next line may be entered

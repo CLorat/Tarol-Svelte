@@ -91,7 +91,7 @@ export function guarded(extensions: readonly Extension[], failed: (e: unknown) =
     ...(k.targets ? { targets: safe((data) => k.targets?.(data) ?? [], []) } : {}),
   });
   const command = (c: Command): Command => ({
-    run: safe((state, arg) => c.run(state, arg), undefined),
+    run: safe((...a) => c.run(...a), undefined),
     ...(c.on ? { on: safe((state, arg) => c.on?.(state, arg) ?? false, false) } : {}),
   });
   return extensions.map((e) => ({

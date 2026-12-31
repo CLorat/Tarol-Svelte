@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Kinds, TextRules } from '../src/lib/form/check.js';
 import type { FormattedText, Part, Run } from '../src/lib/form/types.js';
+import { changeOf } from '../src/lib/model/change.js';
+import { commands } from '../src/lib/model/commands.js';
 import type { TextSelection } from '../src/lib/model/point.js';
 import { Session } from '../src/lib/model/session.js';
 
@@ -237,5 +239,43 @@ describe('links, targets and own kinds', () => {
     // it belongs to the item it was put in at
     expect(below.state.parts).toMatchObject([item, { kind: 'acme.sum', level: 1, alt: 'sum 3', data: { n: 3 } }]);
     expect(session([item], caret('bbbbbb', 2), {}).can('insertBlock', { kind: 'acme.sum' })).toBe(false);
+  });
+});
+
+describe('whether a button can be pressed', () => {
+  const lines = Array.from({ length: 50 }, (_, i) => text(`line${String(i).padStart(2, '0')}`, 'words'));
+  const rules: TextRules = { bold: true, italic: true, lists: true, webLinks: true, paragraphStyles: ['note'] };
+
+  test('is known at the first line that would change, not after all of them', () => {
+    for (const [name, arg] of [
+      ['bold'],
+      ['kind', { kind: 'bullet' }],
+      ['style', 'note'],
+      ['link', 'https://a.example'],
+    ] as [string, unknown?][]) {
+      const s = new Session({ text: { v: 1, parts: lines }, rules });
+      s.run('selectAll');
+      expect(commands[name]?.run(s.state, arg, true)?.steps.length, name).toBe(1);
+      expect(commands[name]?.run(s.state, arg)?.steps.length, name).toBe(50);
+    }
+  });
+
+  test('is asked of all lines when the field takes back what the first one got', () => {
+    const heading = { level: 1, kind: 'heading' };
+    const s = new Session({
+      text: { v: 1, parts: lines },
+      rules,
+      commands: {
+        both: {
+          run(state, _, asking) {
+            const change = changeOf(state).set('line00', heading);
+            return asking ? change : change.set('line01', { kind: 'bullet', level: 1 });
+          },
+        },
+        none: { run: (state) => changeOf(state).set('line00', heading) },
+      },
+    });
+    expect([s.can('both'), s.can('none')]).toEqual([true, false]);
+    expect([s.run('both'), s.run('none')]).toEqual([true, false]);
   });
 });

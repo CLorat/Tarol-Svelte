@@ -81,7 +81,7 @@ export interface ColumnCells {
 // @public
 export interface Command {
     on?(state: State, arg?: unknown): On;
-    run(state: State, arg?: unknown): Change | undefined;
+    run(state: State, arg?: unknown, asking?: boolean): Change | undefined;
 }
 
 // @public
