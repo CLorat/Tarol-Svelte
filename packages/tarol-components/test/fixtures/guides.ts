@@ -44,7 +44,8 @@ export const api: ScreenApi = {
       guideDetails: {
         kind: 'view',
         params: id,
-        fields: { id: { type: 'uuid' }, title: { type: 'text' }, text: { type: 'formatted' } },
+        // a client from before the type was known: the manifest's `texts` say what it is
+        fields: { id: { type: 'uuid' }, title: { type: 'text' }, text: { type: 'unknown' } },
       },
     },
   },
