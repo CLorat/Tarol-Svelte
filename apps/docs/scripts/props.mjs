@@ -36,7 +36,7 @@ function component(file) {
     // `let { a = 1, b = $bindable(2) }: Props = $props()` holds the defaults
     if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name) && node.initializer?.getText(sf).startsWith('$props')) {
       for (const e of node.name.elements)
-        if (e.initializer && ts.isIdentifier(e.name)) defaults[e.name.text] = e.initializer.getText(sf).replace(/^\$bindable\((.*)\)$/s, '$1');
+        if (e.initializer && ts.isIdentifier(e.name)) defaults[e.name.text] = e.initializer.getText(sf).replace(/^\$bindable(?:<\w+>)?\((.*)\)$/s, '$1');
     }
     node.forEachChild(visit);
   });

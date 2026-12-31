@@ -133,7 +133,7 @@
     {
       "name": "everything",
       "path": ".size/all.js",
-      "limit": "22 kB",
+      "limit": "22.05 kB",
       "gzip": true
     }
   ]

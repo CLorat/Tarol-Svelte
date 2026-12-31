@@ -12,6 +12,19 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   (`states` of an action, `state` of the view).
 - tarol-components: a command's help (`command.<Command>.help` in the model's texts) stands above its form and is read out with the dialog's
   title. A `Dialog` of your own does the same with `describedby`.
+- tarol-design: `Combobox bind:text` is the text in the box. Bound, it stays when the box is left, so an app can see that something is typed and
+  not chosen; `''` takes it back.
+- tarol-design: `Combobox more` says that there may be more options than these, so Enter takes the exact name only. It is on with `filter={false}`;
+  pass `more={false}` when the options are every match. `ReferenceField` sets it while its list has more rows than it read.
+
+### Changed
+
+- tarol-design: Enter in a `Combobox` with a text that is typed and not chosen no longer sends the form. It chooses the option of exactly that
+  name, else the only one shown, else it shows the list (SV-64). The next Enter sends. This holds for `ReferenceField` and `SearchBox` too.
+
+### Fixed
+
+- tarol-design: with `filter={false}` a text typed after a choice was wiped by the server's answer to it, in `SearchBox` too.
 
 ## [0.8.0]
 

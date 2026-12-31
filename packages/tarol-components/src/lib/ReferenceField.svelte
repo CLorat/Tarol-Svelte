@@ -72,6 +72,7 @@
       {error}
       {required}
       loading={rows.loading}
+      more={rows.hasMore}
       options={options.filter((o) => !chosen.includes(o.value))}
       bind:value={adding}
       onchange={(v) => {
@@ -103,6 +104,7 @@
       {error}
       {required}
       loading={rows.loading}
+      more={rows.hasMore}
       {options}
       bind:value={() => (at(form.values, path) as string | null | undefined) ?? null, set}
     />

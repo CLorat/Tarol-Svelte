@@ -165,9 +165,9 @@ export const pages: readonly CataloguePage[] = [
       ['type', 'filters and opens the list'],
       ['Arrow Down/Up', 'opens the list, moves the active option (wraps); focus stays in the input'],
       ['Alt+Arrow Down', 'opens without moving'],
-      ['Enter', 'chooses the active option'],
+      ['Enter', 'chooses the active option, else the one a typed text can only mean; sends the form when nothing is left to choose'],
       ['Escape', 'closes the list; a second Escape clears the text'],
-      ['Tab', 'leaves; a half-typed text is reset to the chosen option'],
+      ['Tab', 'leaves; a half-typed text is reset to the chosen option, or stays with bind:text'],
     ],
   },
   {
