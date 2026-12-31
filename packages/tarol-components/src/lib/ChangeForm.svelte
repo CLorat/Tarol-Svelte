@@ -20,9 +20,11 @@
     children: Snippet;
     /** More buttons next to submit (e.g. cancel). */
     actions?: Snippet | undefined;
+    /** Something of the input is still on its way (a picture): the form can't be sent yet. */
+    busy?: boolean | undefined;
   }
 
-  let { form, submitLabel, children, actions }: Props = $props();
+  let { form, submitLabel, children, actions, busy = false }: Props = $props();
   const t = getMessages();
   const message = $derived.by(() => {
     const v = form.formError;
@@ -41,6 +43,7 @@
   novalidate
   onsubmit={(e) => {
     e.preventDefault();
+    if (busy) return;
     if (sentTo && code.trim()) {
       const typed = code;
       code = '';
@@ -95,7 +98,7 @@
     </div>{/if}
   <div class="t-form-actions">
     {@render actions?.()}
-    <Button type="submit" loading={form.pending}>{submitLabel}</Button>
+    <Button type="submit" loading={form.pending || busy}>{submitLabel}</Button>
   </div>
 </form>
 

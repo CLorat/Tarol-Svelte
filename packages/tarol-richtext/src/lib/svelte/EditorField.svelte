@@ -43,6 +43,7 @@
     required = false,
     description,
     error,
+    refused = [],
     id,
     search,
     image,
@@ -72,7 +73,12 @@
   let moved = $state(0);
   let dialog = $state<'link' | 'table' | 'start' | 'keys' | 'describe'>();
   let link = $state.raw<LinkHere>({ address: '' });
-  let toDos = $state.raw<readonly TextError[]>([]);
+  let found = $state.raw<readonly TextError[]>([]);
+  /** What the server refused comes first; what is known here already isn't said twice. */
+  const toDos = $derived([
+    ...refused,
+    ...found.filter((x) => !refused.some((r) => r.path === x.path && r.code === x.code)),
+  ]);
   let listed = $state(false);
   let usage = $state.raw<TextUsage>();
   let lost = $state.raw<ReturnType<typeof sayLost>>();
@@ -163,11 +169,15 @@
     clearTimeout(looking);
     looking = setTimeout(() => {
       if (!editor) return;
-      toDos = editor.toDos();
-      if (toDos.length === 0) listed = false;
+      found = editor.toDos();
       usage = usageOf(editor.rules, editor.stored());
     }, 400);
   }
+
+  // what was refused is to be seen without looking for it
+  $effect(() => {
+    if (refused.length > 0) listed = true;
+  });
 
   // --- the engine
 
@@ -305,7 +315,7 @@
     };
     const open = asking.words !== null;
     set('aria-describedby', [description ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' '));
-    set('aria-invalid', error ? 'true' : undefined);
+    set('aria-invalid', error || refused.length > 0 ? 'true' : undefined);
     set('aria-required', required ? 'true' : undefined);
     set('aria-autocomplete', search ? 'list' : undefined);
     set('aria-controls', open && asking.found.length > 0 ? `${id}-asked` : undefined);
@@ -470,7 +480,7 @@
     if (!(e.relatedTarget instanceof Node && root?.contains(e.relatedTarget))) editor?.closeAsked();
   }}
 >
-  <div class={['t-field', { 't-invalid': !!error }]}>
+  <div class={['t-field', { 't-invalid': !!error || refused.length > 0 }]}>
     <div bind:this={head} class="t-head">
       {#if asking.words !== null && phone.current}
         <AskedList id="{id}-asked" {asking} {say} strip at={undefined} onchoose={take} />
@@ -574,7 +584,7 @@
     {#if busy}<span>{say('sending')}</span>{/if}
     {#if notSent > 0}<span class="t-error">{say('sending.failed', { n: notSent })}</span>{/if}
   </div>
-  {#if listed}
+  {#if listed && toDos.length > 0}
     <ul id="{id}-todos" class="t-todos">
       {#each toDos as toDo, i (i)}
         <li>

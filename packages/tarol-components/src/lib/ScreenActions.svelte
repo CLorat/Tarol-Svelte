@@ -28,6 +28,7 @@
   import {
     changeActions,
     createActions,
+    fieldKind,
     humanize,
     idParam,
     text,
@@ -140,35 +141,53 @@
   {const a = $derived(running)}
   {const given = $derived(Object.keys(preset.fixed ?? {}).length + Object.keys(preset.choices ?? {}).length > 0)}
   {const help = $derived(text(ctx.texts, [`${a.label}.help`], ''))}
-  <Dialog bind:open title={label(a)} describedby={help ? `${uid}-help` : undefined} onclose={keep}>
-    {#if open}
-      {#if help}<p id="{uid}-help" class="t-screen-help">{help}</p>{/if}
-      <!-- a row's form follows nothing, but its `from` makes the page read the newer row after a refusal -->
-      <CommandForm
-        command={a.request}
-        ids={ids(a)}
-        from={given ? () => ({}) : view ? () => view.value as Readonly<Record<string, unknown>> | undefined : undefined}
-        version={given ? () => noted : view ? () => view.version : undefined}
-        fixed={preset.fixed}
-        choices={preset.choices}
-        photos={view && !given ? photos : undefined}
-        onsuccess={(c: Created | undefined) => {
-          done(a, c);
-        }}
-      >
-        {#snippet actions()}
-          <Button
-            variant="secondary"
-            onclick={() => {
-              open = false;
-            }}
-          >
-            {t('ui.cancel')}
-          </Button>
-        {/snippet}
-      </CommandForm>
-    {/if}
-  </Dialog>
+  {const writes = $derived(
+    Object.entries(ctx.api.shapes.changes[a.request]?.fields ?? {}).some(
+      ([name, s]) => fieldKind(s, ctx.app.hints[a.request]?.[name]) === 'formatted',
+    ),
+  )}
+  <!-- a text needs room, and a click beside it must not lose what was written -->
+  <div class={{ 't-writes': writes }}>
+    <Dialog
+      bind:open
+      dismissible={!writes}
+      title={label(a)}
+      describedby={help ? `${uid}-help` : undefined}
+      onclose={keep}
+    >
+      {#if open}
+        {#if help}<p id="{uid}-help" class="t-screen-help">{help}</p>{/if}
+        <!-- a row's form follows nothing, but its `from` makes the page read the newer row after a refusal -->
+        <CommandForm
+          command={a.request}
+          ids={ids(a)}
+          from={given
+            ? () => ({})
+            : view
+              ? () => view.value as Readonly<Record<string, unknown>> | undefined
+              : undefined}
+          version={given ? () => noted : view ? () => view.version : undefined}
+          fixed={preset.fixed}
+          choices={preset.choices}
+          photos={view && !given ? photos : undefined}
+          onsuccess={(c: Created | undefined) => {
+            done(a, c);
+          }}
+        >
+          {#snippet actions()}
+            <Button
+              variant="secondary"
+              onclick={() => {
+                open = false;
+              }}
+            >
+              {t('ui.cancel')}
+            </Button>
+          {/snippet}
+        </CommandForm>
+      {/if}
+    </Dialog>
+  </div>
 {/if}
 
 <style>
@@ -181,6 +200,9 @@
   .t-screen-menu {
     display: flex;
     outline: none;
+  }
+  .t-writes {
+    --t-dialog-width: 60rem;
   }
   .t-screen-help {
     margin: 0 0 var(--t-space-4);

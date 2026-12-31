@@ -8,7 +8,7 @@
 <script module lang="ts">
   import type { Picture, PictureLimits, SendPicture } from '../pictures.js';
   import type { Extension } from '../extension.js';
-  import type { TextRules } from '../form/check.js';
+  import type { TextError, TextRules } from '../form/check.js';
   import type { FormattedText, Names, Run } from '../form/types.js';
   import type { Styles } from '../view/style.js';
   import type { Search } from './found.svelte.js';
@@ -43,6 +43,8 @@
     description?: string | undefined;
     /** The error text, already translated. */
     error?: string | undefined;
+    /** What the server refused in this text: it stands among the things to do, each leading to its place. */
+    refused?: readonly TextError[] | undefined;
     /** Looks for what `@` can lead to. Without it there is no list and no button. */
     search?: Search | undefined;
     /** Where a picture is. */

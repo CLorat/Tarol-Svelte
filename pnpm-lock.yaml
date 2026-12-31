@@ -217,6 +217,9 @@ importers:
       '@clorat/tarol-design':
         specifier: workspace:*
         version: link:../tarol-design
+      '@clorat/tarol-richtext':
+        specifier: workspace:*
+        version: link:../tarol-richtext
       '@clorat/tarol-svelte':
         specifier: workspace:*
         version: link:../tarol-svelte

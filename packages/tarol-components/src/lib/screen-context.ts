@@ -1,7 +1,9 @@
 // What ScreenApp hands down to its default pages (list, detail, forms): set once per app, read by each page.
 import type { Form } from '@clorat/tarol-svelte';
 import { getContext, setContext, type Snippet } from 'svelte';
+import type { TextRules } from '@clorat/tarol-richtext/check';
 import type { Column } from './column.js';
+import type { ScreenRichText } from './formatted.js';
 import type { ScreenApi, ScreenAppModel, ScreenModel, ValueFormat } from './screens.js';
 
 /** A cell of a default list: the row and its column. */
@@ -33,6 +35,8 @@ export interface ScreenOverrides {
   readonly asides?: Readonly<Record<string, Snippet<[view: Readonly<Record<string, unknown>>]>>> | undefined;
   /** A form field the app provides (`planSystem.owner` or `owner`), e.g. for a record the default doesn't edit. */
   readonly inputs?: Readonly<Record<string, InputSnippet>> | undefined;
+  /** What a formatted text allows whose rules the model leaves to code (`writeGuide.text` or `text`). */
+  readonly rules?: Readonly<Record<string, TextRules>> | undefined;
 }
 
 /** The screen app's context. */
@@ -47,6 +51,8 @@ export interface ScreenContext {
   readonly texts: Readonly<Record<string, string>>;
   /** The app's overrides. */
   readonly overrides: ScreenOverrides;
+  /** What the app gives for formatted texts. */
+  readonly richtext?: ScreenRichText | undefined;
   /** The screens the caller may open (`navigation(roles)` with the hidden ones too, for detail links). */
   readonly open: readonly ScreenModel[];
   /** The hash link to an aggregate's record, or `undefined` when no screen shows it. */

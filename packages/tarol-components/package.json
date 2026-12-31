@@ -40,6 +40,7 @@
   "dependencies": {
     "@clorat/tarol-client": "workspace:*",
     "@clorat/tarol-design": "workspace:*",
+    "@clorat/tarol-richtext": "workspace:*",
     "@clorat/tarol-svelte": "workspace:*"
   },
   "peerDependencies": {

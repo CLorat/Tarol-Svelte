@@ -4,7 +4,8 @@
   `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum
   selects with the model's labels, boxes, a field typed or scanned for an input the model scans (`ScanField`), a reference picker (`Combobox` over the aggregate's picker list), several for a
   list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a
-  record and a row of them per entry for a list of records (`RecordFields`). An optional field may be left empty. A field
+  record and a row of them per entry for a list of records (`RecordFields`), the editor for a formatted text
+  (`FormattedField`). An optional field may be left empty. A field
   the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match
   (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the
   rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and
@@ -13,11 +14,13 @@
 -->
 <script lang="ts">
   import type { Created, Result } from '@clorat/tarol-client';
+  import type { FormattedText, TextRules } from '@clorat/tarol-richtext/editor';
   import { Checkbox, getMessages, RadioGroup, TextField } from '@clorat/tarol-design';
   import { at, changeForm, type Form } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
   import ChangeForm from './ChangeForm.svelte';
   import FieldConflict from './FieldConflict.svelte';
+  import FormattedField from './FormattedField.svelte';
   import FormField from './FormField.svelte';
   import PhotoField from './PhotoField.svelte';
   import RecordFields from './RecordFields.svelte';
@@ -113,6 +116,13 @@
   const fields = Object.entries(shape.fields).filter(([name]) => !(name in fixed));
   // a change's files: a photo field for images; another file (a PDF) has no input yet
   const files = Object.entries(shape.files ?? {});
+  /** What a formatted text allows: the model says it, or the app where the model leaves it to code. */
+  const textRules = (name: string): TextRules | undefined => {
+    const said = ctx.app.texts?.[command]?.[name];
+    return said === 'code' ? overrideOf(ctx.overrides.rules, command, name) : said;
+  };
+  // pictures on their way, by field
+  let busy = $state<Record<string, boolean>>({});
   // a list of texts as typed: read back from the entries, a new line or a space at the end would be gone at once
   let typed = $state<Record<string, string>>({});
   const entries = (text: string): string[] =>
@@ -133,7 +143,12 @@
   };
 </script>
 
-<ChangeForm form={anyForm} submitLabel={text(ctx.texts, [`command.${Name}`], humanize(Name))} {actions}>
+<ChangeForm
+  form={anyForm}
+  submitLabel={text(ctx.texts, [`command.${Name}`], humanize(Name))}
+  {actions}
+  busy={Object.values(busy).some(Boolean)}
+>
   {#each fields as [name, s] (name)}
     {const custom = $derived(overrideOf(ctx.overrides.inputs, command, name))}
     {const kind = $derived(fieldKind(s, hints[name], picker(s)))}
@@ -223,6 +238,17 @@
         formats={ctx.app.scans?.[command]?.[name]?.formats}
         rules={rules[name]}
         required={required(name)}
+      />
+    {:else if kind === 'formatted'}
+      <FormattedField
+        form={anyForm}
+        path={name}
+        label={label(name)}
+        rules={textRules(name)}
+        stored={from ? () => (from()?.[name] ?? undefined) as FormattedText | undefined : undefined}
+        nullable={s.nullable === true}
+        required={required(name)}
+        bind:busy={() => busy[name] ?? false, (v) => (busy[name] = v)}
       />
     {:else if kind === 'unsupported'}
       <p class="t-unsupported" role="note">
