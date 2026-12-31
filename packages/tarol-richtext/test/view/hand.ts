@@ -89,6 +89,8 @@ export async function putRight(letters: number, word: string): Promise<void> {
   const key = { key: 'Unidentified', code: '', windowsVirtualKeyCode: 229 };
   await Promise.all([
     send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key, commands: ['DeleteBackward'] }),
+    send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }),
+    send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key }),
     send('Input.insertText', { text: word }),
     send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }),
   ]);
