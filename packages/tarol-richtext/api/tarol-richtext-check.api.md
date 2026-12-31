@@ -141,6 +141,15 @@ export interface TextRules {
     readonly webLinks?: boolean;
 }
 
+// @public
+export interface TextUsage {
+    readonly of: 'bytes' | 'parts' | 'images' | 'max';
+    readonly part: number;
+}
+
+// @public
+export function usageOf(rules: TextRules, text: FormattedText): TextUsage;
+
 // (No @packageDocumentation comment for this package)
 
 ```

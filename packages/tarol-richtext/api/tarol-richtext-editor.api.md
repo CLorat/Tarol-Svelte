@@ -47,11 +47,14 @@ export class Change {
     get after(): State;
     readonly before: State;
     caret(place: string | Place, at: number): this;
+    readonly cells: Map<string, Set<string>>;
     clear(): this;
     cut(input: TextRange): this;
+    empty(cell: Place): this;
     insert(after: string | null, parts: readonly Part[]): this;
     join(place: string | Place): this;
     line(): Point;
+    lines(input: Place, was: readonly Line[], lines: readonly Line[]): this;
     move(input: Block, after: string | null): this;
     next: Look | undefined;
     origin: Origin;
@@ -164,6 +167,9 @@ export interface CommandArgs {
         readonly at: number;
     } | null;
     style: string | null;
+    tab: {
+        readonly back?: boolean;
+    } | undefined;
     textStyle: string | null;
     undo: undefined;
 }
@@ -209,6 +215,7 @@ export interface Editor {
         lines: number;
     };
     readonly element: HTMLElement | undefined;
+    errors(): TextError[];
     flush(): void;
     focus(): void;
     goTo(path: string): void;
@@ -220,6 +227,7 @@ export interface Editor {
     on(name: string, arg?: unknown): On;
     parts(): readonly Part[];
     readOnly: boolean;
+    reveal(): void;
     rules: TextRules;
     run(name: string, arg?: unknown): boolean;
     saved(text: FormattedText): void;
@@ -473,7 +481,7 @@ export interface Setting {
     readonly kinds: Kinds;
     readonly names: Names;
     readonly rules: TextRules;
-    readonly stored: ReadonlyMap<string, Part>;
+    readonly stored: Pick<ReadonlyMap<string, Part>, 'get'>;
 }
 
 // @public

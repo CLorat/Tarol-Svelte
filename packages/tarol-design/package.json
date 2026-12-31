@@ -85,7 +85,7 @@
     {
       "name": "MenuButton",
       "path": ".size/menubutton.js",
-      "limit": "2.55 kB",
+      "limit": "2.6 kB",
       "gzip": true
     },
     {
@@ -133,7 +133,7 @@
     {
       "name": "everything",
       "path": ".size/all.js",
-      "limit": "22.7 kB",
+      "limit": "22.75 kB",
       "gzip": true
     }
   ]
