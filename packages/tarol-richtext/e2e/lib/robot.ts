@@ -18,6 +18,8 @@ import { check, demo, json, numbers } from './reference.ts';
 export interface State {
   parts: Part[];
   selection: TextSelection | null;
+  /** How many pictures are on their way. */
+  uploads: number;
 }
 export interface Loading {
   rules?: Rules;
@@ -107,10 +109,14 @@ export class Robot {
     return this.page.evaluate((lab) => window[lab]!.settled(), this.lab);
   }
   async state(): Promise<State> {
-    return this.page.evaluate(async (lab) => {
-      await window[lab]!.settled();
-      return { parts: window[lab]!.parts(), selection: window[lab]!.selection() };
-    }, this.lab);
+    return this.page.evaluate(
+      async ({ lab, pictures }) => {
+        const l = window[lab]!;
+        await l.settled();
+        return { parts: l.parts(), selection: l.selection(), uploads: pictures ? l.uploads().length : 0 };
+      },
+      { lab: this.lab, pictures: there('engine') },
+    );
   }
   async written(): Promise<string> {
     const s = await this.state();
@@ -362,6 +368,7 @@ export class Robot {
 
   private async middle(selector: string): Promise<{ x: number; y: number }> {
     const e = this.page.locator(`[data-testid="${this.testId}"] ${selector}`).first();
+    if (!(await e.count())) throw new Error(`${selector} isn't on the screen`);
     await e.scrollIntoViewIfNeeded();
     const box = (await e.boundingBox())!;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
