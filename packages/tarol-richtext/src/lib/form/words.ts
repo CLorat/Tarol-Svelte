@@ -1,4 +1,5 @@
 import { isItem, isOwn, levelOf, numbers } from './lists.js';
+import { trim } from './letters.js';
 import type { FormattedText, Line, Names, Part, Run } from './types.js';
 
 /** What a target is called for this reader: its name, else its kind in brackets. */
@@ -43,7 +44,7 @@ export function plain(text: Pick<FormattedText, 'parts'>, names?: Names): string
     const sign = p.kind === 'number' ? `${String(count[i])}. ` : own || '- ';
     return (isItem(p) ? '   '.repeat(Math.max(0, at - 1)) + sign : '   '.repeat(at) + own) + words(p, names);
   });
-  return lines.join('\n').replace(/\n+$/, '');
+  return trim(lines.join('\n'), /\n/, 'end');
 }
 
 /** The words for a search. Without the names of targets: a hit would tell a reader what they may not see. */
@@ -104,7 +105,7 @@ function joined(runs: readonly Run[]): Run[] {
 /** A text with its looks. The signs stand at the words: `** x**` is no bold in Markdown. */
 function looked(r: Run, before?: Run, after?: Run): string {
   const text = r.text ?? '';
-  const core = text.replace(/^[\s\x85]+|[\s\x85]+$/g, '');
+  const core = trim(text, /[\s\x85]/);
   if (!core || !(r.bold || r.italic)) return broken(text);
   const at = text.indexOf(core);
   const [blank, rest] = [text.slice(0, at), text.slice(at + core.length)];
@@ -142,8 +143,7 @@ function marked(line: Line, names: Names | undefined): string {
     out += link ?? (r.text === undefined ? '\\[…\\]' : looked(r, all[i - 1], all[i + 1]));
   });
   // four blanks in front would be code; and what begins with "1." or "-" is no list, "---" no rule
-  return out
-    .replace(/^[ \t]+|[ \t]+$/g, '')
+  return trim(out, /[ \t]/)
     .replace(/^(\s*\d+)([.)])(?=\s|$)/, '$1\\$2')
     .replace(/^(\s*)([-+])(?=\s|[-\s]*$)/, '$1\\$2');
 }

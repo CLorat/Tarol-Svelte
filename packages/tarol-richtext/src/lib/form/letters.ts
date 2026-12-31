@@ -41,3 +41,15 @@ export function clean(text: string, breaks = true): string {
   }
   return out;
 }
+
+/**
+ * A text without the signs of one sort at its ends. By hand and not by `/x+$/`: that looks at every run of these signs again from each
+ * of them, and 100,000 line breaks before a word took four seconds.
+ */
+export function trim(text: string, sort: RegExp, ends: 'both' | 'end' = 'both'): string {
+  let from = 0;
+  let to = text.length;
+  while (to > 0 && sort.test(text.charAt(to - 1))) to--;
+  if (ends === 'both') while (from < to && sort.test(text.charAt(from))) from++;
+  return text.slice(from, to);
+}

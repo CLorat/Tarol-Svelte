@@ -32,7 +32,7 @@ for (const [name, before, keyboard, keys, after] of cases)
       const e = document.querySelector<HTMLElement>('[contenteditable]')!;
       e.focus();
       const at = text.indexOf('|');
-      e.textContent = text.replace('|', '');
+      e.textContent = text.slice(0, at) + text.slice(at + 1);
       if (e.firstChild) document.getSelection()!.collapse(e.firstChild, at);
     }, before);
     await new Phone(page, await page.context().newCDPSession(page), 'text').press(keyboard, keys);
