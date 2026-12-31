@@ -39,12 +39,22 @@ How it works, for whoever changes it:
 | the shared samples of the contract | `test/corpus.test.ts`, `edit.test.ts` | the same files as the server's tests; run unchanged |
 | random changes | `test/property.test.ts` | after each: the check finds nothing new, undo to the start and redo to the end give the same JSON, every place is there. `ROUNDS`, `SEED` |
 | nested lists | `test/nested.test.ts` | every list of four items with every level, each with Enter, Backspace and Tab at each place |
-| steps, history, clipboard, check, extension | `test/*.test.ts` | |
+| steps, commands, history, clipboard, check, extension | `test/*.test.ts` | |
+| the cases of the browser, played on the model | `e2e/model.test.ts` | the same table as with real keys, in Node |
 | the page | `test/view/*` (Vitest in Chromium) | 600 random texts: drawn step by step = drawn anew; writing by other programs; axe without a violation |
-| real keys, mouse, clipboard, phone keyboards | `e2e/` (Playwright, on the built page `lab/` under a strict policy) | @E2E@ cases; written by another person from the contract alone, who knew the editor only by its test interface |
+| real keys, mouse, clipboard, phone keyboards | `e2e/` (Playwright, on the built page `lab/` under a strict policy) | 672 tests; written by another person from the contract alone, who knew the editor only by its test interface |
 | random writing with all of it | `e2e/monkey.spec.ts` | `RICHTEXT_MONKEY_SEED`, `_RUNS`, `_STEPS`; a failure is made short and says how to play it again |
 
-@MUTATION@
+**How far the tests notice a mistake [verified].** Each of the 47 places where the check reports an error was taken out once: a test failed each
+time. Of the rest a sample was broken, one place at a time (a condition always or never true, a statement gone, half of an `and`):
+
+| | Broken | Noticed | |
+|---|---|---|---|
+| model, form, check, clipboard | 311 of 1,558 places | 256 | by the tests in Node alone |
+| the page (`view/`) | 46 of 1,134 places | 21 | by the tests in the browser, without the random ones |
+
+The rest was read. Many are second safeguards or only save time; where one was a real gap, it got a test afterwards. So **the page's code is
+tested less closely than the model's**: about half of its conditions can be broken without a fixed test failing.
 
 **Phones [verified] only by simulation.** The e2e tests play Gboard, Samsung Keyboard and SwiftKey through Chromium's debugging protocol: from
 the browser on it is the code that runs on Android. What the keyboards send is written from what is known of them **[unverified]**. No real phone
@@ -81,7 +91,9 @@ a word beside a target, a suggestion taken from the bar, two blanks, Backspace h
 The design had planned 25 kB for the editor. The rest is what Chrome and phones need beside pictures and targets. The budget is the
 owner's to confirm (SV-64). An app that has no editor loads none of it.
 
-Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs on a busy machine **[verified]**: @SPEED@
+Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs on a busy machine **[verified]**: opening 76 ms; a letter
+0.6 ms of script and 7 ms with everything the browser does; Enter 4 ms of script; undo 2.5 ms; `stored()` 0.2 ms; bold over the whole text
+187 ms. With the machine at eight times its cores the same took three to four times as long.
 
 ## 4. Limits
 
@@ -91,6 +103,7 @@ Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs o
 * HTML from Word, Excel or a web page loses its formatting. No dragging: the browser's own is switched off.
 * Changes by another person at the same time are not merged. The steps are made for it, nothing uses them so.
 * Right click, Copy on a selected picture is probably grey, as the browser sees only a caret there; Ctrl+C works **[unverified]**.
+* An address that is pasted over a word, or typed, stays text: only the command `link` makes a link.
 * Arrow up or down out of a word that is being composed: Chromium forgets the column when the word ends, so the next line may be entered
   some letters beside it.
 * When a composed word is ended by a command, the page loses the focus for a moment. That a phone's keyboard doesn't flicker is **[unverified]**.
