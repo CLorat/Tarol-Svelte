@@ -2,16 +2,16 @@
 <script lang="ts">
   import type { Drawn } from '@clorat/tarol-richtext/editor';
 
-  let { data, editing, set }: Drawn = $props();
+  const drawn: Drawn = $props();
 </script>
 
 <input
   type="checkbox"
   aria-label="Done"
   tabindex="-1"
-  disabled={!editing}
-  checked={data['done'] === true}
+  disabled={!drawn.editing}
+  checked={drawn.data['done'] === true}
   onchange={(e) => {
-    set(e.currentTarget.checked ? { done: true } : null);
+    drawn.set(e.currentTarget.checked ? { done: true } : null);
   }}
 />
