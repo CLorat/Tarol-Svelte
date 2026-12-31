@@ -46,7 +46,7 @@
     "lab": "vite build -c lab/vite.config.ts",
     "e2e": "playwright test",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --output machine && tsc -p e2e/tsconfig.json",
-    "size": "node ../../eng/bundle-svelte.mjs dist/svelte/index.js .size/view.js FormattedTextView && size-limit",
+    "size": "rm -rf .size && node ../../eng/bundle-svelte.mjs dist/index.js .size/reading/reading.js && node ../../eng/bundle-svelte.mjs dist/check.js .size/check/check.js && node ../../eng/bundle-svelte.mjs dist/editor.js .size/engine/engine.js && node ../../eng/bundle-svelte.mjs dist/svelte/index.js .size/field/field.js FormattedTextEditor && node ../../eng/bundle-svelte.mjs dist/svelte/index.js .size/view/view.js FormattedTextView && node ../../eng/bundle-svelte.mjs dist/svelte/index.js .size/comparison/comparison.js FormattedTextComparison && size-limit",
     "check:package": "publint --strict && attw --pack . --profile esm-only --exclude-entrypoints ./svelte",
     "api:update": "api-extractor run --local && api-extractor run --local -c api-extractor.check.json && api-extractor run --local -c api-extractor.editor.json && api-extractor run --local -c api-extractor.svelte.json",
     "api:check": "api-extractor run && api-extractor run -c api-extractor.check.json && api-extractor run -c api-extractor.editor.json && api-extractor run -c api-extractor.svelte.json"
@@ -65,20 +65,48 @@
   "size-limit": [
     {
       "name": "reading: the stored form, words, outline (brotli)",
-      "path": "dist/index.js",
-      "limit": "3.8 kB",
+      "path": ".size/reading/reading.js",
+      "limit": "4.2 kB",
       "brotli": true
     },
     {
       "name": "the check, with the stored form (brotli)",
-      "path": "dist/check.js",
-      "limit": "5 kB",
+      "path": ".size/check/check.js",
+      "limit": "5.4 kB",
       "brotli": true
     },
     {
       "name": "the editor, with everything it needs (brotli)",
-      "path": "dist/editor.js",
+      "path": ".size/engine/engine.js",
       "limit": "45 kB",
+      "brotli": true
+    },
+    {
+      "name": "FormattedTextView: all that an app loads which only reads (brotli)",
+      "path": ".size/view/view.js",
+      "limit": "8 kB",
+      "brotli": true
+    },
+    {
+      "name": "FormattedTextComparison (brotli)",
+      "path": ".size/comparison/comparison.js",
+      "limit": "13 kB",
+      "brotli": true
+    },
+    {
+      "name": "FormattedTextEditor: what an app with such a field loads first (brotli)",
+      "path": [
+        ".size/field/*.js",
+        "!.size/field/*.probe.js",
+        "!.size/field/EditorField-*.js"
+      ],
+      "limit": "15 kB",
+      "brotli": true
+    },
+    {
+      "name": "FormattedTextEditor: what it loads once a field is shown, with the engine (brotli)",
+      "path": ".size/field/EditorField-*.js",
+      "limit": "62 kB",
       "brotli": true
     }
   ]

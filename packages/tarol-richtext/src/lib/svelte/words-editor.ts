@@ -107,8 +107,6 @@ export const editorWords: Words = {
     'richtext.removed.table': 'Table removed',
     'richtext.removed.other': '{what} removed',
     'richtext.loading': 'The editor is being loaded…',
-    'richtext.loading.failed': 'The editor couldn’t be loaded.',
-    'richtext.newerText.write': 'This text was written with a newer version. It can’t be changed here.',
 
     'richtext.key.mod': 'Ctrl',
     'richtext.key.shift': 'Shift',
@@ -299,9 +297,6 @@ export const editorWords: Words = {
     'richtext.removed.table': 'Tabelle entfernt',
     'richtext.removed.other': '{what} entfernt',
     'richtext.loading': 'Der Editor wird geladen …',
-    'richtext.loading.failed': 'Der Editor konnte nicht geladen werden.',
-    'richtext.newerText.write':
-      'Dieser Text wurde mit einer neueren Version geschrieben. Er kann hier nicht geändert werden.',
 
     'richtext.key.mod': 'Strg',
     'richtext.key.shift': 'Umschalt',
