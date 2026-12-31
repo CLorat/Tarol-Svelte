@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { EditorOptions } from '../../src/lib/editor.js';
 import type { Run } from '../../src/lib/form/types.js';
 import { caret } from '../../src/lib/model/point.js';
+import { textOfRuns } from '../../src/lib/model/runs.js';
 import { compose, keys, putRight } from './hand.js';
 import { show, type Shown } from './page.js';
 
@@ -59,6 +60,7 @@ describe('a button that asks for a target', () => {
   it.each<[string, Run[], number, number, string, string | undefined]>([
     ['in an empty line', [], 0, 0, '@', ''],
     ['behind words, and right behind a letter', [{ text: 'ab' }], 2, 2, 'ab@', ''],
+    ['before another one that is there', [{ text: 'a @b' }], 2, 2, 'a @@b', ''],
     ['looks for the words that are selected', [{ text: 'the driver here' }], 4, 10, 'the @driver here', 'driver'],
     ['takes the place of more than a name', [{ text: `a${'long '.repeat(20)}` }], 1, 101, 'a@', ''],
     ['and of a break', [{ text: 'one\ntwo' }], 1, 5, 'o@wo', ''],
@@ -70,7 +72,8 @@ describe('a button that asks for a target', () => {
     expect(editor.asked()?.words).toBe(words);
     editor.run('insertTarget', { target: 'role', id: 'r1' });
     expect(said()).toContainEqual(target);
-    expect(said().some((r) => r.text?.includes('@'))).toBe(false);
+    expect(textOfRuns(said())).not.toContain(`@${words ?? ''}\ufffc`);
+    expect(said().filter((r) => r.text?.includes('@'))).toHaveLength(text.includes('@@') ? 1 : 0);
   });
 });
 

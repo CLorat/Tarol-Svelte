@@ -272,12 +272,14 @@ describe('a text that can only be read', () => {
 
 describe('the caret', () => {
   it('and what is selected say where they are, for a menu that stands there', () => {
-    const { editor } = open([p('aaaaaa', 'one two')], caret(at('aaaaaa', 3)));
+    const { editor, part } = open([p('aaaaaa', 'one two'), grid('a ‖ b')], caret(at('aaaaaa', 3)));
     const [a, b] = [editor.box(at('aaaaaa', 0))!, editor.box(at('aaaaaa', 3))!];
     expect(editor.box('selection')).toMatchObject({ x: b.x, width: 0 });
     editor.run('select', from(at('aaaaaa', 0), at('aaaaaa', 3)));
     expect(editor.box('selection')?.left).toBeCloseTo(a.x, 0);
     expect(editor.box('selection')?.right).toBeCloseTo(b.x, 0);
+    editor.run('select', { kind: 'part', part: 'tttttt' });
+    expect(editor.box('selection')?.toJSON()).toEqual(part('tttttt').getBoundingClientRect().toJSON());
   });
   it('is where the mouse was let go, beside a target too, and at the end of a line behind one', async () => {
     const { editor, root } = open([p('aaaaaa', [{ text: 'to ' }, target]), p('bbbbbb', 'b')]);

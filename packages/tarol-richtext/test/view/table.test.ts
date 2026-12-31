@@ -321,7 +321,7 @@ describe('what is beside a table', () => {
       DOMRect,
     ];
     const at = { part: 'tttttt', row: row(1), column: column(1) };
-    expect(editor.box(at)).toEqual(e);
+    expect(editor.box(at)?.toJSON()).toEqual(e.toJSON());
     expect(editor.box({ part: 'tttttt', row: row(1) })).toMatchObject({ top: e.top, bottom: e.bottom, left: a.left });
     expect(editor.box({ part: 'tttttt', column: column(1) })).toMatchObject({
       left: e.left,

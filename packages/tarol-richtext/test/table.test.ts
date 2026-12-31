@@ -235,6 +235,13 @@ describe('selected cells', () => {
   });
 });
 
+describe('a selection from beside a table into one of its cells', () => {
+  test.each([0, 1])('takes the whole table, from side %d', (side) => {
+    const { s } = play('a ¦ b ‖ c ¦ d', { kind: 'text', anchor: { part: 'tttttt', at: side }, head: inCell(1, 0) });
+    expect(s.state.selection).toEqual({ kind: 'part', part: 'tttttt' });
+  });
+});
+
 describe('Tab', () => {
   test('goes through all cells, and makes a row behind the last', () => {
     const { s, table, at } = play('a ¦ b ‖ c ¦ d', caret(inCell(0, 0, 1)));
@@ -423,6 +430,11 @@ describe('copying and pasting in tables', () => {
     paste(into, copied('1 ¦ 2 ‖ 3 ¦ - 4', cells(0, 0, 1, 1)));
     expect(into.table()).toBe('a ¦ b ¦  ‖ c ¦ 1 ¦ 2 ‖  ¦ 3 ¦ - 4');
     expect(into.at()).toBe('[1,1 2,2]');
+  });
+  test('a table of one cell is what stands in it, and comes between the words', () => {
+    const into = play('ab ¦ c', caret(inCell(0, 0, 1)));
+    paste(into, { parts: [grid('x', {}, '')], open: [false, false] });
+    expect(into.table()).toBe('axb ¦ c');
   });
   test('it fills from the first selected cell, and the rest of them stays', () => {
     const into = play('a ¦ b ¦ c ‖ d ¦ e ¦ f ‖ g ¦ h ¦ i', cells(2, 2, 0, 0));

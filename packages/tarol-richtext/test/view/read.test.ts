@@ -203,6 +203,9 @@ describe('an editor', () => {
     const s = (shown = show({ v: 1, parts: [line('a', 'one')] }));
     const { root } = s;
     s.editor.destroy();
+    // nor does anything of it stay in the page
+    expect(root.isConnected).toBe(false);
+    expect(document.querySelector('[data-richtext],[data-richtext-layer]')).toBeNull();
     document.body.append(root);
     expect(say(root, 'formatBold')).toBe(true);
     root.remove();
