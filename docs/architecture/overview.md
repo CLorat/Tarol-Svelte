@@ -17,7 +17,7 @@ enforced by `eng/check-deps.mjs`.
 | `@clorat/tarol-codegen` | CLI + library (dev only): `/openapi/v1.json` (+ `x-tarol-*`) → typed `changes`, `queries`, ids, rules (SV-4, SV-5) | none at runtime | not shipped to browsers |
 | `@clorat/tarol-design` | tokens (CSS custom properties), themes (light, dark, density), accessible primitives on native elements (SV-9, SV-10), message catalogue de/en | peer `svelte` | CSS ≤ 6 KB, each primitive ≤ 2 KB |
 | `@clorat/tarol-components` | data-bound defaults: `DataTable` (keyset paging, sort, virtualized above 200 rows), `ChangeForm` and fields, `Toaster`, `QueryState` (loading, empty, error), `AppShell`, `ListScreen`, `Graph` (layered layout, no library) | `tarol-svelte`, `tarol-design` | `DataTable` ≤ 6 KB |
-| `@clorat/tarol-richtext` | formatted text: the stored form (`Tarol.RichText`), `/check`: the server's check in the page, `/editor`: an editor of our own; Chrome and Edge, desktop and Android ([richtext.md](../migration/richtext.md)) | nothing | ≤ 3.5, 5 and 28 KB (brotli) |
+| `@clorat/tarol-richtext` | formatted text: the stored form (`Tarol.RichText`), `/check`: the server's check in the page, `/editor`: an editor of our own; Chrome and Edge, desktop and Android ([richtext.md](../migration/richtext.md)) | nothing | ≤ 3.8, 5 and 30 KB (brotli) |
 | `@clorat/tarol-admin` (later) | dead letters, re-drive, discard, projection versions, export/erase | `tarol-components` | to be set |
 
 ```

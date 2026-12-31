@@ -70,8 +70,9 @@ function fitRun(r: Run, had: Had, { rules, kinds, names, inlines }: Setting, los
     const own = inlineOf(kinds, r);
     const same = inlines.has(bareInline(r));
     if (own ? !!rules.inlines?.includes(r.inline) || had.inlines.has(r.inline) : same) {
-      const alt = same ? r.alt : (own?.alt?.(r.data ?? {}) ?? cleanAlt(r.alt));
-      return { inline: r.inline, ...(r.data ? { data: r.data } : {}), alt: alt || r.inline, ...look };
+      const said = same ? r.alt : (own?.alt?.(r.data ?? {}) ?? cleanAlt(r.alt));
+      const alt = said === undefined || said === '' ? r.inline : said;
+      return { inline: r.inline, ...(r.data ? { data: r.data } : {}), alt, ...look };
     }
     if (lost) lost.newer++;
     return { text: clean(r.alt ?? ''), ...look };

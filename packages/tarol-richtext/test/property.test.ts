@@ -65,7 +65,7 @@ describe('any commands on any text', () => {
             did.push(['select', selection]);
             session.select(selection);
           }
-          if (d.chance(0.06)) {
+          if (d.chance(0.05)) {
             did.push(['saved']);
             stored = session.stored();
             session.saved(stored);

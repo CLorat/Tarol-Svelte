@@ -11,9 +11,9 @@ This is the engine. It has no toolbar and no dialogs yet: an application, or the
 
 | Import | What | brotli |
 |---|---|---|
-| `@clorat/tarol-richtext` | the stored form: `read`, `normal`, `toJson`, `plain`, `markdown`, `search`, `outline` | 3.6 kB |
-| `@clorat/tarol-richtext/check` | `check(rules, text)`: the same check as the server's (`Tarol.RichText`) | 4.6 kB |
-| `@clorat/tarol-richtext/editor` | `createEditor` and what an extension needs | 27 kB |
+| `@clorat/tarol-richtext` | the stored form: `read`, `normal`, `toJson`, `plain`, `markdown`, `search`, `outline` | 3.7 kB |
+| `@clorat/tarol-richtext/check` | `check(rules, text)`: the same check as the server's (`Tarol.RichText`) | 4.7 kB |
+| `@clorat/tarol-richtext/editor` | `createEditor` and what an extension needs | 29 kB |
 
 ## Write
 
@@ -25,10 +25,16 @@ const editor = createEditor({
   rules: { headings: [1, 2], lists: true, bold: true, italic: true, webLinks: true, targets: ['role'] },
   label: 'Description', // for a screen reader
   names: { role: { 'warehouse-manager': 'Warehouse manager' } },
-  onChange: () => (saveButton.disabled = editor.toDos().length > 0),
+  onChange: checkSoon,
   onSelect: () => boldButton.setAttribute('aria-pressed', String(editor.on('bold'))),
 });
 const unmount = editor.mount(document.querySelector<HTMLElement>('#description')!);
+
+let timer = 0;
+function checkSoon() {
+  clearTimeout(timer); // it looks at the whole text: not on every letter
+  timer = setTimeout(() => (saveButton.disabled = editor.toDos().length > 0), 300);
+}
 
 boldButton.onclick = () => editor.run('bold');
 saveButton.onclick = async () => {
@@ -53,9 +59,16 @@ saveButton.onclick = async () => {
 | `undo`, `redo`, `selectAll` | |
 
 Keys: Ctrl+B, I, Z, Shift+Z, Y, Alt+0 to 3, Ctrl+Shift+7 and 8, Alt+Up and Down, Tab and Shift+Tab in a list. `- `, `1. ` and `# ` at the
-start of a paragraph begin a list or a heading. After an `@`, `editor.asked()` says what to look for.
+start of a paragraph begin a list or a heading. F2 goes into an own kind, Escape comes back. After an `@`, `editor.asked()` says what to look for.
 
 What the field no longer allows stays in a stored text, but nobody can write it anew.
+
+Ctrl and a click follow a link, in a new tab or as `onFollow` wants it; while the text can only be read, a click does. An address
+that `isAddress` refuses, such as `javascript:`, stays in a stored text and is never a link. Whoever draws a text without the
+editor has to ask `isAddress` too.
+
+For a screen reader: `onObject` says that a picture or an own object is selected or gone, for the application to announce in its own
+words, and `names.image` names pictures without a description.
 
 ## Read
 

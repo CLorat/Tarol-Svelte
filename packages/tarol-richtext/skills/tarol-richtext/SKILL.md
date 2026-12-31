@@ -20,7 +20,9 @@ description: >-
 6. A click on a button must not take the focus from the text: `preventDefault()` on its `mousedown`.
 7. `rules` are those of the field, from the server. Another set here lets people write what the server then refuses.
 8. Call `editor.destroy()` when the page goes.
-9. Supported are current Chrome and Edge, on desktop and Android. No toolbar, no table editing, no pasted formatting from
+9. Drawing a stored text without the editor: `outline` for its lists, and an `<a>` only if `isAddress(run.link)`: a stored text can
+   hold `javascript:`.
+10. Supported are current Chrome and Edge, on desktop and Android. No toolbar, no table editing, no pasted formatting from
    Word yet.
 
 ## An editor
@@ -68,7 +70,7 @@ export const checklist: Extension = {
         const box = host.ownerDocument.createElement('input');
         box.type = 'checkbox';
         box.ariaLabel = 'Done';
-        box.tabIndex = -1; // Tab leaves the text; a key of the extension does it instead
+        box.tabIndex = -1; // Tab leaves the text; F2 comes to `focus` below, Escape goes back
         box.addEventListener('change', () => now.set(box.checked ? { done: true } : null));
         host.append(box);
         const update = (next: typeof first): void => {
@@ -77,7 +79,7 @@ export const checklist: Extension = {
           box.disabled = !next.editing;
         };
         update(first);
-        return { update, destroy: () => box.remove() };
+        return { update, destroy: () => box.remove(), focus: () => box.focus() }; // F2 comes here
       },
     },
   ],
@@ -86,7 +88,7 @@ export const checklist: Extension = {
       run(state) {
         const { selection } = state;
         const part = selection.kind === 'text' ? selection.head.part : selection.part;
-        return changeOf(state).set(part, { kind: 'acme.check', level: 1, alt: '[ ]' });
+        return changeOf(state).set(part, { kind: 'acme.check', level: 1 });
       },
     },
   },
@@ -95,7 +97,8 @@ export const checklist: Extension = {
 };
 ```
 
-`now.set` is a step like every other one: undo takes it back. A command returns a `Change` and changes nothing itself.
+`now.set` is a step like every other one: undo takes it back. A command returns a `Change` and changes nothing itself. What a new
+kind can't have (`start`, `style`) goes by itself, and `alt` is said anew from the data; a line never becomes an object.
 The field's rules have to name the kind: `blocks: ['acme.check']`.
 
 ## Common mistakes
@@ -107,4 +110,5 @@ The field's rules have to name the kind: `blocks: ['acme.check']`.
 | `alt` of the data and the stored one differ | `Text.Alt` |
 | a number as data that JSON and .NET write differently (1e-9) | `Text.Data` with the detail `number` |
 | `draw` throws | the block shows its `alt`, `onError` hears of it, the text stays whole |
+| a command or `check` throws | `run` and `can` give false, the text can't be saved (`Text.Data`); `onError` hears of it once |
 | the text is put into the page by `innerHTML` | there is no HTML: use `outline` and draw it, or `plain` |

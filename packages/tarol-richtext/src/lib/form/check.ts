@@ -264,8 +264,9 @@ export interface CheckOptions {
  * Whether a text may be saved in a field: the same check as the server's, at most 20 errors. What the stored text has may
  * stay, although the field no longer allows it. Without a stored text it says what is to do.
  */
-export const check = (rules: TextRules, text: FormattedText, options: CheckOptions = {}): TextError[] =>
-  errorsOf(rules, text, options);
+export function check(rules: TextRules, text: FormattedText, options: CheckOptions = {}): TextError[] {
+  return errorsOf(rules, text, options);
+}
 
 /** The errors that count for whoever asks, at most 20 of these. */
 export function errorsOf(

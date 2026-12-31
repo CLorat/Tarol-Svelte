@@ -17,7 +17,9 @@ All of it is new; no other package changes.
   stay although the field no longer allows it. `limits`, `isAddress`.
 * **`/editor`**: `createEditor(options)` gives an `Editor`: `mount`, `stored`, `run`, `can`, `on`, `load`, `saved`, `hold`, `toDos`,
   `asked`, `readOnly`, `rules`, `names`, `focus`, `goTo`, `destroy`. `Extension` brings an application's own blocks, signs, commands, keys and
-  input rules; `changeOf` builds the change of a command.
+  input rules; `changeOf` builds the change of a command, also in a cell of a table. The types of a selection are called `TextSelection` and
+  `TextRange`: `Selection` and `Range` are the browser's. `onObject` tells of a picture that is selected or gone, `onFollow` of a link
+  that somebody follows, `onLost` of what a paste or an undo couldn't bring.
 * **The clipboard**: out in the package's own form, as clean HTML and as plain text; in from its own form and plain text. An HTML from
   another program comes in as its plain text.
 * **No dependency**, no code of an editor library.
@@ -27,6 +29,11 @@ How it works, for whoever changes it:
 * The model (`model/`) is pure and needs no page. A change is a list of steps; each can be taken back and says where a place goes.
 * The browser writes only within one text node of one line; a `MutationObserver` reads it back. All else is prevented and done by a
   command. What can't be prevented (a phone's keyboard) is remembered, the page is drawn again and the command is run.
+* **Nothing that comes from outside is trusted.** A stored address becomes a link only if `isAddress` takes it (else a `span` with its words): an
+  application may have no strict policy. Every part of a piece on the clipboard goes through the check, and what is none becomes its words.
+  What an extension throws is caught at one place (`guarded`).
+* A step names ids, also the columns that the cells of a row belong to. Who keeps a change says whether it goes into the history. After a
+  save or other rules, undo brings what it gives back into order (`mend`); what that changed is taken back before the next undo.
 * What the page shows is what the model draws. The tests compare the two after every step.
 * `U+FEFF` stands on both sides of every target: a caret needs a place there, and a phone's keyboard must not join the target's name with
   the word beside it. It can't be in a stored text.
@@ -37,12 +44,13 @@ How it works, for whoever changes it:
 | | Where | |
 |---|---|---|
 | the shared samples of the contract | `test/corpus.test.ts`, `edit.test.ts` | the same files as the server's tests; run unchanged |
-| random changes | `test/property.test.ts` | after each: the check finds nothing new, undo to the start and redo to the end give the same JSON, every place is there. `ROUNDS`, `SEED` |
+| random changes | `test/property.test.ts` | after each: the check finds nothing new, undo to the start and redo to the end give the same JSON, also with saves in between, every place is there. `ROUNDS`, `SEED` |
 | nested lists | `test/nested.test.ts` | every list of four items with every level, each with Enter, Backspace and Tab at each place |
 | steps, commands, history, clipboard, check, extension | `test/*.test.ts` | |
 | the cases of the browser, played on the model | `e2e/model.test.ts` | the same table as with real keys, in Node |
+| pieces that no editor wrote | `test/clipboard.test.ts` | 3,000 texts with members of the wrong kind, pasted: the server takes every result. `PIECES` |
 | the page | `test/view/*` (Vitest in Chromium) | 600 random texts: drawn step by step = drawn anew; writing by other programs; axe without a violation |
-| real keys, mouse, clipboard, phone keyboards | `e2e/` (Playwright, on the built page `lab/` under a strict policy) | 672 tests; written by another person from the contract alone, who knew the editor only by its test interface |
+| real keys, mouse, clipboard, phone keyboards | `e2e/` (Playwright, on the built page `lab/` under a strict policy) | 718 tests; written by another person from the contract alone, who knew the editor only by its test interface |
 | random writing with all of it | `e2e/monkey.spec.ts` | `RICHTEXT_MONKEY_SEED`, `_RUNS`, `_STEPS`; a failure is made short and says how to play it again |
 
 **How far the tests notice a mistake [verified].** Each of the 47 places where the check reports an error was taken out once: a test failed each
@@ -84,12 +92,12 @@ a word beside a target, a suggestion taken from the bar, two blanks, Backspace h
 
 | Bundle (brotli) | Now | Budget |
 |---|---|---|
-| `.` | 3.6 kB | 3.8 kB |
-| `./check` | 4.6 kB | 5 kB |
-| `./editor`, with the form and the check | 27.2 kB | 28 kB |
+| `.` | 3.7 kB | 3.8 kB |
+| `./check` | 4.7 kB | 5 kB |
+| `./editor`, with the form and the check | 29.3 kB | 30 kB |
 
-The design had planned 25 kB for the editor. The rest is what Chrome and phones need beside pictures and targets. The budget is the
-owner's to confirm (SV-64). An app that has no editor loads none of it.
+The design had planned 25 kB for the editor. The rest is what Chrome and phones need beside pictures and targets, and 2 kB of it what
+the reviews asked for: checking what is pasted, undo after a save, own kinds that fail, F2. The budget is the owner's to confirm (SV-64). An app that has no editor loads none of it.
 
 Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs on a busy machine **[verified]**: opening 76 ms; a letter
 0.6 ms of script and 7 ms with everything the browser does; Enter 4 ms of script; undo 2.5 ms; `stored()` 0.2 ms; bold over the whole text
@@ -98,11 +106,15 @@ Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs o
 ## 4. Limits
 
 * **No toolbar and no component**: the engine alone is not yet usable by a person. Part 2.
-* Tables, pictures and own objects are drawn, kept, selected, moved and taken out, not changed. A selection of cells is in the model, not
-  in the page.
+* Tables, pictures and own objects are drawn, kept, selected, moved and taken out, not changed. Steps and changes for cells are in the
+  model; a selection in a cell is only a type yet, and `select` refuses it.
 * HTML from Word, Excel or a web page loses its formatting. No dragging: the browser's own is switched off.
 * Changes by another person at the same time are not merged. The steps are made for it, nothing uses them so.
 * Right click, Copy on a selected picture is probably grey, as the browser sees only a caret there; Ctrl+C works **[unverified]**.
+* Asking 13 buttons whether they can be pressed takes 0.3 s when 1,500 paragraphs are selected, 2 ms with a caret.
+* An application can't draw something of its own over the text yet, such as the caret of another person or an upload that runs.
+* A table is drawn as a whole: a change in one with 200 rows and 12 columns takes 37 ms **[verified by a review]**.
+* What undo can't bring back after a save, because the field forbids it now, is only counted in `onLost`.
 * An address that is pasted over a word, or typed, stays text: only the command `link` makes a link.
 * Arrow up or down out of a word that is being composed: Chromium forgets the column when the word ends, so the next line may be entered
   some letters beside it.
@@ -116,4 +128,5 @@ Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs o
 * Task: "a checklist in the text" → an `Extension` with a block of `place: 'line'`, `alt`, `check`, and the kind in `rules.blocks`.
 * Mistake to avoid: saving `parts()`; `load` after a save (the history is gone); `document.execCommand`; writing into the editor's DOM.
 * Mistake to avoid: `toDos()` on every letter; a button that takes the focus (`mousedown` without `preventDefault`).
-* Mistake to avoid: a control of an own kind in the order of Tab.
+* Mistake to avoid: a control of an own kind in the order of Tab, or one without `focus`: no key reaches it.
+* Mistake to avoid: drawing `run.link` as an `<a>` without `isAddress`.

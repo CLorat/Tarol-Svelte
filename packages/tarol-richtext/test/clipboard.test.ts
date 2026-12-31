@@ -137,6 +137,7 @@ describe('HTML for other programs', () => {
     );
   });
   it('has no link with an address that is none', () => {
+    // eslint-disable-next-line no-script-url -- it must be left out
     const runs = [{ text: 'here', link: 'javascript:alert(1)' }];
     expect(htmlOf({ parts: [part('a', 'paragraph', runs)], open: [true, true] })).toBe('here');
   });

@@ -84,13 +84,14 @@ describe('what is drawn', () => {
   });
 
   it('an address that is none stays in the text, and never gets into a link', async () => {
+    // eslint-disable-next-line no-script-url -- it must not run
     const link = 'javascript:window.pwned=1';
     const parts: Part[] = [
       { id: 'a', kind: 'paragraph', runs: [{ text: 'click ' }, { text: 'here', link }, { text: ' now' }] },
     ];
     shown = show({ v: 1, parts });
     expect(shown.root.querySelector('a')).toBeNull();
-    const words = shown.root.querySelector('[data-link]') as HTMLElement;
+    const words = shown.root.querySelector<HTMLElement>('[data-link]')!;
     expect(words.textContent).toBe('here');
     expect(getComputedStyle(words).textDecorationLine).toBe('underline');
     words.click();

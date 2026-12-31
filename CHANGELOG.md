@@ -6,7 +6,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Added
 
-- `@clorat/tarol-richtext` (new package): formatted text. `.` reads and writes the stored form of `Tarol.RichText` and gives its words, `/check` is the server's check in the page, `/editor` is an editor without a library: headings, lists up to four levels deep, bold, italic, styles, web addresses, links to things of the application, undo, and blocks of the application's own. Supported are current Chrome and Edge, on desktop and Android; others are not tested yet. It has no toolbar yet, and tables and pictures are drawn but not changed (docs/migration/richtext.md).
+- `@clorat/tarol-richtext` (new package): formatted text. `.` reads and writes the stored form of `Tarol.RichText` and gives its words, `/check` is the server's check in the page, `/editor` is an editor without a library: headings, lists up to four levels deep, bold, italic, styles, web addresses, links to things of the application, undo, and blocks of the application's own. What a field forbids, an address that would run something, and a piece on the clipboard that no editor wrote never get into the text. Supported are current Chrome and Edge, on desktop and Android; others are not tested yet. It has no toolbar yet, and tables and pictures are drawn but not changed (docs/migration/richtext.md).
 
 ## [0.8.0]
 

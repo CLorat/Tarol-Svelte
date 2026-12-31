@@ -36,11 +36,11 @@ export class Change {
     constructor(state: State);
     get after(): State;
     readonly before: State;
-    caret(part: string, at: number): this;
+    caret(place: string | Place, at: number): this;
     clear(): this;
-    cut(input: Range_2): this;
+    cut(input: TextRange): this;
     insert(after: string | null, parts: readonly Part[]): this;
-    join(upperId: string): this;
+    join(place: string | Place): this;
     line(): Point;
     move(input: Block, after: string | null): this;
     next: Look | undefined;
@@ -49,12 +49,12 @@ export class Change {
     parts: readonly Part[];
     remove(from: number, to?: number): this;
     runs(place: Place): readonly Run[];
-    select(selection: Selection_2): this;
-    selection: Selection_2;
+    select(selection: TextSelection): this;
+    selection: TextSelection;
     set(place: string | Place, members: Members): this;
     get setting(): Setting;
     shape: boolean;
-    split(id: string, at: number, lower?: Members & {
+    split(place: string | Place, at: number, lower?: Members & {
         readonly kind: string;
     }): this;
     step(step: Step): this;
@@ -96,6 +96,7 @@ export type Draw = (host: HTMLElement, drawn: Drawn) => Drawing;
 // @public
 export interface Drawing {
     destroy(): void;
+    focus?(): void;
     update(drawn: Drawn): void;
 }
 
@@ -130,7 +131,7 @@ export interface Editor {
     rules: TextRules;
     run(name: string, arg?: unknown): boolean;
     saved(text: FormattedText): void;
-    selection(): Selection_2;
+    selection(): TextSelection;
     stored(): FormattedText;
     toDos(): TextError[];
 }
@@ -146,6 +147,7 @@ export interface EditorOptions {
     readonly onError?: (error: unknown) => void;
     readonly onFollow?: (run: Run) => void;
     readonly onLost?: (lost: Lost) => void;
+    readonly onObject?: (what: 'selected' | 'removed', part: Part) => void;
     readonly onSelect?: () => void;
     readonly readOnly?: boolean;
     readonly rules: TextRules;
@@ -261,7 +263,7 @@ export type Names = Readonly<Record<string, Readonly<Record<string, string>>>>;
 export type On = boolean | 'mixed';
 
 // @public
-export type Origin = 'type' | 'compose' | 'delete' | 'command' | 'paste' | 'drop' | 'undo' | 'rule' | 'remote';
+export type Origin = 'type' | 'compose' | 'delete' | 'command' | 'paste' | 'drop' | 'undo' | 'rule';
 
 // @public
 export interface Part extends Line {
@@ -304,15 +306,6 @@ export interface Point extends Place {
 }
 
 // @public
-interface Range_2 {
-    readonly first: number;
-    readonly from: Point;
-    readonly last: number;
-    readonly to: Point;
-}
-export { Range_2 as Range }
-
-// @public
 export interface Row {
     readonly cells: readonly Cell[];
     readonly id: string;
@@ -328,22 +321,6 @@ export interface Run extends Look {
     readonly target?: string;
     readonly text?: string;
 }
-
-// @public
-type Selection_2 = {
-    readonly kind: 'text';
-    readonly anchor: Point;
-    readonly head: Point;
-} | {
-    readonly kind: 'part';
-    readonly part: string;
-} | {
-    readonly kind: 'cells';
-    readonly part: string;
-    readonly anchor: CellPlace;
-    readonly head: CellPlace;
-};
-export { Selection_2 as Selection }
 
 // @public
 export interface SetStep extends Place {
@@ -375,7 +352,7 @@ export interface SplitStep {
 export interface State {
     readonly next?: Look | undefined;
     readonly parts: readonly Part[];
-    readonly selection: Selection_2;
+    readonly selection: TextSelection;
     readonly setting: Setting;
 }
 
@@ -397,6 +374,7 @@ export interface TableMoveStep {
 
 // @public
 export interface TableStep {
+    readonly across: readonly string[];
     readonly after: string | null;
     readonly columns?: readonly ColumnCells[];
     readonly do: 'rows' | 'columns';
@@ -411,6 +389,14 @@ export interface TextError {
     readonly code: string;
     readonly detail?: string;
     readonly path: string;
+}
+
+// @public
+export interface TextRange {
+    readonly first: number;
+    readonly from: Point;
+    readonly last: number;
+    readonly to: Point;
 }
 
 // @public
@@ -429,6 +415,21 @@ export interface TextRules {
     readonly textStyles?: readonly string[];
     readonly webLinks?: boolean;
 }
+
+// @public
+export type TextSelection = {
+    readonly kind: 'text';
+    readonly anchor: Point;
+    readonly head: Point;
+} | {
+    readonly kind: 'part';
+    readonly part: string;
+} | {
+    readonly kind: 'cells';
+    readonly part: string;
+    readonly anchor: CellPlace;
+    readonly head: CellPlace;
+};
 
 // @public
 export interface TextStep extends Place {
