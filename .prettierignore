@@ -9,6 +9,7 @@ packages/*/api/
 .vitest/
 packages/*/test/__snapshots__/
 packages/tarol-richtext/test/corpus/
+packages/tarol-components/test/corpus/
 packages/tarol-richtext/lab-dist/
 apps/docs/src/artflow/api.ts
 apps/docs/src/history/api.ts

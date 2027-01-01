@@ -12,4 +12,6 @@ export type {
   PlanState,
   PlanTone,
 } from './plan.js';
+export { placeOn, placeToDo, readPlace, readPlan, sheetsOf } from './stored.js';
+export type { PlaceOnPlan, PlaceToDo, PlanOf, PlanSheets, StoredPlanPicture, StoredPlanSheet } from './stored.js';
 export { plansDe, plansEn } from './words.js';

@@ -9,6 +9,27 @@ import { Component } from 'svelte';
 import type { Snippet } from 'svelte';
 
 // @public
+export function placeOn(place: PlaceOnPlan | null | undefined, here: Pick<PlanOf, 'of' | 'kind'>, plans: readonly PlanOf[]): Pick<PlanItem, 'place' | 'placed' | 'gone'>;
+
+// @public
+export interface PlaceOnPlan {
+    readonly kind?: string | undefined;
+    readonly of: string;
+    readonly sheet: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlaceToDo {
+    readonly code: string;
+    readonly detail?: string | undefined;
+}
+
+// @public
+export function placeToDo(place: PlaceOnPlan, plans: readonly PlanOf[]): PlaceToDo | undefined;
+
+// @public
 export const PlanCutout: Component<PlanCutoutProps, {}, "">;
 
 // @public
@@ -69,6 +90,13 @@ export interface PlanNarrowed {
 }
 
 // @public
+export interface PlanOf {
+    readonly kind?: string | undefined;
+    readonly of: string;
+    readonly plan?: PlanSheets | null | undefined;
+}
+
+// @public
 export interface PlanPlace {
     sheet: string;
     x: number;
@@ -89,6 +117,11 @@ export interface PlanSheet {
     small?: string | undefined;
     src: string;
     width: number;
+}
+
+// @public
+export interface PlanSheets {
+    readonly sheets: readonly StoredPlanSheet[];
 }
 
 // @public
@@ -125,6 +158,30 @@ export interface PlanViewProps {
     spotLabel?: string | undefined;
     states?: readonly PlanState[] | undefined;
     symbol?: Snippet<[string]> | undefined;
+}
+
+// @public
+export function readPlace(value: unknown): PlaceOnPlan | undefined;
+
+// @public
+export function readPlan(value: unknown): PlanSheets | undefined;
+
+// @public
+export const sheetsOf: (plan: PlanSheets | null | undefined, picture: (id: string) => string) => PlanSheet[];
+
+// @public
+export interface StoredPlanPicture {
+    readonly height?: number | undefined;
+    readonly id: string;
+    readonly small?: string | undefined;
+    readonly width?: number | undefined;
+}
+
+// @public
+export interface StoredPlanSheet {
+    readonly id: string;
+    readonly name: string;
+    readonly picture: StoredPlanPicture;
 }
 
 // (No @packageDocumentation comment for this package)
