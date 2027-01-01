@@ -2,7 +2,7 @@
   @component
   The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record),
   each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a
-  record or a list of records as a table (`RecordTable`), a formatted text as such (`texts`).
+  record or a list of records as a table (`RecordTable`), a formatted text as such (`texts`), a plan's sheets and a place on a plan as pictures.
   The screen's changing actions on the aggregate that the caller's roles and the record's state allow form a menu; each opens its form in a Dialog,
   with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list
   of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values
@@ -165,13 +165,26 @@
         {const custom = $derived(overrideOf(ctx.overrides.values, read.request, f))}
         {const s = $derived(shapeOf(f))}
         {const formatted = $derived(!custom && (s?.type === 'formatted' || model?.texts?.includes(f)))}
-        <div class={['t-field-row', { 't-wide': formatted }]}>
+        {const plan = $derived(!custom && s && (s.type === 'plan' || s.type === 'place') ? s.type : undefined)}
+        <div class={['t-field-row', { 't-wide': plan === 'plan' ? true : formatted }]}>
           <dt>{label(f)}</dt>
           <dd>
             {#if custom}
               {@render custom(v[f], f, v)}
             {:else if formatted}
               <FormattedValue value={v[f]} />
+            {:else if plan}
+              {#await import('./plans/ScreenPlanValue.svelte') then { default: ScreenPlanValue }}
+                <ScreenPlanValue
+                  value={v[f]}
+                  place={plan === 'place'}
+                  name={heading(v)}
+                  field={{ request: read.request, field: f, id }}
+                  plans={ctx.plans}
+                />
+              {:catch}
+                {t('error.generic')}
+              {/await}
             {:else if s?.type === 'id' && s.id && typeof v[f] === 'string' && ctx.href(s.id, v[f])}
               <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names, ctx.format)}</a>
             {:else if s && (s.type === 'record' || (s.type === 'list' && s.of?.type === 'record'))}

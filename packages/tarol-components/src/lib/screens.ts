@@ -8,7 +8,7 @@ import { noText } from './formatted.js';
 /**
  * One field as tarol-codegen's `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
  * `duration` (a `TimeSpan`, `1.02:03:04`), `uuid`, `id` (an id of the aggregate `id`), `enum` (named `enum` in
- * `shapes.enums`, or inline `values`), `list` (of `of`), `record` (its `fields`), `formatted` (a formatted text) or `unknown`; and `user`, which the default
+ * `shapes.enums`, or inline `values`), `list` (of `of`), `record` (its `fields`), `formatted` (a formatted text), `plan` (the sheets of a plan), `place` (a place on one) or `unknown`; and `user`, which the default
  * screens give a member the model types `User` (`ReadModel.users`). `nullable`: null is a value; `optional`: the member may
  * be absent.
  */
@@ -301,13 +301,15 @@ export type FieldKind =
   | 'record'
   | 'records'
   | 'formatted'
+  | 'plan'
+  | 'place'
   | 'unsupported';
 
 /**
  * The input for a field shape: text (with its client rules from `rules`), a number, a date, a date-time or a time; a box
  * for a boolean; a select for an enum; a reference picker (`Combobox`) for an id with a picker list, several for a list
  * of them; boxes for a list of enum values; a list of texts; one input per member for a record, one row of them per entry
- * for a list of records (S-7); the editor for a formatted text. A list of ids without a picker list, or of anything else, is `unsupported`: the app
+ * for a list of records (S-7); the editor for a formatted text; the sheets of a plan, and a place on one. A list of ids without a picker list, or of anything else, is `unsupported`: the app
  * provides that field.
  */
 export function fieldKind(shape: FieldShape, hint?: string, picker = true): FieldKind {
@@ -342,6 +344,9 @@ export function fieldKind(shape: FieldShape, hint?: string, picker = true): Fiel
     }
     case 'record':
       return shape.fields ? 'record' : 'unsupported';
+    case 'plan':
+    case 'place':
+      return shape.type;
     default:
       return 'unsupported';
   }
@@ -405,6 +410,7 @@ function emptyValue(shape: FieldShape): unknown {
   if (shape.type === 'record' && shape.fields && !shape.nullable) return blankRecord(shape);
   if (shape.type === 'boolean' && !shape.nullable) return false;
   if (shape.type === 'formatted' && !shape.nullable) return noText;
+  if (shape.type === 'plan' && !shape.nullable) return { sheets: [] };
   return null;
 }
 

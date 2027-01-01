@@ -280,7 +280,7 @@ export interface FieldConflictProps<V> {
 }
 
 // @public
-export type FieldKind = 'text' | 'textarea' | 'scan' | 'number' | 'date' | 'datetime' | 'time' | 'checkbox' | 'select' | 'reference' | 'references' | 'choices' | 'texts' | 'record' | 'records' | 'formatted' | 'unsupported';
+export type FieldKind = 'text' | 'textarea' | 'scan' | 'number' | 'date' | 'datetime' | 'time' | 'checkbox' | 'select' | 'reference' | 'references' | 'choices' | 'texts' | 'record' | 'records' | 'formatted' | 'plan' | 'place' | 'unsupported';
 
 // @public
 export function fieldKind(shape: FieldShape, hint?: string, picker?: boolean): FieldKind;
@@ -854,6 +854,7 @@ export interface ScreenAppProps extends ScreenOverrides {
     navLabel: string;
     navPosition?: 'side' | 'bottom' | undefined;
     notation?: Notation | undefined;
+    plans?: ScreenPlans | undefined;
     richtext?: ScreenRichText | undefined;
     roles: readonly string[];
     routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
@@ -873,6 +874,7 @@ export interface ScreenContext {
     link(route: string): string;
     readonly open: readonly ScreenModel[];
     readonly overrides: ScreenOverrides;
+    readonly plans?: ScreenPlans | undefined;
     readonly richtext?: ScreenRichText | undefined;
     readonly roles: readonly string[];
     readonly texts: Readonly<Record<string, string>>;
@@ -921,6 +923,31 @@ export interface ScreenOverrides {
     readonly rules?: Readonly<Record<string, TextRules>> | undefined;
     readonly screens?: Readonly<Record<string, Snippet<[screen: ScreenModel]>>> | undefined;
     readonly values?: Readonly<Record<string, ValueSnippet>> | undefined;
+}
+
+// @public
+export interface ScreenPlanField {
+    readonly field: string;
+    readonly id?: string | undefined;
+    readonly request: string;
+}
+
+// Warning: (ae-forgotten-export) The symbol "PlanOf" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface ScreenPlanOf extends PlanOf {
+    readonly href?: string | undefined;
+    // Warning: (ae-forgotten-export) The symbol "PlanItem" needs to be exported by the entry point index.d.ts
+    readonly items?: readonly PlanItem[] | undefined;
+    readonly name: string;
+}
+
+// @public
+export interface ScreenPlans {
+    readonly items?: ((field: ScreenPlanField) => Promise<readonly PlanItem[]>) | undefined;
+    readonly on?: ((field: ScreenPlanField) => Promise<readonly ScreenPlanOf[]>) | undefined;
+    readonly picture: (id: string) => string | Promise<string>;
+    readonly upload?: SendPicture | undefined;
 }
 
 // @public

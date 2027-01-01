@@ -10,7 +10,16 @@
 -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
-  import type { PlanFilter, PlanItem, PlanKind, PlanNarrowed, PlanPlace, PlanSheet, PlanState } from './plan.js';
+  import type {
+    PlanFilter,
+    PlanItem,
+    PlanKind,
+    PlanNarrowed,
+    PlanPlace,
+    PlanSheet,
+    PlanState,
+    SavePlace,
+  } from './plan.js';
 
   /** The props of PlanView. */
   export interface PlanViewProps {
@@ -40,6 +49,13 @@
     onopen?: ((item: PlanItem) => void) | undefined;
     /** Somebody chose an empty spot for something new. Give it only to who may do that. */
     onspot?: ((place: PlanPlace) => void) | undefined;
+    /**
+     * Saves where somebody puts an entry (without a place: it is taken off), e.g. `(item, place) => client.change(…)`. With it an
+     * entry has "Place" or "Move". Give it only to who may do that.
+     */
+    onplace?: SavePlace | undefined;
+    /** Whether somebody may place this entry. Default: every one. */
+    mayPlace?: ((item: PlanItem) => boolean) | undefined;
     /** What the button for such a spot says. Default "New here". */
     spotLabel?: string | undefined;
     /** Draws the symbol of a kind (its `key`) in a pin, instead of its letters. */
@@ -52,6 +68,7 @@
 <script lang="ts">
   import { Button } from '@clorat/tarol-design';
   import { flushSync, tick, untrack } from 'svelte';
+  import type PlanPlacing from './PlanPlacing.svelte';
   import { PanZoom } from './pan-zoom.svelte.js';
   import Paper from './Paper.svelte';
   import {
@@ -71,8 +88,9 @@
   } from './plan.js';
   import PlanList from './PlanList.svelte';
   import PlanPaper from './PlanPaper.svelte';
+  import PlanPicture from './PlanPicture.svelte';
   import PlanSign from './PlanSign.svelte';
-  import { words } from './words.js';
+  import { spotText, words } from './words.js';
 
   let {
     label,
@@ -88,6 +106,8 @@
     note,
     onopen,
     onspot,
+    onplace,
+    mayPlace = () => true,
     spotLabel,
     symbol,
     card,
@@ -181,16 +201,7 @@
     () => current?.width ?? 0,
     () => large,
   );
-  let zoomedIn = $state(false);
-  /** The pictures that couldn't be had, until somebody turns to the sheet again. */
-  let broken = $state.raw<readonly string[]>([]);
-  /** The sheet whose picture is there, the small or the large one. */
-  let drawnSheet = $state<string>();
-  const noPicture = $derived(
-    current !== undefined &&
-      broken.includes(current.src) &&
-      (current.small === undefined || broken.includes(current.small)),
-  );
+  let shows = $state<'loading' | 'picture' | 'nothing'>('loading');
   /** The spot for something new that somebody is choosing. */
   let spot = $state.raw<{ x: number; y: number }>();
   // another sheet begins whole, whoever turned to it
@@ -198,8 +209,6 @@
   function turn(to: string | undefined): void {
     turned = to;
     look.fit();
-    zoomedIn = false;
-    broken = [];
     spot = undefined;
   }
   $effect.pre(() => {
@@ -210,16 +219,6 @@
         turn(now);
       });
   });
-  // the small picture does until somebody wants more of it than it has
-  $effect(() => {
-    const s = current;
-    if (!s || zoomedIn || look.scale === 0) return;
-    const small = Math.min(s.width, (1600 * s.width) / Math.max(s.width, s.height));
-    zoomedIn =
-      s.small === undefined ||
-      (look.zoom > 1 && look.scale * unit * (view?.ownerDocument.defaultView?.devicePixelRatio ?? 1) > small);
-  });
-
   const atRow = $derived(at === undefined ? undefined : byKey.get(at));
   /** The browser prints the page as it is. */
   let onPaper = $state(false);
@@ -501,18 +500,6 @@
     if (x >= 0 && y >= 0 && x <= unit && y <= deep) setSpot(x, y);
     else spot = undefined;
   }
-  const percent = (v: number, of: number): string => say.number((100 * v) / of, { maximumFractionDigits: 1 });
-  const spotText = (s: { x: number; y: number }): string => {
-    let near: PlanRow | undefined;
-    // further away than a tenth of the sheet's width, nobody calls it near
-    let best = unit / 10;
-    for (const r of standing) {
-      const far = Math.hypot((r.spot?.x ?? 0) - s.x, (r.spot?.y ?? 0) - s.y);
-      if (far <= best) [near, best] = [r, far];
-    }
-    const where = say('plan.spotAt', { x: percent(s.x, unit), y: percent(s.y, deep) });
-    return near ? `${say('plan.spotNear', { name: near.item.name })}, ${where}` : where;
-  };
   /** What is read aloud: once, when the spot has rested for a moment. */
   let said = $state('');
   $effect(() => {
@@ -522,7 +509,7 @@
       return;
     }
     const timer = setTimeout(() => {
-      said = untrack(() => spotText(s));
+      said = untrack(() => spotText(say, standing, s, deep));
     }, 500);
     return () => {
       clearTimeout(timer);
@@ -613,6 +600,39 @@
     if (large && to && !root?.contains(to)) enlarge(false);
   }
   let printing = $state(false);
+
+  // ---- placing ----
+  /** The entry that is being placed: what does it is loaded then, and stands here instead of the view. */
+  let placing = $state<string>();
+  let Placing = $state.raw<typeof PlanPlacing>();
+  /** The entry whose button was pressed, while what places it is loaded. */
+  let waits = $state<string>();
+  /** What didn't work, in words. */
+  let failed = $state<string>();
+  const canPlace = (i: PlanItem): boolean => onplace !== undefined && sheets.length > 0 && mayPlace(i);
+  async function place(i: PlanItem): Promise<void> {
+    failed = undefined;
+    waits = i.key;
+    try {
+      Placing ??= (await import('./PlanPlacing.svelte')).default;
+      // the last one that was pressed
+      if (waits === i.key) placing = i.key;
+    } catch {
+      failed = say('plan.failed');
+    }
+    if (waits === i.key) waits = undefined;
+  }
+  async function placed(unsaved?: Promise<string | undefined>): Promise<void> {
+    // who didn't wait is told here if it wasn't saved
+    void unsaved?.then((why) => (failed = why));
+    const key = placing;
+    placing = undefined;
+    if (key === undefined || !byKey.has(key)) return;
+    choose(key);
+    show(key);
+    await tick();
+    root?.querySelector<HTMLElement>('.t-plan-card .t-plan-place')?.focus();
+  }
 </script>
 
 <!-- letters are drawn by the style: they are no part of the pin's name, which has to hold every text one sees -->
@@ -635,17 +655,42 @@
     </button>{/if}
 {/snippet}
 
+{#snippet mover(r: PlanRow, name?: string)}
+  <button
+    type="button"
+    class="t-plan-link t-plan-place"
+    aria-label={name}
+    aria-busy={waits === r.item.key || undefined}
+    onclick={() => place(r.item)}
+  >
+    {say(r.group === 'here' ? 'plan.move' : 'plan.place')}
+  </button>
+{/snippet}
+
 <!-- Escape is for the whole of it; the keys that do something else are where they work -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
   bind:this={root}
   {@attach measure}
-  class={['t-plan', { 't-plan-wide': wide }]}
+  class={['t-plan', { 't-plan-wide': wide, 't-plan-placing': placing !== undefined }]}
   popover={large ? 'manual' : undefined}
   aria-label={label}
   onkeydown={escape}
   onfocusout={left}
 >
+  {#if Placing && placing !== undefined && onplace}
+    <Placing
+      {sheets}
+      {items}
+      {kinds}
+      sheet={current?.id}
+      zoom={look.zoom}
+      bind:item={placing}
+      {onplace}
+      {mayPlace}
+      onclose={placed}
+    />
+  {/if}
   <div class="t-plan-top">
     <p class="t-plan-line">
       <strong role="status" tabindex="-1">{line}</strong>
@@ -680,6 +725,7 @@
     {/each}
     {#if allStates.length === 0}{@render without()}{/if}
     {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
+    {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
     {#if tooMany || more}<p class="t-plan-warn">{say('plan.tooMany', { n: tooMany ? mostPins : items.length })}</p>{/if}
   </div>
 
@@ -708,7 +754,11 @@
         onpick={pick}
         onpoint={point}
       >
-        {#snippet opens(i: PlanItem)}{@render way(i, say('plan.openNamed', { name: i.name }))}{/snippet}
+        {#snippet opens(i: PlanItem)}
+          {const r = $derived(byKey.get(i.key))}
+          {@render way(i, say('plan.openNamed', { name: i.name }))}
+          {#if r?.mark && canPlace(i)}{@render mover(r, say('plan.placeNamed', { name: i.name }))}{/if}
+        {/snippet}
       </PlanList>
     {/if}
   </div>
@@ -810,31 +860,7 @@
             style:aspect-ratio="{unit} / {deep}"
             style:transform="translate({look.left}px, {look.top}px)"
           >
-            {#key current.id}
-              {#if current.small !== undefined}
-                <img
-                  src={current.small}
-                  alt={current.name}
-                  draggable="false"
-                  decoding="async"
-                  onload={() => (drawnSheet = current.id)}
-                  onerror={() => {
-                    broken = [...broken, current.small ?? ''];
-                    zoomedIn = true;
-                  }}
-                />
-              {/if}
-              {#if zoomedIn && !broken.includes(current.src)}
-                <img
-                  src={current.src}
-                  alt={current.small === undefined ? current.name : ''}
-                  draggable="false"
-                  decoding="async"
-                  onload={() => (drawnSheet = current.id)}
-                  onerror={() => (broken = [...broken, current.src])}
-                />
-              {/if}
-            {/key}
+            {#key current.id}<PlanPicture sheet={current} {look} bind:shows />{/key}
             {#each drawn as p (p.key)}
               {const only = $derived(p.rows.length === 1 ? p.rows[0] : undefined)}
               {const link = $derived(only?.item.href)}
@@ -887,15 +913,15 @@
               ></div>
             {/if}
           </div>
-          {#if noPicture}<p class="t-plan-over">{say('plan.noPicture')}</p>
-          {:else if drawnSheet !== current.id}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
+          {#if shows === 'nothing'}<p class="t-plan-over">{say('plan.noPicture')}</p>
+          {:else if shows === 'loading'}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
           {:else if standing.length === 0}<p class="t-plan-over">{say('plan.nothingHere')}</p>{/if}
 
           <span class="t-plan-hidden" role="status">{said}</span>
         </div>
         {#if spot}
           <div class={['t-plan-card', `t-plan-${beside ?? 'left'}`]}>
-            <strong>{spotText(spot)}</strong>
+            <strong>{spotText(say, standing, spot, deep)}</strong>
             <span id="{id}-keys" class="t-plan-hint t-plan-keys">{say('plan.spotKeys')}</span>
             <div class="t-plan-actions">
               <Button onclick={take}>{spotLabel ?? say('plan.newHere')}</Button>
@@ -929,6 +955,7 @@
               {#if !fits(atRow, filter)}<span class="t-plan-hint">{say('plan.hidden')}</span>{/if}
               <div class="t-plan-actions">
                 {@render way(atRow.item)}
+                {#if canPlace(atRow.item)}{@render mover(atRow)}{/if}
                 {#if atRow.item.plan !== undefined}<a class="t-plan-link" href={atRow.item.plan}>
                     {say('plan.openPlan')}
                   </a>{/if}
@@ -1009,8 +1036,13 @@
   .t-plan-wide {
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.5fr);
   }
-  .t-plan-wide > .t-plan-top {
+  .t-plan-wide > .t-plan-top,
+  .t-plan-placing > :global(.t-placing) {
     grid-column: 1 / -1;
+  }
+  /* it stays in the page: what somebody chose and folded is there again afterwards */
+  .t-plan-placing > :is(.t-plan-top, .t-plan-beside, .t-plan-side) {
+    display: none;
   }
   .t-plan[popover] {
     grid-template-rows: auto minmax(0, 1fr);
@@ -1118,6 +1150,9 @@
     text-decoration: underline;
     cursor: pointer;
   }
+  .t-plan-place[aria-busy]::after {
+    content: ' …';
+  }
 
   /* the list scrolls by itself: as high as the plan beside it, or above the plan with the plan still near */
   .t-plan-beside {
@@ -1198,13 +1233,6 @@
     left: 0;
     top: 0;
     background: #fff;
-  }
-  .t-plan-sheet img {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    max-inline-size: none;
   }
   .t-plan-pin {
     --tone: var(--t-color-border-strong);

@@ -50,7 +50,8 @@ description: >-
    nullable member has no `Required` rule; the rules of a nullable record's members are skipped while it is `null`.
 9. Types and constants no operation uses come from the backend's document root: `x-tarol-types` (schema names; each is
    exported as a type, an unknown name is a `GenerateError`) and `x-tarol-constants` (`export const Name = <literal> as
-   const;`). Import them from the generated file; never copy a backend enum or constant by hand.
+   const;`). Import them from the generated file; never copy a backend enum or constant by hand. A schema with
+   `x-tarol-import` (a formatted text, a plan, a place on one) has its type in that npm package: install it.
 10. A change with files (`x-tarol-files`) takes a `Blob` per file member and checks it with `FileSize`/`FileType` rules;
    a file view (`x-tarol-kind: file`) is `tarol(client).files.<op>(p)` → `Result<FileLink>` (a signed link), and
    `shapes.changes.<op>.files` describes the files (`types`, `maxBytes`, `optional`). See the `tarol-photos` skill.

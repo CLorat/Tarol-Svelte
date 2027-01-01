@@ -45,7 +45,8 @@ The backend opts in with `AddOpenApi(o => o.AddTarolEndpoints())` and `MapOpenAp
 | `minItems` / `maxItems` / `minimum` / `maximum` on a read's query parameter (Tarol-Net #164: the audit's `target`, `limit`) | `limits.<read>.<param>` as numbers, e.g. `limits.tarolAudit.target.maxItems`; no `limits` export when no read has bounds |
 | `x-tarol-errors` | `<Op>Code` (a union of the declared codes) in `Result<T, <Op>Code>`, and `errors.<op>` (the list, e.g. to check a message catalogue); a code the backend builds at run time is not declared |
 | `TarolProblem` | no type: the client reads problems as its `Violation` |
-| `x-tarol-type` `FormattedText`, `TextPart`, `TextRun` (`Tarol.RichText`) | the type of `@clorat/tarol-richtext`, which the application then needs; the field's shape is `{ type: 'formatted' }` |
+| `x-tarol-import` `{ name, from }` on a schema | the type that the npm package `from` (or one of its entry points) has under `name`, imported and exported again under the schema's name; the application needs that package. Three have a form field of their own, a shape `{ type: 'formatted' }`, `plan` or `place`: `FormattedText` of `@clorat/tarol-richtext`, `PlanSheets` and `PlaceOnPlan` of `@clorat/tarol-components/plans` |
+| `x-tarol-type` `FormattedText`, `TextPart`, `TextRun` (`Tarol.RichText`) without `x-tarol-import` (an older server) | the type of `@clorat/tarol-richtext`, as above |
 | `["number","string"]` + pattern (ASP.NET Web defaults) | `number` |
 | `Id<T>` with `x-tarol-id` (on schemas and on path parameters) | `Id<'Auction'>` branded types |
 | `x-tarol-rules` (the backend's codes, `flags` `i`/`u`), `x-tarol-email` (must be the e-mail check `isEmail` implements), required members; JSON Schema keywords where there are no `x-tarol-rules` (`multipleOf` → `Scale`, decimal places of the JSON number) | `rules.<change>['path']` with the backend codes; patterns `RegExp` cannot read are left to the server |

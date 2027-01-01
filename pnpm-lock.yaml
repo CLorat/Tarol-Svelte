@@ -205,6 +205,9 @@ importers:
       '@clorat/tarol-client':
         specifier: workspace:*
         version: link:../tarol-client
+      '@clorat/tarol-components':
+        specifier: workspace:*
+        version: link:../tarol-components
       '@clorat/tarol-richtext':
         specifier: workspace:*
         version: link:../tarol-richtext

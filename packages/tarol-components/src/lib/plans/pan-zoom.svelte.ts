@@ -15,21 +15,26 @@ export class PanZoom {
   /** The spot in the middle, in the sheet's unit. */
   x = $state(unit / 2);
   #y = $state(0);
-  /** It stays on the sheet, also when that gets another picture, which is lower. */
-  readonly y = $derived.by(() => Math.min(this.#y, this.#depth()));
+  /** It stays on the sheet, also when that gets another picture, which is lower. A place may be on the last step that has any of it. */
+  readonly y = $derived.by(() => Math.min(this.#y, Math.ceil(this.#depth())));
   /** How much larger than the whole sheet, from 1. */
   zoom = $state(1);
   #depth: () => number;
   #pixels: () => number;
   #alone: () => boolean;
+  #free: boolean;
   /** Whether the pointer that was pressed last has moved the sheet: then its click is none. */
   moved = false;
 
-  /** `depth`: how far down the sheet goes; `pixels`: the width of its picture; `alone`: nothing around it can be scrolled. */
-  constructor(depth: () => number, pixels: () => number, alone: () => boolean) {
+  /**
+   * `depth`: how far down the sheet goes; `pixels`: the width of its picture; `alone`: nothing around it can be scrolled.
+   * `free`: the whole sheet moves too, so that every spot of it can come into the middle; the spot there never changes by a zoom.
+   */
+  constructor(depth: () => number, pixels: () => number, alone: () => boolean, free = false) {
     this.#depth = depth;
     this.#pixels = pixels;
     this.#alone = alone;
+    this.#free = free;
   }
 
   /** Pixels per unit when the whole sheet is in view. */
@@ -40,9 +45,11 @@ export class PanZoom {
   readonly scale = $derived(this.whole * this.zoom);
   /** The furthest zoom: every pixel of the picture twice as large, and eight times the whole at least. */
   readonly most = $derived.by(() => Math.max(8, this.whole > 0 ? (2 * this.#pixels()) / (unit * this.whole) : 0));
-  /** Where the sheet begins in the view. The whole sheet stands in the middle. */
-  readonly left = $derived(this.width / 2 - (this.zoom > 1 ? this.x : unit / 2) * this.scale);
-  readonly top = $derived.by(() => this.height / 2 - (this.zoom > 1 ? this.y : this.#depth() / 2) * this.scale);
+  /** Whether it can be moved: the whole sheet stands in the middle, unless it is free. */
+  readonly moves = $derived.by(() => this.#free || this.zoom > 1);
+  /** Where the sheet begins in the view. */
+  readonly left = $derived(this.width / 2 - (this.moves ? this.x : unit / 2) * this.scale);
+  readonly top = $derived.by(() => this.height / 2 - (this.moves ? this.y : this.#depth() / 2) * this.scale);
 
   /** Shows the whole sheet. */
   fit(): void {
@@ -55,7 +62,7 @@ export class PanZoom {
   }
   /** Moves the sheet by pixels. */
   pan(dx: number, dy: number): void {
-    if (this.zoom > 1 && this.scale > 0) this.#middle(this.x - dx / this.scale, this.y - dy / this.scale);
+    if (this.moves && this.scale > 0) this.#middle(this.x - dx / this.scale, this.y - dy / this.scale);
   }
   /** Zooms by a factor; the spot under `px`, `py` (the middle by default) stays there, or goes to `tox`, `toy`. */
   by(factor: number, px = this.width / 2, py = this.height / 2, tox = px, toy = py): void {
@@ -71,7 +78,7 @@ export class PanZoom {
   // the middle stays on the sheet, so it never gets out of sight
   #middle(x: number, y: number): void {
     this.x = Math.min(unit, Math.max(0, x));
-    this.#y = Math.min(this.#depth(), Math.max(0, y));
+    this.#y = Math.min(Math.ceil(this.#depth()), Math.max(0, y));
   }
 
   /** Attach it to the view. */
@@ -114,8 +121,9 @@ export class PanZoom {
         return;
       }
       const now = spot(e);
-      // a click trembles
-      if (down.length === 1 && !this.moved && Math.hypot(now.x - from.x, now.y - from.y) < 4) return;
+      // a click trembles, and a finger slips when it taps
+      const slip = e.pointerType === 'touch' ? 10 : 4;
+      if (down.length === 1 && !this.moved && Math.hypot(now.x - from.x, now.y - from.y) < slip) return;
       if (!this.moved) {
         this.moved = true;
         // a fast finger leaves the view, and what it was put on
@@ -145,7 +153,7 @@ export class PanZoom {
     };
     // one finger on the whole sheet scrolls the page, two are always the sheet's; `touch-action` can't say that
     const touch = (e: TouchEvent): void => {
-      if (e.cancelable && (e.touches.length > 1 || this.zoom > 1 || this.#alone())) e.preventDefault();
+      if (e.cancelable && (e.touches.length > 1 || this.moves || this.#alone())) e.preventDefault();
     };
     const listening = new AbortController();
     const { signal } = listening;

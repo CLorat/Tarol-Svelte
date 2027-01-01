@@ -118,7 +118,7 @@ went unnoticed before, and 3 the catalogue's (the height of a sheet on paper, th
 
 ## 6. Not done
 
-Putting a thing on the plan or moving it, uploading sheets, areas, layers, drawing on a sheet, PDF. Loading the printing only when somebody prints
+Putting a thing on the plan, moving it and uploading sheets came with step 51 ([plans-2.md](plans-2.md)). Not done: areas, layers, drawing on a sheet, PDF. Loading the printing only when somebody prints
 (SV-69).
 
 ## 7. Checklist for the skill

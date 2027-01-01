@@ -20,6 +20,9 @@ export interface CheckOptions {
 }
 
 // @public
+export function cleanText(text: string, breaks?: boolean): string;
+
+// @public
 export interface Column {
     readonly id: string;
 }

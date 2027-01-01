@@ -4,6 +4,15 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- tarol-components: `@clorat/tarol-components/plans` changes plans too. `PlanPlacing` puts an entry on a sheet, moves it or takes it off: a cross stands in the middle and the sheet moves under it, by mouse, finger, arrow keys or a typed measure, or the entry takes the spot of another one. The application saves (`onplace`); a refusal or a lost connection keeps the spot and says why, who doesn't wait for a slow one leaves and is told later if it wasn't saved (`onclose`), "Undo" brings back what was, and "Next" goes on with what has no place. `PlanView` has "Place" and "Move" where an application gives `onplace` (and `mayPlace`), and loads `PlanPlacing` with the first press.
+- tarol-components: `PlanSheetsField`, the sheets of a plan in a change form: pictures become sheets (turned upright, made smaller if the server wouldn't take them, with a small one each), with names, an order, out and back. A new drawing for a sheet is laid over the old one with the question "Do the entries still fit?"; one with other proportions is refused before it is sent. The form isn't sent while such a question is open or a picture has failed. It says that a page of a PDF has to be saved as a picture first. Two people who change one plan get the usual choice.
+- tarol-components: the stored form of Tarol.Plans, `PlanSheets` and `PlaceOnPlan`, with `readPlan`, `readPlace`, `sheetsOf`, `placeOn` and `placeToDo`, which make of it what the views take. `PlanSheet` and `PlanPlace` of the views are unchanged.
+- tarol-components: `CommandForm` and `ScreenDetail` change and show fields of the shapes `plan` and `place`; `plans` on `ScreenApp` gives what the model doesn't say (where files are, how one is stored, on whose plans a place may be).
+- tarol-codegen: a schema with `x-tarol-import` (`{ name, from }`) becomes a type of that npm package, imported and exported again, instead of one of the client's own. `PlanSheets`, `PlaceOnPlan` and `FormattedText` get the shapes `plan`, `place` and `formatted` by it. Without it, and for every document of an older server, the client is the same as before.
+- tarol-richtext: `cleanText` of `/check`: a text without the characters that nobody would see, as the server wants a name.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

@@ -5,7 +5,7 @@
   selects with the model's labels, boxes, a field typed or scanned for an input the model scans (`ScanField`), a reference picker (`Combobox` over the aggregate's picker list), several for a
   list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a
   record and a row of them per entry for a list of records (`RecordFields`), the editor for a formatted text
-  (`FormattedField`). An optional field may be left empty. A field
+  (`FormattedField`), a plan's sheets and a place on a plan (with ScreenApp's `plans`). An optional field may be left empty. A field
   the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match
   (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the
   rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and
@@ -250,6 +250,24 @@
         required={required(name)}
         bind:busy={() => busy[name] ?? false, (v) => (busy[name] = v)}
       />
+    {:else if kind === 'plan' || kind === 'place'}
+      <!-- loaded only for who changes one -->
+      {#await import('./plans/ScreenPlanField.svelte') then { default: ScreenPlanField }}
+        <ScreenPlanField
+          form={anyForm}
+          path={name}
+          label={label(name)}
+          place={kind === 'place'}
+          field={{ request: command, field: name, id: Object.values(ids)[0] }}
+          plans={ctx.plans}
+          record={from}
+          nullable={s.nullable === true}
+          required={required(name)}
+          bind:busy={() => busy[name] ?? false, (v) => (busy[name] = v)}
+        />
+      {:catch}
+        <p role="alert">{label(name)}: {t('error.generic')}</p>
+      {/await}
     {:else if kind === 'unsupported'}
       <p class="t-unsupported" role="note">
         {t('ui.inputMissing', { name: label(name) })}

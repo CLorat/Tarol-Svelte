@@ -23,6 +23,7 @@
   import type { Component, Snippet } from 'svelte';
   import type { PageWindowsProps } from './PageWindows.svelte';
   import type { ScreenRichText } from './formatted.js';
+  import type { ScreenPlans } from './plans/screen-plans.js';
   import type { UserResolver } from './users.js';
   import type { ScreenOverrides } from './screen-context.js';
   import type { Finding, Notation, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
@@ -119,6 +120,11 @@
      * kinds. The editor and the reading view are loaded only where a text is shown.
      */
     richtext?: ScreenRichText | undefined;
+    /**
+     * What the plans of forms and details need of the app: where their files are, how one is stored, and on whose plans a
+     * place may be. What shows and changes them is loaded only where a view or a form has one.
+     */
+    plans?: ScreenPlans | undefined;
     /** The menu's head, above its entries (the app's badge); `closed` is the menu's state. */
     navHead?: Snippet<[closed: boolean]> | undefined;
     /** The menu's foot, below its entries (the user, sign-out); `closed` is the menu's state. */
@@ -194,6 +200,7 @@
     notation,
     users,
     richtext,
+    plans,
     navHead,
     navFoot,
     navClosed = $bindable(),
@@ -243,6 +250,9 @@
     },
     get richtext() {
       return richtext;
+    },
+    get plans() {
+      return plans;
     },
     href(aggregate, id) {
       const r = detailRoute(app, open, aggregate, id);

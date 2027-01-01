@@ -1,11 +1,19 @@
 <!-- A plan as an application has it: `given` is its state, `words` its own texts. -->
 <script lang="ts">
   import { ThemeRoot, type Catalogue } from '@clorat/tarol-design';
-  import { PlanCutout, PlanView, type PlanCutoutProps, type PlanViewProps } from '../../src/lib/plans/index.js';
+  import {
+    PlanCutout,
+    PlanPlacing,
+    PlanView,
+    type PlanCutoutProps,
+    type PlanPlacingProps,
+    type PlanViewProps,
+  } from '../../src/lib/plans/index.js';
 
   let {
     given,
     cutout,
+    placing,
     locale = 'en',
     theme = 'light',
     dir = 'ltr',
@@ -14,6 +22,7 @@
   }: {
     given?: PlanViewProps;
     cutout?: PlanCutoutProps;
+    placing?: PlanPlacingProps;
     locale?: string;
     theme?: 'light' | 'dark';
     dir?: 'ltr' | 'rtl';
@@ -28,6 +37,7 @@
     {#if given}
       <PlanView {...given} bind:filter={given.filter} bind:sheet={given.sheet} bind:at={given.at} />
     {/if}
+    {#if placing}<PlanPlacing {...placing} bind:item={placing.item} />{/if}
     {#if cutout}<PlanCutout {...cutout} />{/if}
     <button type="button">after</button>
   </div>

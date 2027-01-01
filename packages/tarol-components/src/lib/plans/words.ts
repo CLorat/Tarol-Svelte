@@ -1,4 +1,5 @@
 import { defineMessages, getMessages, translator, type Catalogue, type MessageParams } from '@clorat/tarol-design';
+import { nearTo, unit, type PlanRow, type Spot } from './plan.js';
 
 /**
  * The English words of the views, by their ids (`plan.showAll`). They count without being passed: an application puts its
@@ -56,6 +57,10 @@ export const plansEn: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.close': 'Close',
   'plan.list': 'List',
   'plan.more': 'Show {n} more',
+  'plan.place': 'Place',
+  'plan.move': 'Move',
+  'plan.placeNamed': 'Place {name}',
+  'plan.failed': 'That did not work.',
 });
 
 /** The German words of the views. */
@@ -111,11 +116,17 @@ export const plansDe: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.close': 'Schließen',
   'plan.list': 'Liste',
   'plan.more': '{n} weitere zeigen',
+  'plan.place': 'Einzeichnen',
+  'plan.move': 'Verschieben',
+  'plan.placeNamed': '{name} einzeichnen',
+  'plan.failed': 'Das hat nicht geklappt.',
 });
 
 /** Says something by its id. Of one thing (`n` is 1) it takes the id that ends in `.one`, where there is one. */
 export interface Say {
   (id: string, params?: MessageParams): string;
+  /** The words for a code of the server. One that nobody has words for only says that something failed. */
+  code(code: string | undefined, params?: MessageParams): string;
   /** A number as the language writes it; those in a text are written so too. */
   number(n: number, options?: Intl.NumberFormatOptions): string;
   /** A day as the language writes it. */
@@ -124,21 +135,32 @@ export interface Say {
 
 /**
  * The words of these views: the application's own if its messages have them, else these, so nobody has to pass them and
- * only who loads a view loads its words. Call it while the component is made.
+ * only who loads a view loads its words. `more`: those of a part that is loaded later. Call it while the component is made.
  */
-export function words(): Say {
+export function words(more: { readonly en: Catalogue; readonly de: Catalogue } = { en: {}, de: {} }): Say {
   const t = getMessages();
-  const own = { en: translator(plansEn), de: translator(plansDe) };
+  const english = { ...plansEn, ...more.en };
+  const own = { en: translator(english), de: translator({ ...plansDe, ...more.de }) };
   const locale = (): string => t.locale ?? 'en';
   const number: Say['number'] = (n, options) => new Intl.NumberFormat(locale(), options).format(n);
   const say = (id: string, params: MessageParams = {}): string => {
     const one = `${id}.one`;
-    const key = params['n'] === 1 && one in plansEn ? one : id;
+    const key = params['n'] === 1 && one in english ? one : id;
     const written = Object.fromEntries(
       Object.entries(params).map(([k, v]) => [k, typeof v === 'number' ? number(v) : v]),
     );
     return (t.has?.(key) ? t : own[locale().startsWith('de') ? 'de' : 'en'])(key, written);
   };
   const day = (d: Date): string => new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(d);
-  return Object.assign(say, { number, day });
+  const code: Say['code'] = (c, params) =>
+    say(c !== undefined && (t.has?.(c) || c in english) ? c : 'plan.failed', params);
+  return Object.assign(say, { number, day, code });
+}
+
+/** What stands nearest to a spot, and where that is: "Near Camera 3, 50 % from the left, 20 % from the top". */
+export function spotText(say: Say, rows: readonly PlanRow[], s: Spot, deep: number): string {
+  const percent = (v: number, of: number): string => say.number((100 * v) / of, { maximumFractionDigits: 1 });
+  const where = say('plan.spotAt', { x: percent(s.x, unit), y: percent(s.y, deep) });
+  const near = nearTo(rows, s);
+  return near ? `${say('plan.spotNear', { name: near.item.name })}, ${where}` : where;
 }

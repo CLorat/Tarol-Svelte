@@ -144,8 +144,10 @@ export interface Schema {
   readonly pattern?: string;
   /** The aggregate an `Id<T>` belongs to, e.g. `Auction`. */
   readonly 'x-tarol-id'?: string;
-  /** A type that a package of Tarol has: `FormattedText`, `TextPart` and `TextRun` of `@clorat/tarol-richtext` (S-28). */
+  /** The .NET type, where a package of Tarol has it: `FormattedText`, `TextPart` and `TextRun` of `Tarol.RichText` (S-28). */
   readonly 'x-tarol-type'?: string;
+  /** The type's name in an npm package, and the package or one of its entry points: it is taken from there, not written. */
+  readonly 'x-tarol-import'?: { readonly name: string; readonly from: string };
   /** The backend's rules with their codes. */
   readonly 'x-tarol-rules'?: readonly GeneratedRule[];
   /** The exact semantics of the backend's e-mail check, in words (it must be the one `isEmail` implements). */
@@ -209,12 +211,36 @@ const fileCodes = { tooLarge: 'File.TooLarge', empty: 'File.Empty', type: 'File.
 /** The schema of every problem answer: the client reads it as its `Violation`, so no type is generated for it. */
 const problemSchema = 'TarolProblem';
 
-/** What the types of a formatted text (`x-tarol-type`) are called in `@clorat/tarol-richtext`. */
-const richtextTypes: ReadonlyMap<string, string> = new Map([
+/** What the types of a formatted text are called in their package, for a document that has no `x-tarol-import` yet. */
+const richtext = '@clorat/tarol-richtext';
+const olderTypes: ReadonlyMap<string, string> = new Map([
   ['FormattedText', 'FormattedText'],
   ['TextPart', 'Part'],
   ['TextRun', 'Run'],
 ]);
+/** The types that a form has a field of its own for, by where they come from and their name there. */
+const ownFields: ReadonlyMap<string, string> = new Map([
+  [`${richtext} FormattedText`, 'formatted'],
+  ['@clorat/tarol-components/plans PlanSheets', 'plan'],
+  ['@clorat/tarol-components/plans PlaceOnPlan', 'place'],
+]);
+/** An npm package, or an entry point of one. */
+const packageEntry = /^(?:@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]*(?:\/[a-z\d][\w.-]*)*$/i;
+
+/** Where a schema's type comes from, or nothing when the document describes it. Both texts become source, so they are checked. */
+function importOf(s: Schema, pointer: string): { readonly name: string; readonly from: string } | undefined {
+  const given: unknown = s['x-tarol-import'];
+  if (given === undefined) {
+    const name = olderTypes.get(s['x-tarol-type'] ?? '');
+    return name === undefined ? undefined : { name, from: richtext };
+  }
+  const { name, from } = (given ?? {}) as Readonly<Record<string, unknown>>;
+  if (typeof name !== 'string' || !unicodeIdent.test(name) || reserved.has(name))
+    throw new GenerateError(`${pointer}/x-tarol-import/name`, `${JSON.stringify(name)} is no identifier`);
+  if (typeof from !== 'string' || !packageEntry.test(from))
+    throw new GenerateError(`${pointer}/x-tarol-import/from`, `${JSON.stringify(from)} is no package or entry point`);
+  return { name, from };
+}
 
 interface Op {
   readonly name: string;
@@ -480,15 +506,16 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
     out.push('/** Backend constants (x-tarol-constants). */', ...lines, '');
   }
 
-  // a formatted text has its types in its package; the document says only which one it is (S-28)
-  const richtext: { readonly name: string; readonly from: string }[] = [];
+  // a type that a package has is taken from there; the document says only which one it is (S-28). By package, in the order
+  // of the document
+  const taken = new Map<string, { readonly name: string; readonly theirs: string }[]>();
   // schema types (not the problem schema: the client maps problems to its Violation)
   for (const [name, s] of Object.entries(schemas)) {
     if (name === problemSchema) continue;
     const pointer = `#/components/schemas/${pointerPart(name)}`;
-    const from = richtextTypes.get(s['x-tarol-type'] ?? '');
-    if (from) {
-      richtext.push({ name: typeName(name), from });
+    const theirs = importOf(s, pointer);
+    if (theirs) {
+      taken.set(theirs.from, [...(taken.get(theirs.from) ?? []), { name: typeName(name), theirs: theirs.name }]);
       continue;
     }
     const t =
@@ -827,7 +854,9 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       }
       return { type: 'enum', values, ...flags };
     }
-    if (r['x-tarol-type'] === 'FormattedText') return { type: 'formatted', ...flags };
+    const theirs = importOf(r, `#/components/schemas/${pointerPart(refName ?? '')}`);
+    const own = theirs && ownFields.get(`${theirs.from} ${theirs.name}`);
+    if (own) return { type: own, ...flags };
     const t = types(r).filter((x) => x !== 'null');
     if (t.length === 2 && t.includes('string') && (t.includes('number') || t.includes('integer')))
       return { type: t.includes('integer') ? 'integer' : 'number', ...flags };
@@ -1051,11 +1080,17 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
       ? `import { fileLink, ${imported.map((n) => `type ${n}`).join(', ')} } from '@clorat/tarol-client';`
       : `import type { ${imported.join(', ')} } from '@clorat/tarol-client';`,
     ...(topicDoc.length ? ["import type { Topic } from '@clorat/tarol-client/push';"] : []),
-    ...(richtext.length
+    ...[...taken].map(
+      ([from, all]) =>
+        `import type { ${all.map((x) => (x.name === x.theirs ? x.name : `${x.theirs} as ${x.name}`)).join(', ')} } from '${from}';`,
+    ),
+    ...(taken.size
       ? [
-          `import type { ${richtext.map((x) => (x.name === x.from ? x.name : `${x.from} as ${x.name}`)).join(', ')} } from '@clorat/tarol-richtext';`,
           '',
-          `export type { ${richtext.map((x) => x.name).join(', ')} };`,
+          `export type { ${[...taken.values()]
+            .flat()
+            .map((x) => x.name)
+            .join(', ')} };`,
         ]
       : []),
     ...intro,
@@ -1173,7 +1208,7 @@ export function generate(document: OpenApiDocument, options: GenerateOptions = {
 /**
  * The shape of one field as `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
  * `duration` (a `TimeSpan`), `uuid`, `id` (of the aggregate `id`), `enum` (named `enum` in `shapes.enums`, or inline `values`), `list` (of `of`),
- * `formatted` (a formatted text), `record` (its `fields`, and its schema name `record`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
+ * `formatted` (a formatted text), `plan` (the sheets of a plan), `place` (a place on one), `record` (its `fields`, and its schema name `record`) or `unknown`; `nullable` when null is a value, `optional` when the member may be absent.
  */
 export interface FieldShape {
   /** The kind of value, one of those listed above. */

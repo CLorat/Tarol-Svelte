@@ -115,6 +115,9 @@ What the defaults do:
   neither. The rules come from the model (`texts`); where it says `code`, give them: `rules={{ 'writeGuide.text': rules }}`. What only the
   app knows goes in `richtext={{ search, names, wantNames, href, image, upload, pictures, kinds, styles, problem }}`; without `search` there is no
   "@", without `upload` no picture. See the `tarol-richtext` skill.
+* **Plans** (fields of the shapes `plan` and `place`): the form changes the sheets or the place, the detail shows small pictures or the
+  piece of the sheet. `plans={{ picture, upload, items, on }}` gives what the model doesn't say; `on(field)`: everything whose plan the
+  place may be on. Without it the form says that the field has no input. See the `tarol-plans-edit` skill.
 
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:

@@ -6,7 +6,37 @@
 
 import { Catalogue } from '@clorat/tarol-design';
 import { Component } from 'svelte';
+import type { Form } from '@clorat/tarol-svelte';
+import type { Result } from '@clorat/tarol-client';
+import type { SendPicture } from '@clorat/tarol-richtext/editor';
 import type { Snippet } from 'svelte';
+
+// @public
+export function placeOn(place: PlaceOnPlan | null | undefined, here: Pick<PlanOf, 'of' | 'kind'>, plans: readonly PlanOf[]): Pick<PlanItem, 'place' | 'placed' | 'gone'>;
+
+// @public
+export interface PlaceOnPlan {
+    readonly kind?: string | undefined;
+    readonly of: string;
+    readonly sheet: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlaceToDo {
+    readonly code: string;
+    readonly detail?: string | undefined;
+}
+
+// @public
+export function placeToDo(place: PlaceOnPlan, plans: readonly PlanOf[]): PlaceToDo | undefined;
+
+// @public
+export const placingDe: Catalogue;
+
+// @public
+export const placingEn: Catalogue;
 
 // @public
 export const PlanCutout: Component<PlanCutoutProps, {}, "">;
@@ -69,10 +99,37 @@ export interface PlanNarrowed {
 }
 
 // @public
+export interface PlanOf {
+    readonly kind?: string | undefined;
+    readonly of: string;
+    readonly plan?: PlanSheets | null | undefined;
+}
+
+// @public
 export interface PlanPlace {
     sheet: string;
     x: number;
     y: number;
+}
+
+// @public
+export const PlanPlacing: Component<PlanPlacingProps, {}, "item">;
+
+// @public
+export type PlanPlacing = ReturnType<typeof PlanPlacing>;
+
+// @public
+export interface PlanPlacingProps {
+    item: string;
+    items: readonly PlanItem[];
+    kinds?: readonly PlanKind[] | undefined;
+    mayPlace?: ((item: PlanItem) => boolean) | undefined;
+    onclose: (unsaved?: Promise<string | undefined>) => void;
+    onplace: SavePlace;
+    sheet?: string | undefined;
+    sheets: readonly PlanSheet[];
+    takeOff?: boolean | undefined;
+    zoom?: number | undefined;
 }
 
 // @public
@@ -89,6 +146,33 @@ export interface PlanSheet {
     small?: string | undefined;
     src: string;
     width: number;
+}
+
+// @public
+export interface PlanSheets {
+    readonly sheets: readonly StoredPlanSheet[];
+}
+
+// @public
+export const PlanSheetsField: Component<PlanSheetsFieldProps, {}, "busy">;
+
+// @public
+export type PlanSheetsField = ReturnType<typeof PlanSheetsField>;
+
+// @public
+export interface PlanSheetsFieldProps {
+    busy?: boolean | undefined;
+    form: Form<object, unknown>;
+    items?: readonly PlanItem[] | undefined;
+    label: string;
+    max?: number | undefined;
+    nullable?: boolean | undefined;
+    path: string;
+    picture: (id: string) => string | Promise<string>;
+    removed?: readonly StoredPlanSheet[] | undefined;
+    required?: boolean | undefined;
+    stored?: (() => PlanSheets | null | undefined) | undefined;
+    upload: SendPicture;
 }
 
 // @public
@@ -115,16 +199,51 @@ export interface PlanViewProps {
     items: readonly PlanItem[];
     kinds?: readonly PlanKind[] | undefined;
     label: string;
+    mayPlace?: ((item: PlanItem) => boolean) | undefined;
     more?: boolean | undefined;
     narrowed?: PlanNarrowed | undefined;
     note?: string | undefined;
     onopen?: ((item: PlanItem) => void) | undefined;
+    onplace?: SavePlace | undefined;
     onspot?: ((place: PlanPlace) => void) | undefined;
     sheet?: string | undefined;
     sheets: readonly PlanSheet[];
     spotLabel?: string | undefined;
     states?: readonly PlanState[] | undefined;
     symbol?: Snippet<[string]> | undefined;
+}
+
+// @public
+export function readPlace(value: unknown): PlaceOnPlan | undefined;
+
+// @public
+export function readPlan(value: unknown): PlanSheets | undefined;
+
+// @public
+export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown> | undefined>;
+
+// @public
+export const sheetsDe: Catalogue;
+
+// @public
+export const sheetsEn: Catalogue;
+
+// @public
+export const sheetsOf: (plan: PlanSheets | null | undefined, picture: (id: string) => string) => PlanSheet[];
+
+// @public
+export interface StoredPlanPicture {
+    readonly height?: number | undefined;
+    readonly id: string;
+    readonly small?: string | undefined;
+    readonly width?: number | undefined;
+}
+
+// @public
+export interface StoredPlanSheet {
+    readonly id: string;
+    readonly name: string;
+    readonly picture: StoredPlanPicture;
 }
 
 // (No @packageDocumentation comment for this package)

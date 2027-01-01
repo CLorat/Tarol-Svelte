@@ -142,11 +142,11 @@
   {const given = $derived(Object.keys(preset.fixed ?? {}).length + Object.keys(preset.choices ?? {}).length > 0)}
   {const help = $derived(text(ctx.texts, [`${a.label}.help`], ''))}
   {const writes = $derived(
-    Object.entries(ctx.api.shapes.changes[a.request]?.fields ?? {}).some(
-      ([name, s]) => fieldKind(s, ctx.app.hints[a.request]?.[name]) === 'formatted',
+    Object.entries(ctx.api.shapes.changes[a.request]?.fields ?? {}).some(([name, s]) =>
+      ['formatted', 'plan', 'place'].includes(fieldKind(s, ctx.app.hints[a.request]?.[name])),
     ),
   )}
-  <!-- a text needs room, and a click beside it must not lose what was written -->
+  <!-- a text and a plan need room, and a click beside them must not lose what was done -->
   <div class={{ 't-writes': writes }}>
     <Dialog
       bind:open
