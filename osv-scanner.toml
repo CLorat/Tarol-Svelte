@@ -1,21 +1,7 @@
 # OSV-Scanner (security.yml) fails on any known vulnerability in pnpm-lock.yaml. Each exception names its reason and ends by
-# itself, so it is looked at again. These four are moderate denial-of-service or matching bugs in development tools that only
-# ever read this repository's own patterns and versions; `pnpm audit --prod` shows that no application installs them.
-
-[[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-effectiveUntil = 2027-03-31
-reason = "minimatch 9.0.9, testcontainers > archiver > glob (tests only)"
-
-[[IgnoredVulns]]
-id = "GHSA-c859-jr93-m5j4"
-effectiveUntil = 2027-03-31
-reason = "minimatch 9.0.9, testcontainers > archiver > glob (tests only)"
-
-[[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-effectiveUntil = 2027-03-31
-reason = "glob 10.5.0, testcontainers > archiver (tests only)"
+# itself, so it is looked at again; eng/tests/osv-scanner.test.mjs fails when its version has left the lockfile. This one is a
+# moderate denial-of-service bug in a development tool that only ever reads this repository's own versions; `pnpm audit --prod`
+# shows that no application installs it.
 
 [[IgnoredVulns]]
 id = "GHSA-rfgr-cjwv-66j6"

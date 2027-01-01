@@ -59,18 +59,18 @@
       <Button variant="secondary" onclick={() => state.refresh()}>{t('ui.retry')}</Button>
     </div>
   {/if}
+  {#if known && state.stale}<p class="t-query-stale" role="status">{t('ui.stale')}</p>{/if}
   {#if has}
-    {#if state.stale}<p class="t-query-stale" role="status">{t('ui.stale')}</p>{/if}
     {@render children()}
-  {:else if !known}
-    {#if loading}{@render loading()}{:else}
-      <div class="t-query-loading">
-        <span class="t-visually-hidden" role="status">{t('ui.loading')}</span>
-        {#each { length: rows }, i (i)}<Skeleton height="2.5rem" />{/each}
-      </div>
-    {/if}
-  {:else if !state.violation}
+  {:else if known}
     {#if empty}{@render empty()}{:else}<p class="t-query-empty">{t('ui.empty')}</p>{/if}
+  {:else if loading}
+    {@render loading()}
+  {:else}
+    <div class="t-query-loading">
+      <span class="t-visually-hidden" role="status">{t('ui.loading')}</span>
+      {#each { length: rows }, i (i)}<Skeleton height="2.5rem" />{/each}
+    </div>
   {/if}
 </div>
 

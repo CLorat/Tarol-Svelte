@@ -192,8 +192,9 @@ and screens from the model (docs/migration/screens.md). Before, the `e2e` job pi
 | `workflows`      | actionlint, zizmor (high)                                                                                            |
 | `security-tests` | `pnpm lint`; the tests of tarol-oidc, tarol-client and tarol-codegen, with the identity provider in Testcontainers |
 
-- **Exceptions of OSV-Scanner** are in `osv-scanner.toml`, each with a reason and an end (2027-03-31): four moderate advisories
-  in `minimatch`, `glob` and `semver` below testcontainers and API Extractor. No application installs them.
+- **Exceptions of OSV-Scanner** are in `osv-scanner.toml`, each with a reason and an end (2027-03-31): one moderate advisory
+  in `semver` below API Extractor, which no application installs. Three more, in `minimatch` and `glob` below testcontainers, ended
+  when those left the lockfile ([step 49](found-in-use.md#7-exceptions-that-matched-nothing-verified)).
 - **Lint rules** (`eslint.config.js`, also in CI): `eslint-plugin-svelte`'s recommended set already refused `{@html}`; new are
   its `svelte/no-target-blank`, and ESLint's `no-eval`, `no-new-func`, `no-script-url` and `no-restricted-properties` for
   `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `srcdoc`, `createContextualFragment` and `document.write`. The last one is
@@ -201,7 +202,7 @@ and screens from the model (docs/migration/screens.md). Before, the `e2e` job pi
 - **`release.yml`** sets `package-manager-cache: false` on setup-node: a release never reads a cache another run wrote (zizmor,
   cache-poisoning).
 - **Proved** **[verified]**: a component with one violation of each rule fails the lint on each; without `osv-scanner.toml`
-  OSV-Scanner fails on the four; it also fails when osv.dev cannot be reached. **[unverified]**: the workflow on GitHub.
+  OSV-Scanner fails on the four there were; it also fails when osv.dev cannot be reached. **[unverified]**: the workflow on GitHub.
 
 ## The SBOM (2026-12-25)
 
@@ -232,8 +233,8 @@ It is on since `0.8.0-beta.8`. The owner did this once; a new package needs step
 2. The first version with a token, because npm takes a trusted publisher only for a package that exists. On npmjs.com, a granular
    access token: 7 days at most, read and write, only the scope `@clorat`, bypass 2FA. The first eight (`0.8.0-beta.7`,
    `@clorat/tarol` included) went up with a one-time workflow, `npm-first.yml` in commit `ea6e40c`; it, its secret `NPM_TOKEN` and
-   the token are deleted after use. `@clorat/tarol-richtext` gets an empty `0.0.0-first` the same way before its first release
-   (2027-01-01), so that no release has to stop halfway.
+   the token are deleted after use. `@clorat/tarol-richtext` got an empty `0.0.0-first` the same way before its first release
+   (2027-01-01, workflow in commit `e3370f7`), so that no release has to stop halfway.
 3. For each package on npmjs.com → Settings → Trusted publisher → GitHub Actions: organization or user `CLorat`, repository
    `Tarol-Svelte`, workflow file `release.yml`, environment `release`. Do this shortly before a release: a new entry may lapse
    when nothing is published with it for two days.

@@ -7,7 +7,20 @@
     title = 'Filter',
     top = 0,
     initial = null,
-  }: { title?: string; top?: number; initial?: string | null } = $props();
+    left = 0,
+    label = 'Artist',
+    entries,
+  }: {
+    title?: string;
+    top?: number;
+    initial?: string | null;
+    /** Where the menu's button begins. */
+    left?: number;
+    /** The label of the first box. */
+    label?: string;
+    /** The labels of the menu, instead of the 40. */
+    entries?: readonly string[];
+  } = $props();
   const artists = Array.from({ length: 40 }, (_, i) => ({ value: String(i), label: `Artist ${String(i + 1)}` }));
   let artist = $state<string | null>(untrack(() => initial));
   let chosen = $state<string | undefined>();
@@ -16,10 +29,16 @@
 
 <ThemeRoot>
   <main style:padding-top="{top}px" style:height="2000px">
-    <Combobox label="Artist" options={artists} bind:value={artist} />
-    <MenuButton items={artists.map((a) => ({ id: a.value, label: a.label }))} onselect={(id) => (chosen = id)}>
-      Actions
-    </MenuButton>
+    <Combobox {label} options={artists} bind:value={artist} />
+    <div style:margin-left="{left}px">
+      <MenuButton
+        items={entries?.map((e, i) => ({ id: String(i), label: e, disabled: e === 'Away' })) ??
+          artists.map((a) => ({ id: a.value, label: a.label }))}
+        onselect={(id) => (chosen = id)}
+      >
+        Actions
+      </MenuButton>
+    </div>
     <Button onclick={() => (open = true)}>Open</Button>
     <output data-testid="values">{JSON.stringify({ artist, chosen })}</output>
     <Dialog bind:open {title}>

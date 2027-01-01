@@ -47,7 +47,8 @@ description: >-
    With `changeForm(…, { from: () => view.value })`, a field changed on the server while being edited shows "Use the
    new value" / "Keep mine"; until that is decided a save is refused. An input of your own needs the same: put
    `<FieldConflict {form} path text={(theirs: string[]) => theirs.join(', ')} />` beside the control, both in one element.
-5. `AppShell title nav actions` gives the skip link and the landmarks; pages go in its children. Below 40rem a
+5. `AppShell title nav actions` gives the skip link and the landmarks; pages go in its children. Beside the page the menu stays in view and
+   scrolls by itself when it is higher than the window: write no `position: sticky` for it. Below 40rem a
    menu button opens `nav`, `actions` and `navFoot` as a full-screen menu that closes on a link or a hash change; do not
    write your own hamburger. `navPosition="bottom"` makes the nav a bottom bar there instead (a `<ul>` of a few links); the page then scrolls in `main`
    (`main.scrollTo`, not `window.scrollTo`). Do not add your own fixed bottom nav. `navHead`/`navFoot` (`(closed)`) and

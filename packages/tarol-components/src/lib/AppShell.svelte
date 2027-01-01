@@ -1,6 +1,7 @@
 <!--
   @component
   The page frame: a skip link, a header with the app's name and actions, an optional navigation and the main landmark.
+  Beside the page the navigation stays in view while the page scrolls, and scrolls by itself when it is higher than the window.
   Below 40rem (`navPosition="side"`, the default) the header is one row that stays at the top, with a menu button beside the
   app's name; it opens the site menu over the whole screen: the header's `actions` (an app's own search, sign-out), which stay
   in view, then every navigation entry as a row of at least 44 px, scrolled to the current page's, and the foot. It is a modal `<dialog>`: the page behind is inert, Escape and
@@ -14,10 +15,16 @@
   label, a group's heading (`.t-nav-heading`) is visually hidden too. On a phone the site menu is never closed to icons.
   Its open width is `--t-shell-nav-width`.
 -->
+<!--
+  The navigation beside the page is as high as the window less what it shows of the header (`--t-shell-head`), so it always ends at the
+  window's end. No scroll-driven animation: a test that waits for the animations of a page would wait for ever. The margin takes back what rounding
+  the header's height could add to a page that just fits.
+-->
 <script lang="ts">
   import { Button, getMessages } from '@clorat/tarol-design';
   import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import { scrollY } from 'svelte/reactivity/window';
 
   interface Props {
     /** The app's name in the header. */
@@ -61,6 +68,8 @@
   const closed = $derived(!phone && navClosed === true);
   let menu = $state<HTMLDialogElement>();
   let menuOpen = $state(false);
+  let headHeight = $state(0);
+  const headShown = $derived(Math.max(0, headHeight - (scrollY.current ?? 0)));
 
   // the styles' two rules on `html`: what gets the focus is scrolled to below the sticky header, never under it, and the page
   // stays put behind the open menu
@@ -91,8 +100,9 @@
   class="t-shell"
   data-nav={phone ? 'menu' : nav ? navPosition : undefined}
   data-closed={nav && closed ? '' : undefined}
+  style:--t-shell-head="{headShown}px"
 >
-  <header class="t-shell-header">
+  <header class="t-shell-header" bind:offsetHeight={headHeight}>
     {#if phone}
       <button
         type="button"
@@ -200,6 +210,19 @@
     gap: var(--t-space-4);
     padding: var(--t-space-4);
     border-inline-end: 1px solid var(--t-color-border);
+  }
+  @media (width > 40rem) {
+    .t-shell-nav {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      box-sizing: border-box;
+      height: 100%;
+      max-height: calc(100dvh - var(--t-shell-head));
+      margin-bottom: -1px;
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+    }
   }
   .t-shell-nav-head {
     display: flex;

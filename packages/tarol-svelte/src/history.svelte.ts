@@ -46,7 +46,7 @@ export interface ChangeHistory<R extends HistoryRow = HistoryRow> {
   readonly items: readonly Change<R>[];
   /** There are older changes: {@link ChangeHistory.more} loads them. */
   readonly hasMore: boolean;
-  /** A read is running, also a revalidation. */
+  /** A read is running, also a revalidation. Not while the history asks again by itself: see {@link ChangeHistory.stale}. */
   readonly loading: boolean;
   /** A first page arrived; it never turns back to `false`. */
   readonly ready: boolean;
@@ -54,7 +54,10 @@ export interface ChangeHistory<R extends HistoryRow = HistoryRow> {
   readonly violation: Violation | undefined;
   /** The request id of the last failed read. */
   readonly requestId: string | undefined;
-  /** A request answered before catching up with this client's own write. */
+  /**
+   * A request answered before catching up with this client's own write: the newest changes may be missing. The history asks
+   * again by itself, five times within about half a minute, and then leaves it at that.
+   */
   readonly stale: boolean;
   /** Loads the next page of every target group that has one (keyset: each group's `next` as `after`). */
   more(): Promise<void>;
@@ -68,13 +71,24 @@ interface Chunk<R> {
   readonly next: string | null;
 }
 
+/** How often a history that is behind asks again at most: after a second, then each time after twice as long. */
+const catchUps = 5;
+
+/** A group's first page read again, with the older rows that `more()` had added to the ones before it. */
+function joined<R extends HistoryRow>(first: Chunk<R>, before: Chunk<R> | undefined): Chunk<R> {
+  const last = first.next === null ? undefined : first.rows.at(-1);
+  const i = last && before ? before.rows.findIndex((r) => r.id === last.id) : -1;
+  return before && i >= 0 ? { ...before, rows: [...first.rows, ...before.rows.slice(i + 1)] } : first;
+}
+
 /**
  * The change history of some objects over Tarol.Audit's change log (`MapAudit`): pass the generated audit read
  * (`requests.tarolAudit`) and the objects' ids. Many ids are sent as an array and split into requests of
  * `maxTargets`; their pages are merged newest first, and `more()` follows each request's `next`. Rows become changes, one
  * per event. Call it during component initialisation; `targets` may read `$state` (a change reads again), `null` reads
  * nothing. It revalidates on the window's focus, this client's own changes and the `live` topics' messages about any of
- * the objects (or their streams), waiting for the message's position as `query` does.
+ * the objects (or their streams), waiting for the message's position as `query` does. While the change log is behind this
+ * client's own changes (`Tarol-Stale`), it asks again by itself a few times.
  *
  * @example
  * ```ts
@@ -103,7 +117,6 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
   const size = options.maxTargets ?? options.limits?.target?.maxItems ?? 100;
   const kinds: Pick<ChangesQuery, 'kind'> = options.changesOnly ? { kind: ['Created', 'Changed', 'Removed'] } : {};
   let chunks = $state.raw<readonly Chunk<R>[]>([]);
-  let loading = $state(false);
   let ready = $state(false);
   let violation = $state<Violation | undefined>();
   let requestId = $state<string | undefined>();
@@ -128,23 +141,26 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
     return { ok: true, value: out, status: 200, replayed: false, stale: anyStale, notModified: false };
   };
 
-  const refresh = track<Chunk<R>[]>(
+  const log = track<Chunk<R>[]>(
     tarol,
     () => {
       const ids = targets();
       if (ids === null) return null;
       const groups = chunkTargets(ids, size);
       return {
+        again: (r, times) => (r.stale && times < catchUps ? 1000 * 2 ** times : undefined),
         load: (signal, readAfter) => first(groups, signal, readAfter),
         // a message about one of the objects, or about the stream of a row already shown (an entity's aggregate)
         accepts: (subject) => ids.includes(subject) || chunks.some((c) => c.rows.some((r) => r.stream === subject)),
       };
     },
     options,
-    (r) => {
-      generation++;
+    (r, again) => {
+      // asked again by itself: the older pages somebody loaded meanwhile stay
+      const pages = r.ok && again ? r.value.map((c, i) => joined(c, chunks[i])) : undefined;
+      if (!pages?.every((c, i) => c.next === chunks[i]?.next)) generation++;
       if (r.ok) {
-        chunks = r.value;
+        chunks = pages ?? r.value;
         ready = true;
         stale = r.stale;
         violation = undefined;
@@ -154,7 +170,6 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
         requestId = r.requestId;
       }
     },
-    (v) => (loading = v),
   );
 
   const items = $derived(toChanges(mergePages(chunks), options.access === true));
@@ -167,7 +182,7 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
       return chunks.some((c) => c.next !== null);
     },
     get loading() {
-      return loading;
+      return log.loading;
     },
     get ready() {
       return ready;
@@ -181,13 +196,12 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
     get stale() {
       return stale;
     },
-    refresh,
+    refresh: log.refresh,
     async more() {
       const before = chunks;
-      if (loading || !before.some((c) => c.next !== null)) return;
+      if (!before.some((c) => c.next !== null)) return;
       const at = generation;
-      loading = true;
-      try {
+      await log.more(async () => {
         const signal = new AbortController().signal;
         const pages = await Promise.all(
           before.map((c) => (c.next === null ? Promise.resolve(null) : page(c.targets, signal, c.next))),
@@ -199,15 +213,13 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
             requestId = p.requestId;
             return;
           }
-        chunks = before.map((c, i) => {
+        chunks = chunks.map((c, i) => {
           const p = pages[i];
           return p?.ok ? { targets: c.targets, rows: [...c.rows, ...p.value.items], next: p.value.next } : c;
         });
         violation = undefined;
         requestId = undefined;
-      } finally {
-        loading = false;
-      }
+      });
     },
   };
 }
