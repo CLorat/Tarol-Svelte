@@ -214,6 +214,28 @@ describe('dialog', () => {
     await expect.poll(isOpen).toBe(false);
   });
 
+  it('opened again at once it stays open: the browser says later that it was closed before', async () => {
+    render(DialogHost);
+    await page.getByRole('button', { name: 'Open' }).click();
+    const button = (name: string) => page.getByRole('button', { name }).element() as HTMLElement;
+    const [open, keep] = [document.querySelector<HTMLElement>('main > button')!, button('Keep')];
+    const told = new Promise((done) => {
+      document.querySelector('dialog')?.addEventListener('close', done, { once: true });
+    });
+    keep.click();
+    flushSync();
+    expect(isOpen()).toBe(false);
+    open.click();
+    flushSync();
+    await told;
+    flushSync();
+    expect(isOpen()).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(isOpen).toBe(false);
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('1');
+    expect(document.activeElement).toBe(open);
+  });
+
   it('a non-dismissible dialog ignores Escape and has no close button', async () => {
     render(DialogHost, { dismissible: false });
     await page.getByRole('button', { name: 'Open' }).click();
