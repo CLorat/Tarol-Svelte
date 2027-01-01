@@ -210,13 +210,20 @@
   .t-menu {
     position: fixed;
     inset: auto;
-    top: anchor(bottom);
-    left: anchor(left);
-    position-try-fallbacks: flip-block, flip-inline;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
     min-width: max(10rem, anchor-size(width));
-    /* less than half the window beside the button: it fits above or below, wherever the button is */
-    max-height: min(24rem, calc(50vh - var(--t-control-height)));
+    box-sizing: border-box;
+    /* all the room beside the button. Where that is less than a few items it opens on the other side: one of the two always has
+       this much, wherever the button is */
+    max-height: max(min(10rem, 50vh - var(--t-control-height)), 100% - var(--t-space-2));
     overflow-y: auto;
+    /* where it is cut, the last item fades: more of them follow */
+    animation: t-menu-more linear both;
+    animation-timeline: scroll(self);
     margin: var(--t-space-1) 0 0;
     padding: var(--t-space-1);
     border: 1px solid var(--t-color-border);
@@ -224,6 +231,15 @@
     background: var(--t-color-bg);
     color: var(--t-color-fg);
     box-shadow: var(--t-shadow-3);
+  }
+  @keyframes t-menu-more {
+    0%,
+    95% {
+      mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
+    }
+    to {
+      mask-image: linear-gradient(#000 100%, transparent);
+    }
   }
   hr {
     margin: var(--t-space-1) 0;
@@ -239,12 +255,14 @@
     width: 0.35em;
     height: 0.7em;
     margin: 0 0.25em 0.15em;
-    border: solid transparent;
+    border: solid currentColor;
     border-width: 0 2px 2px 0;
     rotate: 45deg;
+    /* not a colour that can't be seen: a theme of the system gives every border its own */
+    visibility: hidden;
   }
   .t-menu > .t-menuitem[aria-checked='true']::before {
-    border-color: currentColor;
+    visibility: visible;
   }
   kbd {
     padding-inline-start: var(--t-space-4);
@@ -271,5 +289,10 @@
   .t-menuitem[aria-disabled='true'] {
     color: var(--t-color-fg-muted);
     cursor: default;
+  }
+  @media (forced-colors: active) {
+    .t-menuitem[aria-disabled='true'] {
+      color: GrayText;
+    }
   }
 </style>

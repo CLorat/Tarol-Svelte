@@ -233,6 +233,10 @@ describe('menu button over a text', () => {
     await userEvent.click(button());
     const bold = page.getByRole('menuitemcheckbox', { name: 'Bold', exact: true });
     await expect.element(bold).toHaveAttribute('aria-checked', 'true');
+    // the colours of the system give every border one of their own: a sign that isn't meant has to be away, not see-through
+    const sign = (name: string) =>
+      getComputedStyle(page.getByRole('menuitemcheckbox', { name }).element(), '::before').visibility;
+    expect([sign('Bold'), sign('Italic')]).toEqual(['visible', 'hidden']);
     expect(bold.element().querySelector('kbd')?.textContent).toBe('Ctrl+B');
     expect(bold.element().querySelector('b')?.textContent).toBe('Bold');
     expect(menu()?.querySelectorAll('hr')).toHaveLength(1);
