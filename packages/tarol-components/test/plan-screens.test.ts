@@ -68,7 +68,7 @@ describe('a detail', () => {
   it('shows where something is, from what the app says it may be on', async () => {
     const asked = on();
     render('cameras', { place: there, plans: all({ on: asked }) });
-    const link = page.getByRole('link', { name: 'Place on the plan: Building 2, Ground floor' });
+    const link = page.getByRole('link', { name: 'Camera 1 on the plan: Building 2, Ground floor' });
     await expect.element(link).toHaveAttribute('href', '#/plan');
     expect(asked).toHaveBeenCalledExactlyOnceWith({ request: 'cameraDetails', field: 'place', id: ids.camera });
     await expectAccessible();
@@ -83,6 +83,40 @@ describe('a detail', () => {
   ] as const)('says “%s” otherwise', async (words, place, plans) => {
     render('cameras', { place, plans });
     await expect.element(page.getByText(words, { exact: true })).toBeVisible();
+  });
+
+  it('keeps the picture, as it is, while the record is read again', async () => {
+    const asked = on();
+    const picture = vi.fn((id: string) => Promise.resolve(`${svg}#${id}`));
+    const { camera, client } = render('cameras', { place: there, plans: all({ on: asked, picture }) });
+    const link = page.getByRole('link', { name: /^Camera 1 on the plan/ });
+    await expect.element(link).toBeVisible();
+    const before = link.element().querySelector('img');
+    // the next answer would take longer than anybody looks away
+    asked.mockImplementation(() => new Promise(() => undefined));
+    camera.name = 'Camera 9';
+    camera.place = { ...there };
+    await client.change({ method: 'POST', path: '/cameras/name' });
+    await expect.element(page.getByRole('link', { name: /^Camera 9 on the plan/ })).toBeVisible();
+    expect(document.querySelector('.t-cutout img')).toBe(before);
+    expect([asked.mock.calls.length, picture.mock.calls.length]).toEqual([1, 2]);
+    // another place on the same sheet is asked about, and shown at once
+    camera.place = { ...there, x: 5000 };
+    await client.change({ method: 'POST', path: '/cameras/place' });
+    await expect.poll(() => asked.mock.calls.length).toBe(2);
+    expect(document.querySelector('.t-cutout img')).toBe(before);
+  });
+
+  it('says it for a picture that can’t be had', async () => {
+    const errors = vi.fn((e: Event) => {
+      e.preventDefault();
+    });
+    addEventListener('unhandledrejection', errors);
+    render('buildings', { plans: all({ picture: () => Promise.reject(new Error('offline')) }) });
+    await expect.poll(() => document.querySelectorAll('.t-fields small').length).toBe(2);
+    await new Promise((r) => setTimeout(r, 50));
+    removeEventListener('unhandledrejection', errors);
+    expect(errors).not.toHaveBeenCalled();
   });
 
   it('shows the sheets of a plan with their names, small', async () => {
@@ -103,7 +137,7 @@ describe('a form', () => {
     await start('Place camera');
     await expect.poll(() => asked.mock.lastCall).toEqual([{ request: 'placeCamera', field: 'place', id: ids.camera }]);
     await button('Place').click();
-    await expect.element(page.getByRole('application', { name: /^Spot for Place/ })).toHaveFocus();
+    await expect.element(page.getByRole('application', { name: 'Spot for Camera 1' })).toHaveFocus();
     expect([...document.querySelectorAll('.t-placing [data-drawn]')].length).toBeLessThan(2);
     await userEvent.click(page.getByRole('combobox', { name: 'Same spot as' }));
     await userEvent.click(page.getByRole('option', { name: 'Door 1, First floor' }));
@@ -134,6 +168,38 @@ describe('a form', () => {
     await send('Place camera');
     await expect.poll(() => changes.length).toBe(1);
     expect(changes[0]?.body).toEqual({ place: { of: ids.annex, sheet: ids.barn, x: 5000, y: 5000 } });
+  });
+
+  it('doesn’t go while the spot isn’t taken yet, and says what to press', async () => {
+    const { changes } = render('cameras', { place: there });
+    await start('Place camera');
+    await button('Move').click();
+    await userEvent.fill(page.getByRole('spinbutton', { name: 'From the left, %' }), '30');
+    await send('Place camera');
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('The spot is not taken yet. Press “Put it here” or “Cancel” first.');
+    await expect.element(button('Put it here')).toHaveFocus();
+    expect(changes).toEqual([]);
+    await button('Put it here').click();
+    await send('Place camera');
+    await expect.poll(() => changes.length).toBe(1);
+    expect(changes[0]?.body).toEqual({ place: { ...there, x: 3000 } });
+  });
+
+  it('says which kind of thing it is on, where that has one', async () => {
+    const [building] = things;
+    const { changes } = render('cameras', {
+      plans: all({ on: () => Promise.resolve([{ ...building!, kind: 'Building' }]) }),
+    });
+    await start('Place camera');
+    await button('Place').click();
+    await button('Put it here').click();
+    await send('Place camera');
+    await expect.poll(() => changes.length).toBe(1);
+    expect(changes[0]?.body).toEqual({
+      place: { of: ids.building, kind: 'Building', sheet: ids.ground, x: 5000, y: 2500 },
+    });
   });
 
   it('takes it off where the field may be empty, and nowhere else', async () => {

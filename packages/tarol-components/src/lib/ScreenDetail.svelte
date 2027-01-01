@@ -178,7 +178,7 @@
                 <ScreenPlanValue
                   value={v[f]}
                   place={plan === 'place'}
-                  label={label(f)}
+                  name={heading(v)}
                   field={{ request: read.request, field: f, id }}
                   plans={ctx.plans}
                 />

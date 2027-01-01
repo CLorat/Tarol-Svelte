@@ -1,7 +1,8 @@
 <!-- The sheets of a plan, or a place on one, in a command's form. CommandForm loads it where a command takes one. -->
 <script lang="ts">
   import { getMessages } from '@clorat/tarol-design';
-  import type { Form } from '@clorat/tarol-svelte';
+  import { at, type Form } from '@clorat/tarol-svelte';
+  import { getScreenContext } from '../screen-context.js';
   import type { PlanItem } from './plan.js';
   import PlanSheetsField from './PlanSheetsField.svelte';
   import type { ScreenPlanField, ScreenPlans } from './screen-plans.js';
@@ -15,7 +16,7 @@
     place,
     field,
     plans,
-    stored,
+    record,
     nullable,
     required,
     busy = $bindable(false),
@@ -28,12 +29,23 @@
     field: ScreenPlanField;
     /** What the app gives. */
     plans: ScreenPlans | undefined;
-    stored?: (() => unknown) | undefined;
+    /** The record as it is saved, if there is one. */
+    record?: (() => Readonly<Record<string, unknown>> | undefined) | undefined;
     nullable: boolean;
     required: boolean;
     busy?: boolean;
   } = $props();
   const t = getMessages();
+  const { app } = getScreenContext();
+  // what is placed is called what the record is called, as far as the model says which member that is
+  const titled = $derived.by(() => {
+    const aggregate = app.screens.flatMap((s) => s.actions).find((a) => a.request === field.request)?.aggregate;
+    return Object.values(app.reads).find((r) => r.aggregate === aggregate && r.title !== undefined)?.title;
+  });
+  const name = $derived.by(() => {
+    const said = titled === undefined ? undefined : (record?.()?.[titled] ?? at(form.values, titled));
+    return typeof said === 'string' && said !== '' ? said : label;
+  });
   let items = $state.raw<readonly PlanItem[]>([]);
   // svelte-ignore state_referenced_locally
   if (!place && plans?.items)
@@ -45,7 +57,7 @@
 </script>
 
 {#if place && plans?.on}
-  <ScreenPlaceField {form} {path} {label} {field} picture={plans.picture} on={plans.on} {nullable} {required} />
+  <ScreenPlaceField {form} {path} {label} {name} {field} picture={plans.picture} on={plans.on} {nullable} {required} />
 {:else if !place && plans?.upload}
   <PlanSheetsField
     {form}
@@ -56,7 +68,7 @@
     {required}
     picture={plans.picture}
     upload={plans.upload}
-    stored={stored && (() => stored() as PlanSheets | null | undefined)}
+    stored={record && (() => record()?.[path] as PlanSheets | null | undefined)}
     bind:busy
   />
 {:else}

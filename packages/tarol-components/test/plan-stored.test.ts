@@ -97,6 +97,16 @@ describe('what PlanView takes', () => {
     expect(sheetsOf(null, (id) => id)).toEqual([]);
   });
 
+  it('counts the last step that has any of the picture, and no further one', () => {
+    const on: PlanOf = {
+      of: ids(1),
+      plan: { sheets: [{ id: ids(2), name: 'Low', picture: { id: ids(3), width: 300, height: 100 } }] },
+    };
+    const at = (y: number): PlaceOnPlan => ({ of: on.of, sheet: ids(2), x: 1, y });
+    expect(placeToDo(at(3334), [on])).toBeUndefined();
+    expect(placeToDo(at(3335), [on])).toEqual({ code: 'Place.OffSheet', detail: '10000x3334' });
+  });
+
   it('says where something stands: here, on another plan, on none any more, or nowhere yet', () => {
     const building: PlanOf = { of: ids(1), kind: 'Building', plan };
     const room: PlanOf = { of: ids(7), kind: 'Room', plan: { sheets: [plan.sheets[1]!] } };

@@ -1,5 +1,6 @@
 <!-- The sheets of a plan, or a place on one, in a detail. ScreenDetail loads it where a view has one. -->
 <script lang="ts">
+  import { Kept } from './kept.svelte.js';
   import ScreenPlace from './ScreenPlace.svelte';
   import type { ScreenPlanField, ScreenPlans } from './screen-plans.js';
   import { readPlace, readPlan } from './stored.js';
@@ -9,14 +10,15 @@
   let {
     value,
     place,
-    label,
+    name,
     field,
     plans,
   }: {
     value: unknown;
     /** A place, else the sheets. */
     place: boolean;
-    label: string;
+    /** What the record is called. */
+    name: string;
     field: ScreenPlanField;
     /** What the app gives. */
     plans: ScreenPlans | undefined;
@@ -24,15 +26,18 @@
   const say = words({ en: placingEn, de: placingDe });
   const sheets = $derived(readPlan(value)?.sheets ?? []);
   const stands = $derived(readPlace(value));
-  const on = $derived(stands && plans?.on ? plans.on(field) : undefined);
+  // a record that is read again is a new object with the same place: that is no new question
+  const where = $derived(stands && JSON.stringify(stands));
+  const asks = $derived(where !== undefined && plans?.on !== undefined);
+  const on = new Kept(() => (where === undefined ? undefined : plans?.on?.(field)));
 </script>
 
 {#if place}
-  {#await on then given}
-    <ScreenPlace place={stands} name={label} plans={given} picture={plans?.picture ?? (() => '')} {say} />
-  {:catch}
+  {#if asks && on.failed}
     {say('plan.failed')}
-  {/await}
+  {:else if !asks || on.value}
+    <ScreenPlace place={stands} {name} plans={on.value} picture={plans?.picture ?? (() => '')} {say} />
+  {/if}
 {:else if sheets.length === 0}
   —
 {:else}
@@ -42,6 +47,8 @@
         {#if plans}
           {#await plans.picture(s.picture.small ?? s.picture.id) then src}
             <img {src} alt="" loading="lazy" decoding="async" />
+          {:catch}
+            <small>{say('plan.noPicture')}</small>
           {/await}
         {/if}
         {s.name}
@@ -61,6 +68,9 @@
   }
   li {
     inline-size: min(12rem, 100%);
+  }
+  small {
+    display: block;
   }
   img {
     display: block;

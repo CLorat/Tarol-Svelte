@@ -260,7 +260,7 @@
           place={kind === 'place'}
           field={{ request: command, field: name, id: Object.values(ids)[0] }}
           plans={ctx.plans}
-          stored={from ? () => from()?.[name] : undefined}
+          record={from}
           nullable={s.nullable === true}
           required={required(name)}
           bind:busy={() => busy[name] ?? false, (v) => (busy[name] = v)}

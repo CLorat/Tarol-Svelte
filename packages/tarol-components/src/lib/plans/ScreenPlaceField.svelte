@@ -5,6 +5,7 @@
   import { tick } from 'svelte';
   import FieldConflict from '../FieldConflict.svelte';
   import { setAt } from '../paths.js';
+  import { holds } from './holds.js';
   import type { PlanItem, SavePlace } from './plan.js';
   import PlanPlacing from './PlanPlacing.svelte';
   import ScreenPlace from './ScreenPlace.svelte';
@@ -17,6 +18,7 @@
     form,
     path,
     label,
+    name,
     field,
     picture,
     on,
@@ -26,6 +28,8 @@
     form: Form<object, unknown>;
     path: string;
     label: string;
+    /** What is placed: the record. */
+    name: string;
     field: ScreenPlanField;
     picture: ScreenPlans['picture'];
     on: NonNullable<ScreenPlans['on']>;
@@ -40,6 +44,13 @@
   $effect(() => form.register(path));
 
   let open = $state(false);
+  /** Somebody wanted to save while the cross was still out: the form would have gone without that spot. */
+  let tried = $state(false);
+  function isOut(): boolean {
+    tried = open;
+    if (open) root?.querySelector<HTMLElement>('.t-placing-actions button')?.focus();
+    return open;
+  }
   /** Whose plan it is put on: the position in the list. */
   let chosen = $state<string>();
   const own = $derived(field.id ?? '');
@@ -52,11 +63,11 @@
     const other = all.find((o) => o !== p && isOn(o, place));
     return [
       ...(p.items ?? []).filter((i) => i.key !== own),
-      { key: own, name: label, ...placeOn(place, p, all), ...(other ? { above: { name: other.name } } : {}) },
+      { key: own, name, ...placeOn(place, p, all), ...(other ? { above: { name: other.name } } : {}) },
     ];
   };
   function close(): void {
-    open = false;
+    open = tried = false;
     void tick().then(() => root?.querySelector('button')?.focus());
   }
   const put = (to: PlaceOnPlan | null): void => {
@@ -87,7 +98,7 @@
   const code = $derived(form.error(path));
 </script>
 
-<div bind:this={root}>
+<div bind:this={root} {@attach holds(isOut)}>
   <fieldset>
     <legend>
       {label}{#if required}<span class="t-place-required">&nbsp;({say('ui.required')})</span>{/if}
@@ -115,12 +126,17 @@
               onplace={putOn(now)}
               onclose={close}
             />
+            {#if tried}
+              <p class="t-place-error" role="alert">
+                {say('plan.openSpot', { put: say('plan.put'), cancel: say('plan.cancel') })}
+              </p>
+            {/if}
           {:catch}
             <p role="alert">{say('plan.failed')}</p>
           {/await}
         {/key}
       {:else}
-        <div class="t-place-now"><ScreenPlace {place} name={label} plans={all} {picture} {say} /></div>
+        <div class="t-place-now"><ScreenPlace {place} {name} plans={all} {picture} {say} /></div>
         {#if may.length === 0}
           <p class="t-place-required">{say('plan.noPlans')}</p>
         {:else}
