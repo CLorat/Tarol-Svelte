@@ -236,8 +236,9 @@ It is on since `0.8.0-beta.8`. The owner did this once; a new package needs step
    the token are deleted after use. `@clorat/tarol-richtext` got an empty `0.0.0-first` the same way before its first release
    (2027-01-01, workflow in commit `e3370f7`), so that no release has to stop halfway.
 3. For each package on npmjs.com → Settings → Trusted publisher → GitHub Actions: organization or user `CLorat`, repository
-   `Tarol-Svelte`, workflow file `release.yml`, environment `release`. Do this shortly before a release: a new entry may lapse
-   when nothing is published with it for two days.
+   `Tarol-Svelte`, workflow file `release.yml`, environment `release`, and under the allowed actions tick `npm publish`. Without the tick npm answers the
+   publish with 403 "OIDC permission denied for this action" (`@clorat/tarol-richtext` at `0.8.0-beta.17`); tick it, then re-run the
+   failed job. Do this shortly before a release: a new entry may lapse when nothing is published with it for two days.
 4. This repository → Settings → Secrets and variables → Actions → Variables → **Repository variables**: `NPM_PUBLIC` = `true`. In the
    environment `release` it has no effect: the job's `if` is checked before the environment is opened, and the job is skipped.
 
