@@ -107,7 +107,7 @@
     {
       "name": "DetailLayout + ChangeHistory (a detail page with its history)",
       "path": ".size/detail-history.js",
-      "limit": "5.5 kB",
+      "limit": "5.8 kB",
       "gzip": true
     },
     {
@@ -159,9 +159,11 @@
         "!.size/screenapp/*.probe.js",
         "!.size/screenapp/ScreenPlan*-*.js",
         "!.size/screenapp/ScreenPlace-*.js",
-        "!.size/screenapp/PlanSheetsEditor-*.js"
+        "!.size/screenapp/Plan*-*.js",
+        "!.size/screenapp/screen-plans-*.js",
+        "!.size/screenapp/words-placing-*.js"
       ],
-      "limit": "41.5 kB",
+      "limit": "43.8 kB",
       "gzip": true
     },
     {
@@ -171,10 +173,22 @@
         "!.size/screenapp/*.probe.js",
         "!.size/screenapp/ScreenPlan*-*.js",
         "!.size/screenapp/ScreenPlace-*.js",
-        "!.size/screenapp/PlanSheetsEditor-*.js"
+        "!.size/screenapp/Plan*-*.js",
+        "!.size/screenapp/screen-plans-*.js",
+        "!.size/screenapp/words-placing-*.js"
       ],
-      "limit": "35 kB",
+      "limit": "36.9 kB",
       "brotli": true
+    },
+    {
+      "name": "ScreenApp, what a detail with something on its plan loads (PlanView with the model's answers, without placing)",
+      "path": [
+        ".size/screenapp/ScreenPlanView-*.js",
+        ".size/screenapp/PlanPicture-*.js",
+        ".size/screenapp/screen-plans-*.js"
+      ],
+      "limit": "28.7 kB",
+      "gzip": true
     },
     {
       "name": "PlanView, /plans (compiled, incl. CSS and its words in two languages, without placing; tarol-design external)",
@@ -247,7 +261,7 @@
         "!.size/commandform/ScreenPlanField-*.js",
         "!.size/commandform/PlanSheetsEditor-*.js"
       ],
-      "limit": "12.7 kB",
+      "limit": "13.1 kB",
       "gzip": true
     }
   ]

@@ -2,7 +2,7 @@
   @component
   The model's commands of a read, for a page of one's own as ScreenList and ScreenDetail offer them on theirs: on a list
   read the screen's creating commands as buttons, on a view read its changing commands on the aggregate as an "Actions"
-  menu (without those the model puts on a record's rows). The caller's roles decide which are offered, on a view read also
+  menu (without those the model puts on a record's rows, or on a plan). The caller's roles decide which are offered, on a view read also
   the record's `state` (a member of `view`'s value; without one, or without the action's `states`, any is offered). Each
   opens its form (`CommandForm`) in a Dialog, under the model's help for it (the text `<label>.help`): a change with the view's id (`id`) and values, sending the version the edit starts
   from (`view`; with a row's values the version it had when the form opened, as they do not follow it); after a creation the
@@ -61,8 +61,16 @@
       ? createActions(own, model, may)
       : changeActions(model, may, (view?.value as { readonly state?: unknown } | undefined)?.state);
   });
-  // a command on the rows of a view's records is offered on its rows, not in the menu
-  const menu = $derived(allowed.filter((a) => !ctx.app.reads[read]?.rowActions?.some((r) => r.request === a.request)));
+  // a command on the rows of a view's records is offered on its rows, one that places a record on the plan: not in the menu,
+  // where somebody would have to type an id
+  const elsewhere = $derived.by(() => {
+    const { rowActions, entries } = ctx.app.reads[read] ?? {};
+    return [
+      ...(rowActions ?? []).map((r) => r.request),
+      ...(entries ?? []).flatMap(({ plan }) => (plan.entry === undefined ? [] : [plan.put, plan.takeOff])),
+    ];
+  });
+  const menu = $derived(allowed.filter((a) => !elsewhere.includes(a.request)));
   let running = $state<ScreenActionModel | undefined>();
   let preset = $state<ScreenActionPreset>({});
   // the version the row's values are of: the view may read a newer one while the form is open
