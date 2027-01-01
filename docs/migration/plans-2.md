@@ -49,6 +49,7 @@ is the page's half. Labels as in the [philosophy](../architecture/philosophy.md)
 | Afterwards | "Undo" brings back what was; "Next" goes on with what has no place and may be placed. A click on the sheet says to press that first |
 | Counting | what has no place yet counts as it is now, also the entry that has just been taken off |
 | No "Undo" | where the entry stood on another plan: its place there isn't known here. The bar says before that it leaves that one |
+| Somebody else has put it elsewhere since | "Undo" goes, or it would undo what they did: "Somebody else has changed {name} in the meantime." A conflict that leaves the place as it was keeps it |
 
 ### The sheets
 
@@ -82,8 +83,8 @@ is `StoredPlanSheet`; a client never needs its name, for only `PlanSheets` and `
 | `PlanCutout` | 3.92 | 4.07 | 4 | 4.1 |
 | `CommandForm` | 11.43 | 12.59 | 11.6 | 12.7 |
 | `ScreenApp` | 39.68 | 41.40 | 40 | 41.5 (brotli stays 35) |
-| `PlanPlacing`, loaded by `PlanView` | | 9.29 | | 9.4 |
-| `PlanPlacing` alone | | 13.36 | | 13.5 |
+| `PlanPlacing`, loaded by `PlanView` | | 9.45 | | 9.5 |
+| `PlanPlacing` alone | | 13.52 | | 13.6 |
 | `PlanSheetsField` before it is shown / all of it | | 3.29 / 19.23 | | 3.4 / 19.4 |
 
 Two reviews cost 1.7 kB in `PlanPlacing` and 2.1 kB in the field: waiting, leaving, wrong measures, names, sheets that vanish, and the words for them in two

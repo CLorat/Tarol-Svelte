@@ -219,13 +219,13 @@
     {
       "name": "PlanPlacing, loaded by PlanView when somebody places",
       "path": ".size/planview/PlanPlacing-*.js",
-      "limit": "9.4 kB",
+      "limit": "9.5 kB",
       "gzip": true
     },
     {
       "name": "PlanPlacing alone, /plans (for the page of one thing)",
       "path": ".size/planplacing.js",
-      "limit": "13.5 kB",
+      "limit": "13.6 kB",
       "gzip": true
     },
     {

@@ -229,6 +229,22 @@ describe('placing from the plan', () => {
     await expect.poll(async () => (await groups())['Walls']?.length).toBe(2);
   });
 
+  it('never undoes what somebody else has done since', async () => {
+    const { data, changes } = render(`rooms/${ids.room}`);
+    await expect.element(roomPlan()).toBeVisible();
+    await pick('Camera lobby');
+    await button('Place').click();
+    await button('Put it here').click();
+    await expect.element(button('Undo')).toBeVisible();
+    data.cameras[2]!.place = { of: ids.room, kind: 'Room', sheet: ids.walls, x: 9000, y: 4000 };
+    await button('Undo').click();
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Not saved. Somebody else has changed Camera lobby in the meantime.');
+    await expect.poll(() => button('Undo').query()).toBeNull();
+    expect(changes.length).toBe(1);
+  });
+
   it('asks for the sheets again when the server refuses the place', async () => {
     const { asked, state } = render(`rooms/${ids.room}`);
     await expect.element(roomPlan()).toBeVisible();

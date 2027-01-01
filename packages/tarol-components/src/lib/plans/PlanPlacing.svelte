@@ -109,6 +109,8 @@
     readonly key: string;
     readonly name: string;
     readonly what: 'isPlaced' | 'isTaken' | 'isBack';
+    /** Where it stands since then. */
+    readonly place: PlanPlace | undefined;
     /** What "Undo" brings back. Without it there is no way back: the entry stood on another plan. */
     readonly was?: { readonly place: PlanPlace | undefined } | undefined;
   }
@@ -123,6 +125,13 @@
   let slow = $state(false);
   let problem = $state<string>();
   const aims = $derived(done === undefined);
+  /** Whether that still holds. Once somebody else has put the entry elsewhere, "Undo" would undo what they did. */
+  const holds = $derived.by(() => {
+    const at = (p: PlanPlace | undefined) => p && [p.sheet, p.x, p.y].join();
+    const now = row?.item;
+    // what was taken off can have got a place on another plan
+    return at(now?.place) === at(done?.place) && !!(now?.place ?? !(now?.above ?? now?.placed));
+  });
   /** Somebody has clicked the sheet before going on to the next one. */
   let nudged = $state(false);
   /** The spot that counts: what is being saved, or else what is under the cross. */
@@ -191,10 +200,13 @@
   // ---- saving ----
   type Answer = Awaited<ReturnType<typeof onplace>>;
   /** Why something wasn't saved, and whether the same can work at the next try. */
-  function reasonOf(r: Exclude<Answer, { ok: true }>): { readonly says: string; readonly again?: string } {
+  function reasonOf(
+    r: Exclude<Answer, { ok: true }>,
+    name: string,
+  ): { readonly says: string; readonly again?: string } {
     const v = r?.violation;
     const code = v?.kind === 'invalid' ? Object.values(v.errors)[0]?.[0] : v?.code;
-    if (code === 'Stream.VersionConflict') return { says: say('plan.changed') };
+    if (code === 'Stream.VersionConflict') return { says: aims ? say('plan.changed') : say('plan.isOther', { name }) };
     const passes = !r || r.status === 0 || r.status === 408 || r.status === 429 || r.status >= 500;
     return { says: say.code(code), ...(passes ? { again: say('plan.spotKept') } : {}) };
   }
@@ -211,9 +223,9 @@
     const sent = (async () => {
       try {
         const r = await onplace(given, place);
-        return r?.ok ? undefined : reasonOf(r);
+        return r?.ok ? undefined : reasonOf(r, given.name);
       } catch {
-        return reasonOf(undefined);
+        return reasonOf(undefined, given.name);
       }
     })();
     const named = (reason: string): string => say('plan.notSavedNamed', { name: given.name, reason });
@@ -233,10 +245,13 @@
     }
     saved = { ...saved, [key]: { before, place } };
     if (item !== key) return true;
-    done = { key, name: given.name, what, was };
+    done = { key, name: given.name, what, place, was };
+    await focusFirst();
+    return true;
+  }
+  async function focusFirst(): Promise<void> {
     await tick();
     root?.querySelector<HTMLElement>('.t-placing-actions button')?.focus({ preventScroll: true });
-    return true;
   }
   /** Puts it at a spot: the one that was tapped, or else the one under the cross, if somebody has chosen that. */
   async function put(tapped?: Spot): Promise<void> {
@@ -258,8 +273,11 @@
     chosen = place.sheet;
     look.show(place.x, place.y);
   }
-  const undo = ({ key, was }: Done): Promise<boolean> | undefined =>
-    was && save(key, was.place ? 'isBack' : 'isTaken', was.place);
+  async function undo({ key, was }: Done): Promise<void> {
+    if (!was || (await save(key, was.place ? 'isBack' : 'isTaken', was.place))) return;
+    // the button goes with what it would have undone
+    if (item === key && !holds) await focusFirst();
+  }
 
   /** What has no place yet. */
   const todo = $derived(rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && mayPlace(r.item)));
@@ -461,7 +479,8 @@
     {#if aims && lost}<p class="t-placing-problem" role="alert">{say('plan.sheetLost')}</p>{/if}
     <p role="status">
       {#if done}
-        {say(`plan.${done.what}`, { name: done.name })}
+        {#if holds}{say(`plan.${done.what}`, { name: done.name })}
+        {:else if problem === undefined}{say('plan.isOther', { name: done.name })}{/if}
         {#if todo.length > 0}{say('plan.toGo', { n: todo.length })}{/if}
         {#if nudged && next}{say('plan.nextFirst', { next: say('plan.next', { name: next.item.name }) })}{/if}
       {/if}
@@ -480,7 +499,7 @@
           </Button>
         {/if}
         <Button variant={next ? 'secondary' : 'primary'} onclick={leave}>{say('plan.done')}</Button>
-        {#if last.was}
+        {#if last.was && (holds || saving)}
           <Button variant="secondary" loading={saving !== undefined} onclick={() => undo(last)}>
             {say('plan.undo')}
           </Button>

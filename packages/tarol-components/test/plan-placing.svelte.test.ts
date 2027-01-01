@@ -487,6 +487,53 @@ describe('what goes wrong', () => {
     await expect.element(button('Undo')).toBeVisible();
   });
 
+  it('undoes only what still holds: not what somebody else has done since', async () => {
+    const give = (server: Server, more: Partial<PlanItem>) =>
+      (server.items = server.items.map((i) => (i.key === 'c1' ? { key: i.key, name: i.name, ...more } : i)));
+    const server = render('c1');
+    const moved = 'Somebody else has changed Camera 1 in the meantime.';
+    await userEvent.click(button('Put it here'));
+    await expect.element(button('Undo')).toBeVisible();
+    // it comes with the undo: the application reads the entry again, and answers then
+    server.answer = () => {
+      give(server, on('ground', 9000, 500));
+      return Promise.resolve(no('Stream.VersionConflict'));
+    };
+    await userEvent.click(button('Undo'));
+    await expect.poll(alerted).toBe(`Not saved. ${moved}`);
+    expect(button('Undo').query()).toBeNull();
+    expect(page.getByText(/is placed/).query()).toBeNull();
+    await expect.element(button('Next: Door 1')).toHaveFocus();
+    expect(server.calls.length).toBe(2);
+    await expectAccessible();
+    // or it is seen before
+    server.answer = () => Promise.resolve(ok);
+    for (const [press, more] of [
+      ['Put it here', on('first', 1, 1)],
+      ['Take off', on('ground', 1, 1)],
+      ['Put it here', { above: { name: 'the site' } }],
+    ] as const) {
+      await userEvent.click(button(/^(Move|Place)$/));
+      await userEvent.click(button(press));
+      await expect.element(button('Undo')).toBeVisible();
+      give(server, more);
+      await expect.element(page.getByText(/^Somebody else has changed Camera 1/)).toBeVisible();
+      expect(button('Undo').query()).toBeNull();
+      expect(alerted()).toBeUndefined();
+    }
+  });
+
+  it('can undo when only something else of the entry was changed', async () => {
+    const server = render('c1');
+    await userEvent.click(button('Put it here'));
+    server.answer = () => Promise.resolve(no('Stream.VersionConflict'));
+    await userEvent.click(button('Undo'));
+    await expect.poll(alerted).toBe('Not saved. Somebody else has changed Camera 1 in the meantime.');
+    server.answer = () => Promise.resolve(ok);
+    await userEvent.click(button('Undo'));
+    await expect.element(page.getByText(/^Camera 1 is back/)).toBeVisible();
+  });
+
   it('says that an entry is gone, or that there is no sheet', async () => {
     const onclose = vi.fn();
     const server = render('d1', { onclose });
