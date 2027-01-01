@@ -25,8 +25,8 @@
   } from './model.js';
   import type { PlanItem, PlanState, SavePlace } from './plan.js';
   import PlanView from './PlanView.svelte';
-  import { sheetsWith, type ScreenPlans, type ScreenPlanSheets } from './screen-plans.js';
-  import { readPlace, type PlanSheets } from './stored.js';
+  import { sheetsWith, type ScreenPlans } from './screen-plans.js';
+  import { readPlace } from './stored.js';
   import { words } from './words.js';
 
   let {
@@ -69,13 +69,7 @@
   // asked again whenever the record is read again: the sheets of something else change without it
   const found = new Kept(() => (again < 0 ? undefined : sheetsAt(ctx, client, record, model)));
   const stored = $derived(found.value?.plan);
-  // the same sheets are no new question for their addresses, or every picture would be loaded again
-  const shown = $derived(stored && JSON.stringify([stored, found.value?.whose]));
-  const sheets = new Kept(() => {
-    if (shown === undefined) return undefined;
-    const [plan, whose] = JSON.parse(shown) as [PlanSheets, ScreenPlanSheets];
-    return sheetsWith(plan, plans.picture, whose);
-  });
+  const sheets = $derived(sheetsWith(stored, plans.picture, found.value?.whose));
 
   // ---- what stands there ----
   const most = 1000;
@@ -114,11 +108,11 @@
   // ---- whether it stands ----
   const stands = $derived.by((): boolean | undefined => {
     // a question that is asked again and fails takes nothing away that stands there
-    if ((found.failed && !found.value) || (sheets.failed && !sheets.value)) return false;
+    if (found.failed && !found.value) return false;
     if (found.value === null || stored?.sheets.length === 0) return false;
     if (found.value && !stored) return false;
     if (lists.flat().some((l) => !l.ready && l.violation)) return false;
-    return sheets.value !== undefined && lists.flat().every((l) => l.ready) ? true : undefined;
+    return found.value && lists.flat().every((l) => l.ready) ? true : undefined;
   });
   $effect(() => {
     onstands(stands);
@@ -227,7 +221,7 @@
     <h2>{title}</h2>
     <PlanView
       label="{name}: {title}"
-      sheets={sheets.value ?? []}
+      {sheets}
       items={entries.map((e) => e.item)}
       kinds={sources.map((s) => ({ key: s.key, name: titleOf(ctx, s) }))}
       {states}

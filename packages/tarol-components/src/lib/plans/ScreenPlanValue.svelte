@@ -6,7 +6,8 @@
   import { Kept } from './kept.svelte.js';
   import { isUnknown, plansOf, type Known, type Plans } from './model.js';
   import ScreenPlace from './ScreenPlace.svelte';
-  import type { ScreenPlanField, ScreenPlans } from './screen-plans.js';
+  import { sheetsWith, type ScreenPlanField, type ScreenPlans } from './screen-plans.js';
+  import SheetPicture from './SheetPicture.svelte';
   import { readPlace, readPlan } from './stored.js';
   import { placingDe, placingEn } from './words-placing.js';
   import { words } from './words.js';
@@ -31,7 +32,7 @@
     plans: ScreenPlans | undefined;
   } = $props();
   const say = words({ en: placingEn, de: placingDe });
-  const sheets = $derived(readPlan(value)?.sheets ?? []);
+  const plan = $derived(readPlan(value));
   const stands = $derived(readPlace(value));
   const ctx = getScreenContext();
   const { client } = getTarol();
@@ -75,19 +76,13 @@
       {say}
     />
   {/if}
-{:else if sheets.length === 0}
+{:else if !plan?.sheets.length}
   —
 {:else}
   <ol>
-    {#each sheets as s (s.id)}
+    {#each sheetsWith(plan, plans?.picture ?? (() => ''), whose) as s (s.id)}
       <li>
-        {#if plans}
-          {#await plans.picture(s.picture.small ?? s.picture.id, whose) then src}
-            <img {src} alt="" loading="lazy" decoding="async" />
-          {:catch}
-            <small>{say('plan.noPicture')}</small>
-          {/await}
-        {/if}
+        {#if plans}<div><SheetPicture sheet={s} name={s.name} {say} /></div>{/if}
         {s.name}
       </li>
     {/each}
@@ -106,16 +101,10 @@
   li {
     inline-size: min(12rem, 100%);
   }
-  small {
-    display: block;
-  }
-  img {
-    display: block;
-    inline-size: 100%;
+  div {
     block-size: 8rem;
-    object-fit: contain;
     border: 1px solid var(--t-color-border);
     border-radius: var(--t-radius-1);
-    background: #fff;
+    overflow: hidden;
   }
 </style>

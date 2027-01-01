@@ -42,6 +42,8 @@
   import { tick, untrack } from 'svelte';
   import { PanZoom } from './pan-zoom.svelte.js';
   import { arrange, depth, letters, mostPins, nearTo, unit, ways, type Spot } from './plan.js';
+  import { addressOf, picturesHere, type Shows } from './pictures.js';
+  import PlanMissing from './PlanMissing.svelte';
   import PlanPicture from './PlanPicture.svelte';
   import PlanZoom from './PlanZoom.svelte';
   import { placingDe, placingEn } from './words-placing.js';
@@ -60,6 +62,7 @@
     onclose,
   }: PlanPlacingProps = $props();
   const say = words({ en: placingEn, de: placingDe });
+  const pictures = picturesHere();
   const id = $props.id();
   let root = $state<HTMLElement>();
   let view = $state<HTMLDivElement>();
@@ -101,7 +104,8 @@
     () => false,
     true,
   );
-  let shows = $state<'loading' | 'picture' | 'nothing'>('loading');
+  let shows = $state<Shows>('loading');
+  let again = $state.raw<() => void>();
   /** The spot under the cross, as it is stored. */
   const spot = $derived<Spot>({ x: Math.round(look.x), y: Math.round(look.y) });
 
@@ -416,7 +420,13 @@
               if (s.id !== current.id) turn(s.id);
             }}
           >
-            {#if s.small !== undefined}<img src={s.small} alt="" loading="lazy" decoding="async" />{/if}
+            {#if s.small !== undefined}<img
+                src={addressOf(s.small)}
+                {@attach pictures.draw(s, 'small', true)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />{/if}
             {s.name}
           </button>
         {/each}
@@ -442,7 +452,7 @@
           style:height="{deep * look.scale}px"
           style:transform="translate({look.left}px, {look.top}px)"
         >
-          {#key current.id}<PlanPicture sheet={current} {look} bind:shows />{/key}
+          {#key current.id}<PlanPicture sheet={current} {look} bind:shows bind:again />{/key}
           {#each pins as r (r.item.key)}
             <!-- who can't see them hears what is near -->
             <span
@@ -459,13 +469,12 @@
           {/each}
         </div>
         {#if aims && !saving?.place}<span class="t-placing-cross"></span>{/if}
-        {#if shows !== 'picture'}
-          <span class={['t-placing-over', { 't-placing-late': shows === 'loading' }]}>
-            {say(shows === 'nothing' ? 'plan.noPicture' : 'plan.loading')}
-          </span>
+        {#if shows === 'loading'}
+          <span class="t-placing-over t-placing-late">{say('plan.loading')}</span>
         {/if}
         {#if tag}<span class="t-placing-over t-placing-name" aria-hidden="true">{tag}</span>{/if}
       </div>
+      <PlanMissing over {shows} {say} onagain={() => again?.()} back={() => view} />
       <PlanZoom {look} {say} />
     </div>
     <span id="{id}-keys" hidden>{say('plan.crossKeys')}</span>

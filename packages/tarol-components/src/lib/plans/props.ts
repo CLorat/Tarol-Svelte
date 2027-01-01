@@ -1,7 +1,7 @@
 // The props of PlanSheetsField, which what it loads takes too.
 import type { SendPicture } from '@clorat/tarol-richtext/editor';
 import type { Form } from '@clorat/tarol-svelte';
-import type { PlanItem } from './plan.js';
+import type { FetchPicture, PlanItem } from './plan.js';
 import type { PlanSheets, StoredPlanSheet } from './stored.js';
 
 /** The props of PlanSheetsField. */
@@ -12,8 +12,11 @@ export interface PlanSheetsFieldProps {
   path: string;
   /** The visible label (the app's own, already translated text). */
   label: string;
-  /** Where a file is, by its id; a promise if the address has to be asked for. */
-  picture: (id: string) => string | Promise<string>;
+  /**
+   * Where a file is, by its id: its address, a promise if that has to be asked for, or a function that fetches the file. Called once
+   * somebody sees the picture.
+   */
+  picture: (id: string) => string | FetchPicture | Promise<string>;
   /**
    * Stores a picture and gives its id, as for a formatted text: the same function does for both. Called once for each
    * picture and once for its small one, one after the other. `code` of what it throws says why it failed.

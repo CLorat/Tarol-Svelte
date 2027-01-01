@@ -7,6 +7,7 @@ export type { PlanSheetsFieldProps } from './props.js';
 export { default as PlanView } from './PlanView.svelte';
 export type { PlanViewProps } from './PlanView.svelte';
 export type {
+  FetchPicture,
   PlanFilter,
   PlanItem,
   PlanKind,

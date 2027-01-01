@@ -88,7 +88,9 @@
     worst,
     type PlanRow,
   } from './plan.js';
+  import { addressOf, picturesHere, type Shows } from './pictures.js';
   import PlanList from './PlanList.svelte';
+  import PlanMissing from './PlanMissing.svelte';
   import PlanPaper from './PlanPaper.svelte';
   import PlanPicture from './PlanPicture.svelte';
   import PlanSign from './PlanSign.svelte';
@@ -118,6 +120,7 @@
   const say = words();
   /** A number of entries. Where not all were read, it is at least that many. */
   const count = (n: number): string => say.number(n) + (more ? '+' : '');
+  const pictures = picturesHere();
   const filter = $derived(given ?? {});
   const id = $props.id();
   let root = $state<HTMLElement>();
@@ -204,7 +207,8 @@
     () => current?.width ?? 0,
     () => large,
   );
-  let shows = $state<'loading' | 'picture' | 'nothing'>('loading');
+  let shows = $state<Shows>('loading');
+  let again = $state.raw<() => void>();
   /** The spot for something new that somebody is choosing. */
   let spot = $state.raw<{ x: number; y: number }>();
   // another sheet begins whole, whoever turned to it
@@ -784,7 +788,13 @@
               sheet = s.id;
             }}
           >
-            {#if s.small !== undefined}<img src={s.small} alt="" loading="lazy" decoding="async" />{/if}
+            {#if s.small !== undefined}<img
+                src={addressOf(s.small)}
+                {@attach pictures.draw(s, 'small', true)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />{/if}
             <span>{s.name}</span>
             <span class="t-plan-count">{count(n)}</span>
           </button>
@@ -867,7 +877,7 @@
             style:aspect-ratio="{unit} / {deep}"
             style:transform="translate({look.left}px, {look.top}px)"
           >
-            {#key current.id}<PlanPicture sheet={current} {look} bind:shows />{/key}
+            {#key current.id}<PlanPicture sheet={current} {look} bind:shows bind:again />{/key}
             {#each drawn as p (p.key)}
               {const only = $derived(p.rows.length === 1 ? p.rows[0] : undefined)}
               {const link = $derived(only?.item.href)}
@@ -920,12 +930,20 @@
               ></div>
             {/if}
           </div>
-          {#if shows === 'nothing'}<p class="t-plan-over">{say('plan.noPicture')}</p>
-          {:else if shows === 'loading'}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
-          {:else if standing.length === 0}<p class="t-plan-over">{say('plan.nothingHere')}</p>{/if}
+          {#if shows === 'loading'}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
+          {:else if shows === 'picture' && standing.length === 0}<p class="t-plan-over">
+              {say('plan.nothingHere')}
+            </p>{/if}
 
           <span class="t-plan-hidden" role="status">{said}</span>
         </div>
+        <PlanMissing
+          over
+          {shows}
+          {say}
+          onagain={() => again?.()}
+          back={() => view?.querySelector<HTMLElement>('[tabindex="0"]') ?? view}
+        />
         {#if spot}
           <div class={['t-plan-card', `t-plan-${beside ?? 'left'}`]}>
             <strong>{spotText(say, standing, spot, deep)}</strong>
@@ -1015,6 +1033,7 @@
     title={label}
     line={[say('plan.printed', { date: say.day(new Date()) }), line, ...(note ? [note] : [])].join(' · ')}
     near={root}
+    ready={() => pictures.idle()}
     ondone={() => (printing = false)}
   >
     <PlanPaper

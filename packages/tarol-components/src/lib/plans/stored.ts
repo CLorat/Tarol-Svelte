@@ -1,6 +1,6 @@
 // What a server keeps of a plan (Tarol.Plans): `PlanSheets` of something that has one, `PlaceOnPlan` of something that stands
 // there. A generated client takes both types from here. PlanView has shapes of its own, with addresses instead of ids.
-import { depth, type PlanItem, type PlanSheet } from './plan.js';
+import { depth, type FetchPicture, type PlanItem, type PlanSheet } from './plan.js';
 
 /** The sheets of a plan as the server keeps them, in their order. */
 export interface PlanSheets {
@@ -115,18 +115,26 @@ export function readPlace(value: unknown): PlaceOnPlan | undefined {
 
 /**
  * The sheets for PlanView and PlanPlacing. `picture` says where a file is; one address is signed for a while only, so it is
- * asked again whenever the sheets are.
+ * asked again whenever the sheets are. Or it gives a function that fetches the file, which is called once somebody sees it.
  */
-export const sheetsOf = (plan: PlanSheets | null | undefined, picture: (id: string) => string): PlanSheet[] =>
-  (plan?.sheets ?? []).map(({ id, name, picture: p }) => ({
-    id,
-    name,
-    src: picture(p.id),
-    // nobody measured it: a square, as the server takes it
-    width: p.width ?? 0,
-    height: p.height ?? 0,
-    small: p.small === undefined ? undefined : picture(p.small),
-  }));
+export const sheetsOf = <P extends string | FetchPicture>(
+  plan: PlanSheets | null | undefined,
+  picture: (id: string) => P,
+): (PlanSheet & { src: P; small?: P | undefined })[] =>
+  (plan?.sheets ?? []).map(({ id, name, picture: p }) => {
+    const src = picture(p.id);
+    return {
+      id,
+      name,
+      src,
+      // nobody measured it: a square, as the server takes it
+      width: p.width ?? 0,
+      height: p.height ?? 0,
+      small: p.small === undefined ? undefined : picture(p.small),
+      // a function is another one each time, and the file is the same
+      ...(typeof src === 'function' ? { file: p.id } : {}),
+    };
+  });
 
 /** Why a place doesn't count: the server's code. */
 export interface PlaceToDo {

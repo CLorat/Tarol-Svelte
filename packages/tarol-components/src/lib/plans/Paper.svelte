@@ -3,13 +3,14 @@
   prints, in the light colours, and the rest of the page is left out. Printing waits for the pictures, but not for ever.
 -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { getMessages } from '@clorat/tarol-design';
 
   let {
     title,
     line,
     near,
+    ready,
     ondone,
     children,
   }: {
@@ -18,6 +19,8 @@
     line: string;
     /** An element of the window that prints: it can be another than the one this code runs in (Undock). */
     near: HTMLElement;
+    /** When the pictures that are fetched are there. */
+    ready: () => Promise<unknown>;
     ondone: () => void;
     children: Snippet;
   } = $props();
@@ -36,7 +39,9 @@
     view.addEventListener('afterprint', done);
     // a picture that can't be had, or doesn't come, doesn't keep the rest from being printed
     void Promise.race([
-      Promise.allSettled([...paper.querySelectorAll('img')].map((i) => i.decode())),
+      tick()
+        .then(ready)
+        .then(() => Promise.allSettled([...paper.querySelectorAll('img')].map((i) => i.decode()))),
       new Promise((late) => view.setTimeout(late, 5000)),
     ]).then(() => {
       if (!gone) view.print();

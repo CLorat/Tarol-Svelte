@@ -99,7 +99,11 @@ describe('a detail', () => {
     await client.change({ method: 'POST', path: '/cameras/name' });
     await expect.element(page.getByRole('link', { name: /^Camera 9 on the plan/ })).toBeVisible();
     expect(document.querySelector('.t-cutout img')).toBe(before);
-    expect([asked.mock.calls.length, picture.mock.calls.length]).toEqual([1, 2]);
+    // and only the small one: nobody has asked for more
+    expect([asked.mock.calls.length, picture.mock.calls.map(([id]) => id)]).toEqual([
+      1,
+      [plan.sheets[0]?.picture.small],
+    ]);
     // another place on the same sheet is asked about, and shown at once
     camera.place = { ...there, x: 5000 };
     await client.change({ method: 'POST', path: '/cameras/place' });
@@ -125,7 +129,7 @@ describe('a detail', () => {
     render('buildings', { plans: all({ picture }) });
     await expect.element(page.getByRole('listitem').filter({ hasText: 'First floor' })).toBeVisible();
     await expect.poll(() => document.querySelectorAll('.t-fields img').length).toBe(2);
-    expect(asked).toEqual([plan.sheets[0]?.picture.small, plan.sheets[1]?.picture.id]);
+    expect(asked.sort()).toEqual([plan.sheets[0]?.picture.small, plan.sheets[1]?.picture.id]);
     await expectAccessible();
   });
 });

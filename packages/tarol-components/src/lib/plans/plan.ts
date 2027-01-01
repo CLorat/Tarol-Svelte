@@ -25,23 +25,35 @@ export interface PlanState {
   tone?: PlanTone | undefined;
 }
 
+/**
+ * Fetches a picture, where an address can't say who is signed in: called when the picture is seen, and again by "Try again".
+ * It gives the file, or an address that works by itself for a while. `signal` ends it when nobody looks any more. When the
+ * picture can't be had (refused, not there, no connection) it throws. The view makes the address of the file and gives it back.
+ */
+export type FetchPicture = (signal: AbortSignal) => Promise<Blob | string>;
+
 /** A sheet: one picture of a plan. */
 export interface PlanSheet {
   /** Stable and unique: what `sheet` of a place names. */
   id: string;
   /** Its name, e.g. "Ground floor". */
   name: string;
-  /** The address of the picture. */
-  src: string;
+  /** The address of the picture, or a function that fetches it. Where there is a small one, only who zooms in gets this one. */
+  src: string | FetchPicture;
   /** The width of the picture in pixels. Together with `height` it also says how far down a place can be. */
   width: number;
   /** The height of the picture in pixels. */
   height: number;
   /**
    * The address of the same picture with 1,600 pixels on its longer side. Only this one is loaded until somebody zooms in,
-   * and it stands on the button of the sheet.
+   * and it stands on the button of the sheet. Or a function that fetches it, called for a button once that is in view.
    */
-  small?: string | undefined;
+  small?: string | FetchPicture | undefined;
+  /**
+   * What tells these pictures from others where `src` is a function, e.g. the id of the file: then they aren't fetched again when
+   * the sheets are read again. Without it another function is another picture. `sheetsOf` sets it.
+   */
+  file?: string | undefined;
 }
 
 /** A spot of a sheet, as it is stored: 10,000 is the width of the sheet, in the same unit across and down. */
