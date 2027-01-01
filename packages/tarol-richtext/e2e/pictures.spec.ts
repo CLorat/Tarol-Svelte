@@ -34,10 +34,11 @@ async function send(page: Page, width: number, height: number, type: string, noi
 }
 
 test.describe('pictures', () => {
-  for (const [name, w, h, type, noise, width, height, as] of [
+  for (const [name, w, h, type, noise, width, height, as, wide = ''] of [
     ['a small drawing stays as large as it is, and PNG', 300, 200, 'image/png', false, 300, 200, /png/],
     ['a wide photo is made smaller', 4000, 1000, 'image/jpeg', false, 2000, 500, /jpeg/],
-    ['a tall one, too', 1000, 4000, 'image/jpeg', false, 500, 2000, /jpeg/],
+    // and not taller than what can be seen at once
+    ['a tall one, too', 1000, 4000, 'image/jpeg', false, 500, 2000, /jpeg/, ' 25%'],
     ['a large PNG of a photo becomes a JPEG', 1600, 1200, 'image/png', true, 1600, 1200, /jpeg/],
     ['WebP stays WebP', 300, 200, 'image/webp', false, 300, 200, /webp/],
   ] as const)
@@ -50,7 +51,7 @@ test.describe('pictures', () => {
       expect(one!.type).toMatch(as);
       expect(one!.bytes).toBeLessThanOrEqual(2_000_000);
       expect(one!.bytes).toBeGreaterThan(50);
-      expect(await robot.written()).toBe('p a|\nimg up1');
+      expect(await robot.written()).toBe(`p a|\nimg up1${wide}`);
     });
 
   test('a photo stands upright and doesn’t say where it was taken', async ({ robot }) => {

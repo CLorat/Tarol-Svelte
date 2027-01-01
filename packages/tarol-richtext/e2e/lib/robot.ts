@@ -548,7 +548,9 @@ export class Robot {
             };
           }),
           selected: Array.from(text.querySelectorAll('[data-selected]'), (e) =>
-            e.hasAttribute('data-cell') ? e.getAttribute('data-cell')! : (e.getAttribute('data-part') ?? e.tagName),
+            e.hasAttribute('data-cell')
+              ? e.getAttribute('data-cell')!
+              : (e.getAttribute('data-part') ?? `a name in ${e.closest('[data-part]')!.getAttribute('data-part')!}`),
           ),
           onTheWay: {
             drawn: Array.from(text.querySelectorAll('[data-upload]'), (e) => e.getAttribute('data-upload')!),
@@ -622,8 +624,13 @@ export class Robot {
           bad.push(`page: ${p.id} shows ${JSON.stringify(l.runs)}, not ${JSON.stringify(p.runs)}`);
       }
     });
-    const marked =
-      selection?.kind === 'cells' ? cellsOf(parts, selection) : selection?.kind === 'part' ? [selection.part] : [];
+    const marked = !selection
+      ? []
+      : selection.kind === 'cells'
+        ? cellsOf(parts, selection)
+        : selection.kind === 'part'
+          ? [selection.part]
+          : wholeIn(parts, selection);
     if (dom.focus && marked.join() !== selected.join())
       bad.push(`page: selected are ${selected.join()} and should be ${marked.join()}`);
     if (onTheWay.drawn.toSorted().join() !== onTheWay.known.toSorted().join())
@@ -700,6 +707,40 @@ export function cellsOf(parts: readonly Part[], s: TextSelection & { kind: 'cell
   return between(rows, s.anchor.row, s.head.row).flatMap((r) =>
     between(columns, s.anchor.column, s.head.column).map((c) => `${r.id}/${c.id}`),
   );
+}
+/** What a selected text goes over that isn't a letter, in the order of the page: pictures and tables, names, own inlines. */
+function wholeIn(parts: readonly Part[], s: TextSelection & { kind: 'text' }): string[] {
+  type Place = readonly number[];
+  const before = (a: Place, b: Place) => {
+    const i = a.findIndex((x, n) => x !== b[n]);
+    return i >= 0 && a[i]! < b[i]!;
+  };
+  const place = ({ part, row, column, line = 0, at }: Point): Place => {
+    const i = parts.findIndex((p) => p.id === part);
+    // that an end stands in no part at all is another mistake, said elsewhere
+    const { runs, rows = [], columns = [] } = parts[i] ?? {};
+    if (row === undefined) return runs ? [i, 1, 0, 0, 0, at] : [i, at ? 2 : 0, 0, 0, 0, 0];
+    const [y, x] = [rows.findIndex((r) => r.id === row), columns.findIndex((c) => c.id === column)];
+    return [i, 1, y, x, line, at];
+  };
+  const [a, b] = [place(s.anchor), place(s.head)];
+  const [from, to] = before(b, a) ? [b, a] : [a, b];
+  const over = (x: Place, y: Place) => !before(x, from) && !before(to, y);
+  const names = (id: string, runs: readonly Run[], where: Place) => {
+    let at = 0;
+    return runs.flatMap((r) => {
+      const begin = at;
+      at += r.text?.length ?? 1;
+      return r.text === undefined && over([...where, begin], [...where, at]) ? [`a name in ${id}`] : [];
+    });
+  };
+  return parts.flatMap((p, i) => [
+    ...(!p.runs && over([i, 0, 0, 0, 0, 0], [i, 2, 0, 0, 0, 0]) ? [p.id] : []),
+    ...names(p.id, p.runs ?? [], [i, 1, 0, 0, 0]),
+    ...(p.rows ?? []).flatMap((r, y) =>
+      r.cells.flatMap((c, x) => c.lines.flatMap((l, n) => names(p.id, l.runs, [i, 1, y, x, n]))),
+    ),
+  ]);
 }
 const lengthOf = (runs: readonly Run[] | undefined) => (runs ?? []).reduce((n, r) => n + (r.text?.length ?? 1), 0);
 function outside(parts: readonly Part[], s: TextSelection): string[] {

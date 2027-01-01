@@ -129,6 +129,13 @@ describe('a name that somebody clicked', () => {
     s.editor.run('select', from(at('iiiiii', 1), at('cccccc', 1)));
     expect(s.marked()).toEqual(['role:r1']);
   });
+  it('but a table isn’t selected by letters in one of its cells', () => {
+    const s = open([p('aaaaaa', 'above'), grid('one ¦ b ‖ c ¦ d'), p('bbbbbb', 'below')]);
+    s.editor.run('select', from(inCell(0, 0, 0), inCell(0, 0, 2)));
+    expect(s.marked()).toEqual([]);
+    s.editor.run('select', from(at('aaaaaa', 2), at('bbbbbb', 1)));
+    expect(s.marked()).toEqual(['tttttt']);
+  });
 });
 
 describe('the page beside a picture, a row and cells', () => {
@@ -241,4 +248,25 @@ it('a click in a cell leaves the lines around it alone', async () => {
   await keys('x');
   expect(now()).toBe('[table]|end');
   expect(editor.selection().kind).toBe('text');
+});
+
+describe('who writes on behind pasted words whose picture isn’t there yet', () => {
+  const put = (s: Shown, html: string): void => {
+    const data = new DataTransfer();
+    data.setData('text/html', html);
+    s.root.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  };
+  const words = '<ol><li>one</li><li>two <img src="file:///C:/a.png"><img src="file:///C:/b.png"></li></ol>';
+  it.each([
+    ['above another step', [p('aaaaaa', 'first', step), p('bbbbbb', 'last', step)], 5, words, '#firstone|#two!|#last'],
+    ['at the end of the text', [p('aaaaaa', 'first', step)], 5, words, '#firstone|#two!'],
+    ['within a step', [p('aaaaaa', 'first', step)], 2, words, '#fione|#two!|#rst'],
+    ['whose picture has words below it', [p('aaaaaa', 'a')], 1, `${words}<p>end</p>`, 'aone|#two|end!'],
+  ] as const)('goes on there: %s', async (_, parts, n, html, then) => {
+    const s = open(parts, caret(at('aaaaaa', n)), { upload: () => Promise.resolve('new1') });
+    put(s, html);
+    await keys('!');
+    expect(s.now()).toBe(then);
+    expect(s.editor.uploads).toHaveLength(2);
+  });
 });

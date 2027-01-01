@@ -1577,6 +1577,16 @@ export class Page {
       };
       places.push([{ ...file, more }, i]);
     }
+    // whoever writes on does so behind the words that came, not in the line below the pictures
+    const { selection } = change;
+    const waiting = (i: number): boolean => places.some(([, x]) => x === i);
+    const below =
+      selection.kind === 'text' && old.has(selection.head.part) ? indexOf(change.parts, selection.head.part) : 0;
+    if (selection.kind === 'text' && selection.head.at === 0 && waiting(below - 1)) {
+      const above = all.slice(0, below).findLast((_, i) => !waiting(i));
+      const line = above === undefined ? undefined : change.part(above);
+      if (line?.runs) change.caret(line.id, lengthOfRuns(line.runs));
+    }
     for (const [, i] of places) change.remove(indexOf(change.parts, all[i] ?? ''));
     session.commit(change, lost);
     // the end of a change may take a part away that the field doesn't allow

@@ -23,8 +23,11 @@ test.describe('focus', () => {
     expect(await focused(robot)).toBe('before');
     expect(await robot.wrong()).toEqual([]);
   });
-  test('Tab leaves an item that can go no deeper', async ({ robot }) => {
+  test('Tab stays in an item that can go no deeper, and behind Escape it leaves the text', async ({ robot }) => {
     await robot.load('- a\n-- b|');
+    await robot.do(press('Tab'));
+    expect(await focused(robot)).toBe('text');
+    await robot.do(press('Escape'));
     await robot.do(press('Tab'));
     expect(await focused(robot)).toBe('after');
     expect((await robot.written()).startsWith('- a\n-- b')).toBe(true);

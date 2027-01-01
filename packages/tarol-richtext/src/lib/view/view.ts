@@ -783,7 +783,9 @@ export class View {
     range.setEnd(...b);
     return Array.from(this.root.querySelectorAll('[data-target],[data-inline],[data-part]')).filter((el) => {
       const seen = this.byElement.get(el);
-      return (seen ? !seen.line : this.things.has(el)) && range.intersectsNode(el);
+      const whole = seen ? !seen.line : this.things.has(el);
+      // a table with letters selected in one of its cells isn't
+      return whole && range.intersectsNode(el) && !el.contains(range.commonAncestorContainer);
     });
   }
 

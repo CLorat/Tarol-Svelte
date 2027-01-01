@@ -135,16 +135,19 @@ test.describe('tables', () => {
     expect(await robot.written()).toBe('p z|');
   });
 
-  test('Tab is no trap: it leaves the text behind an empty last row, and Shift+Tab before the first cell', async ({
-    robot,
-  }) => {
-    await robot.load('tab a ¦ b ‖ ¦ |');
-    for (let i = 0; i < 3 && !(await robot.away()); i++) await robot.do(press('Tab'));
-    expect(await robot.away()).toBe(true);
-    expect((await robot.state()).parts[0]!.rows).toHaveLength(2);
-    await robot.load('tab |a ¦ b');
-    for (let i = 0; i < 3 && !(await robot.away()); i++) await robot.do(press('Shift+Tab'));
-    expect(await robot.away()).toBe(true);
+  test('Tab is no trap: behind Escape it leaves the text, and doesn’t make a row', async ({ robot }) => {
+    for (const [key, text] of [
+      ['Tab', 'tab a ¦ b ‖ ¦ |'],
+      ['Shift+Tab', 'tab |a ¦ b'],
+    ] as const) {
+      await robot.load(text);
+      await robot.do(press(key));
+      expect(await robot.away()).toBe(false);
+      await robot.do(press('Escape'));
+      await robot.do(press(key));
+      expect(await robot.away()).toBe(true);
+      expect((await robot.state()).parts[0]!.rows).toHaveLength(text.split('‖').length);
+    }
   });
 
   test('a row moved over the head: every row is still there, and the page shows what the text says', async ({

@@ -586,6 +586,16 @@ describe('the place of a picture that didn’t come along', () => {
     up.all[0]?.cancel();
     expect(up.all).toEqual([]);
   });
+  test('comes back with its line as it was: there is still nothing to send', async () => {
+    const { up, states, s } = play([p('a', 'a'), p('b', 'b'), p('c', 'c')], at('b', 1));
+    up.add([missing()], up.gap());
+    s.select({ kind: 'text', anchor: { part: 'a', at: 1 }, head: { part: 'c', at: 0 } });
+    s.run('backspace');
+    expect(up.all).toEqual([]);
+    s.run('undo');
+    await settled();
+    expect([states(), up.busy]).toEqual([['failed File.Missing'], false]);
+  });
   test('isn’t marked where no picture can come in, and isn’t said twice', () => {
     const { up } = play([p('a', 'a')], at('a', 1), { send: false });
     const said = nothingLost();

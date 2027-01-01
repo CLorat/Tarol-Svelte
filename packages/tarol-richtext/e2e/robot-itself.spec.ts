@@ -84,6 +84,16 @@ const breaks: [name: string, what: { change: (p: Part[]) => void } | (() => void
     /page: selected are {2}and should be p00004/,
   ],
   [
+    'a name in a selected text that doesn’t look selected',
+    () =>
+      ((p) => (window.lab.selection = () => p))({
+        kind: 'text',
+        anchor: { part: 'p00002', at: 0 },
+        head: { part: 'p00005', at: 0 },
+      } as const),
+    /page: selected are {2}and should be .*p00004/,
+  ],
+  [
     'selected cells that nobody sees',
     () =>
       ((p) => (window.lab.selection = () => p))({
