@@ -4,12 +4,19 @@ export type Styles = Readonly<Record<string, Readonly<Record<string, string>>>>;
 // Only what the editor needs to work, and what tells a thing from words without a colour alone. The rest is the application's.
 const css = `
 [data-richtext]{position:relative;white-space:break-spaces;overflow-wrap:break-word;-webkit-user-select:text;user-select:text}
-[data-richtext] [data-ghost]{position:absolute;margin:0;inline-size:100%;pointer-events:none}
-[data-richtext] [data-ghost=quiet]{caret-color:transparent}
+[data-richtext] [data-ghost]{position:absolute;margin:0;inline-size:2px;overflow:clip;white-space:nowrap;pointer-events:none}
+[data-richtext] [data-ghost=quiet]{opacity:0}
+[data-richtext] [data-ghost=end]{position:static;inline-size:auto}
 [data-richtext] [data-target],[data-richtext] [data-inline]{border:1px solid;border-radius:.25em;padding-inline:.2em;white-space:normal}
 [data-richtext] [data-link]{text-decoration:underline dotted}
 [data-richtext] [data-selected]{outline:2px solid Highlight;outline-offset:2px}
+[data-richtext] figure[data-selected]{outline:none}
+[data-richtext] figure[data-selected]>img{outline:2px solid Highlight;outline-offset:2px}
+[data-richtext] :is([data-target],[data-inline])[data-selected]{outline-offset:0;background-color:Highlight;color:HighlightText;forced-color-adjust:none}
 [data-richtext] div[data-kind]:has(>[data-host]){display:flex;align-items:baseline;gap:.4em}
+[data-richtext] :is(td,th) ul:not([data-kind]){list-style-type:disc}
+[data-richtext] :is(td,th) li ul:not([data-kind]){list-style-type:circle}
+[data-richtext] :is(td,th) li li ul:not([data-kind]){list-style-type:square}
 [data-richtext] [data-host]+p{flex:1;min-inline-size:0}
 [data-richtext] [data-host]{-webkit-user-select:none;user-select:none}
 [data-richtext] ul[data-kind]{list-style:none;padding-inline-start:0}

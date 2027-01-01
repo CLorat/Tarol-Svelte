@@ -190,14 +190,28 @@ const insertText = (state: State, arg: unknown): Change | undefined => {
   );
 };
 
+/**
+ * A line beside an object that somebody goes on behind. Behind the last one of an item `next` begins the next item at once: an
+ * object has no end that one could press Enter at a second time.
+ */
+function step(state: State, change: Change, next: boolean): Change {
+  const { part: id } = change.line();
+  const i = indexOf(change.parts, id);
+  const part = change.parts[i];
+  const below = change.parts[i + 1];
+  const owner = ownerOf(change.parts, i);
+  const level = levelOf(part ?? { kind: '' });
+  const last = !below || levelOf(below) < level || (isItem(below) && levelOf(below) <= level);
+  return next && last && isLine(owner, state.setting)
+    ? change.set(id, { ...freshLine(state, { ...owner, level }), style: null })
+    : change;
+}
+
 function enter(state: State): Change | undefined {
   const change = changeOf(state);
   if (state.selection.kind === 'text') change.clear();
   const at = here(change.after);
-  if (!at) {
-    change.line();
-    return change;
-  }
+  if (!at) return step(state, change, true);
   const { part, i } = at;
   const length = lengthOfRuns(part.runs);
   const level = levelOf(part);
@@ -226,7 +240,7 @@ function enter(state: State): Change | undefined {
 }
 
 const lineBreak = (state: State): Change | undefined => {
-  if (state.selection.kind === 'part') return enter(state);
+  if (state.selection.kind === 'part') return step(state, changeOf(state), false);
   return from(
     'command',
     typeRuns(state, ({ link, ...look }) => [{ text: '\n', ...look, ...(link ? { link } : {}) }], 'command'),
@@ -346,9 +360,14 @@ const isKind = (p: Part, arg: Arg): boolean =>
 const kind: Command = {
   run(state, arg, asking = false) {
     const wanted = argOf(arg);
-    const lines = linesOfSelection(state);
-    const again = lines.length > 0 && wanted['kind'] !== 'paragraph' && lines.every((p) => isKind(p, wanted));
     const change = changeOf(state);
+    let lines = linesOfSelection(state);
+    if (!lines.length && isCaret(state.selection)) {
+      // beside an object there is no line yet: it begins as what it is to be
+      change.line();
+      lines = linesOfSelection(change.after);
+    }
+    const again = lines.length > 0 && wanted['kind'] !== 'paragraph' && lines.every((p) => isKind(p, wanted));
     for (const p of lines) {
       const members = asKind(state, p, again ? { kind: 'paragraph' } : wanted);
       if (!members) return undefined;
@@ -677,6 +696,16 @@ const remove = (state: State): Change | undefined => {
   return at < 0 ? undefined : from('delete', removeAt(changeOf(state), at));
 };
 
+/** Takes out the paragraphs that the selection touches, or the items with all that belongs to them. */
+const removePart = (state: State): Change | undefined => {
+  const { selection, parts } = state;
+  if (selection.kind !== 'text' || cellOf(selection)) return undefined;
+  const [first, behind] = blockOfSelection(state);
+  const change = from('delete', changeOf(state)).remove(first, behind);
+  const next = parts[behind];
+  return next ? change.caret(next.id, 0) : change;
+};
+
 const head: Command = {
   run(state) {
     const { table } = tableOf(state) ?? {};
@@ -766,6 +795,7 @@ export const commands: Readonly<Record<string, Command>> = {
   insertImage: { run: insertImage },
   image: { run: image },
   remove: { run: remove },
+  removePart: { run: removePart },
   data: { run: data },
   select: {
     run(state, arg) {

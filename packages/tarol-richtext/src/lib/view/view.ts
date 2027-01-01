@@ -4,7 +4,7 @@ import { isOwn, levelOf, outline, type OutlineItem, type OutlineList, type Outli
 import type { Cell, Column, Data, Line, Names, Part, Row, Run } from '../form/types.js';
 import { nameOf, sayObject } from '../form/words.js';
 import { rangeOf } from '../model/change.js';
-import { cellsOf, samePlace, samePoint, type Place, type Point, type TextSelection } from '../model/point.js';
+import { cellsOf, isCaret, samePlace, samePoint, type Place, type Point, type TextSelection } from '../model/point.js';
 import { lengthOfRuns, runAt } from '../model/runs.js';
 import type { Picture } from '../pictures.js';
 import { drawLine, looksRight, offsetAt, placeAt, type Things } from './line.js';
@@ -665,6 +665,7 @@ export class View {
   private list(n: OutlineList): HTMLElement {
     const el = this.doc.createElement(n.list === 'number' ? 'ol' : 'ul');
     if (isOwn(n.list)) el.setAttribute('data-kind', n.list);
+    if (n.type) el.setAttribute('type', n.type);
     return el;
   }
   private item(item: OutlineItem, old: HTMLLIElement | undefined): HTMLLIElement {
@@ -694,6 +695,7 @@ export class View {
       if (
         first?.nodeName === el.nodeName &&
         first.getAttribute('data-kind') === el.getAttribute('data-kind') &&
+        first.getAttribute('type') === el.getAttribute('type') &&
         !used.has(first)
       )
         el = first;
@@ -757,10 +759,11 @@ export class View {
     for (const [id, { el, sort }] of this.seen) if (sort === 'image') el.toggleAttribute('data-replaced', ids.has(id));
   }
 
-  /** Shows what is selected as a whole: a part, or cells. */
-  mark(selection: TextSelection): void {
+  /** Shows what is selected as a whole: a part, cells, or within a selected text the things that the browser doesn't show so. */
+  mark(selection: TextSelection, parts: readonly Part[] = []): void {
     const now = new Set<Element | undefined>();
     if (selection.kind === 'part') now.add(this.element(selection.part));
+    if (selection.kind === 'text' && !isCaret(selection)) for (const el of this.covered(parts, selection)) now.add(el);
     const table = selection.kind === 'cells' ? this.seen.get(selection.part)?.part : undefined;
     if (table && selection.kind === 'cells') for (const c of cellsOf(table, selection)) now.add(this.cell(c));
     this.root.toggleAttribute('data-cells', !!table);
@@ -768,6 +771,20 @@ export class View {
     this.selected = new Set([...now].filter((el) => el !== undefined));
     for (const el of was) if (!now.has(el)) el.removeAttribute('data-selected');
     for (const el of this.selected) if (!was.has(el)) el.setAttribute('data-selected', '');
+  }
+
+  /** The names and own inlines in a selected text, and the objects that it goes over. */
+  private covered(parts: readonly Part[], selection: TextSelection): readonly Element[] {
+    const { from, to } = rangeOf(parts, selection);
+    const [a, b] = [this.placeAt(from), this.placeAt(to)];
+    if (!a || !b) return [];
+    const range = this.doc.createRange();
+    range.setStart(...a);
+    range.setEnd(...b);
+    return Array.from(this.root.querySelectorAll('[data-target],[data-inline],[data-part]')).filter((el) => {
+      const seen = this.byElement.get(el);
+      return (seen ? !seen.line : this.things.has(el)) && range.intersectsNode(el);
+    });
   }
 
   /**
@@ -783,7 +800,9 @@ export class View {
       const i = old.findIndex((g) => samePoint(g.point, point));
       const [same] = i < 0 ? [] : old.splice(i, 1);
       const el = same?.el ?? this.doc.createElement('p');
-      el.setAttribute('data-ghost', quiet ? 'quiet' : '');
+      // behind the last part there is nothing that it could push down, and no room either
+      const end = !cell && point.at && point.part === this.parts.at(-1)?.id;
+      el.setAttribute('data-ghost', quiet ? 'quiet' : end ? 'end' : '');
       if (!same) el.append(this.doc.createElement('br'));
       // a cell that was drawn again has lost it
       if (!same || (cell && el.parentNode !== cell)) {

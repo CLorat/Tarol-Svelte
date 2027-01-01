@@ -198,6 +198,14 @@ describe('arrows in a table', () => {
     expect(at()).toBe('0,0:0');
     expect(picked(root)).toEqual([]);
   });
+  it('with Shift in a table from right to left select the cell on the side of the key', async () => {
+    const { editor, root } = open(nine, cells(1, 1));
+    root.dir = 'rtl';
+    await keys('{Shift>}{ArrowLeft}{/Shift}');
+    expect(editor.selection()).toEqual(cells(1, 1, 1, 2));
+    await keys('{Shift>}{ArrowRight}{ArrowRight}{/Shift}');
+    expect(editor.selection()).toEqual(cells(1, 1, 1, 0));
+  });
   it('with Shift from the text above take the whole table along', async () => {
     const { at } = open(nine, caret({ part: 'aaaaaa', at: 5 }));
     await keys('{Shift>}{ArrowRight}{/Shift}');
@@ -285,6 +293,11 @@ describe('selected cells', () => {
     // out of the table, and back into it
     await touch([spot(handle('to')!), spot(document.querySelector('[data-part=bbbbbb]')!), spot(td(2, 1))]);
     expect(at()).toBe('[0,1 2,1]');
+    // a mouse beside the screen moves it on too, when it has left the handle at once
+    const to = handle('to')!;
+    const capture = vi.spyOn(to, 'setPointerCapture').mockReturnValue();
+    to.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true, cancelable: true }));
+    expect(capture).toHaveBeenCalledWith(7);
     await keys('{Escape}');
     expect(handle('from')).toBeNull();
   });

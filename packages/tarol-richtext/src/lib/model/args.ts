@@ -63,6 +63,8 @@ export interface CommandArgs {
   image: { readonly image?: string; readonly alt?: string | null; readonly width?: number | null };
   /** Takes out the object that is selected, or the table with the selection. */
   remove: undefined;
+  /** Takes out the paragraphs that the selection touches, or the items with all that belongs to them. */
+  removePart: undefined;
   /** Selects something. */
   select: TextSelection;
   /** The cell, then the table, then everything. */

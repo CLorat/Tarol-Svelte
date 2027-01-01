@@ -126,6 +126,38 @@ describe('a picture on its way', () => {
     expect(b!.width).toBeCloseTo(root.getBoundingClientRect().width / 2, -1);
     expect(getComputedStyle(part('iiiiii')).display, 'the old one is away meanwhile').toBe('none');
   });
+  it('has the height of the picture from the start, also where the application draws it', async () => {
+    const drawUpload = (): { update: () => void; destroy: () => void } => ({
+      update: () => undefined,
+      destroy: () => undefined,
+    });
+    const { editor, sending, boxes } = open([p('aaaaaa', 'a')], { drawUpload });
+    editor.upload([await picture(400, 200)]);
+    await sending(1);
+    const box = boxes()[0]!.getBoundingClientRect();
+    expect(box.width / box.height).toBeCloseTo(2, 1);
+  });
+  it('is nothing that a press selects, and a caret in it stands beside it', async () => {
+    const { editor, sending, boxes, part } = open([p('aaaaaa', 'one'), p('bbbbbb', 'two')]);
+    editor.upload([await picture(300, 200)], { at: { part: 'aaaaaa', at: 3 } });
+    await sending(1);
+    const caret = { kind: 'text', anchor: { part: 'bbbbbb', at: 1 }, head: { part: 'bbbbbb', at: 1 } } as const;
+    editor.run('select', caret);
+    const [box] = boxes();
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    box!.dispatchEvent(down);
+    expect(down.defaultPrevented, 'the browser would take the caret away').toBe(true);
+    await click(spot(box!));
+    expect(editor.selection()).toEqual(caret);
+    // what begins in it, as a search of the browser may select it, begins beside it
+    document.getSelection()!.setBaseAndExtent(box!, 0, part('bbbbbb').firstChild!, 2);
+    await settled();
+    expect(editor.selection()).toEqual({
+      kind: 'text',
+      anchor: { part: 'aaaaaa', at: 1 },
+      head: { part: 'bbbbbb', at: 2 },
+    });
+  });
   it('that fails says why; the old picture is there again', async () => {
     const { editor, sending, sent, boxes, part } = open([p('aaaaaa', 'a'), image('iiiiii')]);
     editor.upload([await picture(40, 40)], { replace: 'iiiiii' });

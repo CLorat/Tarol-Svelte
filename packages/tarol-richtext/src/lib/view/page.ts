@@ -317,6 +317,7 @@ export class Page {
       'pointerdown',
       (e) => {
         this.pointer = true;
+        this.leaves = false;
         this.touch = e.pointerType !== 'mouse';
         // a press can come before the end of the last one was dealt with: only this one counts
         clearTimeout(this.release);
@@ -401,7 +402,7 @@ export class Page {
     this.uploads();
     if (!this.composing) {
       const { selection } = state;
-      this.view.mark(selection);
+      this.view.mark(selection, state.parts);
       this.handles();
       if (this.loose) {
         this.end();
@@ -711,7 +712,8 @@ export class Page {
     if (composes.has(type)) return;
     this.read();
     this.leave();
-    const [range] = e.getTargetRanges();
+    // where the browser would write is the name itself then
+    const [range] = type.startsWith('insert') && this.behind() ? [] : e.getTargetRanges();
     const from = range && this.view.pointAt(range.startContainer, range.startOffset, 'start');
     const to = range && this.view.pointAt(range.endContainer, range.endOffset, 'end');
     const text =
@@ -777,6 +779,23 @@ export class Page {
     this.run(command);
     this.afterTyped(type === 'insertParagraph' || type === 'insertLineBreak' ? '\n' : (text ?? ''));
   }
+
+  /**
+   * Who clicked a name or an own inline and goes on writing doesn't want to lose it: the caret goes behind it. Only what takes
+   * something out takes it out. Who selected it by the keys or by dragging over it writes in its place, as over words.
+   */
+  private behind(): boolean {
+    const { clicked } = this;
+    this.clicked = undefined;
+    const { selection } = this.session.state;
+    if (!clicked || selection.kind !== 'text' || !sameSelection(selection, clicked)) return false;
+    this.session.select(caret(selection.head));
+    this.render();
+    return true;
+  }
+
+  /** The name or the own inline that was clicked last. */
+  private clicked: TextSelection | undefined;
 
   private afterTyped(text: string): void {
     if (text && this.session.afterTyped(text)) this.render(true);
@@ -948,6 +967,7 @@ export class Page {
     this.tighten();
     const { session } = this;
     if (session.readOnly) return;
+    this.behind();
     const { state } = session;
     const { selection: over } = state;
     this.session.history.close();
@@ -1005,14 +1025,24 @@ export class Page {
     }
     const { selection } = this.session.state;
     if (e.key === 'Escape') {
+      const to =
+        selection.kind === 'part' ? { part: selection.part, at: 1 } : this.cell && { ...this.cell, line: 0, at: 0 };
       if (this.o.escape()) e.preventDefault();
-      else if (selection.kind === 'cells' && this.cell) {
+      else if (selection.kind !== 'text' && to) {
         e.preventDefault();
-        this.session.select(caret({ ...this.cell, line: 0, at: 0 }));
+        this.session.select(caret(to));
         this.render(true);
+      } else if (this.keepsTab && !this.leaves) {
+        // the next Tab leaves the text; a dialog around it closes only with the next Escape
+        e.preventDefault();
+        this.leaves = true;
       }
       return;
     }
+    const leaves = this.leaves && e.key === 'Tab';
+    if (!/^(Shift|Control|Alt|Meta)$/.test(e.key)) this.leaves = false;
+    if (/^(Arrow|Home|End|Page)/.test(e.key)) this.clicked = undefined;
+    if (leaves) return;
     if (e.key === 'F2') {
       const kind = selection.kind === 'part' ? this.part(selection.part)?.kind : undefined;
       const open = kind === 'image' ? 'picture' : this.cell || kind === 'table' ? 'table' : undefined;
@@ -1050,8 +1080,19 @@ export class Page {
     }
     const command = this.o.key(name);
     if (!command) return;
-    // Tab leaves the text if there is nothing to do for it: nobody is caught in it
-    if (this.o.run(...command) || !name.endsWith('Tab')) e.preventDefault();
+    if (this.o.run(...command) || !name.endsWith('Tab') || this.keepsTab) e.preventDefault();
+  }
+
+  /** Whether the next Tab leaves the text, wherever the caret is. */
+  private leaves = false;
+  /**
+   * Whether Tab means something where the caret is: in a list and in a table. There it never leaves the text, also when nothing can
+   * go deeper, or who writes would land on a button. Escape before it lets one out.
+   */
+  private get keepsTab(): boolean {
+    const { selection } = this.session.state;
+    const { part } = selection.kind === 'text' ? selection.head : selection;
+    return !!this.cell || levelOf(this.part(part) ?? { kind: '' }) > 0;
   }
 
   /** Puts the focus on the picture on its way that stands beside the caret, so that it can be given up by the keys. */
@@ -1328,10 +1369,8 @@ export class Page {
         thing.parentNode,
         Array.prototype.indexOf.call(thing.parentNode.childNodes, thing),
       );
-      select(
-        { kind: 'text', anchor: { ...at.line, at: from }, head: { ...at.line, at: from + 1 } },
-        draggable && (thing as HTMLElement),
-      );
+      this.clicked = { kind: 'text', anchor: { ...at.line, at: from }, head: { ...at.line, at: from + 1 } };
+      select(this.clicked, draggable && (thing as HTMLElement));
       return;
     }
     if (at) return;
@@ -1369,11 +1408,21 @@ export class Page {
    */
   private released(e: MouseEvent): void {
     this.settle();
-    if (e.detail < 3) return;
+    if (e.detail < 2) return;
     this.flush();
     this.read();
     const { parts, selection } = this.session.state;
     const { line } = this.view.partAt(e.target as Node) ?? {};
+    if (e.detail === 2) {
+      // right of the last letter there is no word: Chromium takes the end of the line, and a letter would join the two lines
+      const { from, to } = rangeOf(parts, selection);
+      const runs = this.runs(from);
+      if (selection.kind !== 'text' || samePlace(from, to) || to.at > 0 || !runs || from.at < lengthOfRuns(runs))
+        return;
+      this.session.select(caret(from));
+      this.render();
+      return;
+    }
     if (line?.row !== undefined) {
       const to = { ...line, at: lengthOfRuns(this.runs(line) ?? []) };
       this.session.select({ kind: 'text', anchor: { ...line, at: 0 }, head: to });
@@ -1381,7 +1430,9 @@ export class Page {
       return;
     }
     const { from, to, first, last } = rangeOf(parts, selection);
-    const end = parts[last > first && to.at === 0 ? last - 1 : last];
+    // one paragraph, unless somebody went on to others with the button down: what the browser takes along below it isn't meant
+    const pressed = line && selection.kind === 'text' && samePlace(selection.anchor, line);
+    const end = parts[pressed ? first : last > first && to.at === 0 ? last - 1 : last];
     if (selection.kind !== 'text' || !end) return;
     const start = parts[first]?.runs ? { part: from.part, at: 0 } : from;
     this.session.select({
@@ -1393,6 +1444,7 @@ export class Page {
   }
 
   private left(): void {
+    this.leaves = false;
     this.flush();
     if (this.composing) this.composed();
     this.intent = undefined;
@@ -1442,6 +1494,7 @@ export class Page {
     this.finish();
     this.flush();
     this.read();
+    this.behind();
     this.take(data);
   }
 
