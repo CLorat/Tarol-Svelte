@@ -839,7 +839,6 @@
     max-inline-size: 100%;
   }
   .t-over.t-link {
-    flex-wrap: nowrap;
     align-items: center;
     padding: var(--t-space-1) var(--t-space-3);
     border: 1px solid var(--t-color-border-strong);
@@ -895,9 +894,12 @@
     font-size: var(--t-text-xs);
   }
   .t-head .t-line {
-    flex-wrap: nowrap;
     align-items: center;
     padding: var(--t-space-2) var(--t-space-3);
+  }
+  /* with large letters the address has a line of its own instead of no room */
+  .t-link .t-address {
+    flex: 1 1 8rem;
   }
   .t-address {
     min-inline-size: 0;

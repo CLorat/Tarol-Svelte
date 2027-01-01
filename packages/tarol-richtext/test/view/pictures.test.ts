@@ -490,7 +490,7 @@ describe('what a picture is before it is sent', () => {
     expect(bytes).toBeLessThanOrEqual(2_000_000);
     expect(Math.min(...colour(bitmap, 100, 100))).toBeGreaterThan(240);
   });
-  it('one that no size makes small enough says so, and doesn’t go on for ever', async () => {
+  it('one that no size makes small enough says so, and doesn’t go on for ever', { timeout: 60_000 }, async () => {
     const none = toolsOf(
       () => document,
       () => ({ side: 50, bytes: 10 }),

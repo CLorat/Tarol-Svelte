@@ -168,6 +168,27 @@ describe('a menu', () => {
   });
 });
 
+describe('letters twice as large on a phone', () => {
+  it('leave the address of a link to be read, and its dialog within its frame', async () => {
+    await page.viewport(360, 640);
+    document.documentElement.style.fontSize = '200%';
+    try {
+      const linked = p('a', '', { runs: [{ text: 'See ' }, { text: 'the plan', link: 'https://example.org/plan' }] });
+      const { editor } = await field({ value: text(linked) });
+      await select(editor, 'a', 7);
+      await frame();
+      expect(box(page.getByText('https://example.org/plan').element()).width).toBeGreaterThan(200);
+      await page.getByRole('button', { name: 'Change' }).click();
+      const dialog = page.getByRole('dialog').element();
+      await frame();
+      expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+    } finally {
+      document.documentElement.style.fontSize = '';
+      await page.viewport(1000, 800);
+    }
+  });
+});
+
 describe('what the application changes later', () => {
   it('counts at once: its picture and its sender, the name, the language and the styles', async () => {
     const shown = await field({ value: text(p('a', 'One', { style: 'note' })), styles: {} });

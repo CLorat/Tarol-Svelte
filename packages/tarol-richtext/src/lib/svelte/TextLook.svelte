@@ -99,16 +99,16 @@
   }
   @keyframes -global-t-richtext-more {
     0% {
-      box-shadow: inset -0.7em 0 0.5em -0.5em var(--t-color-border-strong);
+      box-shadow: inset -0.5em 0 0.4em -0.4em var(--t-color-border);
     }
     1%,
     99% {
       box-shadow:
-        inset 0.7em 0 0.5em -0.5em var(--t-color-border-strong),
-        inset -0.7em 0 0.5em -0.5em var(--t-color-border-strong);
+        inset 0.5em 0 0.4em -0.4em var(--t-color-border),
+        inset -0.5em 0 0.4em -0.4em var(--t-color-border);
     }
     to {
-      box-shadow: inset 0.7em 0 0.5em -0.5em var(--t-color-border-strong);
+      box-shadow: inset 0.5em 0 0.4em -0.4em var(--t-color-border);
     }
   }
   .t-rich :global(:is(td, th)) {
