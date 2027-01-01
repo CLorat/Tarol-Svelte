@@ -24,6 +24,10 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-design: `Field` gets as narrow as the form it stands in: with large letters a dialog on a phone cut it off.
 - tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
 
+### Fixed
+
+- `Dialog` stays open when it is opened again right after it closed. The browser says a moment late that it was closed, and that closed the new one. `onclose` is not called for the time before then.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

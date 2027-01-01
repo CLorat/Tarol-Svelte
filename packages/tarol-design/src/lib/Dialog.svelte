@@ -22,7 +22,7 @@
     children: Snippet;
     /** Actions at the bottom (buttons). */
     footer?: Snippet | undefined;
-    /** Called after it closed, however it closed. */
+    /** Called after it closed, however it closed; not when it was opened again at once. */
     onclose?: (() => void) | undefined;
   }
 
@@ -30,7 +30,7 @@
   const t = getMessages();
   const id = $props.id();
   let dialog = $state<HTMLDialogElement>();
-  let opener: HTMLElement | null = null;
+  let opener: HTMLElement | null | undefined;
 
   $effect(() => {
     const d = dialog;
@@ -50,9 +50,9 @@
   });
 
   function closed(): void {
+    if (dialog?.open) return; // the browser says it a moment late: opened again meanwhile, this is about the time before
     open = false;
     opener?.focus();
-    opener = null;
     onclose?.();
   }
 </script>

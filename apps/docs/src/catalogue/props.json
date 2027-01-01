@@ -331,7 +331,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "Called after it closed, however it closed."
+        "doc": "Called after it closed, however it closed; not when it was opened again at once."
       }
     ]
   },
