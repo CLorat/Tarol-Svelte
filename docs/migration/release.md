@@ -232,7 +232,8 @@ It is on since `0.8.0-beta.8`. The owner did this once; a new package needs step
 2. The first version with a token, because npm takes a trusted publisher only for a package that exists. On npmjs.com, a granular
    access token: 7 days at most, read and write, only the scope `@clorat`, bypass 2FA. The first eight (`0.8.0-beta.7`,
    `@clorat/tarol` included) went up with a one-time workflow, `npm-first.yml` in commit `ea6e40c`; it, its secret `NPM_TOKEN` and
-   the token are deleted after use.
+   the token are deleted after use. `@clorat/tarol-richtext` gets an empty `0.0.0-first` the same way before its first release
+   (2027-01-01), so that no release has to stop halfway.
 3. For each package on npmjs.com → Settings → Trusted publisher → GitHub Actions: organization or user `CLorat`, repository
    `Tarol-Svelte`, workflow file `release.yml`, environment `release`. Do this shortly before a release: a new entry may lapse
    when nothing is published with it for two days.
