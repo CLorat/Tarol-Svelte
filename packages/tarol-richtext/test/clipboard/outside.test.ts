@@ -31,6 +31,11 @@ describe('words from outside', () => {
     expect(read('<h2>a <b>b</b></h2>')).toEqual(['#2 a b']);
   });
 
+  it('come with the first and the last rule of a style sheet that stands in a comment, as Word writes it', () => {
+    const html = '<style><!--\n.x{font-weight:bold}\n/* y --> */.y{font-style:italic}\n--></style>';
+    expect(read(`${html}<p><span class="x">a</span><span class="y">b</span></p>`)).toEqual(['**a**_b_']);
+  });
+
   it('keep their colours, lines and sizes only as a number of what was lost', () => {
     const html =
       '<p>a <span style="color:#c00">red</span> <u>line</u> <s>out</s> <span style="background:yellow">back</span></p>';

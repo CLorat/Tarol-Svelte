@@ -246,7 +246,11 @@ export function write(parts: readonly Part[], selection: TextSelection | null): 
     const at = (p: { row: string; column: string } | undefined) => p?.row === row && p.column === column;
     const cells = selection?.kind === 'cells' && selection.part === part ? selection : undefined;
     const words = lines.map((l, y) => {
-      const text = runs(l, part, row, column, y).replaceAll('⏎', '↵').replace(/^ /, '␣').replace(/[[\]]/g, '\\$&');
+      // `runs` has written a backslash as two already
+      const text = runs(l, part, row, column, y)
+        .replaceAll('⏎', '↵')
+        .replace(/^ /, '␣')
+        .replace(/[[\]]/g, (sign) => `\\${sign}`);
       const { kind, level = 0, start, style } = l;
       const sign = kind === 'bullet' ? '-'.repeat(level) : kind === 'number' ? '#'.repeat(level) : `p${level || ''}`;
       const head = `${sign}${start ? `@${start}` : ''}${style ? `.${style}` : ''}`;

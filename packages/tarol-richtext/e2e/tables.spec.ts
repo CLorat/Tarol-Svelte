@@ -194,10 +194,14 @@ test.describe('tables', () => {
     const html = await robot.page.evaluate(async () => {
       const [item] = await navigator.clipboard.read();
       const words = await (await item!.getType('text/html')).text();
-      return words.replaceAll(/ data-[a-z-]+=("[^"]*"|'[^']*')/g, '').replaceAll(/<!--.*?-->/gs, '');
+      return words.replaceAll(/ data-[a-z-]+=("[^"]*"|'[^']*')/g, '');
     });
+    const noComments = html
+      .split('<!--')
+      .map((piece, i) => (i ? piece.slice(piece.indexOf('-->') + 3) : piece))
+      .join('');
     await robot.load('p |');
-    await robot.do({ outside: { html, text: 'x' } });
+    await robot.do({ outside: { html: noComments, text: 'x' } });
     const { parts } = await robot.state();
     expect(write(parts, null).split('\n')[0]).toBe('tabh Load ¦ Straps ‖ *Pallet* ¦ - one⏎- two');
     expect(await robot.wrong()).toEqual([]);
