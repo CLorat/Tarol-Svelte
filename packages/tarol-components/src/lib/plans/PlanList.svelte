@@ -13,7 +13,7 @@
 
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import type { PlanItem, PlanTone } from './plan.js';
+  import { reveal, type PlanItem, type PlanTone } from './plan.js';
   import PlanSign from './PlanSign.svelte';
   import type { Say } from './words.js';
 
@@ -22,6 +22,7 @@
     sheet,
     at,
     say,
+    count,
     tone,
     about,
     opens,
@@ -34,6 +35,8 @@
     /** The entry that is shown: its group is open, and it is scrolled to. */
     at: string | undefined;
     say: Say;
+    /** A number of entries. */
+    count: (n: number) => string;
     tone: (item: PlanItem) => PlanTone | undefined;
     /** What an entry is besides its name. */
     about: (row: PlanRow) => readonly string[];
@@ -52,16 +55,12 @@
   let lengths = $state.raw<Readonly<Record<string, number>>>({});
   const page = 100;
 
-  // the entry that was chosen on the plan comes into view here, without moving the page
+  // the entry that was chosen on the plan comes into view here, without moving the page. Its sheet can turn after it: the
+  // group of the one before closes then, and everything below it moves
   $effect(() => {
-    if (at === undefined) return;
-    untrack(() => {
-      const row = list?.querySelector('[aria-current]')?.closest('li')?.getBoundingClientRect();
-      const box = list?.getBoundingClientRect();
-      if (!list || !row || !box) return;
-      if (row.top < box.top) list.scrollTop += row.top - box.top;
-      else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
-    });
+    if (at === undefined || sheet === undefined) return;
+    const box = untrack(() => list);
+    reveal(box, box?.querySelector('[aria-current]')?.closest('li'));
   });
 </script>
 
@@ -78,7 +77,7 @@
           if (e.currentTarget.open !== open) folds = { ...folds, [g.key]: !open };
         }}
       >
-        <summary>{g.title} <span>{say.number(g.rows.length)}</span></summary>
+        <summary>{g.title} <span>{count(g.rows.length)}</span></summary>
         <ul>
           {#each open ? g.rows.slice(0, limit) : [] as r (r.item.key)}
             <li class={{ 't-plan-at': r.item.key === at }}>

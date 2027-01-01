@@ -1,4 +1,4 @@
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, tick, unmount, type Snippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
@@ -30,6 +30,8 @@ interface Given {
   onopen?: (item: PlanItem) => void;
   onspot?: (place: PlanPlace) => void;
   spotLabel?: string;
+  symbol?: Snippet<[string]>;
+  card?: Snippet<[PlanItem]>;
 }
 const picture = (w: number, h: number, colour = 'white') =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}"><rect width="100%" height="100%" fill="${colour}"/></svg>`)}`;
@@ -80,6 +82,7 @@ beforeEach(async () => {
   await userEvent.hover(document.documentElement, { position: { x: 1099, y: 899 } });
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   if (app) await unmount(app);
   app = undefined;
   document.body.innerHTML = '';
@@ -253,6 +256,99 @@ describe('what a plan shows', () => {
     expect(line()).toBe('3 von 11 gezeigt: Overdue');
   });
 
+  it('counts a switch that nothing here has, and has the way back', async () => {
+    const given = render({ filter: { kinds: ['removed'] } });
+    expect(line()).toBe('0 of 11 shown: removed');
+    await userEvent.click(button('Show all'));
+    expect(line()).toBe('11 entries');
+    expect(pins().length).toBe(4);
+    // the button is gone, the focus isn't
+    expect(document.activeElement).toBe(one('.t-plan-line strong'));
+    // as from an address: "open only", and nothing is open any more, and no state was described
+    given.states = [];
+    given.filter = { kinds: ['door', 'removed'], states: ['open'] };
+    flushSync();
+    expect(line()).toBe('0 of 11 shown: Doors, removed, open');
+  });
+
+  it('writes a number as “at least” where not all entries were read', async () => {
+    render({ more: true, sheets: [...sheets, { ...sheets[0]!, id: 'roof', name: 'Roof' }] });
+    await expect.element(button('Cameras 5+')).toBeVisible();
+    await expect.element(button('Overdue 3+')).toBeVisible();
+    await expect.element(button('Without a place 3+')).toBeVisible();
+    await expect.element(button('Ground floor: 5+ entries')).toBeVisible();
+    await expect.element(button('First floor: 1+ entries')).toBeVisible();
+    await expect.element(button('Roof: 0+ entries')).toBeVisible();
+    expect(one('summary').textContent).toBe('Ground floor 5+');
+    expect(view().getAttribute('aria-label')).toBe('Ground floor: 5+ entries');
+    expect(pin('room').getAttribute('aria-label')).toBe('Server room, Room, 2+ in here, 1+ Overdue, 1+ In order');
+    expect(pin('room').querySelector('.t-plan-count')!.getAttribute('data-drawn')).toBe('2+');
+  });
+
+  it('says of a bubble what stands in its entries too', () => {
+    const near = { ...items[5]!, inside: 'near' };
+    render({ items: [items[0]!, { key: 'near', name: 'Store', kind: 'room', ...on('ground', 1030, 1000) }, near] });
+    expect(pin('c1').dataset['tone']).toBe('danger');
+    expect(pin('c1').getAttribute('aria-label')).toBe(
+      '2 entries close together, 1 more in them, 1 Overdue, 1 In order',
+    );
+  });
+
+  it('draws the application’s own symbol, and more in the card', async () => {
+    const html = (of: (v: never) => string) =>
+      createRawSnippet((v: () => never) => ({ render: () => `<i>${of(v())}</i>` }));
+    render({
+      at: 'c1',
+      symbol: html((kind) => `<svg data-kind="${String(kind)}"></svg>`) as Snippet<[string]>,
+      card: html((i) => `Photo of ${(i as PlanItem).name}`) as Snippet<[PlanItem]>,
+    });
+    await settled();
+    expect(pin('c1').querySelector('svg[data-kind=camera]')).not.toBeNull();
+    expect(pin('c1').querySelector('[data-drawn]')).toBeNull();
+    expect(one('.t-plan-legend svg[data-kind=door]')).not.toBeNull();
+    expect(card()!.textContent).toContain('Photo of Camera 1');
+  });
+
+  it('says that the picture is loading, and has it again when somebody comes back to the sheet', async () => {
+    // nobody hears that the cellar's has come
+    const silent = (e: Event) => {
+      if ((e.target as HTMLImageElement).src === sheets[0]!.src) e.stopPropagation();
+    };
+    document.addEventListener('load', silent, true);
+    const broken = { ...sheets[1]!, src: 'data:image/png;base64,no', small: undefined };
+    const given = render({ sheets: [sheets[0]!, broken], sheet: 'cellar' });
+    await expect.element(page.getByText('The picture is loading.')).toBeVisible();
+    given.sheet = 'ground';
+    await expect.element(page.getByText('The picture of this sheet can’t be shown.')).toBeVisible();
+    expect(one('.t-plan-sheet img')).toBeNull();
+    given.sheet = 'cellar';
+    flushSync();
+    given.sheet = 'ground';
+    flushSync();
+    expect(one('.t-plan-sheet img').getAttribute('src')).toBe(broken.src);
+    given.sheet = 'cellar';
+    flushSync();
+    document.removeEventListener('load', silent, true);
+    given.sheets = [{ ...sheets[0]!, id: 'again' }];
+    given.sheet = 'again';
+    await expect.poll(() => page.getByText('The picture is loading.').query()).toBeNull();
+  });
+
+  it('keeps long words in the page of a phone', async () => {
+    await page.viewport(360, 640);
+    const long = 'Inspektionsprotokollzusammenfassungsdokumentationsablage';
+    render({
+      kinds: [{ key: 'camera', name: long }],
+      states: [{ key: 'due', name: long }],
+      filter: { states: ['due'] },
+      narrowed: { total: 20, text: long, onclear: () => undefined },
+      note: long,
+      spotLabel: long,
+      onspot: () => undefined,
+    });
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
+  });
+
   it('says that there is no plan yet, and that a picture is missing', async () => {
     const given = render({ sheets: [] });
     await expect.element(page.getByText('There is no plan yet.')).toBeVisible();
@@ -351,6 +447,114 @@ describe('moving around', () => {
     expect(touch(1)).toBe(true);
   });
 
+  it('forgets a finger that was lifted where nobody heard of it', () => {
+    render();
+    const held: number[] = [];
+    view().setPointerCapture = (id) => void held.push(id);
+    const finger = (type: string, id: number, x: number, first: boolean, target?: Element) => {
+      pointer(type, x, 200, { pointerId: id, pointerType: 'touch', isPrimary: first }, target);
+    };
+    const left = () => one('.t-plan-sheet').getBoundingClientRect().x;
+    button('Zoom in')
+      .element()
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    flushSync();
+    finger('pointerdown', 1, 300, true);
+    finger('pointermove', 1, 280, true);
+    // the second one joins a move: it is the view's too, whatever it was put on
+    finger('pointerdown', 2, 400, false, pin('c1'));
+    expect(held).toEqual([1, 2]);
+    finger('pointerup', 1, 280, true);
+    // … and it is never heard of again: the next finger is alone
+    const before = [zoom(), left()];
+    finger('pointerdown', 3, 200, true);
+    finger('pointermove', 3, 230, true);
+    expect(zoom()).toBeCloseTo(before[0]!, 5);
+    expect(left() - before[1]!).toBeCloseTo(30, 0);
+    // the browser took it for something else
+    pointer('pointercancel', 230, 200, { pointerId: 3, pointerType: 'touch', isPrimary: true });
+    finger('pointermove', 3, 260, true);
+    expect(left() - before[1]!).toBeCloseTo(30, 0);
+  });
+
+  it('joins pins for a finger that it leaves apart for a mouse', () => {
+    const two = [items[0]!, { ...items[3]!, ...on('ground', 1540, 1000) }];
+    render({ items: two });
+    const apart = middle(pin('d1')).x - middle(pin('c1')).x;
+    expect(apart).toBeGreaterThan(36);
+    expect(apart).toBeLessThan(44);
+    void unmount(app!);
+    document.body.innerHTML = '';
+    const media = window.matchMedia.bind(window);
+    vi.spyOn(window, 'matchMedia').mockImplementation((q) => media(q === '(pointer: coarse)' ? 'all' : q));
+    render({ items: two });
+    expect(pins()).toEqual(['c1']);
+  });
+
+  it('keeps the focus when the pin that has it goes into a bubble, whatever took it there', async () => {
+    render();
+    await userEvent.click(button('Large'));
+    pin('c2').focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => pins()).toContain('c3');
+    pin('c3').focus();
+    const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 200 });
+    for (let i = 0; i < 12; i++) view().dispatchEvent(new WheelEvent('wheel', e));
+    flushSync();
+    expect(pins()).not.toContain('c3');
+    await expect.poll(() => document.activeElement).toBe(pin('c2'));
+  });
+
+  it('leaves the whole window when the focus goes elsewhere', async () => {
+    render();
+    await userEvent.click(button('Large'));
+    button('after').element().focus();
+    flushSync();
+    expect(one('section.t-plan').hasAttribute('popover')).toBe(false);
+    expect(document.activeElement?.textContent).toBe('after');
+  });
+
+  it('shows a sheet that gets a lower picture', async () => {
+    const given = render();
+    await userEvent.click(button('Zoom in'));
+    drag([300, 300], [300, 20]);
+    given.sheets = [sheets[0]!, { ...sheets[1]!, height: 300 }];
+    flushSync();
+    const [s, v] = [one('.t-plan-sheet').getBoundingClientRect(), view().getBoundingClientRect()];
+    expect(s.bottom).toBeGreaterThan(v.top + v.height / 2 - 2);
+  });
+
+  it('leaves nothing behind', async () => {
+    const kinds = new Map<string, number>();
+    for (const target of [window, document]) {
+      vi.spyOn(target, 'addEventListener').mockImplementation((type: string) => {
+        kinds.set(type, (kinds.get(type) ?? 0) + 1);
+      });
+      vi.spyOn(target, 'removeEventListener').mockImplementation((type: string) => {
+        kinds.set(type, (kinds.get(type) ?? 0) - 1);
+      });
+    }
+    vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const observed = vi.spyOn(ResizeObserver.prototype, 'observe');
+    const dropped = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+    render();
+    const sheet = view();
+    button('Print')
+      .element()
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    flushSync();
+    expect(one('.t-paper')).not.toBeNull();
+    expect([kinds.get('afterprint'), kinds.get('beforeprint')]).toEqual([2, 1]);
+    const made = observed.mock.calls.length;
+    await unmount(app!);
+    app = undefined;
+    expect([kinds.get('afterprint'), kinds.get('beforeprint')]).toEqual([0, 0]);
+    expect(dropped.mock.calls.length).toBe(made);
+    const wheel = new WheelEvent('wheel', { cancelable: true, ctrlKey: true, deltaY: 9 });
+    sheet.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(false);
+  });
+
   it('loads the large picture only when somebody zooms in', async () => {
     render();
     const pictures = () => [...document.querySelectorAll<HTMLImageElement>('.t-plan-sheet img')].map((i) => i.src);
@@ -444,6 +648,93 @@ describe('one entry', () => {
     expect(one('[aria-current]').textContent).toContain('Camera 4');
   });
 
+  it('draws the pin it goes to, also when the filter hides it', async () => {
+    render({ at: 'd1', filter: { kinds: ['camera'] } });
+    await settled();
+    expect(pins()).toContain('d1');
+    expect(pin('d1').classList.contains('t-plan-marked')).toBe(true);
+  });
+
+  it('says so when the entry isn’t there, and goes to the one before again', async () => {
+    const given = render({ at: 'c1' });
+    await settled();
+    given.at = 'deleted';
+    flushSync();
+    await expect.element(page.getByText('The entry you were looking for is not among these.')).toBeVisible();
+    expect(card()).toBeNull();
+    await userEvent.click(button('Whole sheet'));
+    given.at = 'c1';
+    await settled();
+    expect(zoom()).toBeCloseTo(3, 1);
+    expect(page.getByText('The entry you were looking for is not among these.').query()).toBeNull();
+  });
+
+  it('leaves a click that asks for a new tab to the link', () => {
+    const given = render();
+    for (const key of ['ctrlKey', 'metaKey', 'shiftKey'] as const) {
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, [key]: true });
+      let taken: boolean | undefined;
+      const see = (e: Event) => {
+        taken = e.defaultPrevented;
+        e.preventDefault();
+      };
+      window.addEventListener('click', see, { once: true });
+      pin('c1').dispatchEvent(click);
+      expect([key, taken, given.at]).toEqual([key, false, undefined]);
+    }
+  });
+
+  it('gives the focus back to the pin when the card is closed', async () => {
+    render();
+    await userEvent.click(pin('d1'));
+    button('Close').element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement).toBe(pin('d1'));
+  });
+
+  it('has its card beside its pin, never over it, and says the sheet', async () => {
+    await page.viewport(1400, 900);
+    const given = render();
+    const clear = () => {
+      flushSync();
+      const [c, p] = [card()!.getBoundingClientRect(), pin(given.at!).getBoundingClientRect()];
+      return c.right < p.left || c.left > p.right || c.top > p.bottom || c.bottom < p.top;
+    };
+    for (const key of ['c1', 'd1', 'room', 'c1']) {
+      given.at = undefined;
+      await settled();
+      await userEvent.click(button('Whole sheet'));
+      await userEvent.click(pin(key));
+      expect([key, clear()]).toEqual([key, true]);
+      expect(card()!.textContent).toContain('Ground floor');
+      // over the view it stands in a corner of it
+      expect(card()!.getBoundingClientRect().bottom).toBeLessThan(view().getBoundingClientRect().bottom);
+    }
+    // where there is no room beside the pin, it is below the view
+    await page.viewport(760, 900);
+    await expect.poll(() => card()!.getBoundingClientRect().top >= view().getBoundingClientRect().bottom).toBe(true);
+    expect(clear()).toBe(true);
+  });
+
+  it('opens a phone at the entry: the plan, its card and the button of its sheet are in the window', async () => {
+    await page.viewport(360, 740);
+    const many = ['Cellar 2', 'Cellar 1', 'Ground floor', 'First floor', 'Second floor'].map((name, i) => ({
+      ...sheets[1]!,
+      id: `s${String(i)}`,
+      name,
+    }));
+    render({ sheets: many, items: [{ ...items[0]!, ...on('s3', 2000, 2000) }], at: 'c1' });
+    await settled();
+    await settled();
+    for (const e of [pin('c1'), card()!]) {
+      const b = e.getBoundingClientRect();
+      expect([b.top >= 0, b.bottom <= 740]).toEqual([true, true]);
+    }
+    const b = one('.t-plan-sheets [aria-pressed=true]').getBoundingClientRect();
+    expect([b.left >= 0, b.right <= 360]).toEqual([true, true]);
+    expect(window.scrollX).toBe(0);
+  });
+
   it('waits for an entry that is read later', async () => {
     const given = render({ at: 'd2', items: [] });
     expect(card()).toBeNull();
@@ -490,6 +781,33 @@ describe('the keyboard', () => {
     expect(document.activeElement?.textContent).toBe('after');
   });
 
+  it('goes through all pins with the page keys, in the order of the list', async () => {
+    render();
+    pin('c1').focus();
+    for (const key of ['c2', 'd1', 'room']) {
+      await userEvent.keyboard('{PageDown}');
+      await expect.poll(() => document.activeElement).toBe(pin(key));
+    }
+    await userEvent.keyboard('{PageUp}');
+    await expect.poll(() => document.activeElement).toBe(pin('d1'));
+  });
+
+  it('leaves a key with Ctrl or Alt to the browser', () => {
+    render();
+    pin('c1').focus();
+    const before = zoom();
+    for (const more of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }])
+      for (const key of ['+', 'ArrowRight', ' ']) {
+        const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more });
+        pin('c1').dispatchEvent(e);
+        flushSync();
+        expect(e.defaultPrevented).toBe(false);
+      }
+    expect(zoom()).toBe(before);
+    expect(card()).toBeNull();
+    expect(document.activeElement).toBe(pin('c1'));
+  });
+
   it('opens a bubble with Enter until its entries part, and keeps the focus when they join again', async () => {
     render();
     pin('c2').focus();
@@ -531,8 +849,11 @@ describe('the keyboard', () => {
     expect(card()!.textContent).toContain('Door 1');
   });
 
-  it('skips the plan', async () => {
+  it('skips the list and the plan', async () => {
     render();
+    button('Skip the list').element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(button('Cellar: 0 entries')).toHaveFocus();
     button('Skip the plan').element().focus();
     await userEvent.keyboard('{Enter}');
     await userEvent.tab();
@@ -569,6 +890,46 @@ describe('a spot for something new', () => {
     await expect.element(button('Report damage')).toHaveFocus();
   });
 
+  it('calls only near what is near', async () => {
+    render({ onspot: () => undefined });
+    const at = async (x: number, y: number) => {
+      const [b, v] = [one('.t-plan-sheet').getBoundingClientRect(), view().getBoundingClientRect()];
+      const unit = b.width / 10_000;
+      await userEvent.click(view(), { position: { x: b.x - v.x + x * unit, y: b.y - v.y + y * unit } });
+      return card()!.querySelector('strong')!.textContent;
+    };
+    expect(await at(1600, 1500)).toMatch(/^Near Camera 1, 1/);
+    expect(await at(2600, 1000)).toMatch(/^2/);
+  });
+
+  it('can be corrected: its card never covers it, and a phone has no word of keys', async () => {
+    const clear = () => {
+      const [c, p] = [card()!.getBoundingClientRect(), one('.t-plan-spot').getBoundingClientRect()];
+      return c.right < p.left || c.left > p.right || c.top > p.bottom || c.bottom < p.top;
+    };
+    await page.viewport(1400, 900);
+    render({ onspot: () => undefined });
+    button('New here').element().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement).toBe(one('[role=application]'));
+    expect(clear()).toBe(true);
+    // into each corner in turn
+    for (const [key, n] of [
+      ['ArrowLeft', 45],
+      ['ArrowDown', 30],
+      ['ArrowRight', 95],
+      ['ArrowUp', 50],
+    ] as const)
+      for (let i = 0; i < n; i++) {
+        one('.t-plan-spot').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        flushSync();
+        expect([key, i, clear()]).toEqual([key, i, true]);
+      }
+    await page.viewport(360, 740);
+    await expect.poll(() => card()!.getBoundingClientRect().top >= view().getBoundingClientRect().bottom).toBe(true);
+    expect(clear()).toBe(true);
+  });
+
   it('is found with the keys alone, and said once it rests', async () => {
     const onspot = vi.fn();
     render({ onspot });
@@ -576,7 +937,7 @@ describe('a spot for something new', () => {
     await userEvent.keyboard('{Enter}');
     await expect.poll(() => document.activeElement).toBe(one('[role=application]'));
     await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowDown}{Shift>}{ArrowLeft}{/Shift}');
-    await expect.poll(() => one('.t-plan-view > [role=status]').textContent).toMatch(/^Near Server room, 5[0-9.]+ % /);
+    await expect.poll(() => one('.t-plan-view > [role=status]').textContent).toMatch(/^5[0-9.]+ % from the left/);
     await userEvent.keyboard('{Enter}');
     const scale = one('.t-plan-sheet').getBoundingClientRect().width / 10_000;
     const { x, y } = onspot.mock.lastCall![0] as { x: number; y: number };
@@ -601,12 +962,11 @@ describe('print', () => {
     const paper = one('.t-paper');
     expect(paper.parentElement).toBe(document.body);
     expect(paper.querySelector('h1')!.textContent).toBe('Building 2');
-    const head = [...paper.querySelectorAll(':scope > p')].map((p) => p.textContent);
-    expect(head).toEqual([
-      expect.stringMatching(/^As of /),
-      '6 of 11 shown: Cameras, Rooms',
-      'Shows what you may see.',
-    ]);
+    expect(paper.querySelector('p')!.textContent).toMatch(
+      /^As of .* · 6 of 11 shown: Cameras, Rooms · Shows what you may see\.$/,
+    );
+    // the head of a table: the browser prints it again on every page
+    expect(getComputedStyle(paper.querySelector('.head')!).display).toBe('table-header-group');
     expect([...paper.querySelectorAll('h2')].map((h) => h.textContent)).toEqual([
       'Ground floor',
       'In something that stands on this plan',
@@ -619,13 +979,62 @@ describe('print', () => {
       'Camera 3',
       'Server room',
     ]);
-    expect(paper.querySelector('img')!.src).toBe(sheets[1]!.src);
+    expect([...paper.querySelectorAll('img')].map((i) => i.src)).toEqual([sheets[1]!.small, sheets[1]!.src]);
     expect(one('.t-root:not(.t-paper)').hasAttribute('data-t-unprinted')).toBe(true);
+    // it takes as long as the browser prints, and says so
+    await expect.element(button('Print')).toHaveAttribute('aria-busy', 'true');
     window.dispatchEvent(new Event('afterprint'));
     flushSync();
+    await expect.element(button('Print')).not.toHaveAttribute('aria-busy');
     expect(one('.t-paper')).toBeNull();
     expect(document.querySelector('[data-t-unprinted]')).toBeNull();
-    print.mockRestore();
+  });
+
+  it('has a number for what only holds something that is shown', async () => {
+    vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    render({ filter: { states: ['due'] } });
+    await userEvent.click(button('Print'));
+    const numbers = [...one('.t-paper').querySelectorAll('.sheet span')];
+    expect(numbers.map((s) => [s.textContent.trim(), s.classList.contains('holder')])).toEqual([
+      ['1', false],
+      ['2', true],
+      ['3', false],
+    ]);
+    expect([...one('.t-paper').querySelectorAll('ol li')].map((l) => l.textContent)).toEqual([
+      'Camera 2, Camera, Overdue',
+      'Server room, Room, 1 in here, 1 Overdue',
+      'Door 2, Door, Overdue',
+    ]);
+  });
+
+  it('prints without a picture that doesn’t come, and two lists with the same heading', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(window, 'setTimeout').mockImplementation(((run: () => void, ms: number) => {
+      if (ms === 5000) queueMicrotask(run);
+      return 0;
+    }) as typeof setTimeout);
+    render({}, { words: { 'plan.unplaced': 'Nowhere', 'plan.gone': 'Nowhere' } });
+    button('Print')
+      .element()
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    flushSync();
+    expect(print).not.toHaveBeenCalled();
+    await settled();
+    await settled();
+    expect(print).toHaveBeenCalledOnce();
+    expect([...one('.t-paper').querySelectorAll('h2')].filter((h) => h.textContent === 'Nowhere').length).toBe(2);
+  });
+
+  it('gives the browser’s own print the whole sheet with every pin', async () => {
+    render();
+    for (let i = 0; i < 5; i++) await userEvent.click(button('Zoom in'));
+    const before = pins();
+    expect(before.length).toBeLessThan(4);
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(pins()).toEqual(['c1', 'c2', 'd1', 'room']);
+    window.dispatchEvent(new Event('afterprint'));
+    expect(pins()).toEqual(before);
   });
 });
 
@@ -679,6 +1088,62 @@ describe('sizes', () => {
     render({ items: many(1200) });
     expect(line()).toBe('1,200 entries');
     expect(one('.t-plan-warn').textContent).toMatch(/^More than 1,000 entries/);
+    const drawn = [...document.querySelectorAll('.t-plan-pin')].map((p) =>
+      Number(p.querySelector('.t-plan-count')?.textContent ?? 1),
+    );
+    expect(drawn.reduce((a, b) => a + b)).toBe(1000);
+    vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    button('Print')
+      .element()
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    flushSync();
+    const paper = one('.t-paper');
+    expect(paper.querySelectorAll('ol li').length).toBe(1000);
+    expect(paper.querySelector('.body p')!.textContent).toMatch(/^More than 1,000 entries/);
+  });
+
+  it('goes to an entry in the list, also when the group above it closes', async () => {
+    const given = render({
+      items: [
+        ...many(90),
+        ...many(90).map((i) => ({ ...i, key: `f${i.key}`, place: { ...i.place!, sheet: 'first' } })),
+      ],
+    });
+    given.at = 'k80';
+    await settled();
+    given.at = 'fk7';
+    await settled();
+    await settled();
+    const [row, box] = [one('.t-plan-at').getBoundingClientRect(), one('.t-plan-list').getBoundingClientRect()];
+    expect([row.top >= box.top - 1, row.bottom <= box.bottom + 1]).toEqual([true, true]);
+  });
+
+  it('gives the sheet the window on a phone, and the list no more than half of it', async () => {
+    await page.viewport(360, 740);
+    render({ items: many(200), note: 'Shows what you may see.', onspot: () => undefined }, { locale: 'de' });
+    const area = () => view().clientWidth * view().clientHeight;
+    const before = area();
+    await userEvent.click(button('Liste'));
+    expect(one('.t-plan-list').clientHeight).toBeLessThanOrEqual(370);
+    await userEvent.click(button('Vollbild'));
+    await expect.poll(area).toBeGreaterThan(1.5 * before);
+    expect(line()).toBe('200 Einträge');
+    await expectAccessible();
+    await userEvent.click(button('Zurück zur Seite'));
+    // held sideways, and with large letters
+    for (const [w, h] of [
+      [740, 360],
+      [720, 450],
+    ] as const) {
+      await page.viewport(w, h);
+      await settled();
+      await userEvent.click(button('Vollbild'));
+      expect([w, view().clientHeight > 0.8 * h]).toEqual([w, true]);
+      const [b, name] = [one('.t-plan-sheets [aria-pressed=true]'), one('.t-plan-sheets [aria-pressed=true] span')];
+      expect(b.clientHeight).toBeGreaterThan(30);
+      expect(name.getBoundingClientRect().bottom).toBeLessThanOrEqual(b.parentElement!.getBoundingClientRect().bottom);
+      await userEvent.click(button('Zurück zur Seite'));
+    }
   });
 
   it('fits a phone: the list is behind a button, and choosing there shows the plan', async () => {
@@ -696,7 +1161,7 @@ describe('sizes', () => {
     expect(b.top).toBeGreaterThanOrEqual(0);
     expect(b.bottom).toBeLessThanOrEqual(641);
     expect(card()!.getBoundingClientRect().right).toBeLessThanOrEqual(b.right);
-    await userEvent.click(button('Ganzes Fenster'));
+    await userEvent.click(button('Vollbild'));
     expect(wide()).toBeLessThanOrEqual(360);
     await expectAccessible();
   });

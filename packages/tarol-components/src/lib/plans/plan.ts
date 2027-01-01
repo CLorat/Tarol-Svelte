@@ -64,7 +64,7 @@ export interface PlanItem {
   state?: string | undefined;
   /** More about it, shown in its card, in the list and on paper. */
   note?: string | undefined;
-  /** The address of its page. Without it, `onopen` opens it. */
+  /** The address of its page. Without it, `onopen` opens it. Check one that people typed: it becomes a link as it is. */
   href?: string | undefined;
   /** Where it stands. A sheet that isn't there, or a spot beside the picture, is "no longer on the plan", never drawn. */
   place?: PlanPlace | undefined;
@@ -132,13 +132,19 @@ export interface PlanRow {
   readonly mark?: 'gone' | 'unplaced' | undefined;
 }
 
+function once<T>(what: string, all: readonly T[], of: (one: T) => string): void {
+  const seen = new Set<string>();
+  for (const key of all.map(of)) {
+    if (seen.has(key)) throw new Error(`PlanView: duplicate ${what} ${JSON.stringify(key)}`);
+    seen.add(key);
+  }
+}
+
 /** Puts every entry into its group. */
 export function arrange(sheets: readonly PlanSheet[], items: readonly PlanItem[]): PlanRow[] {
+  once('key', items, (i) => i.key);
+  once('sheet', sheets, (s) => s.id);
   const byKey = new Map(items.map((i) => [i.key, i]));
-  if (byKey.size < items.length) {
-    const twice = items.find((i) => byKey.get(i.key) !== i);
-    throw new Error(`PlanView: duplicate key ${JSON.stringify(twice?.key)}`);
-  }
   const byId = new Map(sheets.map((s) => [s.id, s]));
   const spotOf = (i: PlanItem): PlanPlace | undefined => {
     const sheet = i.place && !i.gone ? byId.get(i.place.sheet) : undefined;
@@ -178,6 +184,18 @@ export function fits(row: PlanRow, filter: PlanFilter, except?: keyof PlanFilter
     passes('states', row.item.state) &&
     (except === 'unplaced' || filter.unplaced !== true || row.mark !== undefined)
   );
+}
+
+/** The entries that stand in something on the plan, by the key of that. */
+export function holding(rows: readonly PlanRow[]): ReadonlyMap<string, readonly PlanRow[]> {
+  const held = new Map<string, PlanRow[]>();
+  for (const row of rows)
+    if (row.holder) {
+      const inside = held.get(row.holder.key);
+      if (inside) inside.push(row);
+      else held.set(row.holder.key, [row]);
+    }
+  return held;
 }
 
 interface Spot {
@@ -223,7 +241,7 @@ export const ways: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 };
 
-/** What is nearest in a direction: how far it is that way, and twice how far it is aside. */
+/** What is nearest in a direction: the first that a circle meets which grows that way out of where one is. */
 export function nearest<T extends Spot>(
   all: readonly T[],
   from: Spot,
@@ -234,7 +252,7 @@ export function nearest<T extends Spot>(
   for (const one of all) {
     const [vx, vy] = [one.x - from.x, one.y - from.y];
     const ahead = vx * dx + vy * dy;
-    const s = ahead + 2 * Math.abs(vx * dy - vy * dx);
+    const s = ahead + (vx * dy - vy * dx) ** 2 / ahead;
     if (ahead > 0 && s < score) [best, score] = [one, s];
   }
   return best;
@@ -244,4 +262,12 @@ const ranks: readonly PlanTone[] = ['danger', 'warning', 'accent', 'success'];
 /** The tone that needs somebody most. */
 export function worst(tones: readonly (PlanTone | undefined)[]): PlanTone {
   return ranks.find((r) => tones.includes(r)) ?? 'muted';
+}
+
+/** Scrolls a box, and nothing around it, until an element in it is in view. */
+export function reveal(box: Element | undefined, e: Element | null | undefined): void {
+  if (!box || !e) return;
+  const [b, r] = [box.getBoundingClientRect(), e.getBoundingClientRect()];
+  box.scrollTop += Math.min(0, r.top - b.top) + Math.max(0, r.bottom - b.bottom);
+  box.scrollLeft += Math.min(0, r.left - b.left) + Math.max(0, r.right - b.right);
 }

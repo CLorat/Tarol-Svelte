@@ -32,7 +32,7 @@
     at?: string | undefined;
     /** What the application itself has left out before it gave the entries. */
     narrowed?: PlanNarrowed | undefined;
-    /** There are more entries than these: the plan then says so, and no number that would be wrong. */
+    /** There are more entries than these: the plan then says so, and writes its numbers as "40+". */
     more?: boolean | undefined;
     /** A sentence that is always shown and printed, e.g. "Shows what you may see." */
     note?: string | undefined;
@@ -54,7 +54,21 @@
   import { flushSync, tick, untrack } from 'svelte';
   import { PanZoom } from './pan-zoom.svelte.js';
   import Paper from './Paper.svelte';
-  import { arrange, bundle, depth, fits, letters, mostPins, nearest, unit, ways, worst, type PlanRow } from './plan.js';
+  import {
+    arrange,
+    bundle,
+    depth,
+    fits,
+    holding,
+    letters,
+    mostPins,
+    nearest,
+    reveal,
+    unit,
+    ways,
+    worst,
+    type PlanRow,
+  } from './plan.js';
   import PlanList from './PlanList.svelte';
   import PlanPaper from './PlanPaper.svelte';
   import PlanSign from './PlanSign.svelte';
@@ -79,6 +93,8 @@
     card,
   }: PlanViewProps = $props();
   const say = words();
+  /** A number of entries. Where not all were read, it is at least that many. */
+  const count = (n: number): string => say.number(n) + (more ? '+' : '');
   const filter = $derived(given ?? {});
   const id = $props.id();
   let root = $state<HTMLElement>();
@@ -90,20 +106,15 @@
   const byKey = $derived(new Map(rows.map((r) => [r.item.key, r])));
   const shown = $derived(rows.filter((r) => fits(r, filter)));
   /** What fits and stands in something on the plan, by the key of that. */
-  const held = $derived(
-    new Map(
-      [...new Set(shown.flatMap((r) => r.holder?.key ?? []))].map((key) => [
-        key,
-        shown.filter((r) => r.holder?.key === key),
-      ]),
-    ),
-  );
+  const held = $derived(holding(shown));
+  /** What has a pin: an entry that fits, or that holds one. */
+  const pinned = $derived(rows.filter((r) => r.group === 'here' && (fits(r, filter) || held.has(r.item.key))));
   /** The entries of each sheet that fit. */
   const onSheet = $derived(
     new Map(sheets.map((s) => [s.id, shown.filter((r) => r.group === 'here' && r.spot?.sheet === s.id)])),
   );
   /** Whether a sheet has a pin to show: also of something that only holds what fits. */
-  const hasPin = (s: PlanSheet): boolean => shown.some((r) => r.spot?.sheet === s.id);
+  const hasPin = (s: PlanSheet): boolean => pinned.some((r) => r.spot?.sheet === s.id);
   /** The sheet it opened on. It stays when a switch leaves nothing there: the sheets say where something is. */
   let opened = $state<string>();
   const current = $derived(
@@ -137,10 +148,15 @@
   const keeps = (row: 'kinds' | 'states', key: string): number =>
     rows.filter((r) => r.item[row === 'kinds' ? 'kind' : 'state'] === key && fits(r, filter, row)).length;
   const unplaced = $derived(rows.filter((r) => r.mark && fits(r, filter, 'unplaced')).length);
+  /** The names of what is on. One that nobody knows, e.g. from an old link, still hides the rest: it goes by its key. */
+  const names = (list: readonly PlanKind[], on: readonly string[] = []): string[] => [
+    ...list.filter((k) => on.includes(k.key)).map((k) => k.name),
+    ...on.filter((key) => !list.some((k) => k.key === key)),
+  ];
   const chosen = $derived([
     ...(narrowed ? [narrowed.text] : []),
-    ...allKinds.filter((k) => filter.kinds?.includes(k.key)).map((k) => k.name),
-    ...allStates.filter((s) => filter.states?.includes(s.key)).map((s) => s.name),
+    ...names(allKinds, filter.kinds),
+    ...names(allStates, filter.states),
     ...(filter.unplaced ? [say('plan.without')] : []),
   ]);
   /** "9 of 200 shown: Overdue", or how many there are. */
@@ -154,6 +170,8 @@
   function showAll(): void {
     given = undefined;
     narrowed?.onclear();
+    // the button goes, the focus stays at what it changed
+    root?.querySelector<HTMLElement>('.t-plan-line strong')?.focus();
   }
 
   // ---- the sheet and its pins ----
@@ -166,6 +184,8 @@
   let zoomedIn = $state(false);
   /** The pictures that couldn't be had, until somebody turns to the sheet again. */
   let broken = $state.raw<readonly string[]>([]);
+  /** The sheet whose picture is there, the small or the large one. */
+  let drawnSheet = $state<string>();
   const noPicture = $derived(
     current !== undefined &&
       broken.includes(current.src) &&
@@ -200,6 +220,9 @@
       (look.zoom > 1 && look.scale * unit * (view?.ownerDocument.defaultView?.devicePixelRatio ?? 1) > small);
   });
 
+  const atRow = $derived(at === undefined ? undefined : byKey.get(at));
+  /** The browser prints the page as it is. */
+  let onPaper = $state(false);
   /** An entry that is pointed at in the list. */
   let pointed = $state<string>();
   /** The pin that stands for an entry: its own, or of what it stands in. */
@@ -215,17 +238,15 @@
     readonly y: number;
     readonly rows: readonly PlanRow[];
   }
-  const standing = $derived(
-    rows.filter(
-      (r) =>
-        r.group === 'here' &&
-        r.spot?.sheet === current?.id &&
-        (fits(r, filter) || held.has(r.item.key) || marked.has(r.item.key)),
-    ),
-  );
+  const standing = $derived.by(() => {
+    const all = new Set(pinned);
+    return rows.filter(
+      (r) => r.group === 'here' && r.spot?.sheet === current?.id && (all.has(r) || marked.has(r.item.key)),
+    );
+  });
   const tooMany = $derived(standing.length > mostPins);
   // the steps are coarse: while somebody zooms, the bubbles don't change with every frame
-  const step = $derived(look.whole * 2 ** (Math.floor(Math.log2(look.zoom) * 4) / 4));
+  const step = $derived(look.whole * (onPaper ? 0.6 : 2 ** (Math.floor(Math.log2(look.zoom) * 4) / 4)));
   const coarse = $derived(view?.ownerDocument.defaultView?.matchMedia('(pointer: coarse)').matches === true);
   const apart = $derived(coarse ? 46 : 34);
   const pins = $derived.by((): Pin[] => {
@@ -251,6 +272,7 @@
   /** The pin that has the one tab stop of all. */
   let active = $state<string>();
   const drawn = $derived.by(() => {
+    if (onPaper) return pins;
     const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = part.split(' ').map((v) => Number(v) * 200);
     return pins.filter((p) => {
       const [x, y] = [p.x * look.scale, p.y * look.scale];
@@ -258,23 +280,21 @@
     });
   });
   const stop = $derived(drawn.some((p) => p.key === active) ? active : drawn[0]?.key);
-  const toneOf = (p: Pin): ReturnType<typeof worst> =>
-    worst(
-      p.rows.flatMap((r) =>
-        [...(fits(r, filter) ? [r] : []), ...(held.get(r.item.key) ?? [])].map((x) => stateOf(x.item)?.tone),
-      ),
-    );
+  const insideOf = (p: Pin): PlanRow[] => p.rows.flatMap((r) => held.get(r.item.key) ?? []);
+  /** What a pin stands for: the entries that fit, and those in them. */
+  const allOf = (p: Pin): PlanRow[] => [...p.rows.filter((r) => fits(r, filter)), ...insideOf(p)];
+  const toneOf = (p: Pin): ReturnType<typeof worst> => worst(allOf(p).map((r) => stateOf(r.item)?.tone));
   /** "2 Overdue, 1 In order" of some entries. */
   const sums = (of: readonly PlanRow[]): string =>
     allStates
       .flatMap((s) => {
         const n = of.filter((r) => r.item.state === s.key).length;
-        return n > 0 ? [say('plan.holdsWith', { n, state: s.name })] : [];
+        return n > 0 ? [say('plan.holdsWith', { n: count(n), state: s.name })] : [];
       })
       .join(', ');
   const holds = (i: PlanItem): string | undefined => {
     const inside = held.get(i.key);
-    return inside && [say('plan.holds', { n: inside.length }), sums(inside)].filter(Boolean).join(', ');
+    return inside && [say('plan.holds', { n: count(inside.length) }), sums(inside)].filter(Boolean).join(', ');
   };
   const markOf = (r: PlanRow): string | undefined => r.mark && say(`plan.${r.mark}`);
   const placeOf = (r: PlanRow): string | undefined =>
@@ -296,7 +316,14 @@
   const nameOf = (p: Pin): string => {
     const first = p.rows[0];
     if (p.rows.length === 1 && first) return [first.item.name, ...about(first)].join(', ');
-    return [say('plan.bundle', { n: p.rows.length }), sums(p.rows)].filter(Boolean).join(', ');
+    const inside = insideOf(p).length;
+    return [
+      say('plan.bundle', { n: p.rows.length }),
+      inside > 0 ? say('plan.bundleHolds', { n: count(inside) }) : '',
+      sums(allOf(p)),
+    ]
+      .filter(Boolean)
+      .join(', ');
   };
 
   /** Puts the focus on the pin that has an entry now: its own, or the bubble that took it in. */
@@ -309,6 +336,21 @@
     for (const e of view?.querySelectorAll<HTMLElement>('[data-pin]') ?? [])
       if (e.dataset['pin'] === p.key) e.focus({ preventScroll: true });
   }
+  // a pin can go into a bubble or leave one, whatever changed the view: the focus goes along
+  function keepFocus(now: readonly Pin[]): void {
+    const page = view?.ownerDocument;
+    const had = page?.activeElement?.closest<HTMLElement>('[data-pin]');
+    if (!had || !view?.contains(had) || now.length === 0) return;
+    void tick().then(() => {
+      if (page?.activeElement === page?.body) void focusPin(had.dataset['pin']);
+    });
+  }
+  $effect.pre(() => {
+    const now = drawn;
+    untrack(() => {
+      keepFocus(now);
+    });
+  });
   /** Goes to an entry: its sheet, zoomed in, its pin in the middle. */
   function show(key: string): void {
     const where = byKey.get(key)?.spot;
@@ -327,7 +369,7 @@
   }
   function away(): void {
     const key = pinOf(at) ?? stuck?.key;
-    const inCard = view?.querySelector('.t-plan-card')?.contains(view.ownerDocument.activeElement) === true;
+    const inCard = root?.querySelector('.t-plan-card')?.contains(root.ownerDocument.activeElement) === true;
     at = seen = listed = undefined;
     if (inCard) void focusPin(key);
   }
@@ -338,11 +380,8 @@
     const there = key !== undefined && byKey.has(key);
     untrack(() => {
       if (key === seen) return;
-      if (key === undefined) seen = undefined;
-      else if (there) {
-        seen = key;
-        show(key);
-      }
+      seen = there ? key : undefined;
+      if (there) show(key);
     });
   });
 
@@ -372,8 +411,6 @@
     }
     const zoom = 0.6 * Math.min(w > 0 ? look.width / w : Infinity, h > 0 ? look.height / h : Infinity);
     look.show(Math.min(...xs) + w / 2, Math.min(...ys) + h / 2, Math.max(look.zoom * 1.5, zoom / look.whole));
-    // the bubble is gone: the focus goes on with what was in it
-    void focusPin(p.key);
   }
 
   // ---- keys ----
@@ -386,8 +423,9 @@
       if (way) moveSpot(way, e.shiftKey ? 1 : 10);
       else if (e.key === 'Enter') take();
       else if (!zoomKey(e.key)) return;
-    } else if (way && from && !e.shiftKey) {
-      const next = nearest(pins, from, way);
+    } else if (from && !e.shiftKey && (way || e.key === 'PageDown' || e.key === 'PageUp')) {
+      // the arrows can pass one by, the page keys go through all in the order of the list
+      const next = way ? nearest(pins, from, way) : pins[pins.indexOf(from) + (e.key === 'PageDown' ? 1 : -1)];
       if (next) {
         if (!inView(next)) look.show(next.x, next.y);
         void focusPin(next.key);
@@ -399,8 +437,6 @@
       else if (first && at === first.item.key) away();
       else if (first) choose(first.item.key);
     } else if (!(from || e.target === view) || !zoomKey(e.key)) return;
-    // further out, the pin may have gone into a bubble
-    else if (from) void focusPin(from.key);
     e.preventDefault();
   }
   function zoomKey(key: string): boolean {
@@ -454,7 +490,7 @@
     spotButton?.querySelector('button')?.focus();
   }
   function tap(e: MouseEvent): void {
-    if ((e.target as Element).closest('[data-pin], .t-plan-card, .t-plan-spot, button, a')) return;
+    if ((e.target as Element).closest('[data-pin], .t-plan-spot')) return;
     if (!onspot) {
       away();
       return;
@@ -467,11 +503,13 @@
   }
   const percent = (v: number, of: number): string => say.number((100 * v) / of, { maximumFractionDigits: 1 });
   const spotText = (s: { x: number; y: number }): string => {
-    const near = [...standing].sort(
-      (a, b) =>
-        Math.hypot((a.spot?.x ?? 0) - s.x, (a.spot?.y ?? 0) - s.y) -
-        Math.hypot((b.spot?.x ?? 0) - s.x, (b.spot?.y ?? 0) - s.y),
-    )[0];
+    let near: PlanRow | undefined;
+    // further away than a tenth of the sheet's width, nobody calls it near
+    let best = unit / 10;
+    for (const r of standing) {
+      const far = Math.hypot((r.spot?.x ?? 0) - s.x, (r.spot?.y ?? 0) - s.y);
+      if (far <= best) [near, best] = [r, far];
+    }
     const where = say('plan.spotAt', { x: percent(s.x, unit), y: percent(s.y, deep) });
     return near ? `${say('plan.spotNear', { name: near.item.name })}, ${where}` : where;
   };
@@ -491,6 +529,34 @@
     };
   });
 
+  // ---- the card ----
+  /** What the card is about. */
+  const carded = $derived(spot ? 'spot' : (atRow?.item.key ?? stuck?.key));
+  let side = 'left';
+  /** Where the card is: in a corner of a wide view, away from the spot it is about; below a narrow one, so it covers nothing. */
+  const beside = $derived.by(() => {
+    if (look.width === 0) return undefined;
+    if (look.width < 700) return 'below';
+    const p = spot ?? stuck ?? pins.find((x) => x.key === pinOf(at));
+    const off = p ? look.left + p.x * look.scale - look.width / 2 : 0;
+    // it changes sides only when the spot comes under it
+    if (side === 'left' ? off < -20 : off > 20) side = side === 'left' ? 'right' : 'left';
+    return side;
+  });
+  // below a narrow view the card can be out of the window, and so can the plan that a link leads to
+  $effect(() => {
+    if (carded === undefined || beside !== 'below') return;
+    void tick().then(() => {
+      view?.scrollIntoView({ block: 'nearest' });
+      root?.querySelector('.t-plan-card')?.scrollIntoView({ block: 'nearest' });
+    });
+  });
+  // the button of the sheet in view
+  let row = $state<HTMLDivElement>();
+  $effect(() => {
+    if (current && look.width > 0) reveal(row, row?.querySelector('[aria-pressed=true]'));
+  });
+
   // ---- the list ----
   const groups = $derived([
     ...sheets.map((s) => ({ key: `sheet ${s.id}`, title: s.name, rows: onSheet.get(s.id) ?? [], sheet: s.id })),
@@ -508,10 +574,19 @@
       wide = node.clientWidth >= 720;
     };
     set();
-    const observer = new (node.ownerDocument.defaultView ?? window).ResizeObserver(set);
+    const win = node.ownerDocument.defaultView ?? window;
+    const observer = new win.ResizeObserver(set);
     observer.observe(node);
+    // the browser's own print: the whole sheet with all its pins, whatever part of it is in view
+    const paper = (e: Event): void => {
+      flushSync(() => (onPaper = e.type === 'beforeprint'));
+    };
+    win.addEventListener('beforeprint', paper);
+    win.addEventListener('afterprint', paper);
     return () => {
       observer.disconnect();
+      win.removeEventListener('beforeprint', paper);
+      win.removeEventListener('afterprint', paper);
     };
   }
   function point(r: PlanRow | undefined, focused = false): void {
@@ -538,7 +613,6 @@
     if (large && to && !root?.contains(to)) enlarge(false);
   }
   let printing = $state(false);
-  const atRow = $derived(at === undefined ? undefined : byKey.get(at));
 </script>
 
 <!-- letters are drawn by the style: they are no part of the pin's name, which has to hold every text one sees -->
@@ -548,7 +622,7 @@
 {/snippet}
 
 {#snippet way(i: PlanItem, name?: string)}
-  {#if i.href !== undefined}<a href={i.href} aria-label={name}>{say('plan.open')}</a>
+  {#if i.href !== undefined}<a class="t-plan-link" href={i.href} aria-label={name}>{say('plan.open')}</a>
   {:else if onopen}<button
       type="button"
       class="t-plan-link"
@@ -574,7 +648,7 @@
 >
   <div class="t-plan-top">
     <p class="t-plan-line">
-      <strong role="status">{line}</strong>
+      <strong role="status" tabindex="-1">{line}</strong>
       {#if chosen.length > 0}
         <button type="button" class="t-plan-link" onclick={showAll}>{say('plan.showAll')}</button>
       {/if}
@@ -597,7 +671,7 @@
                 </span>
               {:else}<PlanSign tone={(one as PlanState).tone} />{/if}
               {one.name}
-              <span class="t-plan-count">{say.number(keeps(row, one.key))}</span>
+              <span class="t-plan-count">{count(keeps(row, one.key))}</span>
             </button>
           {/each}
           {#if row === 'states'}{@render without()}{/if}
@@ -605,6 +679,7 @@
       {/if}
     {/each}
     {#if allStates.length === 0}{@render without()}{/if}
+    {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
     {#if tooMany || more}<p class="t-plan-warn">{say('plan.tooMany', { n: tooMany ? mostPins : items.length })}</p>{/if}
   </div>
 
@@ -615,11 +690,19 @@
       </Button>
     {/if}
     {#if wide || listOpen}
+      <button
+        type="button"
+        class="t-plan-skip"
+        onclick={() => root?.querySelector<HTMLElement>('.t-plan-side button')?.focus()}
+      >
+        {say('plan.skipList')}
+      </button>
       <PlanList
         {groups}
         sheet={current?.id}
         {at}
         {say}
+        {count}
         {about}
         tone={(i: PlanItem) => stateOf(i)?.tone}
         onpick={pick}
@@ -632,13 +715,13 @@
 
   <div class="t-plan-side">
     {#if sheets.length > 1}
-      <div class="t-plan-sheets" role="group" aria-label={say('plan.sheets')}>
+      <div bind:this={row} class="t-plan-sheets" role="group" aria-label={say('plan.sheets')}>
         {#each sheets as s (s.id)}
           {const n = $derived(onSheet.get(s.id)?.length ?? 0)}
           <button
             type="button"
             aria-pressed={s.id === current?.id}
-            aria-label={say('plan.sheetOf', { name: s.name, n })}
+            aria-label={say('plan.sheetOf', { name: s.name, n: more ? count(n) : n })}
             onclick={() => {
               away();
               sheet = s.id;
@@ -646,14 +729,23 @@
           >
             {#if s.small !== undefined}<img src={s.small} alt="" loading="lazy" decoding="async" />{/if}
             <span>{s.name}</span>
-            <span class="t-plan-count">{say.number(n)}</span>
+            <span class="t-plan-count">{count(n)}</span>
           </button>
         {/each}
       </div>
     {/if}
     {#if current}
+      {const here = $derived(onSheet.get(current.id)?.length ?? 0)}
       <div class="t-plan-tools">
         <button type="button" class="t-plan-skip" onclick={() => end?.focus()}>{say('plan.skip')}</button>
+        <Button
+          variant="secondary"
+          onclick={() => {
+            enlarge(!large);
+          }}
+        >
+          {say(large ? 'plan.small' : 'plan.large')}
+        </Button>
         <Button
           variant="secondary"
           aria-label={say('plan.zoomOut')}
@@ -682,15 +774,6 @@
         >
           {say('plan.fit')}
         </Button>
-        <Button
-          variant="secondary"
-          onclick={() => {
-            enlarge(!large);
-          }}
-        >
-          {say(large ? 'plan.small' : 'plan.large')}
-        </Button>
-        <Button variant="secondary" onclick={() => (printing = true)}>{say('plan.print')}</Button>
         {#if onspot}
           <div bind:this={spotButton}>
             <Button
@@ -704,125 +787,139 @@
             </Button>
           </div>
         {/if}
+        <Button variant="secondary" loading={printing} onclick={() => (printing = true)}>{say('plan.print')}</Button>
       </div>
-      <!-- what one does here by pointer, the pins, the buttons above and the keys do too -->
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
-      <div
-        bind:this={view}
-        {@attach look.attach}
-        class={['t-plan-view', { 't-plan-moves': look.zoom > 1 || large }]}
-        style:aspect-ratio="{unit} / {deepest}"
-        role="group"
-        aria-label={say('plan.sheetOf', { name: current.name, n: onSheet.get(current.id)?.length ?? 0 })}
-        tabindex={drawn.length === 0 ? 0 : undefined}
-        onclick={tap}
-        onkeydown={keys}
-      >
+      <div class="t-plan-stage">
+        <!-- what one does here by pointer, the pins, the buttons above and the keys do too -->
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
         <div
-          class="t-plan-sheet"
-          style:width="{unit * look.scale}px"
-          style:height="{deep * look.scale}px"
-          style:transform="translate({look.left}px, {look.top}px)"
+          bind:this={view}
+          {@attach look.attach}
+          class={['t-plan-view', { 't-plan-moves': look.zoom > 1 || large }]}
+          style:aspect-ratio="{unit} / {deepest}"
+          role="group"
+          aria-label={say('plan.sheetOf', { name: current.name, n: more ? count(here) : here })}
+          tabindex={drawn.length === 0 ? 0 : undefined}
+          onclick={tap}
+          onkeydown={keys}
         >
-          {#key current.id}
-            {#if current.small !== undefined}
-              <img
-                src={current.small}
-                alt={current.name}
+          <div
+            class="t-plan-sheet"
+            style:width="{unit * look.scale}px"
+            style:height="{deep * look.scale}px"
+            style:aspect-ratio="{unit} / {deep}"
+            style:transform="translate({look.left}px, {look.top}px)"
+          >
+            {#key current.id}
+              {#if current.small !== undefined}
+                <img
+                  src={current.small}
+                  alt={current.name}
+                  draggable="false"
+                  decoding="async"
+                  onload={() => (drawnSheet = current.id)}
+                  onerror={() => {
+                    broken = [...broken, current.small ?? ''];
+                    zoomedIn = true;
+                  }}
+                />
+              {/if}
+              {#if zoomedIn && !broken.includes(current.src)}
+                <img
+                  src={current.src}
+                  alt={current.small === undefined ? current.name : ''}
+                  draggable="false"
+                  decoding="async"
+                  onload={() => (drawnSheet = current.id)}
+                  onerror={() => (broken = [...broken, current.src])}
+                />
+              {/if}
+            {/key}
+            {#each drawn as p (p.key)}
+              {const only = $derived(p.rows.length === 1 ? p.rows[0] : undefined)}
+              {const link = $derived(only?.item.href)}
+              <svelte:element
+                this={link === undefined ? 'button' : 'a'}
+                href={link}
+                type={link === undefined ? 'button' : undefined}
+                role={link === undefined ? 'button' : 'link'}
+                class={[
+                  't-plan-pin',
+                  {
+                    't-plan-bubble': !only,
+                    't-plan-marked': marked.has(p.key),
+                    't-plan-holder': only && !fits(only, filter),
+                  },
+                ]}
+                data-pin={p.key}
+                data-tone={toneOf(p)}
+                style:left="{p.x / 100}%"
+                style:top="{(100 * p.y) / deep}%"
+                tabindex={p.key === stop ? 0 : -1}
                 draggable="false"
-                decoding="async"
-                onerror={() => {
-                  broken = [...broken, current.small ?? ''];
-                  zoomedIn = true;
+                aria-label={nameOf(p)}
+                aria-expanded={p.key === pinOf(at) || p.key === stuck?.key}
+                onfocus={() => (active = p.key)}
+                onclick={(e: MouseEvent) => {
+                  press1(e, p);
                 }}
-              />
+              >
+                {#if only}
+                  {@render drawing(only.item)}
+                  {#if held.has(only.item.key)}
+                    <span class="t-plan-count" data-drawn={count(held.get(only.item.key)?.length ?? 0)}></span>
+                  {/if}
+                  <span class="t-plan-name">{only.item.name}</span>
+                {:else}<span class="t-plan-count">{say.number(p.rows.length)}</span>{/if}
+                <PlanSign tone={toneOf(p)} />
+              </svelte:element>
+            {/each}
+            {#if spot}
+              <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+              <div
+                class="t-plan-spot"
+                role="application"
+                tabindex="0"
+                aria-label={say('plan.spot')}
+                aria-describedby="{id}-keys"
+                style:left="{spot.x / 100}%"
+                style:top="{(100 * spot.y) / deep}%"
+              ></div>
             {/if}
-            {#if zoomedIn && !broken.includes(current.src)}
-              <img
-                src={current.src}
-                alt={current.small === undefined ? current.name : ''}
-                draggable="false"
-                decoding="async"
-                onerror={() => (broken = [...broken, current.src])}
-              />
-            {/if}
-          {/key}
-          {#each drawn as p (p.key)}
-            {const only = $derived(p.rows.length === 1 ? p.rows[0] : undefined)}
-            {const link = $derived(only?.item.href)}
-            <svelte:element
-              this={link === undefined ? 'button' : 'a'}
-              href={link}
-              type={link === undefined ? 'button' : undefined}
-              role={link === undefined ? 'button' : 'link'}
-              class={[
-                't-plan-pin',
-                {
-                  't-plan-bubble': !only,
-                  't-plan-marked': marked.has(p.key),
-                  't-plan-holder': only && !fits(only, filter),
-                },
-              ]}
-              data-pin={p.key}
-              data-tone={toneOf(p)}
-              style:left="{p.x / 100}%"
-              style:top="{(100 * p.y) / deep}%"
-              tabindex={p.key === stop ? 0 : -1}
-              draggable="false"
-              aria-label={nameOf(p)}
-              aria-expanded={p.key === pinOf(at) || p.key === stuck?.key}
-              onfocus={() => (active = p.key)}
-              onclick={(e: MouseEvent) => {
-                press1(e, p);
-              }}
-            >
-              {#if only}
-                {@render drawing(only.item)}
-                {#if held.has(only.item.key)}
-                  <span class="t-plan-count" data-drawn={say.number(held.get(only.item.key)?.length ?? 0)}></span>
-                {/if}
-                <span class="t-plan-name">{only.item.name}</span>
-              {:else}<span class="t-plan-count">{say.number(p.rows.length)}</span>{/if}
-              <PlanSign tone={toneOf(p)} />
-            </svelte:element>
-          {/each}
-          {#if spot}
-            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-            <div
-              class="t-plan-spot"
-              role="application"
-              tabindex="0"
-              aria-label={say('plan.spot')}
-              aria-describedby="{id}-keys"
-              style:left="{spot.x / 100}%"
-              style:top="{(100 * spot.y) / deep}%"
-            ></div>
-          {/if}
-        </div>
-        {#if noPicture}<p class="t-plan-over">{say('plan.noPicture')}</p>
-        {:else if standing.length === 0}<p class="t-plan-over">{say('plan.nothingHere')}</p>{/if}
+          </div>
+          {#if noPicture}<p class="t-plan-over">{say('plan.noPicture')}</p>
+          {:else if drawnSheet !== current.id}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
+          {:else if standing.length === 0}<p class="t-plan-over">{say('plan.nothingHere')}</p>{/if}
 
+          <span class="t-plan-hidden" role="status">{said}</span>
+        </div>
         {#if spot}
-          <div class="t-plan-card" data-still>
+          <div class={['t-plan-card', `t-plan-${beside ?? 'left'}`]}>
             <strong>{spotText(spot)}</strong>
-            <span id="{id}-keys" class="t-plan-hint">{say('plan.spotKeys')}</span>
+            <span id="{id}-keys" class="t-plan-hint t-plan-keys">{say('plan.spotKeys')}</span>
             <div class="t-plan-actions">
               <Button onclick={take}>{spotLabel ?? say('plan.newHere')}</Button>
               <Button variant="secondary" onclick={leaveSpot}>{say('plan.cancel')}</Button>
             </div>
           </div>
         {:else if atRow ?? stuck}
-          <div class="t-plan-card" data-still role="group" aria-label={atRow?.item.name ?? (stuck && nameOf(stuck))}>
+          <div
+            class={['t-plan-card', `t-plan-${beside ?? 'left'}`]}
+            role="group"
+            aria-label={atRow?.item.name ?? (stuck && nameOf(stuck))}
+          >
             <button type="button" class="t-plan-close" aria-label={say('plan.close')} onclick={away}>×</button>
             {#if atRow}
               {const state = $derived(stateOf(atRow.item))}
               {const place = $derived(placeOf(atRow))}
+              {const on = $derived(sheets.length > 1 && sheets.find((s) => s.id === atRow.spot?.sheet)?.name)}
+              {const what = $derived([oneOf(atRow.item), on].filter(Boolean).join(' · '))}
               <strong>{atRow.item.name}</strong>
-              {#if kindOf(atRow.item)}<span>{oneOf(atRow.item)}</span>{/if}
+              {#if what}<span>{what}</span>{/if}
               {#if state}<span class="t-plan-state"><PlanSign tone={state.tone} />{state.name}</span>{/if}
               {#if place}
                 {#if atRow.group === 'above' && atRow.item.above?.href !== undefined}
-                  <a href={atRow.item.above.href}>{place}</a>
+                  <a class="t-plan-link" href={atRow.item.above.href}>{place}</a>
                 {:else}<span>{place}</span>{/if}
               {/if}
               {#if atRow.mark}<span>{markOf(atRow)}</span>{/if}
@@ -832,7 +929,9 @@
               {#if !fits(atRow, filter)}<span class="t-plan-hint">{say('plan.hidden')}</span>{/if}
               <div class="t-plan-actions">
                 {@render way(atRow.item)}
-                {#if atRow.item.plan !== undefined}<a href={atRow.item.plan}>{say('plan.openPlan')}</a>{/if}
+                {#if atRow.item.plan !== undefined}<a class="t-plan-link" href={atRow.item.plan}>
+                    {say('plan.openPlan')}
+                  </a>{/if}
               </div>
             {:else if stuck}
               <strong>{nameOf(stuck)}</strong>
@@ -855,7 +954,6 @@
             {/if}
           </div>
         {/if}
-        <span class="t-plan-hidden" role="status">{said}</span>
       </div>
     {:else}
       <p>{say('plan.noSheet')}</p>
@@ -873,7 +971,7 @@
       onclick={() => (given = { ...filter, unplaced: !filter.unplaced })}
     >
       {say('plan.without')}
-      <span class="t-plan-count">{say.number(unplaced)}</span>
+      <span class="t-plan-count">{count(unplaced)}</span>
     </button>
   {/if}
 {/snippet}
@@ -881,14 +979,15 @@
 {#if printing && root}
   <Paper
     title={label}
-    lines={[say('plan.printed', { date: say.day(new Date()) }), line, ...(note ? [note] : [])]}
+    line={[say('plan.printed', { date: say.day(new Date()) }), line, ...(note ? [note] : [])].join(' · ')}
     near={root}
     ondone={() => (printing = false)}
   >
     <PlanPaper
       {sheets}
-      rows={shown}
+      rows={pinned}
       {say}
+      fits={(r: PlanRow) => fits(r, filter)}
       describe={(r: PlanRow) =>
         about(r)
           .map((s) => `, ${s}`)
@@ -905,6 +1004,7 @@
     gap: var(--t-space-3);
     inline-size: 100%;
     color: var(--t-color-fg);
+    overflow-wrap: anywhere;
   }
   .t-plan-wide {
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.5fr);
@@ -923,9 +1023,6 @@
     border: 0;
     overflow: auto;
     background: var(--t-color-bg);
-  }
-  .t-plan[popover]:not(.t-plan-wide) {
-    grid-template-rows: auto auto minmax(16rem, 1fr);
   }
   .t-plan-top,
   .t-plan-side {
@@ -989,6 +1086,7 @@
     font-size: var(--t-text-sm);
     font-variant-numeric: tabular-nums;
     font-weight: var(--t-weight-medium);
+    white-space: nowrap;
   }
   [data-drawn]::before {
     content: attr(data-drawn);
@@ -1008,6 +1106,8 @@
     background: var(--t-color-bg);
   }
   .t-plan-link {
+    display: inline-flex;
+    align-items: center;
     min-block-size: 1.5rem;
     padding: 0;
     border: 0;
@@ -1018,13 +1118,10 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  a {
-    color: var(--t-color-accent);
-    font-size: var(--t-text-sm);
-  }
 
-  /* the list is as high as the plan beside it and scrolls by itself */
+  /* the list scrolls by itself: as high as the plan beside it, or above the plan with the plan still near */
   .t-plan-beside {
+    --t-plan-list: 50vh;
     min-block-size: 0;
     min-inline-size: 0;
   }
@@ -1034,9 +1131,6 @@
   .t-plan-wide[popover] > .t-plan-beside {
     --t-plan-list: 100%;
   }
-  .t-plan[popover]:not(.t-plan-wide) > .t-plan-beside {
-    --t-plan-list: 40vh;
-  }
   ul {
     margin: 0;
     padding: 0;
@@ -1045,6 +1139,7 @@
 
   .t-plan-sheets {
     display: flex;
+    flex: none;
     gap: var(--t-space-2);
     padding: 2px;
     overflow-x: auto;
@@ -1062,13 +1157,20 @@
     object-fit: contain;
     background: #fff;
   }
+  .t-plan-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--t-space-2);
+    min-inline-size: 0;
+  }
   .t-plan-view {
     position: relative;
     flex: none;
     inline-size: 100%;
     block-size: var(--t-plan-height, auto);
-    min-block-size: 18rem;
-    max-block-size: var(--t-plan-height, clamp(18rem, 65vh, 48rem));
+    min-block-size: min(18rem, 65vh);
+    max-block-size: var(--t-plan-height, clamp(12rem, 65vh, 48rem));
     overflow: hidden;
     border: 1px solid var(--t-color-border);
     border-radius: var(--t-radius-2);
@@ -1077,11 +1179,14 @@
     user-select: none;
     isolation: isolate;
   }
-  .t-plan[popover] .t-plan-view {
+  .t-plan[popover] :is(.t-plan-stage, .t-plan-view) {
     flex: 1;
     block-size: auto;
-    min-block-size: 12rem;
+    min-block-size: 10rem;
     max-block-size: none;
+  }
+  .t-plan[popover] .t-plan-below {
+    max-block-size: 45%;
   }
   .t-plan-moves {
     cursor: grab;
@@ -1207,27 +1312,42 @@
     font-size: var(--t-text-sm);
     pointer-events: none;
   }
+  /* most pictures are there at once: then nothing flashes */
+  .t-plan-late {
+    animation: t-plan-late 0s 0.5s backwards;
+  }
+  @keyframes t-plan-late {
+    from {
+      visibility: hidden;
+    }
+  }
   .t-plan-card {
-    position: absolute;
-    inset-block-end: var(--t-space-2);
-    inset-inline-start: var(--t-space-2);
-    z-index: 3;
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--t-space-1);
-    max-inline-size: min(22rem, calc(100% - 2 * var(--t-space-2)));
-    max-block-size: calc(100% - 2 * var(--t-space-2));
     padding: var(--t-space-3);
     padding-inline-end: 2.75rem;
     border: 1px solid var(--t-color-border-strong);
     border-radius: var(--t-radius-3);
     background: var(--t-color-bg);
-    box-shadow: var(--t-shadow-3);
     font-size: var(--t-text-sm);
     overflow: auto;
-    overflow-wrap: anywhere;
-    cursor: auto;
-    user-select: text;
+  }
+  /* less than half of the view: the spot it is about is in the other half. Left and right, as the spot is */
+  .t-plan-left,
+  .t-plan-right {
+    position: absolute;
+    bottom: var(--t-space-2);
+    max-inline-size: min(20rem, calc(50% - 3.5rem));
+    max-block-size: calc(100% - 2 * var(--t-space-2));
+    box-shadow: var(--t-shadow-3);
+  }
+  .t-plan-left {
+    left: var(--t-space-2);
+  }
+  .t-plan-right {
+    right: var(--t-space-2);
   }
   .t-plan-state {
     display: flex;
@@ -1256,14 +1376,97 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* the page printed as it is: the button gives the better one */
+  /* "Large" on a phone or with large letters: the window is for the sheet. The line still says what the switches hide */
+  @media (max-width: 45rem), (max-height: 37rem) {
+    .t-plan[popover] {
+      grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+      gap: var(--t-space-2);
+      padding: var(--t-space-2);
+    }
+    .t-plan[popover] :is(.t-plan-legend, .t-plan-without, .t-plan-beside) {
+      display: none;
+    }
+    .t-plan[popover] .t-plan-tools {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding: 2px;
+    }
+    .t-plan[popover] .t-plan-tools > :global(*) {
+      flex: none;
+    }
+  }
+  /* and where it is low, what is above the sheet goes beside it */
+  @media (max-height: 37rem) and (min-width: 30rem) {
+    .t-plan[popover] .t-plan-side {
+      display: grid;
+      grid-template: minmax(0, 1fr) auto / 11rem minmax(0, 1fr);
+      grid-auto-flow: column;
+    }
+    .t-plan[popover] .t-plan-sheets {
+      flex-direction: column;
+    }
+    .t-plan[popover] .t-plan-sheets img {
+      display: none;
+    }
+    .t-plan[popover] .t-plan-tools {
+      flex-wrap: wrap;
+      max-block-size: 9.5rem;
+      overflow: auto;
+    }
+    .t-plan[popover] .t-plan-stage {
+      flex-direction: row;
+      grid-area: 1 / 2 / 3 / 3;
+    }
+    .t-plan[popover] .t-plan-view {
+      min-inline-size: 0;
+    }
+    .t-plan[popover] .t-plan-below {
+      flex: none;
+      inline-size: 13rem;
+      max-block-size: none;
+    }
+  }
+  @media (pointer: coarse) {
+    .t-plan {
+      --t-control-height: 2.75rem;
+    }
+    .t-plan-legend button,
+    .t-plan-without,
+    .t-plan-link,
+    .t-plan-close {
+      min-inline-size: 2.75rem;
+      min-block-size: 2.75rem;
+    }
+    /* who taps has no such keys at hand; a screen reader still says them */
+    .t-plan-keys {
+      display: none;
+    }
+  }
+  /* the page printed as it is: the whole sheet with all its pins. The button gives the better one, with numbers */
   @media print {
+    .t-plan[popover] {
+      position: absolute;
+      block-size: auto;
+      overflow: visible;
+    }
     .t-plan-tools,
-    .t-plan-sheets {
+    .t-plan-sheets,
+    .t-plan-card,
+    .t-plan-spot {
       display: none;
     }
     .t-plan-view {
+      aspect-ratio: auto !important;
+      block-size: auto;
+      min-block-size: 0;
+      max-block-size: none;
       break-inside: avoid;
+    }
+    .t-plan-sheet {
+      position: relative;
+      inline-size: 100% !important;
+      block-size: auto !important;
+      transform: none !important;
     }
   }
 </style>

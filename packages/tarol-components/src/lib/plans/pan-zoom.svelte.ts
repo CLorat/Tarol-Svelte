@@ -14,7 +14,9 @@ export class PanZoom {
   height = $state(0);
   /** The spot in the middle, in the sheet's unit. */
   x = $state(unit / 2);
-  y = $state(0);
+  #y = $state(0);
+  /** It stays on the sheet, also when that gets another picture, which is lower. */
+  readonly y = $derived.by(() => Math.min(this.#y, this.#depth()));
   /** How much larger than the whole sheet, from 1. */
   zoom = $state(1);
   #depth: () => number;
@@ -69,7 +71,7 @@ export class PanZoom {
   // the middle stays on the sheet, so it never gets out of sight
   #middle(x: number, y: number): void {
     this.x = Math.min(unit, Math.max(0, x));
-    this.y = Math.min(this.#depth(), Math.max(0, y));
+    this.#y = Math.min(this.#depth(), Math.max(0, y));
   }
 
   /** Attach it to the view. */
@@ -95,12 +97,13 @@ export class PanZoom {
       const [a = from, b = a] = down;
       return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, apart: Math.hypot(a.x - b.x, a.y - b.y) };
     };
-    // a card over the sheet is read and scrolled, not moved
-    const still = (e: Event): boolean => (e.target as Element).closest('[data-still]') !== null;
     const pressed = (e: PointerEvent): void => {
+      // the first finger: another one that is still counted was lifted where nobody heard of it
+      if (e.isPrimary) down = [];
       if (down.length === 0) this.moved = false;
-      if ((e.pointerType === 'mouse' && e.button !== 0) || still(e)) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (down.length < 2) down = [...down, { id: e.pointerId, ...spot(e) }];
+      if (this.moved) node.setPointerCapture(e.pointerId);
       from = spot(e);
     };
     const moves = (e: PointerEvent): void => {
@@ -132,7 +135,6 @@ export class PanZoom {
       e.stopPropagation();
     };
     const wheel = (e: WheelEvent): void => {
-      if (still(e)) return;
       // without Ctrl the wheel is the page's; a trackpad's pinch comes with it
       if (!e.ctrlKey && !e.metaKey && !this.#alone()) return;
       e.preventDefault();
@@ -143,7 +145,7 @@ export class PanZoom {
     };
     // one finger on the whole sheet scrolls the page, two are always the sheet's; `touch-action` can't say that
     const touch = (e: TouchEvent): void => {
-      if (e.cancelable && !still(e) && (e.touches.length > 1 || this.zoom > 1 || this.#alone())) e.preventDefault();
+      if (e.cancelable && (e.touches.length > 1 || this.zoom > 1 || this.#alone())) e.preventDefault();
     };
     const listening = new AbortController();
     const { signal } = listening;

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { PanZoom } from '../src/lib/plans/pan-zoom.svelte.js';
-import { arrange, bundle, depth, fits, nearest, worst, type PlanItem, type PlanSheet } from '../src/lib/plans/plan.js';
+import {
+  arrange,
+  bundle,
+  depth,
+  fits,
+  holding,
+  nearest,
+  worst,
+  type PlanItem,
+  type PlanSheet,
+} from '../src/lib/plans/plan.js';
 import { plansDe, plansEn } from '../src/lib/plans/index.js';
 
 const sheets: PlanSheet[] = [
@@ -60,6 +70,27 @@ describe('the groups of a plan', () => {
     ).toThrow('PlanView: duplicate key "x"');
   });
 
+  it('refuses a sheet that is there twice', () => {
+    expect(() => arrange([...sheets, sheets[0]!], [])).toThrow('PlanView: duplicate sheet "a"');
+  });
+
+  it('finds what stands in something in one pass: many in many take no longer', () => {
+    let read = 0;
+    const inside = (key: string, holder: string) => ({
+      item: { key, name: '' },
+      group: 'inside' as const,
+      get holder() {
+        read++;
+        return { key: holder, name: '' };
+      },
+    });
+    const all = Array.from({ length: 900 }, (_, i) => inside(String(i), `h${String(i % 300)}`));
+    const held = holding(all);
+    expect(held.size).toBe(300);
+    expect(held.get('h7')?.map((r) => r.item.key)).toEqual(['7', '307', '607']);
+    expect(read).toBeLessThan(10 * all.length);
+  });
+
   it('keeps what a switch of every row lets through', () => {
     const [row] = arrange(sheets, [{ key: 'x', name: '', kind: 'door', state: 'due' }]);
     expect(fits(row!, {})).toBe(true);
@@ -91,7 +122,7 @@ describe('many pins', () => {
   it('finds the nearest one in a direction, rather straight on than aside', () => {
     const from = { x: 0, y: 0 };
     const all = [
-      { x: 30, y: 29, name: 'aside' },
+      { x: 30, y: 33, name: 'aside' },
       { x: 60, y: 0, name: 'ahead' },
       { x: -5, y: 0, name: 'behind' },
     ];
