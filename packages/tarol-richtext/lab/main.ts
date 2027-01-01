@@ -78,13 +78,14 @@ function lab(testId: string, label: string): Lab {
       },
       async upload(file, { name, signal, progress }) {
         const [ms, code] = [takes, fails];
+        // before the waiting: whoever began first is stored first, and gets the first number
+        const { width, height } = await createImageBitmap(file);
         for (let part = 0; part < 4; part++) {
           progress(part / 4);
           await new Promise((done) => setTimeout(done, ms / 4));
           signal.throwIfAborted();
         }
         if (code) throw Object.assign(new Error('not sent'), typeof code === 'string' ? { code } : {});
-        const { width, height } = await createImageBitmap(file);
         const id = `up${String(stored.size + 1)}`;
         stored.set(id, { id, name, type: file.type, bytes: file.size, width, height, file });
         return id;
