@@ -10,8 +10,18 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-components: `PlanSheetsField`, the sheets of a plan in a change form: pictures become sheets (turned upright, made smaller if the server wouldn't take them, with a small one each), with names, an order, out and back. A new drawing for a sheet is laid over the old one with the question "Do the entries still fit?"; one with other proportions is refused before it is sent. The form isn't sent while such a question is open or a picture has failed. It says that a page of a PDF has to be saved as a picture first. Two people who change one plan get the usual choice.
 - tarol-components: the stored form of Tarol.Plans, `PlanSheets` and `PlaceOnPlan`, with `readPlan`, `readPlace`, `sheetsOf`, `placeOn` and `placeToDo`, which make of it what the views take. `PlanSheet` and `PlanPlace` of the views are unchanged.
 - tarol-components: `CommandForm` and `ScreenDetail` change and show fields of the shapes `plan` and `place`; `plans` on `ScreenApp` gives what the model doesn't say (where files are, how one is stored, on whose plans a place may be).
+- tarol-components: the default screens read what the model says about plans (`ScreenAppModel.plans`, `ReadModel.places` and `.entries`, `plan` of a `related` list). A form offers every plan that a place may be on, and stops at the most sheets; a detail shows one `PlanView` with its lists and records in the place of a table for each, and puts them on it and takes them off with the model's commands; a place in a list says what it is on and leads there. `plans` on `ScreenApp` then needs only `picture` and `upload`, which are told whose sheets they are for. `on` and `items` still come first, and without this in the manifest nothing changes.
+- tarol-components: `mayTakeOff` on `PlanView`, and `sheets` on `ScreenList`: the names of the sheets that the page around the list shows.
 - tarol-codegen: a schema with `x-tarol-import` (`{ name, from }`) becomes a type of that npm package, imported and exported again, instead of one of the client's own. `PlanSheets`, `PlaceOnPlan` and `FormattedText` get the shapes `plan`, `place` and `formatted` by it. Without it, and for every document of an older server, the client is the same as before.
 - tarol-richtext: `cleanText` of `/check`: a text without the characters that nobody would see, as the server wants a name.
+
+### Changed
+
+- tarol-components: a place on a plan, and the sheets of one, are words in a list, a table of records and a change history ("Not placed yet", "Placed on a plan", what it is on, the sheets' names). They were JSON, or each id and number.
+
+### Fixed
+
+- tarol-components: `PlanView` said "On the plan of {name}" for an entry with `placed` and no `above`. It says "On another plan".
 
 ## [0.8.0]
 
