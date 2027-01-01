@@ -221,9 +221,6 @@
        this much, wherever the button is */
     max-height: max(min(10rem, 50vh - var(--t-control-height)), 100% - var(--t-space-2));
     overflow-y: auto;
-    /* where it is cut, the last item fades: more of them follow */
-    animation: t-menu-more linear both;
-    animation-timeline: scroll(self);
     margin: var(--t-space-1) 0 0;
     padding: var(--t-space-1);
     border: 1px solid var(--t-color-border);
@@ -232,13 +229,28 @@
     color: var(--t-color-fg);
     box-shadow: var(--t-shadow-3);
   }
+  /* where it is cut, its last item fades into its own colour: more of them follow. It takes no room. */
+  .t-menu::after {
+    content: '';
+    display: block;
+    position: sticky;
+    bottom: calc(var(--t-space-1) * -1);
+    height: 3rem;
+    margin-top: -3rem;
+    background: linear-gradient(transparent, var(--t-color-bg));
+    pointer-events: none;
+    /* hidden where nothing scrolls */
+    opacity: 0;
+    animation: t-menu-more linear;
+    animation-timeline: scroll(nearest);
+  }
   @keyframes t-menu-more {
     0%,
     95% {
-      mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
+      opacity: 1;
     }
     to {
-      mask-image: linear-gradient(#000 100%, transparent);
+      opacity: 0;
     }
   }
   hr {
