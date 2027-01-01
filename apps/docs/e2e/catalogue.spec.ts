@@ -232,6 +232,17 @@ test('PlanPlacing: a finger moves the sheet under the cross and a tap puts the e
   expect(await low(example, 5)).toEqual([]);
 });
 
+test('PlanSheetsField: what it needs didn’t arrive, and does at the next try', async ({ page }) => {
+  let isDown = true;
+  await page.route('**/PlanSheetsEditor-*.js', (route) => (isDown ? route.abort() : route.continue()));
+  await page.goto('/#/components/PlanSheetsField');
+  const example = page.locator('[data-testid=example]');
+  await expect(example.getByRole('alert')).toHaveText('Plan of Building 2: That did not work.');
+  isDown = false;
+  await example.getByRole('button', { name: 'Try again' }).click();
+  await expect(example.getByRole('textbox')).toHaveCount(2);
+});
+
 test('PlanSheetsField: a drawing is chosen, compared with the old one and sent', async ({ page }) => {
   await page.goto('/#/components/PlanSheetsField');
   const example = page.locator('[data-testid=example]');

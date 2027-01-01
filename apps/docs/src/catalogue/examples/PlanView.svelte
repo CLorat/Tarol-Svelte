@@ -13,7 +13,9 @@
   const { client } = getTarol();
   let items = $state.raw<readonly PlanItem[]>(entries);
   const save: SavePlace = async ({ key }, place) => {
-    const r = await client.change({ method: 'PUT', path: `/entries/${key}/place`, body: { place: place ?? null } });
+    const path = `/entries/${key}/place`;
+    // taking something off is a request of its own
+    const r = await client.change(place ? { method: 'PUT', path, body: { place } } : { method: 'DELETE', path });
     if (r.ok) items = items.map((i) => (i.key === key ? { ...i, place, above: undefined, placed: undefined } : i));
     return r;
   };

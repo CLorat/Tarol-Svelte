@@ -3428,12 +3428,20 @@
         "doc": "Whether an entry can be taken off. Default `true`."
       },
       {
+        "name": "zoom",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "1",
+        "doc": "How much larger than the whole sheet an entry that has a place is shown at first, from 1. PlanView passes its own."
+      },
+      {
         "name": "onclose",
-        "type": "() => void",
+        "type": "(unsaved?: Promise<string | undefined>) => void",
         "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "Somebody is done, or leaves."
+        "doc": "Somebody is done, or leaves. Who doesn't wait until it is saved leaves too: then `unsaved` comes, a promise of the words why it wasn't saved, or of nothing if it was. Show them, for nobody else does."
       }
     ]
   },
