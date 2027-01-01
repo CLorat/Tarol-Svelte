@@ -1,6 +1,7 @@
 import {
   comparePositions,
   readAll,
+  type Ok,
   type Page,
   type QueryValue,
   type Result,
@@ -175,6 +176,8 @@ export interface Source<T> {
    * its own `subject` setting then revalidates only for those.
    */
   accepts?(subject: string): boolean;
+  /** After how many milliseconds an answer that is not the last word is asked again; `times`: how often it was already. */
+  again?(r: Ok<T>, times: number): number | undefined;
 }
 
 /** A read that follows its client's changes, and the last time it did. */
@@ -206,27 +209,35 @@ export function track<T>(
   tarol: { readonly client: TarolClient; readonly push?: PushClient },
   source: () => Source<T> | null,
   options: QueryOptions,
-  apply: (r: Result<T>) => void,
+  apply: (r: Result<T>, again: boolean) => void,
   setLoading: (v: boolean) => void,
 ): () => Promise<void> {
   let current: Source<T> | null = null;
   let controller: AbortController | undefined;
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  // the latest position of a pushed message that no answer has reached yet: whatever reads next has to wait for it too
+  let after: string | undefined;
 
-  const run = async (readAfter?: string): Promise<void> => {
+  const run = async (times = 0): Promise<void> => {
     const s = current;
     if (!s) return;
     controller?.abort();
     clearTimeout(waiting);
     const c = (controller = new AbortController());
-    setLoading(true);
+    const position = after;
+    // asked again by itself: what is shown stays as it is until there is something new
+    if (!times) setLoading(true);
     try {
-      const r = await s.load(c.signal, readAfter);
+      const r = await s.load(c.signal, position);
       if (c.signal.aborted) return;
-      apply(r);
-      // the client has waited already, a few times: whoever looks at the page need not load it again
-      if (!r.ok && r.violation.kind === 'error' && r.violation.code === 'Projection.Building')
-        waiting = setTimeout(() => void run(readAfter), buildingAgain);
+      // only a read that asks again keeps a position the server didn't reach: it could be one of another system's feed
+      if (r.ok && after === position && !(r.stale && s.again)) after = undefined;
+      apply(r, times > 0);
+      // building: the client has waited already, a few times. Whoever looks at the page need not load it again
+      const ms = r.ok
+        ? s.again?.(r, times)
+        : r.violation.kind === 'error' && r.violation.code === 'Projection.Building' && buildingAgain;
+      if (ms) waiting = setTimeout(() => void run(r.ok ? times + 1 : 0), ms);
     } catch (error) {
       if (!c.signal.aborted) throw error;
     } finally {
@@ -236,27 +247,17 @@ export function track<T>(
 
   // pushed messages: one read in flight and at most one queued after it, never one read per message of a burst; the
   // queued read waits for the latest position of the messages it stands for (Tarol-Read-After, BC-23)
-  let busy = false;
-  let again = false;
-  let after: string | undefined;
-  // a function, so the check after an await is not narrowed away by the compiler (as push.ts `closed()`)
-  const queued = (): boolean => again;
+  let messages = 0;
   const coalesced = async (position?: string): Promise<void> => {
     if (position && !(after && comparePositions(position, after) < 0)) after = position;
-    if (busy) {
-      again = true;
-      return;
-    }
-    busy = true;
+    if (messages++) return;
     try {
       do {
-        again = false;
-        const p = after;
-        after = undefined;
-        await run(p);
-      } while (queued());
+        messages = 1;
+        await run();
+      } while (messages > 1);
     } finally {
-      busy = false;
+      messages = 0;
     }
   };
 

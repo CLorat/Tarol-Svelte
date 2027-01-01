@@ -34,7 +34,7 @@ Default Svelte 5 components bound to Tarol data, built from `@clorat/tarol-desig
 | `DetailLayout` | the page of one aggregate over `query(...)`: `h1` from the value, `meta`, `actions` (e.g. a `MenuButton`), `aside`, with `QueryState`'s loading, error and stale states |
 | `SearchBox` | the global search over `MapTarolSearch` (`GET /search`): a server-side `Combobox`, debounced and aborting; the title and the snippet with its matches in `<mark>`, all as text (`highlight()` for your own rendering); `onselect(hit)` |
 | `Calendar` | month (a WAI-ARIA grid of six weeks, entries as dots), week (seven rows with the entries' text) and day views; arrow keys, Home/End, Page Up/Down; a day's name is its full date and contains the visible number; `entries(day)`, an `entry` snippet, `tone`, `onselect(day)`, `locale`, `firstDay`, `today` |
-| `QueryState` | loading skeletons (fixed height), empty text, error with the code's message and retry, stale note |
+| `QueryState` | loading skeletons (fixed height), empty text, error with the code's message and retry, stale note (also over an empty list) |
 | `PhotoField` | a photo member of a change form (Tarol-Net `[File] FileRef`): take or pick a picture, preview, the stored photo through a signed link, the generated file rules; optional `maxSide` scales a camera photo down before sending; `CommandForm` renders it for image files in `shapes`; `ScreenDetail` shows a view's photos (`app.reads.<view>.photos`) through signed links, and an edit form opened there shows the photo for its input of the same name, kept unless another is chosen |
 | `ScanField` | a text member typed or scanned (Tarol-Language `scan`): `ScanInput` bound to a change form with the member's rules; a keyboard scanner's Enter moves to the next field, "Scan" reads the code with the camera where the browser can; `CommandForm` renders it for a `scan` hint with the formats of `app.scans` |
 | `FieldConflict` | the "changed meanwhile" notice of a form with `from`, for an input of your own: what somebody else saved, in your words, "Use the new value" and "Keep mine"; the form's own inputs have it |
@@ -45,6 +45,6 @@ Default Svelte 5 components bound to Tarol data, built from `@clorat/tarol-desig
 | `AppShell` | skip link, header, named navigation beside the page, main landmark; below 40rem a menu button in the header opens the navigation, the header's `actions` and the foot as a full-screen site menu (or `navPosition="bottom"`: a bottom bar); the menu's `navHead` and `navFoot`, and with `navClosed` a toggle that closes it to its icons on wider screens |
 
 Size (gzip, compiled, without Svelte and the other @clorat packages): DataTable 2.26 KB, ChangeForm + FormField 1.35 KB,
-QueryState 1.37 KB, AppShell 3.97 KB.
+QueryState 1.48 KB, AppShell 3.97 KB.
 
 Licence: AGPL-3.0-only, or a commercial licence from the copyright holder.

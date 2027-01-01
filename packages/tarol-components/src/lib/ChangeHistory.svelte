@@ -259,8 +259,8 @@
     </div>
   {/snippet}
   {#snippet empty()}
-    <!-- older pages may hold changes: nobody can say yet that there are none -->
-    {#if history.hasMore}{:else if emptySnippet}{@render emptySnippet()}{:else}
+    <!-- older pages may hold changes, or the change log is behind: nobody can say yet that there are none -->
+    {#if history.hasMore || history.stale}{:else if emptySnippet}{@render emptySnippet()}{:else}
       <p class="t-history-empty">{t('ui.historyEmpty')}</p>
     {/if}
   {/snippet}

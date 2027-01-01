@@ -16,6 +16,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Changed
 
+- tarol-components: `QueryState` says "Updating…" also over an empty list that is behind this client's own change, and `ChangeHistory` then leaves out "No changes yet.".
 - **Breaking**, tarol-codegen: a formatted text of the server (`x-tarol-type` `FormattedText`, `TextPart`, `TextRun`) is the type of `@clorat/tarol-richtext`, no longer one of the client's own: the application needs that package.
 
 ### Fixed
@@ -23,6 +24,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-design: a `MenuButton` takes the room beside it instead of half the window, opens within the window wherever its button is, and its last entry fades while more follow. In forced colours an entry that is off no longer looks ticked.
 - tarol-design: `Field` gets as narrow as the form it stands in: with large letters a dialog on a phone cut it off.
 - tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
+- tarol-svelte: a `changeHistory` that was opened right after a change shows it without being opened again. While the server's change log is behind (`stale`), the history asks again by itself, five times within about half a minute. It keeps waiting for a pushed message also when the page gets the focus meanwhile, and what is shown stays as it is while it asks.
 
 ### Fixed
 

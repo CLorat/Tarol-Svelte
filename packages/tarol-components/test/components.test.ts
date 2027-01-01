@@ -381,6 +381,27 @@ describe('ChangeForm and FormField', () => {
       .toHaveTextContent('This item does not exist (any more). Reference: r-7 Try again');
   });
 
+  it('says that an empty list is behind, and that there is nothing once it isn’t', async () => {
+    const f = fakeClient(0);
+    const state = { stale: true };
+    f.client.read = <T>() =>
+      Promise.resolve({
+        ok: true,
+        value: { items: [], next: null },
+        status: 200,
+        replayed: false,
+        stale: state.stale,
+        notModified: false,
+      } as Result<T>);
+    render(Failing, { client: f.client, rows: true });
+    await expect.element(page.getByText('Updating…')).toBeInTheDocument();
+    await expectAccessible();
+    state.stale = false;
+    window.dispatchEvent(new Event('focus'));
+    await expect.element(page.getByText('Nothing here yet.')).toBeInTheDocument();
+    await expect.element(page.getByText('Updating…')).not.toBeInTheDocument();
+  });
+
   it('lists the reasons of a refusal under its message, each translated (TS-33, Tarol-Net TN-36)', async () => {
     const f = fakeClient(0, () => ({
       ok: false,
