@@ -202,7 +202,7 @@
 
   /** Where pictures are that were chosen here. They needn't be asked for. */
   const here: Record<string, string> = {};
-  const addresses: Record<string, string | Promise<string>> = {};
+  const addresses: Record<string, string | Promise<string> | undefined> = {};
   /** Where a picture is. Asked for once: an address is often signed, and another one each time. */
   function addressOf(p: StoredPlanPicture): string | Promise<string> {
     const file = p.small ?? p.id;
@@ -213,8 +213,7 @@
     // one that couldn't be had is asked for again the next time
     if (typeof made !== 'string')
       made.catch(() => {
-        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- a plain record of addresses by the ids of files
-        delete addresses[file];
+        addresses[file] = undefined;
       });
     return made;
   }
