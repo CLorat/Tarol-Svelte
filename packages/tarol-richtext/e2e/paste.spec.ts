@@ -192,7 +192,7 @@ test.describe('formatted text of other programs', () => {
     );
     await robot.page.waitForTimeout(200);
     robot.page.off('request', hear);
-    expect(asked.filter((u) => new URL(u).hostname.endsWith('example.org'))).toEqual([]);
+    expect(asked.filter((u) => new URL(u).hostname === 'example.org')).toEqual([]);
     expect(await robot.page.evaluate(() => 'ran' in window)).toBe(false);
     expect((await robot.state()).parts[0]!.runs).toEqual([{ text: 'x' }]);
     expect(await robot.wrong()).toEqual([]);

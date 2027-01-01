@@ -35,7 +35,9 @@ export class Styles {
 
   constructor(css: string) {
     const text = css
-      .split(/<!--|-->/)
+      .split('<!--')
+      .join(' ')
+      .split('-->')
       .join(' ')
       .split('/*')
       .map((piece, i) => (i ? piece.split('*/', 2)[1] : piece) ?? '')
