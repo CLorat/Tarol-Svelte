@@ -187,14 +187,15 @@ was put right, or is listed below.
 | | |
 |---|---|
 | `pnpm verify`: format, build, lint, types, sizes, packages, API reports, `eng` | without an error |
-| all unit and page tests of the repository | 3,370 passed; 215 left out, 192 of them cases that only a page can play |
-| the robot on the engine's page, desktop and phone | 1,055 and 269 passed, none left out |
+| all unit and page tests of the repository | 3,492 passed; 215 left out, 192 of them cases that only a page can play |
+| the robot on the engine's page, desktop and phone | 1,060 and 269 passed, none left out |
 | the same cases on the editor with its toolbar, desktop and phone | 741 and 211 passed |
-| the monkey with everything of part 2, 100 steps each | 80 runs on the engine's page and 60 on the component without a problem |
+| the monkey with everything of part 2, 100 steps each | 60 runs on the engine's page and 60 on the component without a problem, after the reviews; 140 before |
 | the catalogue with axe | 126 passed |
 | the recording of the real phone, played outside the repository | before every input the caret stands where the phone had it |
 
-Each mistake that is listed above got a test that failed before it was put right.
+Each mistake that is listed above got a test that failed before it was put right. The robot found two more in what the reviews had changed, and
+has one more rule since: what a selected text goes over looks selected, and nothing else does.
 
 ### Sizes **[verified]** (brotli)
 
