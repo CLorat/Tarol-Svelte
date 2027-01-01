@@ -167,13 +167,13 @@
     {
       "name": "PlanView, /plans (compiled, incl. CSS and its words in two languages; tarol-design external)",
       "path": ".size/planview.js",
-      "limit": "18.5 kB",
+      "limit": "20.6 kB",
       "gzip": true
     },
     {
       "name": "PlanView (brotli)",
       "path": ".size/planview.js",
-      "limit": "16.5 kB",
+      "limit": "18 kB",
       "brotli": true
     },
     {

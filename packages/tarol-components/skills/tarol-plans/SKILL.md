@@ -31,12 +31,14 @@ description: >-
 7. `bind:filter`, `bind:sheet` and `bind:at` are what a link needs: keep them in the address. `filter={{ states: ['open'] }}`
    starts with the open ones; the line above always says "9 of 200 shown: Open" with "Show all".
 8. If the server has filtered before, say it with `narrowed={{ total, text, onclear }}`. If there are more than you read,
-   set `more`: then no number is given that would be wrong. At most 1,000 pins are drawn on a sheet.
+   set `more`: then every number has a plus ("40+"), as it is at least that many. At most 1,000 pins are drawn on a sheet.
 9. `at` is the key of one item: its sheet opens, zoomed in, with its card, even if the filter would hide it. It may be set
-   before the items are read.
+   before the items are read; a key that isn't among them is said.
 10. `onspot(place)` offers a spot for something new (by a tap, or a cross moved by keys). Give it **only to who may create
     it**, and open your form there: nothing is saved by the plan.
-11. An item with `href` is a link; without one, `onopen(item)` opens it. `card` (a snippet) adds to its card.
+11. An item with `href` is a link; without one, `onopen(item)` opens it. `href`, `plan` and `above.href` are used as they
+    are: **if people typed the address, take only `https:`** (a `javascript:` one would run). `card` (a snippet) adds to the
+    card; `symbol` draws a kind's symbol: an SVG, not text, which would be missing in the pin's name.
 12. Only what the person may see belongs in `items`: every number is counted from them. `note="Shows what you may see."`
     says so, and is printed.
 
@@ -93,6 +95,7 @@ On the page of the thing itself, `PlanCutout` shows the piece of the sheet aroun
 | `place` in pixels | the pins are at a wrong spot, or "No longer on the plan" |
 | `width` and `height` of the small picture with other proportions | the picture is pulled, the pins are beside what they mean |
 | the same `key` twice | `Error: PlanView: duplicate key "…"` |
+| the same sheet `id` twice | `Error: PlanView: duplicate sheet "…"` |
 | `onspot` for everybody | "New here" for people whose form is refused |
 | a list or a filter of your own beside it | said twice; give `narrowed` if the server filters |
 | `PlanView` from `@clorat/tarol-components` | `Module '"@clorat/tarol-components"' has no exported member 'PlanView'` |
@@ -100,5 +103,5 @@ On the page of the thing itself, `PlanCutout` shows the piece of the sheet aroun
 ## Notes
 
 The height of the view is `--t-plan-height` (default: the form of the sheet, at most 65vh). The wheel scrolls the page; Ctrl
-and wheel, two fingers and the buttons zoom. "Print" gives a page per sheet with numbers and what they are, and the filter. It
-doesn't upload a picture and doesn't move a pin.
+and wheel, two fingers and the buttons zoom. "Print" gives a page per sheet with numbers and what they are, and the filter on
+each. It doesn't upload a picture and doesn't move a pin.
