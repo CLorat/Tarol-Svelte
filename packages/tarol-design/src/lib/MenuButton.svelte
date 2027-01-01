@@ -1,13 +1,15 @@
 <!--
   @component
   A menu button (WAI-ARIA APG menu button) on the native `popover`: Enter, Space or Arrow Down open the menu on its first
-  item, Arrow Up on its last; Arrow keys move (wrapping), Home/End, Enter or Space choose, Escape closes and returns focus
-  to the button, Tab closes. A click outside closes it (light dismiss). Use it for actions, not for choosing a value; an item
-  with `checked` is a box that is on or off. Further attributes (`title`, `aria-label`, `tabindex`) go to the button.
+  item, Arrow Up on its last; Arrow keys move (wrapping), Home/End, a letter moves to the next item that begins with it, Enter
+  or Space choose, Escape closes and returns focus to the button, Tab closes. A click outside closes it (light dismiss). Use it
+  for actions, not for choosing a value; an item with `checked` is a box that is on or off. Further attributes (`title`,
+  `aria-label`, `tabindex`) go to the button.
 -->
 <!--
   How it looks, said here because a comment in a style is sent to every page: it takes the room beside the button, or opens on
-  the other side where that is less than a few items; one of the two always has as much as `max-height` says first. Where it is
+  the other side where that is less than a few items; one of the two always has as much as `max-height` says first. It is as
+  wide as its longest item, 30rem at most; where neither side of the button has that, it takes the width of the window. Where it is
   cut, `::after` fades its last item into its own colour, and isn't seen where nothing scrolls. The sign of a box that is off is
   `hidden`, not without a colour: a theme of the system gives every border its own.
 -->
@@ -124,21 +126,18 @@
     else if (e.key === 'ArrowUp') next = list[(at - 1 + list.length) % list.length];
     else if (e.key === 'Home') next = list[0];
     else if (e.key === 'End') next = list.at(-1);
-    else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      choose(index);
-      return;
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      close(true);
-      return;
-    } else if (e.key === 'Tab') {
-      close(false);
-      return;
+    else if (e.key === 'Enter' || e.key === ' ') choose(index);
+    else if (e.key === 'Escape') close(true);
+    else {
+      if (e.key === 'Tab') close(false);
+      else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)
+        next = [...list, ...list]
+          .slice(at + 1)
+          .find((i) => items[i]?.label.toLocaleLowerCase().startsWith(e.key.toLocaleLowerCase()));
+      if (next === undefined) return; // the browser's own
     }
-    if (next === undefined) return;
     e.preventDefault();
-    entries[next]?.focus();
+    if (next !== undefined) entries[next]?.focus();
   }
 </script>
 
@@ -220,12 +219,17 @@
     position-try-fallbacks:
       flip-block,
       flip-inline,
-      flip-block flip-inline;
+      flip-block flip-inline,
+      block-end span-all,
+      block-start span-all;
+    width: max-content;
+    max-width: min(30rem, 100vw - 2 * var(--t-space-2));
     min-width: max(10rem, anchor-size(width));
     box-sizing: border-box;
     max-height: max(min(10rem, 50vh - var(--t-control-height)), 100% - var(--t-space-2));
     overflow-y: auto;
-    margin: var(--t-space-1) 0 0;
+    overflow-wrap: anywhere;
+    margin: var(--t-space-1) 0;
     padding: var(--t-space-1);
     border: 1px solid var(--t-color-border);
     border-radius: var(--t-radius-2);

@@ -143,6 +143,79 @@ describe('a long menu', () => {
   });
 });
 
+describe('a menu with long entries', () => {
+  const word = 'Donaudampfschifffahrtsgesellschaft'.repeat(3);
+  const sentence = 'Send the painting to the restorer at once, with everything that hangs beside it in the hall';
+
+  it.each([
+    [320, 0],
+    [320, 110],
+    [320, 230],
+    [360, 130],
+    [1024, 0],
+    [1024, 500],
+    [1024, 930],
+  ])('stays in a window of %d px and shows every letter (button at %d px)', async (width, left) => {
+    // below the button while there is room, over it at the window's end
+    for (const [height, top] of [
+      [740, 90],
+      [740, 320],
+      [330, 90],
+      [740, 620],
+    ] as const) {
+      await render(width, height, { left, top, entries: ['Edit', word, sentence] });
+      const button = page.getByRole('button', { name: 'Actions' });
+      await button.click();
+      await frames();
+      const menu = document.querySelector('[role=menu]')!;
+      const [box, own] = [menu.getBoundingClientRect(), button.element().getBoundingClientRect()];
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      expectInView(menu);
+      expect(menu.scrollWidth).toBe(menu.clientWidth);
+      expect(top === 620 ? own.top - box.bottom : box.top - own.bottom).toBeCloseTo(4, 0); // a little off the button
+      // no narrow column of letters where the window has more room than one side of the button
+      expect(box.width).toBeGreaterThan(Math.min(480, width - 20) - 1);
+      await unmount(app!);
+      app = undefined;
+    }
+  });
+
+  it('opens beside its button as before when its entries are short', async () => {
+    await render(1024, 768, { left: 400, entries: ['Edit', 'Delete'] });
+    const button = page.getByRole('button', { name: 'Actions' });
+    await button.click();
+    await frames();
+    const box = document.querySelector('[role=menu]')!.getBoundingClientRect();
+    expect(box.left).toBeCloseTo(button.element().getBoundingClientRect().left, 0);
+    expect(box.width).toBe(160); // 10rem
+  });
+});
+
+describe('a letter in a menu', () => {
+  it('moves to the next entry that begins with it, round the end, and passes over one that is off', async () => {
+    await render(1024, 768, { entries: ['Edit', 'Away', 'archive', 'Übersetzen', 'Add', 'Delete'] });
+    await page.getByRole('button', { name: 'Actions' }).click();
+    const at = () => document.activeElement?.textContent.trim();
+    const typed = async (key: string) => {
+      await userEvent.keyboard(key);
+      return at();
+    };
+    expect(at()).toBe('Edit');
+    expect([await typed('a'), await typed('A'), await typed('a')]).toEqual(['archive', 'Add', 'archive']);
+    expect(await typed('d')).toBe('Delete');
+    // the test's keyboard has no such key and would only insert the letter
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ü', bubbles: true }));
+    expect(at()).toBe('Übersetzen');
+    expect(await typed('x')).toBe('Übersetzen'); // none: it stays
+    expect(await typed('{Control>}d{/Control}')).toBe('Übersetzen'); // a shortcut is no letter
+    expect(await typed('{Alt>}d{/Alt}')).toBe('Übersetzen');
+    expect(await typed('{End}')).toBe('Delete');
+    await userEvent.keyboard('e{Enter}');
+    expect(values()).toMatchObject({ chosen: '0' });
+  });
+});
+
 describe('a menu that is cut', () => {
   const fade = () => getComputedStyle(document.querySelector('[role=menu]')!, '::after').opacity;
   it('uses all the room there is, and its last item fades while more of them follow', async () => {
@@ -163,6 +236,18 @@ describe('a menu that is cut', () => {
     const menu = document.querySelector('[role=menu]')!;
     expect(menu.scrollHeight).toBe(menu.clientHeight);
     expect(fade()).toBe('0');
+  });
+});
+
+describe('a long label', () => {
+  it('of a field breaks inside a word instead of leaving a phone', async () => {
+    const label = 'Donaudampfschifffahrtsgesellschaft'.repeat(2).slice(0, 60);
+    await render(320, 640, { label });
+    expect(document.documentElement.scrollWidth).toBe(window.innerWidth);
+    const box = document.querySelector('label')!.getBoundingClientRect();
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.height).toBeGreaterThan(30); // two lines: nothing is cut off
+    await expect.element(page.getByRole('combobox', { name: label })).toBeVisible();
   });
 });
 

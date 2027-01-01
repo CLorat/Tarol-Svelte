@@ -1,4 +1,4 @@
-import type { Page, ReadOptions, Result } from '@clorat/tarol-client';
+import { createClient, type Page, type ReadOptions, type Result } from '@clorat/tarol-client';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { all } from '../src/index.js';
@@ -165,6 +165,41 @@ describe('all (SVC-2)', () => {
     state.site = 'b';
     flushSync();
     await expect.poll(() => hosts.items).toHaveLength(3);
+  });
+
+  it('shows what a read that was given up had begun to fetch', async () => {
+    // the real client and its cache of ETags, over a server with two pages
+    let name = 'old';
+    const second: { waits?: Promise<void> } = {};
+    const asked: string[] = [];
+    const client = createClient({
+      baseUrl: '',
+      fetch: async (input, init) => {
+        const first = !(input as string).includes('after=');
+        const body = JSON.stringify({ items: [{ name: first ? name : 'last' }], next: first ? 'c1' : null });
+        const etag = `W/"${first ? name : 'last'}"`;
+        const known = new Headers(init?.headers).get('if-none-match') === etag;
+        asked.push(`${first ? 'first' : 'second'} ${known ? '304' : '200'}`);
+        if (!first) await second.waits;
+        if (init?.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+        return new Response(known ? null : body, {
+          status: known ? 304 : 200,
+          headers: { etag, 'content-type': 'application/json' },
+        });
+      },
+    });
+    const hosts = root(() => all<{ name: string }>(() => ({ path: '/hosts' }), { tarol: { client } }));
+    await expect.poll(() => hosts.items.map((h) => h.name)).toEqual(['old', 'last']);
+    name = 'new';
+    let go!: () => void;
+    second.waits = new Promise((r) => (go = r));
+    const given = hosts.refresh();
+    await expect.poll(() => asked.at(-1)).toBe('second 304'); // it has the new first page and waits for the second
+    const next = hosts.refresh();
+    go();
+    await Promise.all([given, next]);
+    expect(asked.slice(2)).toEqual(['first 200', 'second 304', 'first 304', 'second 304']);
+    expect(hosts.items.map((h) => h.name)).toEqual(['new', 'last']);
   });
 
   it('reads nothing while the request is null', () => {

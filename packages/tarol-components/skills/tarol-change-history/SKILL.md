@@ -30,6 +30,9 @@ description: >-
   single `kind` it does not compile; do not cast (that server takes the last kind and leaves changes out).
 * It revalidates on focus, after this client's own changes (with `Tarol-Read-After`) and on `live` topics' messages
   about one of the ids or a stream already shown.
+* The server fills the change log a moment after the change. While it is behind this client's own change (`stale`), the history asks
+  again by itself, five times within about half a minute: write no timer and no `refresh()` after a change. `loading` stays `false`
+  then, and an empty history shows "Updating…" instead of the empty text.
 * Labels come from the messages only: `event.<Stream>[.<Entity>].<Event>` (the stored alias in PascalCase:
   `item.marked_overdue` → `event.Item.MarkedOverdue`), `field.<Owner>.<field>` (the entity of an entity event, else the
   aggregate), `enum.<Type>.<Value>` with `enums` (`fieldEnums` of Tarol-Language's `messages.ts`). A missing message
@@ -77,5 +80,5 @@ Snippets: `change(c, texts)` replaces one entry (`texts.event`, `actor`, `time`,
 
 ## AOT and size
 
-No reflection, no runtime dependency. `changeHistory` adds about 3 kB gzip over `setTarol`; ChangeHistory is about
+No reflection, no runtime dependency. `changeHistory` adds about 3.3 kB gzip over `setTarol`; ChangeHistory is about
 4.7 kB gzip (QueryState and the design's Button included).

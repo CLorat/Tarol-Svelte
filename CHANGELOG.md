@@ -16,6 +16,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Changed
 
+- tarol-components: the menu of `AppShell` (and `ScreenApp`) beside the page stays in view while a long page is scrolled, and scrolls by itself when it is higher than the window; it ends at the window's end, no longer at the page's. On a phone nothing changes. What an app shows over the edge of the menu has to be a `popover` now: the menu cuts it off otherwise.
+- tarol-components: `QueryState` says "Updating…" also over an empty list that is behind this client's own change, and `ChangeHistory` then leaves out "No changes yet.".
 - **Breaking**, tarol-codegen: a formatted text of the server (`x-tarol-type` `FormattedText`, `TextPart`, `TextRun`) is the type of `@clorat/tarol-richtext`, no longer one of the client's own: the application needs that package.
 
 ### Fixed
@@ -23,6 +25,11 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-design: a `MenuButton` takes the room beside it instead of half the window, opens within the window wherever its button is, and its last entry fades while more follow. In forced colours an entry that is off no longer looks ticked.
 - tarol-design: `Field` gets as narrow as the form it stands in: with large letters a dialog on a phone cut it off.
 - tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
+- tarol-design: the menu of a `MenuButton` stays in the window with a long entry (30rem wide at most) and breaks a long word, and a typed letter moves to the next entry that begins with it. The label of a field breaks a long word too, which made the page wider than a phone.
+- tarol-svelte: a `changeHistory` that was opened right after a change shows it without being opened again. While the server's change log is behind (`stale`), the history asks again by itself, five times within about half a minute. It keeps waiting for a pushed message also when the page gets the focus meanwhile, and what is shown stays as it is while it asks.
+- tarol-svelte: `loading` of `list`, `query`, `all` and `changeHistory` is true from the moment their question changes, not from the effect that sends it, and until the new answer also when a next page of the question before ends first. A `Combobox` over a list, in which Enter had been pressed for the new text, took the only row found for the text before. The function that gives the request may read `$state` and must not write it.
+- tarol-svelte: `all` of a list with several pages shows what changed on the first page also when a read was given up after that page. The next read got the page as unchanged and kept the old rows until something changed again.
+- tarol-svelte: an `action` that is refused because the data is older than the server's (409 `Stream.VersionConflict`) reads the page's data again before its run ends, as a form with `from` does. Every further press was refused too, until something else read again.
 
 ### Fixed
 

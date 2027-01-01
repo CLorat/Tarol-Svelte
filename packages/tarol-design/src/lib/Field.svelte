@@ -71,6 +71,7 @@
   }
   label {
     font-weight: var(--t-weight-medium);
+    overflow-wrap: anywhere;
   }
   .t-required {
     font-weight: normal;

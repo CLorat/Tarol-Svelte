@@ -108,4 +108,41 @@ describe('action (TS-15, Tatalu FB-F01.3-1)', () => {
     await running;
     expect(view.value).toBe('new');
   });
+
+  it('reads the data of the page again when it is older than the server, so that the next press works', async () => {
+    let version = 1;
+    const f = fakeClient(async () => {
+      await Promise.resolve();
+      return okResult({ version }, { version });
+    });
+    const { view, main } = root(() => ({
+      view: query<{ version: number }>(() => ({ path: '/v' }), { tarol: { client: f.client } }),
+      main: action(chooseMain, { client: f.client }),
+    }));
+    f.answerChanges(() =>
+      f.changes.at(-1)?.options?.expectedVersion === version
+        ? okResult(undefined)
+        : { ok: false, status: 409, violation: { kind: 'error', code: 'Stream.VersionConflict' } },
+    );
+    await expect.poll(() => view.version).toBe(1);
+    version = 2; // somebody else
+    const press = () => main.run({ location: 'a' }, { expectedVersion: view.version });
+    expect((await press())?.ok).toBe(false);
+    expect(main.code).toBe('Stream.VersionConflict'); // the person decides whether it still holds
+    expect(view.value).toEqual({ version: 2 }); // there before the run ends: no press in between sends the old version
+    expect((await press())?.ok).toBe(true);
+    expect(f.changes.map((c) => c.options?.expectedVersion)).toEqual([1, 2]);
+  });
+
+  it('reads nothing after another refusal', async () => {
+    const f = fakeClient(() => okResult(1));
+    f.answerChanges(() => ({ ok: false, status: 409, violation: { kind: 'error', code: 'Location.Inactive' } }));
+    const { view, main } = root(() => ({
+      view: query<number>(() => ({ path: '/v' }), { tarol: { client: f.client } }),
+      main: action(chooseMain, { client: f.client }),
+    }));
+    await expect.poll(() => view.ready).toBe(true);
+    await main.run({ location: 'a' });
+    expect(f.reads).toHaveLength(1);
+  });
 });

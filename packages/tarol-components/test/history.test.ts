@@ -2,7 +2,7 @@
 import type { Page, ReadOptions, Result, TarolClient } from '@clorat/tarol-client';
 import type { HistoryRow } from '@clorat/tarol-svelte';
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import { de } from '@clorat/tarol-design';
@@ -309,6 +309,39 @@ describe('ChangeHistory', () => {
     document.body.innerHTML = '';
     app = mount(History, { target: document.body, props: { client: client([]).client, targets: [item] } });
     await expect.element(page.getByText('No changes yet.')).toBeInTheDocument();
+  });
+
+  it('keeps still over an empty change log that is behind, and says so instead of that there are no changes', async () => {
+    vi.useFakeTimers();
+    try {
+      const { client: c } = client([]);
+      const state = { behind: true };
+      const slow: TarolClient = {
+        ...c,
+        async read<T>(path: string, o?: ReadOptions) {
+          await new Promise((answer) => setTimeout(answer, 600));
+          return { ...(await c.read<T>(path, o)), stale: state.behind } as Result<T>;
+        },
+      };
+      app = mount(History, { target: document.body, props: { client: slow, targets: [item] } });
+      flushSync();
+      const now = () => document.querySelector('.t-query')?.textContent.trim();
+      expect(now()).toBe('Loading…');
+      const seen = new Set<string | undefined>();
+      await vi.advanceTimersByTimeAsync(600);
+      const line = document.querySelector('.t-query [role=status]');
+      for (let ms = 0; ms < 10_000; ms += 100) {
+        seen.add(now());
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect([...seen]).toEqual(['Updating…']);
+      expect(document.querySelector('.t-query [role=status]')).toBe(line); // not read out again each time
+      state.behind = false;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(now()).toBe('No changes yet.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets a snippet render a change', async () => {
