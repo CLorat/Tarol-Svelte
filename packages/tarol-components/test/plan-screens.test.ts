@@ -248,6 +248,7 @@ describe('a form', () => {
     const plans = all();
     const { changes } = render('buildings', { plans });
     await start('Change plan');
+    await expect.element(button('Remove Ground floor')).toBeVisible();
     expect(plans.items).toHaveBeenCalledExactlyOnceWith({ request: 'drawBuilding', field: 'plan', id: ids.building });
     await button('Remove Ground floor').click();
     await expect.element(page.getByText('1 entry stands on it.', { exact: false })).toBeVisible();
