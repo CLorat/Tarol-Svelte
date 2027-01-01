@@ -76,3 +76,23 @@ the page's data again (SV-62); a button didn't, so it sent the same old version 
 * Any other refusal reads nothing, as before.
 
 Tests: `tarol-svelte/test/action.svelte.test.ts`, "reads the data of the page again …" and "reads nothing after another refusal".
+
+## 5. The menu was gone on a long page **[verified]**
+
+Beside the page the navigation of `AppShell` was as high as the page: three screens down there was none, and its foot (the person, the
+sign-out) was at the page's end.
+
+* It stays in view now, as high as the window, and scrolls by itself when it is higher. At the top of the page it ends with the window too:
+  its height is the window's less what is still to be seen of the header. So the menu never lies below the window's edge, and a page that fits the
+  window doesn't get a scroll bar. The foot scrolls with the entries: in a menu higher than the window it is reached by scrolling the menu.
+* A long word in an entry breaks, where it would now make the menu scroll sideways.
+* A shell that stands further down in another page (the examples of the catalogue) keeps its height while that page scrolls.
+* Chrome draws a part of the page with `position` in a layer of its own beside a menu that stays, and its letters without coloured edges. Six
+  pictures of formatted text changed by that, by eye the same; nothing else did.
+* On a phone (`navPosition` `side` and `bottom`) everything is as it was. There is no option for the old behaviour.
+* **For apps:** styles of your own that make `.t-shell-nav` sticky can go. What an app lays over the edge of the menu with `position: absolute` is cut
+  off, as in every box that scrolls; a `popover` (`MenuButton`) isn't.
+* Tried and left: the height as a scroll-driven animation, without a line of code. Such an animation is never `finished`, so a test that waits for the
+  animations of the page, as the tests here do before axe, would hang.
+
+Tests: `tarol-components/test/shell.test.ts`, "AppShell beside a long page". `AppShell` is 4.16 kB gzip now (4.25 allowed), `ScreenApp` 39.86 kB (40).

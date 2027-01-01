@@ -1,4 +1,4 @@
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
@@ -14,9 +14,13 @@ afterEach(async () => {
   document.body.innerHTML = '';
   window.scrollTo(0, 0);
 });
-async function show(width: number, navPosition?: 'side' | 'bottom'): Promise<{ nav: DOMRect; main: DOMRect }> {
+async function show(
+  width: number,
+  navPosition?: 'side' | 'bottom',
+  more: Omit<ComponentProps<typeof Shell>, 'navPosition'> = {},
+): Promise<{ nav: DOMRect; main: DOMRect }> {
   await page.viewport(width, width < 600 ? 740 : 768);
-  app = mount(Shell, { target: document.body, props: { navPosition } });
+  app = mount(Shell, { target: document.body, props: { navPosition, ...more } });
   flushSync();
   const nav = document.querySelector('nav')!.getBoundingClientRect();
   const main = document.querySelector('main')!.getBoundingClientRect();
@@ -128,5 +132,65 @@ describe('AppShell on a phone (TS-1)', () => {
     expect(nav.right).toBeLessThanOrEqual(main.left + 1);
     expect(nav.top).toBeLessThan(100);
     await expectAccessible();
+  });
+});
+
+describe('AppShell beside a long page', () => {
+  const nav = () => document.querySelector('nav')!;
+  const header = () => document.querySelector('header')!.getBoundingClientRect();
+  const scrolled = async (y: number): Promise<void> => {
+    window.scrollTo(0, y);
+    await expect.poll(() => window.scrollY).toBeGreaterThan(0);
+    await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+  };
+
+  it.each(['side', 'bottom'] as const)('the menu stays in view to the page’s end (%s)', async (navPosition) => {
+    await show(1024, navPosition, { foot: true });
+    const ends = (): number[] => [nav(), page.getByText('Ada').element()].map((e) => e.getBoundingClientRect().bottom);
+    const inView = (): void => {
+      const [menu, foot] = ends();
+      expect(menu).toBeGreaterThan(window.innerHeight - 1.5); // its line goes down the whole window
+      expect(menu).toBeLessThanOrEqual(window.innerHeight + 0.5);
+      expect(foot).toBeLessThanOrEqual(window.innerHeight);
+    };
+    expect(nav().getBoundingClientRect().top).toBeCloseTo(header().bottom, 0);
+    inView();
+    await scrolled(20); // the header is half away
+    inView();
+    await scrolled(document.documentElement.scrollHeight);
+    expect(header().bottom).toBeLessThan(0);
+    expect(nav().getBoundingClientRect().top).toBe(0);
+    inView();
+    await expect.element(page.getByRole('link', { name: 'Today' })).toBeInViewport({ ratio: 1 });
+    await expectAccessible();
+  });
+
+  it('a menu higher than the window scrolls by itself, and its last entry is reached without the page', async () => {
+    await show(1024, 'side', { more: 60, foot: true });
+    expect(nav().scrollHeight).toBeGreaterThan(nav().clientHeight);
+    expect(nav().scrollWidth).toBe(nav().clientWidth);
+    page.getByRole('link', { name: 'Entry 59' }).element().focus();
+    await expect.element(page.getByRole('link', { name: 'Entry 59' })).toBeInViewport({ ratio: 1 });
+    expect(window.scrollY).toBe(0);
+    await expectAccessible();
+  });
+
+  it('a shell further down in a page keeps its height while that page scrolls', async () => {
+    await show(1024, 'side', { lines: 2, foot: true });
+    document.body.style.paddingTop = '2000px';
+    const height = (): number => document.querySelector('.t-shell')!.getBoundingClientRect().height;
+    const before = height();
+    await scrolled(1000);
+    expect(height()).toBe(before);
+    document.body.style.paddingTop = '';
+  });
+
+  it('a page that fits isn’t made longer, neither by a short menu nor by a long one', async () => {
+    for (const more of [0, 60]) {
+      await show(1024, 'side', { more, lines: 2, foot: true });
+      expect(document.documentElement.scrollHeight).toBe(window.innerHeight);
+      await unmount(app!);
+      app = undefined;
+    }
   });
 });
