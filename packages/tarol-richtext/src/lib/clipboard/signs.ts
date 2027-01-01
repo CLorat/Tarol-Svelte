@@ -17,25 +17,26 @@ function read(text: string, last: boolean): Typed {
   const indent = blanks.replaceAll('\t', '    ').length;
   const words = text.slice(blanks.length);
   // a keyboard takes the blank away behind an empty item at the very end
-  const [all, number, , behind = ''] = /^(?:(\d{1,4})\.|([-*•◦▪‣·]))([ \t\xa0]+|$)/.exec(words) ?? [];
-  const sign = Number(number ?? 0);
+  const [all, number, letter, behind = ''] = /^(?:(\d{1,4})[.)]|([a-z])\)|[-–*•◦▪‣·])([ \t\xa0]+|$)/.exec(words) ?? [];
+  const sign = letter ? letter.charCodeAt(0) - 96 : Number(number ?? 0);
   if (all === undefined || (!behind && !last) || (number !== undefined && (sign < 1 || sign > limits.start)))
     return { text, indent, words };
-  return { text, indent, sign, words: words.slice(all.length) };
+  // "a)" stands under "1)", also where nobody set it in
+  return { text, indent: indent + (letter ? 0.5 : 0), sign, words: words.slice(all.length) };
 }
 
 /**
- * Lines of plain text whose signs say that they are a list: "1. ", "- ", "• ", deeper by the blanks before them. A
+ * Lines of plain text whose signs say that they are a list: "1. ", "1) ", "a) ", "- ", "• ", deeper by the blanks before them. A
  * number counts as a sign only beside its neighbour or as 1: "31. December" is a date. Nothing if no line is an item.
  *
  * `here` is the line they come to: in a list they go on from its level.
  */
 export function readSigns(lines: readonly string[], here?: Line): Part[] | undefined {
   const typed = lines.map((text, i) => read(text, i === lines.length - 1));
-  const beside = (p: Typed): boolean =>
-    p.sign === 0 ||
-    p.sign === 1 ||
-    typed.some((q) => q.indent === p.indent && q.sign && p.sign && Math.abs(q.sign - p.sign) === 1);
+  const key = (indent: number, sign: number): string => `${String(indent)} ${String(sign)}`;
+  const counted = new Set(typed.flatMap((p) => (p.sign ? [key(p.indent, p.sign)] : [])));
+  const beside = ({ indent, sign = 0 }: Typed): boolean =>
+    sign < 2 || counted.has(key(indent, sign - 1)) || counted.has(key(indent, sign + 1));
   const items = typed.map((p) => p.sign !== undefined && beside(p));
   if (!items.includes(true)) return undefined;
 

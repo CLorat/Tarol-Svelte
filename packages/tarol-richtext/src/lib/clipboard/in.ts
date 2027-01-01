@@ -1,12 +1,11 @@
 import type { PasteRule } from '../extension.js';
 import { limits, type TextRules } from '../form/check.js';
-import { partJson } from '../form/normal.js';
 import type { Part } from '../form/types.js';
 import { nothingLost, type Lost } from '../model/allowed.js';
 import { has, readHtml, says, type Tag } from './read-html.js';
 import { altOf, Reader, type Program } from './read-lines.js';
 import { picturesOf } from './rtf.js';
-import type { Slice } from './slice.js';
+import { fits, type Slice } from './slice.js';
 import { readTabs } from './tabs.js';
 
 /** What another program put on the clipboard, or what somebody drops. */
@@ -31,7 +30,10 @@ export interface Reading {
 
 /** What was read. */
 export interface Incoming {
-  /** The parts. A picture that has to be sent first has `~0`, `~1`, … as its `image`: a place in `pictures`. */
+  /**
+   * The parts. A picture that has to be sent first has `~0`, `~1`, … as its `image`: a place in `pictures`. One that didn't come
+   * along has `~`: its place is known.
+   */
   readonly slice: Slice;
   /** The pictures to send. */
   readonly pictures: readonly File[];
@@ -50,12 +52,6 @@ const incoming = (
   lost,
 });
 
-const fits = (parts: readonly Part[]): boolean => {
-  let bytes = 0;
-  // the ids are still missing
-  for (const p of parts) bytes += new TextEncoder().encode(partJson(p)).length + 9;
-  return parts.length <= limits.parts && bytes <= limits.bytes;
-};
 const tooLong = incoming([], { tooLong: 1 });
 
 /** Which program it comes from, as it says itself. */

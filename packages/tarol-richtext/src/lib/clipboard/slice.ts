@@ -1,4 +1,5 @@
 import { errorsOf, isAddress, isNewer, limits } from '../form/check.js';
+import { partJson } from '../form/normal.js';
 import { clean } from '../form/letters.js';
 import { isItem, levelOf, without } from '../form/lists.js';
 import { newId } from '../form/ids.js';
@@ -84,6 +85,14 @@ function cellsAsTable(state: State, selection: Extract<TextSelection, { kind: 'c
   return { parts: [part], open: [false, false] };
 }
 
+/** Whether a text of these parts could be stored at all. */
+export function fits(parts: readonly Part[]): boolean {
+  let bytes = 0;
+  // the ids are still missing
+  for (const p of parts) bytes += new TextEncoder().encode(partJson(p)).length + 9;
+  return parts.length <= limits.parts && bytes <= limits.bytes;
+}
+
 /** What the end of a change takes away or puts right by itself. */
 const mended = 'NotAllowed StyleNotAllowed Address Character Level Alt AltTooLong TooLong'.split(' ');
 
@@ -156,8 +165,18 @@ export function pasteSlice(state: State, { parts: all, open }: Slice, keep: bool
 
   const length = lengthOfRuns(here.runs);
   const mid = [...parts];
+  /** The rest goes as deep as the first item went. A heading ends the list, and has a rank, not a level. */
+  const sink = (): void => {
+    const by = isItem(here) && isItem(first) ? levelOf(here) - levelOf(first) : 0;
+    if (by)
+      for (const [n, p] of mid.entries()) {
+        if (p.kind === 'heading') break;
+        mid[n] = { ...p, level: Math.max(isItem(p) ? 1 : 0, levelOf(p) + by) };
+      }
+  };
   if (length === 0 && !(open[0] && line(first))) {
-    // an empty line was only the place for what comes
+    // an empty line was only the place for what comes; a list goes on as deep as the item was
+    sink();
     end(change, mid, here.id);
     return change.remove(i);
   }
@@ -170,13 +189,8 @@ export function pasteSlice(state: State, { parts: all, open }: Slice, keep: bool
   if (upper && line(first)) {
     mid.shift();
     change.text({ part: upper.id }, point.at, point.at, first.runs);
-    // what was under the first item stays under it; a heading ends the list, and has a rank, not a level
-    const by = isItem(upper) && isItem(first) ? levelOf(upper) - levelOf(first) : 0;
-    if (by)
-      for (const [n, p] of mid.entries()) {
-        if (p.kind === 'heading') break;
-        mid[n] = { ...p, level: Math.max(isItem(p) ? 1 : 0, levelOf(p) + by) };
-      }
+    // what was under the first item stays under it
+    sink();
   }
   last = mid.at(-1);
   if (!lower || !line(last)) {
@@ -308,9 +322,13 @@ function linked(state: State, typed: string): Change | undefined {
 
 /**
  * Puts plain text where the caret is. Each line becomes a part, or an item if the caret stands in a list or the line begins
- * with the sign of one: "1. ", "- ".
+ * with the sign of one: "1. ", "- ". Nothing of it if no text could have so much.
  */
 export function pasteText(state: State, text: string, lost: Lost): Change | undefined {
+  if (new TextEncoder().encode(text).length > limits.bytes) {
+    lost.tooLong = 1;
+    return undefined;
+  }
   const lines = clean(text.replace(/\r\n?/g, '\n').normalize('NFC')).split('\n');
   // what is copied from a table or an editor often ends with a line break that nobody meant
   if (lines.length > 1 && lines.at(-1) === '') lines.pop();
@@ -328,17 +346,22 @@ export function pasteText(state: State, text: string, lost: Lost): Change | unde
     );
   }
   const here = rangeStart(state);
+  const put = (slice: Slice): Change | undefined => {
+    if (fits(slice.parts)) return pasteSlice(state, slice, false, lost);
+    lost.tooLong = 1;
+    return undefined;
+  };
   const table = state.setting.rules.tables ? readTabs(lines, lost) : undefined;
-  if (table) return pasteSlice(state, { parts: [table], open: [false, false] }, false, lost);
+  if (table) return put({ parts: [table], open: [false, false] });
   // where the field has no lists, the signs stay as they were typed
   const list = state.setting.rules.lists ? readSigns(lines, here && isText(here) ? here : undefined) : undefined;
-  if (list) return pasteSlice(state, { parts: list, open: [!isItem(list[0] ?? { kind: '' }), true] }, false, lost);
+  if (list) return put({ parts: list, open: [!isItem(list[0] ?? { kind: '' }), true] });
   const like =
     here && isText(here)
       ? { kind: here.kind, level: levelOf(here), ...(here.style ? { style: here.style } : {}) }
       : { kind: 'paragraph' };
   const parts = lines.map((typed): Part => ({ id: '', ...like, runs: typed ? [{ text: typed }] : [] }));
-  return pasteSlice(state, { parts, open: [true, true] }, false, lost);
+  return put({ parts, open: [true, true] });
 }
 const isText = (p: Line): boolean => ['bullet', 'number', 'paragraph'].includes(p.kind);
 

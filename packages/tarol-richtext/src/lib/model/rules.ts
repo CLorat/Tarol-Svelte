@@ -20,12 +20,11 @@ function kindOf(state: State, at: number, signs: string): Pick<Part, 'kind' | 'l
   const under = state.parts[at]?.level ?? 0;
   const level = under + 1;
   if (level > limits.level) return undefined;
-  if (signs === '-' || signs === '*') return { kind: 'bullet', level };
+  if (/^[-–*•]$/.test(signs)) return { kind: 'bullet', level };
   // a heading would end the list
   if (!under && /^#{1,3}$/.test(signs)) return { kind: 'heading', level: signs.length };
-  const number = /^(\d{1,4})\.$/.exec(signs);
-  const start = Number(number?.[1]);
-  if (!number || start < 1 || start > limits.start) return undefined;
+  const start = signs === 'a)' ? 1 : Number(/^(\d{1,4})[.)]$/.exec(signs)?.[1] ?? 0);
+  if (start < 1 || start > limits.start) return undefined;
   return { kind: 'number', level, ...(countAt(state.parts, at, level) === start ? {} : { start }) };
 }
 

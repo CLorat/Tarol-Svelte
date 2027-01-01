@@ -117,6 +117,19 @@ describe('plain text', () => {
     expect(pasteText(s.state, 'a\u0000\u200bb', nothingLost())?.parts[0]?.runs).toEqual([{ text: 'ab' }]);
     expect(pasteText(s.state, '', nothingLost())).toBeUndefined();
   });
+  it.each<[string, string, boolean]>([
+    ['1,500 lines', 'x\n'.repeat(1500), true],
+    ['1,501 lines', 'x\n'.repeat(1501), false],
+    ['1,501 items', '- x\n'.repeat(1501), false],
+    ['one line of 200 kB', 'ä'.repeat(99_000), true],
+    ['one line above it', 'ä'.repeat(100_001), false],
+    ['a hundred lines above it', `${'x'.repeat(2001)}\n`.repeat(100), false],
+  ])('of %s is taken as a whole, or not at all', (_, text, taken) => {
+    const s = session([part('a', 'paragraph', 'here')]);
+    const lost = nothingLost();
+    expect(pasteText(s.state, text, lost) !== undefined).toBe(taken);
+    expect(lost).toEqual({ ...nothingLost(), tooLong: taken ? 0 : 1 });
+  });
 });
 
 describe('HTML for other programs', () => {
