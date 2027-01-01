@@ -3433,7 +3433,7 @@
         "optional": true,
         "bindable": false,
         "default": "false",
-        "doc": "There are more entries than these: the plan then says so, and no number that would be wrong."
+        "doc": "There are more entries than these: the plan then says so, and writes its numbers as \"40+\"."
       },
       {
         "name": "note",

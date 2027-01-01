@@ -298,9 +298,10 @@ export const pages: readonly CataloguePage[] = [
     example: PlanView,
     source: PlanViewSource,
     keys: [
-      ['Tab', 'the switches, the list, the sheets, the buttons, then the pins: one stop for all of them'],
+      ['Tab', 'the switches, "Skip the list", the list, the sheets, "Skip the plan", the buttons, then the pins: one stop for all of them'],
       ['an entry of the list', 'marks its pin when it gets the focus; Enter goes to it, also on another sheet'],
       ['Arrow keys on a pin', 'go to the nearest pin that way; with Shift they move the sheet'],
+      ['Page Up, Page Down on a pin', 'go through all pins in the order of the list'],
       ['Enter, Space on a pin', "Enter opens the entry's page, Space shows its card; a bubble zooms in until its entries part"],
       ['+, −, 0', 'zoom in, zoom out, whole sheet'],
       ['"New here"', 'puts a spot in the middle; the arrow keys move it, with Shift in small steps, Enter takes it'],

@@ -148,9 +148,57 @@ test('PlanView: a real mouse moves the sheet and then uses the card; the button 
   await example.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(example.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
 
-  await example.getByRole('button', { name: 'Print' }).click();
-  await expect(page.locator('.t-paper')).toBeAttached();
-  const pdf = (await page.pdf({ format: 'A4', margin: { top: '15mm', bottom: '15mm', left: '15mm', right: '15mm' } })).toString('latin1');
-  // the two floors, and what has no spot of its own; nothing of the page around it
-  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(3);
+  // the two floors, and what has no spot of its own; nothing of the page around it. Sideways a name keeps its drawing too
+  const margin = { top: '15mm', bottom: '15mm', left: '15mm', right: '15mm' };
+  for (const landscape of [false, true]) {
+    await example.getByRole('button', { name: 'Print' }).click();
+    await expect(page.locator('.t-paper')).toBeAttached();
+    const pdf = (await page.pdf({ format: 'A4', margin, landscape })).toString('latin1');
+    expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(3);
+  }
+});
+
+test('PlanView: the browser prints the whole sheet, also when somebody has zoomed in', async ({ page }) => {
+  await page.goto('/#/components/PlanView');
+  const example = page.locator('[data-testid=example]');
+  for (let i = 0; i < 4; i++) await example.getByRole('button', { name: 'Zoom in' }).click();
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  const view = await example.getByRole('group', { name: 'Ground floor: 7 entries' }).boundingBox();
+  const pins = await example.locator('[data-pin]').all();
+  expect(pins).toHaveLength(5);
+  for (const pin of pins) {
+    const box = await pin.boundingBox();
+    expect(box && view && box.x >= view.x && box.x + box.width <= view.x + view.width && box.y + box.height <= view.y + view.height).toBe(true);
+  }
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+
+test('PlanView: a spot is tapped, seen and tapped again; everything is large enough for a finger', async ({ page }) => {
+  await page.goto('/#/components/PlanView');
+  const example = page.locator('[data-testid=example]');
+  const sheet = example.getByRole('img', { name: 'Ground floor' });
+  const spot = example.getByRole('application');
+  const tap = async (x: number, y: number) => {
+    await sheet.scrollIntoViewIfNeeded();
+    const box = (await sheet.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    await page.touchscreen.tap(box.x + x * box.width, box.y + y * box.height);
+    await expect(spot).toBeVisible();
+    // what is in the middle of the cross is the cross: the card is not over it
+    return spot.evaluate((e) => {
+      const b = e.getBoundingClientRect();
+      return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === e;
+    });
+  };
+  expect(await tap(0.2, 0.7)).toBe(true);
+  await expect(example.getByText(/^(20|19\.\d|20\.\d) % from the left/)).toBeVisible();
+  expect(await tap(0.5, 0.85)).toBe(true);
+  await expect(example.getByText(/^(50|49\.\d|50\.\d) % from the left/)).toBeVisible();
+  await expect(example.getByText('The arrow keys move it')).toBeHidden();
+  const buttons = await example.locator('.t-plan button:visible:not(.t-plan-skip, [data-pin])').evaluateAll((all) => all.map((b) => [b.textContent.trim(), b.getBoundingClientRect().height]));
+  expect(buttons.length).toBeGreaterThan(10);
+  expect(buttons.filter(([, height]) => Number(height) < 44)).toEqual([]);
+});
 });
