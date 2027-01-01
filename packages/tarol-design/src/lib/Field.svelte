@@ -62,6 +62,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--t-space-1);
+    /* in a grid or a row it gets as narrow as they are: with large letters a box would be wider than a phone */
+    min-width: 0;
     font-size: var(--t-text-sm);
   }
   label {
