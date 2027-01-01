@@ -78,9 +78,10 @@ export function pastedAnywhere(from: Partial<Outside>, rules: TextRules): void {
   if (!got) return;
   // the pictures are sent before they get here
   const parts = got.slice.parts.map((p) => (p.image ? { ...p, image: 'pic1' } : p));
-  expect(got.slice.parts.filter((p) => p.image).map((p) => p.image)).toEqual(
-    got.pictures.map((_, i) => `~${String(i)}`),
-  );
+  const images = got.slice.parts.flatMap((p) => p.image ?? []);
+  expect(images.filter((i) => i !== '~')).toEqual(got.pictures.map((_, i) => `~${String(i)}`));
+  // one that didn't come along is said, and its place is marked
+  expect(images.length - got.pictures.length).toBeLessThanOrEqual(got.lost.pictures ?? 0);
   for (const n of Object.values(got.lost)) expect(n).toBeGreaterThan(0);
   if (!parts.length) return;
   for (const [place, before, selection] of places(rules)) {

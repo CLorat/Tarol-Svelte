@@ -3,6 +3,7 @@ import type { EditorOptions } from '../../src/lib/editor.js';
 import type { Part } from '../../src/lib/form/types.js';
 import { caret, type TextSelection } from '../../src/lib/model/point.js';
 import { cells, column, grid, inCell, row, saidOf, whereIs } from '../grid.js';
+import { counted } from '../../src/lib/view/view.js';
 import { click, drag, keys, settled, spot, touch } from './hand.js';
 import { show, type Shown } from './page.js';
 
@@ -44,12 +45,12 @@ describe('a table in the page', () => {
   });
   it('draws one line for a letter in one of a thousand cells', async () => {
     const { editor } = open([grid(Array(200).fill('a ¦ b ¦ c ¦ d ¦ e').join('‖'))], caret(inCell(100, 2, 1)));
-    editor.drawn();
+    counted();
     await keys('x');
     await keys('{Control>}b{/Control}');
-    editor.drawn();
+    counted();
     await keys('y');
-    expect(editor.drawn()).toEqual({ parts: 0, lines: 1 });
+    expect(counted()).toEqual({ parts: 0, lines: 1 });
     expect(editor.parts()[0]?.rows?.[100]?.cells[2]?.lines[0]?.runs).toEqual([
       { text: 'cx' },
       { text: 'y', bold: true },
@@ -76,7 +77,7 @@ describe('a table in the page', () => {
   it('keeps the elements of cells whose rows and columns move', () => {
     const { editor, td } = open(nine, caret(inCell(1, 1)));
     const [e, line] = [td(1, 1), td(1, 1).firstElementChild];
-    editor.drawn();
+    counted();
     for (const [name, op] of [
       ['row', 'back'],
       ['column', 'on'],
@@ -87,7 +88,7 @@ describe('a table in the page', () => {
     expect(td(1, 1)).toBe(e);
     expect(e.firstElementChild).toBe(line);
     // the empty cells of the new row and the new column, and nothing else
-    expect(editor.drawn().lines).toBe(3 + 4);
+    expect(counted().lines).toBe(3 + 4);
   });
   it('keeps the elements of the lines around one that comes or goes', async () => {
     const { td } = open('one/two/three ¦ x', caret(inCell(0, 0, 1, 1)));

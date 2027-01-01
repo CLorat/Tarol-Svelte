@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { check, type TextRules } from '../src/lib/form/check.js';
 import type { Part } from '../src/lib/form/types.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
+import { changeOf } from '../src/lib/model/change.js';
 import { caret, type TextSelection } from '../src/lib/model/point.js';
 import { Session } from '../src/lib/model/session.js';
 import type { SendPicture } from '../src/lib/pictures.js';
@@ -97,7 +98,7 @@ function play(
     },
   });
   const up: Uploads = new Uploads(s, {
-    send: send ? sending : undefined,
+    send: () => (send ? sending : undefined),
     tools,
     changed: () => undefined,
     stored: () => undefined,
@@ -240,10 +241,53 @@ describe('while it is on its way', () => {
     s.run('backspace');
     expect(up.all).toEqual([]);
     expect(clock.begun).toContain('abort x');
-    expect(forgotten).toEqual(['blob:x']);
     await clock.end('send x', 'x');
     expect(now()).toBe('ac');
     expect(up.busy).toBe(false);
+    // undo may still bring its line back
+    expect(forgotten).toEqual([]);
+    up.clear();
+    expect(forgotten).toEqual(['blob:x']);
+  });
+  test('its line is removed and comes back: it is sent again, and comes where it stood', async () => {
+    const { add, now, s, up, clock, lost } = play([p('a', 'a'), p('b', 'b'), p('c', 'c')], at('b', 1));
+    add('x');
+    await settled();
+    s.select({ kind: 'text', anchor: { part: 'a', at: 1 }, head: { part: 'c', at: 0 } });
+    s.run('backspace');
+    clock.begun.length = 0;
+    s.run('undo');
+    await settled();
+    expect(up.all).toHaveLength(1);
+    expect(clock.begun).toEqual(['send x']);
+    await clock.end('send x', 'x');
+    expect(now()).toBe('a|b|[x]|c');
+    expect(lost).not.toHaveBeenCalled();
+  });
+  test('that was taken away by somebody doesn’t come back with its line', async () => {
+    const { add, now, s, up } = play([p('a', 'a'), p('b', 'b')], at('b', 1));
+    add('x');
+    await settled();
+    up.all[0]?.cancel();
+    s.run('backspace');
+    s.run('undo');
+    await settled();
+    expect(up.all).toEqual([]);
+    expect(now()).toBe('a|b');
+  });
+  test('undo and redo of what stands around them leaves each in its place', async () => {
+    const { s, up, arrive, now } = play([p('a', 'a'), p('z', 'z')], at('a', 1));
+    const change = changeOf(s.state).insert('a', [p('b', 'b'), p('c', 'c')]);
+    s.commit(change);
+    up.add([file('x')], { part: 'a', above: false, instead: false });
+    up.add([file('y')], { part: 'b', above: false, instead: false });
+    s.run('undo');
+    expect(now()).toBe('a|z');
+    s.run('redo');
+    await settled();
+    await arrive('y');
+    await arrive('x');
+    expect(now()).toBe('a|[x]|b|[y]|c|z');
   });
   test('undo takes back what was written, not the picture', async () => {
     const { add, arrive, now, s } = play([p('a', 'a')], at('a', 1));
@@ -450,7 +494,7 @@ describe('another picture in the place of one', () => {
     const { up, arrive, s } = play([p('a', 'a'), image('i', { alt: 'Hall', width: 50 })], at('a', 1));
     up.add([file('x'), file('y')], { replace: 'i' });
     expect(up.all).toHaveLength(1);
-    expect(up.spot(up.all[0]?.id ?? '')).toEqual({ part: 'i', above: false, replace: true });
+    expect(up.spot(up.all[0]?.id ?? '')).toEqual({ part: 'i', above: false, replace: true, width: 50 });
     await arrive('x');
     expect(s.state.parts[1]).toEqual(image('i', { image: 'x', alt: 'Hall', width: 50 }));
     s.run('undo');
@@ -507,11 +551,127 @@ describe('how many', () => {
     expect(up.add([file('x')], up.gap(), said)).toEqual([]);
     expect(said.pictures).toBe(1);
   });
-  test('none while nobody may write', () => {
+  test('none while nobody may write, and that is said', () => {
     const { up, s } = play([p('a', 'a')], at('a', 1));
     s.readOnly = true;
-    expect(up.add([file('x')], up.gap())).toEqual([]);
+    const said = nothingLost();
+    expect(up.add([file('x')], up.gap(), said)).toEqual([]);
+    expect(said.pictures).toBe(1);
   });
+});
+
+describe('the place of a picture that didn’t come along', () => {
+  const missing = (name = ''): Coming => ({ name, file: null, more: { alt: 'Hall' } });
+  test('is marked until somebody gives the picture', async () => {
+    const { up, states, arrive, now, s } = play([p('a', 'a'), p('b', 'b')], at('a', 1));
+    const said = nothingLost();
+    up.add([missing(), file('y')], up.gap(), said);
+    await settled();
+    expect(states()).toEqual(['failed File.Missing', 'y sending']);
+    expect([up.busy, said.pictures]).toEqual([true, 0]);
+    up.all[0]?.retry();
+    expect(states()[0]).toBe('failed File.Missing');
+    await arrive('y');
+    expect([now(), up.busy]).toEqual(['a|[y]|b', false]);
+    expect(s.stored().parts).toHaveLength(3);
+    up.add([file('x')], { replace: up.all[0]?.id ?? '' });
+    await arrive('x');
+    expect(now()).toBe('a|[x]|[y]|b');
+    expect(s.state.parts[1]?.alt).toBe('Hall');
+    expect(up.all).toEqual([]);
+  });
+  test('goes when somebody takes it away', () => {
+    const { up } = play([p('a', 'a')], at('a', 1));
+    up.add([missing()], up.gap());
+    up.all[0]?.cancel();
+    expect(up.all).toEqual([]);
+  });
+  test('isn’t marked where no picture can come in, and isn’t said twice', () => {
+    const { up } = play([p('a', 'a')], at('a', 1), { send: false });
+    const said = nothingLost();
+    expect(up.add([missing()], up.gap(), said)).toEqual([]);
+    expect(said.pictures).toBe(0);
+  });
+});
+
+test('another file for one that failed is sent in its place', async () => {
+  const { add, up, clock, arrive, now, forgotten, states } = play([p('a', 'a')], at('a', 1));
+  add('x', 'y');
+  await settled();
+  await clock.fail('send x', { code: 'File.TooLarge' });
+  up.add([file('z')], { replace: up.all[0]?.id ?? '' });
+  await settled();
+  expect(states()).toEqual(['z sending', 'y sending']);
+  expect(forgotten).toEqual(['blob:x']);
+  await arrive('y');
+  await arrive('z');
+  expect(now()).toBe('a|[z]|[y]');
+});
+
+describe('what is shown of pictures is let go', () => {
+  test.each<[string, (played: Played) => Promise<void>]>([
+    [
+      'when the same picture came twice',
+      async ({ add, arrive }) => {
+        add('x', 'y');
+        await arrive('x', 'same');
+        await arrive('y', 'same');
+      },
+    ],
+    [
+      'when there is no room for it any more',
+      async ({ add, arrive, s }) => {
+        add('x');
+        for (let i = 0; i < 20; i++) s.run('insertImage', { image: `other${String(i)}` });
+        await arrive('x');
+      },
+    ],
+  ])('%s', async (_, what) => {
+    const played = play([p('a', 'a')], at('a', 1));
+    await what(played);
+    await settled();
+    expect(played.forgotten).toHaveLength(1);
+  });
+});
+
+describe('how wide a picture comes', () => {
+  test.each<[string, number, number, number | undefined]>([
+    ['a photo across', 2000, 1500, undefined],
+    ['a square', 1200, 1200, 75],
+    ['an upright photo', 1500, 2000, 50],
+    ['a screen of a phone', 900, 2000, 25],
+    ['a small one', 300, 600, undefined],
+  ])('%s', async (_, width, height, percent) => {
+    const { add, arrive, s, clock, up } = play([p('a', 'a')], at('a', 1), { waiting: true });
+    add('x');
+    await settled();
+    await clock.end('look x', { url: '', width, height });
+    expect(up.spot(up.all[0]?.id ?? '')?.width).toBe(percent);
+    await settled();
+    await clock.end('shrink x', new Blob(['x']));
+    await arrive('x');
+    expect(s.state.parts[1]?.width).toBe(percent);
+  });
+  test('as somebody said it, if it was said: all of it is no width', async () => {
+    const { up, arrive, s, clock } = play([p('a', 'a')], at('a', 1), { waiting: true });
+    up.add([{ ...file('x'), more: { width: 100 } }], up.gap());
+    await settled();
+    await clock.end('look x', { url: '', width: 1000, height: 2000 });
+    await settled();
+    await clock.end('shrink x', new Blob(['x']));
+    await arrive('x');
+    expect(s.state.parts[1]).not.toHaveProperty('width');
+  });
+});
+
+test('a picture that can’t be made small enough says so', async () => {
+  const { add, clock, states } = play([p('a', 'a')], at('a', 1), { waiting: true });
+  add('x');
+  await settled();
+  await clock.end('look x', size);
+  await settled();
+  await clock.fail('shrink x', { code: 'File.TooLarge' });
+  expect(states()).toEqual(['x failed File.TooLarge']);
 });
 test('a picture that came can be seen before the application shows it, until the text is another one', async () => {
   const { add, arrive, up, forgotten } = play([p('a', 'a')], at('a', 1));

@@ -131,6 +131,8 @@ export class Reader {
   readonly lost: Lost = nothingLost();
   /** The pictures to send. */
   readonly pictures: File[] = [];
+  /** How many pictures have a place: those to send, and those that didn't come along. */
+  private places = 0;
   /** Whether the first line stood within another one where it comes from. */
   inline = false;
   /** Above what can be stored: nobody has to read on. */
@@ -673,14 +675,12 @@ export class Reader {
       return;
     }
     const file = this.fileOf(tag, src);
-    if (!file || !this.rules.images || this.pictures.length >= limits.images) {
-      this.lost.pictures++;
-      return;
-    }
-    this.object(
-      { id: '', kind: 'image', image: `~${String(this.pictures.push(file) - 1)}`, ...(alt ? { alt } : {}) },
-      here,
-    );
+    const may = this.rules.images && this.places < limits.images;
+    if (!file || !may) this.lost.pictures++;
+    if (!may) return;
+    this.places++;
+    const image = `~${file ? String(this.pictures.push(file) - 1) : ''}`;
+    this.object({ id: '', kind: 'image', image, ...(alt ? { alt } : {}) }, here);
   }
 
   /** The picture itself, if it came along. An address is never asked: its server would learn who reads what. */

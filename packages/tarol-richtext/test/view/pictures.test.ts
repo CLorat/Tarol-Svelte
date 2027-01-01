@@ -3,6 +3,7 @@ import type { EditorOptions } from '../../src/lib/editor.js';
 import type { Part } from '../../src/lib/form/types.js';
 import type { Picture, Sending, Upload } from '../../src/lib/pictures.js';
 import { sizeOf, toolsOf } from '../../src/lib/pictures/shrink.js';
+import { counted } from '../../src/lib/view/view.js';
 import { click, keys, settled, spot } from './hand.js';
 import { show, type Shown } from './page.js';
 
@@ -234,9 +235,9 @@ describe('a picture on its way', () => {
     editor.upload([await picture(40, 40)], { at: { part: 'aaaaaa', at: 1 } });
     await sending(1);
     const [box] = boxes();
-    editor.drawn();
+    counted();
     await keys('x{Enter}y');
-    expect(editor.drawn().lines).toBeLessThanOrEqual(4);
+    expect(counted().lines).toBeLessThanOrEqual(4);
     expect(boxes()).toEqual([box]);
     // its place is below the first line, and the page shows it there whatever comes and goes
     const beside = (): string | null | undefined => box?.previousElementSibling?.textContent.replaceAll('\ufeff', '');
@@ -316,6 +317,114 @@ describe('pasted pictures', () => {
   });
 });
 
+describe('pictures that come with the words of another program', () => {
+  const samples = import.meta.glob<string>('../corpus/clipboard/*.{html,rtf,json}', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  });
+  const sample = (name: string): string => samples[`../corpus/clipboard/${name}`] ?? '';
+  const put = (root: Element, data: Record<string, string>, files: readonly File[] = []): void => {
+    const clipboardData = new DataTransfer();
+    for (const [type, words] of Object.entries(data)) if (words) clipboardData.setData(type, words);
+    for (const f of files) clipboardData.items.add(f);
+    root.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  };
+  /** What stands in the page: a line, or a picture on its way, and whether it didn't come along. */
+  const seen = (editor: Shown['editor'], root: Element): string[] =>
+    Array.from(root.querySelectorAll<HTMLElement>('[data-part],[data-upload]'), (e) => {
+      const upload = editor.uploads.find((u) => u.id === e.dataset['upload']);
+      return upload ? (upload.code === 'File.Missing' ? 'missing' : 'picture') : 'part';
+    });
+  const names = Object.keys(samples)
+    .filter((path) => path.endsWith('.json'))
+    .map((path) => path.replace(/^.*\/|\.json$/g, ''))
+    .filter((name) => /"img\d? ~/.test(sample(`${name}.json`)));
+  it('there are samples of them', () => {
+    expect(names).toContain('word-pictures');
+    expect(names.length).toBeGreaterThan(5);
+  });
+  it.each(names)('%s: each stands where it stood, and the page marks where one is missing', async (name) => {
+    const { editor, root, errors } = open([p('aaaaaa')]);
+    put(root, { 'text/html': sample(`${name}.html`), 'text/rtf': sample(`${name}.rtf`) });
+    await settled();
+    const { parts } = JSON.parse(sample(`${name}.json`)) as { parts: string[] };
+    // the rows of a table stand below it
+    const lines = parts.filter((line) => !/^\s/.test(line));
+    const wanted = lines.map((line) =>
+      /^img\d? ~\d/.test(line) ? 'picture' : /^img\d? ~/.test(line) ? 'missing' : 'part',
+    );
+    expect(seen(editor, root)).toEqual(wanted);
+    expect(editor.errors()).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+  it('come into the text in their order, whichever is stored first', async () => {
+    const data = async (width: number): Promise<string> =>
+      `data:image/png;base64,${btoa(String.fromCharCode(...new Uint8Array(await (await picture(width, 30)).arrayBuffer())))}`;
+    const html = `<ol><li>one<br><img src="${await data(30)}" alt="First"></li><li>two<br><img src="${await data(60)}"></li></ol><p>three</p>`;
+    for (const turn of [0, 1]) {
+      const { editor, root, sending, sent, end } = open([p('aaaaaa')]);
+      put(root, { 'text/html': html });
+      await sending(2);
+      for (const i of turn ? [1, 0] : [0, 1]) await sent[i]!.done(`pic-${String(i)}`);
+      expect(editor.parts().map((x) => x.image ?? x.runs?.[0]?.text)).toEqual([
+        'one',
+        'pic-0',
+        'two',
+        'pic-1',
+        'three',
+      ]);
+      expect(editor.parts()[1]?.alt).toBe('First');
+      expect(editor.errors()).toEqual([]);
+      end();
+    }
+  });
+  it('a file for a missing one comes into its place', async () => {
+    const { editor, root, sending, sent } = open([p('aaaaaa')]);
+    put(root, { 'text/html': '<p>one</p><p><img src="file:///C:/a.png" alt="Gate"></p><p>two</p>' });
+    await settled();
+    const [missing] = editor.uploads;
+    expect(missing).toMatchObject({ state: 'failed', code: 'File.Missing', name: 'Gate' });
+    editor.upload([await picture(40, 40)], { replace: missing?.id ?? '' });
+    await sending(1);
+    await sent[0]!.done('gate');
+    expect(editor.parts().map((x) => x.image ?? x.runs?.[0]?.text)).toEqual(['one', 'gate', 'two']);
+    expect(editor.parts()[1]?.alt).toBe('Gate');
+  });
+  it('one below something that the field doesn’t allow comes below what stands above that', async () => {
+    const own = 'application/x-tarol-richtext+json';
+    const { editor, root, sending, sent } = open([p('aaaaaa', 'ab')], {
+      rules: { images: true },
+      pictureOf: () => picture(30, 30),
+    });
+    editor.run('select', { kind: 'text', anchor: { part: 'aaaaaa', at: 1 }, head: { part: 'aaaaaa', at: 1 } });
+    const parts = [
+      p('xxxxxx', 'one'),
+      { id: 'cccccc', kind: 'demo.check', data: { items: [] }, alt: 'List' },
+      image('yyyyyy', { image: 'far1' }),
+      p('zzzzzz', 'two'),
+    ];
+    put(root, { [own]: JSON.stringify({ v: 1, scope: 'elsewhere', open: [true, true], parts }) });
+    await settled();
+    expect(editor.uploads).toHaveLength(1);
+    await sending(1);
+    await sent[0]!.done('here');
+    const all = editor.parts().map((x) => x.image ?? x.runs?.map((r) => r.text).join(''));
+    expect(all.indexOf('here')).toBeGreaterThan(all.indexOf('aone'));
+    expect(all.indexOf('here')).toBeLessThan(all.indexOf('twob'));
+  });
+  it('a piece that says it is ours can’t ask for a file of the clipboard', async () => {
+    const own = 'application/x-tarol-richtext+json';
+    const { editor, root } = open([p('aaaaaa', 'a')]);
+    put(root, { [own]: JSON.stringify({ v: 1, open: [false, false], parts: [image('yyyyyy', { image: '~0' })] }) }, [
+      await picture(9, 9),
+    ]);
+    await settled();
+    expect(editor.parts().every((x) => x.kind !== 'image')).toBe(true);
+    expect(editor.errors()).toEqual([]);
+  });
+});
+
 describe('what a picture is before it is sent', () => {
   const tools = toolsOf(() => document);
   const made = async (file: File, limits = tools): Promise<{ type: string; bytes: number; bitmap: ImageBitmap }> => {
@@ -349,8 +458,19 @@ describe('what a picture is before it is sent', () => {
     expect(bytes).toBeLessThanOrEqual(2_000_000);
     expect(Math.min(...colour(bitmap, 100, 100))).toBeGreaterThan(240);
   });
+  it('one that no size makes small enough says so, and doesn’t go on for ever', async () => {
+    const none = toolsOf(
+      () => document,
+      () => ({ side: 50, bytes: 10 }),
+    );
+    const file = await picture(50, 20);
+    await expect(none.shrink(file, await none.look(file))).rejects.toMatchObject({ code: 'File.TooLarge' });
+  });
   it('WebP and JPEG stay what they are, as large as an application wants', async () => {
-    const small = toolsOf(() => document, { side: 100, bytes: 9000 });
+    const small = toolsOf(
+      () => document,
+      () => ({ side: 100, bytes: 9000 }),
+    );
     for (const type of ['image/webp', 'image/jpeg']) {
       const file = await picture(400, 200, { type, noise: true });
       const seen = await small.look(file);
@@ -360,7 +480,10 @@ describe('what a picture is before it is sent', () => {
       expect(blob.size).toBeLessThanOrEqual(9000);
     }
     // not even at the lowest quality small enough: then it gets fewer pixels
-    const tiny = toolsOf(() => document, { side: 400, bytes: 4000 });
+    const tiny = toolsOf(
+      () => document,
+      () => ({ side: 400, bytes: 4000 }),
+    );
     const file = await picture(400, 200, { type: 'image/jpeg', noise: true });
     const blob = await tiny.shrink(file, await tiny.look(file));
     expect(blob.size).toBeLessThanOrEqual(4000);

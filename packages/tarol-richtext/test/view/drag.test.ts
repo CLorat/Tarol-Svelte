@@ -218,6 +218,79 @@ describe('by a real mouse', () => {
     await drag([spot(root.querySelector('a')!), at(point('aaaaaa', 3))]);
     expect(now()).toBe('a  b|clink');
   });
+  it('whose thing is drawn anew on the way ends too, although the browser doesn’t say so', async () => {
+    const { editor, root, now, part } = await open([
+      { id: 'aaaaaa', kind: 'paragraph', runs: [{ text: 'At ' }, { target: 'asset', id: 'a1' }] },
+      p('bbbbbb', 'another line'),
+    ]);
+    const away = document.createElement('div');
+    away.style.cssText = 'block-size: 80px';
+    root.parentElement!.append(away);
+    const thing = root.querySelector('[data-target]')!;
+    await click(spot(thing));
+    await settled();
+    await drag([spot(thing), spot(part('bbbbbb')), spot(away)], async () => {
+      editor.names = { asset: { a1: 'Another name' } };
+      await settled();
+    });
+    await click(spot(part('bbbbbb'), 0.001));
+    await settled();
+    expect(editor.selection()).toEqual(from(point('bbbbbb', 0), point('bbbbbb', 0)));
+    await keys('x');
+    expect(now()).toBe('At \ufffc|xanother line');
+  });
+});
+
+describe('the start and the end of a drag', () => {
+  const event = (type: string, on: Element): DragEvent => {
+    const e = new DragEvent(type, { dataTransfer: new DataTransfer(), bubbles: true, cancelable: true });
+    on.dispatchEvent(e);
+    return e;
+  };
+  it('what is selected after the end counts again', async () => {
+    const { editor, root, part } = await open([p('aaaaaa', 'one'), p('bbbbbb', 'two')]);
+    editor.run('select', from(point('aaaaaa', 0), point('aaaaaa', 3)));
+    expect(event('dragstart', root).defaultPrevented).toBe(false);
+    event('dragend', root);
+    getSelection()!.collapse(part('bbbbbb').firstChild, 1);
+    await settled();
+    expect(editor.selection()).toEqual(from(point('bbbbbb', 1), point('bbbbbb', 1)));
+  });
+  it('says what will happen to what is dragged: it moves, with Ctrl it is copied, from outside always', async () => {
+    const { editor, root, at } = await open([p('aaaaaa', 'one'), p('bbbbbb', 'two')]);
+    const hangs = (o: DragEventInit = {}): string => {
+      const dataTransfer = new DataTransfer();
+      // one that a page made keeps nothing that is set
+      Object.defineProperty(dataTransfer, 'dropEffect', { value: 'none', writable: true });
+      const [clientX, clientY] = at(point('bbbbbb', 1));
+      root.dispatchEvent(new DragEvent('dragover', { dataTransfer, clientX, clientY, cancelable: true, ...o }));
+      return dataTransfer.dropEffect;
+    };
+    expect(hangs()).toBe('copy');
+    editor.run('select', from(point('aaaaaa', 0), point('aaaaaa', 3)));
+    event('dragstart', root);
+    expect(hangs()).toBe('move');
+    expect(hangs({ ctrlKey: true })).toBe('copy');
+    event('dragend', root);
+    expect(hangs()).toBe('copy');
+  });
+  it('a link that isn’t selected doesn’t go, nor anything by a finger, which moves the page', async () => {
+    const parts: Part[] = [
+      { id: 'aaaaaa', kind: 'paragraph', runs: [{ text: 'a ' }, { text: 'link', link: 'https://example.org/' }] },
+    ];
+    const first = await open(parts);
+    const link = (): Element => document.querySelector('[data-part] a')!;
+    first.editor.run('select', from(point('aaaaaa', 0), point('aaaaaa', 1)));
+    expect(event('dragstart', link()).defaultPrevented).toBe(true);
+    first.editor.run('select', from(point('aaaaaa', 0), point('aaaaaa', 6)));
+    expect(event('dragstart', link()).defaultPrevented).toBe(false);
+    first.end();
+    const coarse = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    const second = await open(parts);
+    coarse.mockRestore();
+    second.editor.run('select', from(point('aaaaaa', 0), point('aaaaaa', 6)));
+    expect(event('dragstart', second.root).defaultPrevented).toBe(true);
+  });
 });
 
 /** What another program or the system lets hang over the text, or drops. */

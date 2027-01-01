@@ -9,13 +9,23 @@ import { lengthOfRuns, runAt } from '../model/runs.js';
 import type { Picture } from '../pictures.js';
 import { drawLine, looksRight, offsetAt, placeAt, type Things } from './line.js';
 
+/** When a picture that didn't come is asked for again. */
+const first = 2000;
+const count = { parts: 0, lines: 0 };
+/** How many parts and lines were drawn since the last call, in all editors of a page: for a test. */
+export function counted(): { readonly parts: number; readonly lines: number } {
+  const now = { ...count };
+  Object.assign(count, { parts: 0, lines: 0 });
+  return now;
+}
+
 /** What a view asks for. */
 export interface ViewOptions {
   readonly draws: Draws;
   readonly kinds: Kinds;
   names(): Names;
   editing(): boolean;
-  image?: ((id: string) => Promise<Picture>) | undefined;
+  image?(id: string): Promise<Picture> | undefined;
   /** What a picture looks like that came just now: it is shown until `image` has an answer. */
   look?: (id: string) => Picture | undefined;
   /** Writes the data of an own block, or of the own inline at a place of its line. */
@@ -125,7 +135,6 @@ export class View {
   /** Which run an element stands for. */
   readonly things: Things = new WeakMap();
   /** What was drawn since somebody asked: parts and lines. */
-  readonly count = { parts: 0, lines: 0 };
   /** The line that somebody composes in: neither it nor an element around it is touched. */
   composing: Place | undefined;
   private parts: readonly Part[] = [];
@@ -344,7 +353,7 @@ export class View {
   }
 
   private make(p: Part, sort: string): Seen {
-    this.count.parts++;
+    count.parts++;
     const own = blockOf(this.o.kinds, p)?.place === 'line' && sort !== 'newer';
     const text = own || sort === 'p' || /^h\d$/.test(sort);
     const el = this.doc.createElement(text && !own ? sort : sort === 'image' ? 'figure' : 'div');
@@ -390,7 +399,7 @@ export class View {
 
   private drawRuns(seen: LineSeen, runs: readonly Run[], anew: boolean): void {
     if (looksRight(seen.el, runs, this.things) && !(anew && seen.things.some((t) => this.isOld(t)))) return;
-    this.count.lines++;
+    count.lines++;
     const old = [...seen.things];
     seen.things = [];
     drawLine(seen.el, runs, (run) => {
@@ -540,9 +549,23 @@ export class View {
     };
     const look = this.o.look?.(id);
     if (look) show(look);
-    void this.o.image?.(id).then(show, (e: unknown) => {
-      this.o.error(e);
-    });
+    /** In a hall without a network it is asked for again, each time after a longer while. */
+    const ask = (wait: number): void => {
+      if (shown.dataset['image'] !== id || (wait > first && !shown.isConnected)) return;
+      // an application may also throw at once
+      void new Promise<Picture | undefined>((done) => {
+        done(this.o.image?.(id));
+      }).then(
+        (picture) => {
+          if (picture) show(picture);
+        },
+        (e: unknown) => {
+          if (wait === first) this.o.error(e);
+          if (wait < 60_000) setTimeout(ask, wait, wait * 3);
+        },
+      );
+    };
+    ask(first);
   }
 
   // --- tables

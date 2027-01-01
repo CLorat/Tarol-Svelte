@@ -99,7 +99,7 @@ export interface Lab {
   readOnly(yes: boolean): void;
   lost(): Record<string, number> | null;
   toDos(): unknown[];
-  asked(): { target: string; words: string } | null;
+  asked(): { targets: readonly string[]; words: string } | null;
   upload(ms: number, fails?: boolean | string): void;
   send(files: File[], where?: { at?: Point } | { replace: string }): string[];
   uploads(): Upload[];

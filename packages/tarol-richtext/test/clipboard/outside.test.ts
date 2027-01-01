@@ -130,7 +130,7 @@ describe('pictures', () => {
   const data = 'data:image/png;base64,iVBORw0KGgo=';
   it('come from data in the page and from files alone, never from an address', () => {
     const got = readIn({ html: `<p>a</p><img src="${data}" alt="A gate"><img src="https://example.org/a.png">` });
-    expect(written(got?.slice.parts ?? [])).toEqual(['a', 'img ~0 A gate']);
+    expect(written(got?.slice.parts ?? [])).toEqual(['a', 'img ~0 A gate', 'img ~']);
     expect(got?.pictures.map((f) => [f.type, f.size])).toEqual([['image/png', 8]]);
     expect(got?.lost).toEqual({ pictures: 1 });
     expect(readIn({ files: [png(), png()] })?.slice.parts.map((p) => p.image)).toEqual(['~0', '~1']);

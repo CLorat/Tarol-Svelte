@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demo } from '../../lab/demo.js';
 import { drawsOf, kindsOf, type Extension } from '../../src/lib/extension.js';
 import type { FormattedText, Part } from '../../src/lib/form/types.js';
@@ -99,7 +99,7 @@ describe('what is drawn', () => {
     expect('pwned' in window).toBe(false);
     // what is typed beside it doesn't take it out of the stored text
     shown.editor.goTo('aaaaaa');
-    shown.editor.run('insertText', 'x');
+    shown.editor.run('insertText', { text: 'x' });
     expect(shown.editor.parts()[0]?.runs?.[1]).toEqual({ text: 'here', link });
     expect(shown.editor.errors()).toEqual([]);
     expect(shown.editor.toDos().map((e) => e.code)).toEqual(['Text.Address']);
@@ -315,5 +315,43 @@ describe('a picture', () => {
     expect(shown.errors.map(String)).toEqual(['Error: gone']);
     expect(shown.editor.stored()).toEqual(text('gone'));
     shown.end();
+  });
+  it('that couldn’t be fetched is asked for again until it comes, also if the application throws at once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let asked = 0;
+      const shown = show(text('p1'), {
+        image: () => {
+          if (++asked === 1) throw new Error('at once');
+          return asked < 3
+            ? Promise.reject(new Error('no network'))
+            : Promise.resolve({ url: pixel, width: 4, height: 3 });
+        },
+      });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(asked).toBe(1);
+      expect(shown.root.querySelector('img')!.hasAttribute('src')).toBe(false);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(asked).toBe(3);
+      expect(shown.root.querySelector('img')!.src).toBe(pixel);
+      // said once, not each time
+      expect(shown.errors.map(String)).toEqual(['Error: at once']);
+      shown.end();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('isn’t asked for any more when its editor is gone', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const image = vi.fn(() => Promise.reject(new Error('gone')));
+      const shown = show(text('p1'), { image });
+      await vi.advanceTimersByTimeAsync(10);
+      shown.end();
+      await vi.advanceTimersByTimeAsync(600_000);
+      expect(image).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

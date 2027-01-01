@@ -6,6 +6,7 @@ import {
   type Names,
   type TextRules,
 } from '../src/lib/editor.js';
+import { counted } from '../src/lib/view/view.js';
 import { demo } from './demo.js';
 import type { Lab, Outside, Sent } from './lab.js';
 
@@ -176,7 +177,7 @@ function lab(testId: string, label: string): Lab {
     },
     opened: () => opened.splice(0),
     told: () => told.splice(0),
-    drawn: () => editor.drawn(),
+    drawn: () => counted(),
     async settled() {
       await new Promise((done) => setTimeout(done));
       editor.flush();

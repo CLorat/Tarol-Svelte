@@ -43,7 +43,7 @@ export interface Lab {
   /** What the last paste left out. */
   lost(): Partial<Lost> | null;
   toDos(): TextError[];
-  asked(): { target: string; words: string } | null;
+  asked(): { targets: readonly string[]; words: string } | null;
   /** How long each picture takes from now on, and whether it fails: `true` for the connection, else a code. */
   upload(ms: number, fails?: boolean | string): void;
   /** Sends pictures as the toolbar does: where the caret is, at a place, or in the place of another. */

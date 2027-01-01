@@ -32,11 +32,14 @@ export interface Upload {
   readonly state: 'waiting' | 'shrinking' | 'sending' | 'failed';
   /** How much is sent, 0 to 1; nothing while nobody knows. */
   readonly progress?: number;
-  /** Why it failed: `File.TypeNotAllowed` for what the browser can't read, a code of the application, or `Network`. */
+  /**
+   * Why it failed: `File.TypeNotAllowed` for what the browser can't read, `File.Missing` for the place of a picture that a paste
+   * couldn't bring along, a code of the application, or `Network`.
+   */
   readonly code?: string;
   /** The picture itself, to be shown while it is on its way. */
   readonly preview?: Picture;
-  /** Sends it again. */
+  /** Sends it again. One that is missing needs a file first: `Editor.upload` with its id. */
   readonly retry: () => void;
   /** Takes it away. */
   readonly cancel: () => void;

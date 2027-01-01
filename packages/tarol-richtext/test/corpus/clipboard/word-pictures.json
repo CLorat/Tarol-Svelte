@@ -4,7 +4,8 @@
     "img1 ~0 The gate with its lever",
     "1.1 Drive through.",
     "img ~1",
-    "A drawing:"
+    "A drawing:",
+    "img ~"
   ],
   "lost": {
     "pictures": 1

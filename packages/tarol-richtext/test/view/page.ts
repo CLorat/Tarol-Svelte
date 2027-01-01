@@ -41,15 +41,16 @@ export function show(text: FormattedText, o: Partial<EditorOptions> = {}): Shown
   const host = document.createElement('div');
   document.body.append(host);
   const errors: unknown[] = [];
-  const editor = createEditor({
+  const usual: EditorOptions = {
     text,
     rules: all,
     label: 'Text',
     names,
     extensions: [demo],
     onError: (e) => errors.push(e),
-    ...o,
-  });
+  };
+  // not spread: a getter stays one
+  const editor = createEditor(Object.defineProperties<EditorOptions>(usual, Object.getOwnPropertyDescriptors(o)));
   editor.mount(host);
   const root = host.firstElementChild as HTMLElement;
   return {

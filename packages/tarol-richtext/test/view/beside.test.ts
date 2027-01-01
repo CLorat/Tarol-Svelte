@@ -23,6 +23,7 @@ const input = (inputType: string, data: string | null = null): void =>
 const write = (text: string): void => {
   input('insertText', text);
 };
+const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const empty: Part = { id: 'aaaaaa', kind: 'paragraph', runs: [] };
 
 /** What stands beside the text, such as a toolbar and a list of what was found, hears of these. */
@@ -89,4 +90,70 @@ describe('beside the text', () => {
     root.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
     expect(lost.map((l) => l.pictures)).toEqual([1]);
   });
+});
+
+describe('what an application gives', () => {
+  const picture: Part = { id: 'bbbbbb', kind: 'image', image: 'pic1' };
+  it('may come later, or be another one: functions are asked when they are needed', async () => {
+    const o: { -readonly [K in 'upload' | 'scope' | 'onFollow']?: EditorOptions[K] } = {};
+    const { editor } = open([empty], {
+      get upload() {
+        return o.upload;
+      },
+      get scope() {
+        return o.scope;
+      },
+    });
+    const file = new Blob([Uint8Array.from(atob(pixel), (c) => c.charCodeAt(0))], { type: 'image/png' });
+    expect(editor.upload([file])).toHaveLength(0);
+    o.upload = () => Promise.resolve('new1');
+    expect(editor.upload([file])).toHaveLength(1);
+    await expect.poll(() => editor.parts().map((x) => x.image)).toContain('new1');
+    const copied = (): string => {
+      const clipboardData = new DataTransfer();
+      editor.run('selectAll');
+      document.activeElement?.dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }),
+      );
+      return clipboardData.getData('application/x-tarol-richtext+json');
+    };
+    o.scope = 'another';
+    expect(JSON.parse(copied())).toMatchObject({ scope: 'another' });
+  });
+  it('the styles can change', () => {
+    const line: Part = { id: 'aaaaaa', kind: 'paragraph', style: 'note', runs: [{ text: 'a' }] };
+    const { editor, part } = open([line], { styles: { note: { color: 'rgb(1, 2, 3)' } } });
+    expect(getComputedStyle(part('aaaaaa')).color).toBe('rgb(1, 2, 3)');
+    const sheets = document.adoptedStyleSheets.length;
+    editor.styles = { note: { color: 'rgb(4, 5, 6)' } };
+    expect(getComputedStyle(part('aaaaaa')).color).toBe('rgb(4, 5, 6)');
+    expect(document.adoptedStyleSheets).toHaveLength(sheets);
+  });
+  it('a picture that can’t come in while the text is saved is said', () => {
+    const onLost = vi.fn();
+    const { editor } = open([empty, picture], { onLost, upload: () => Promise.resolve('x'), readOnly: true });
+    expect(editor.upload([new Blob()])).toEqual([]);
+    expect(onLost.mock.calls.map(([lost]: Lost[]) => lost?.pictures)).toEqual([1]);
+  });
+  it('each command says what it takes, and a name of the application’s own takes anything', () => {
+    const { editor } = open([empty]);
+    // @ts-expect-error: text alone is no argument
+    expect(editor.can('insertText', 'x')).toBe(false);
+    // @ts-expect-error: and it needs one
+    expect(editor.can('link')).toBe(false);
+    expect(editor.can('bold')).toBe(true);
+    expect(editor.can('mine', 7)).toBe(false);
+  });
+});
+
+it('a text that nobody could store doesn’t come in, neither pasted nor by a phone’s keyboard', () => {
+  const onLost = vi.fn();
+  const { editor, root } = open([empty], { onLost });
+  const long = 'x\n'.repeat(1501);
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', long);
+  root.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  write(long);
+  expect(editor.parts()).toEqual([empty]);
+  expect(onLost.mock.calls.map(([lost]: Lost[]) => lost?.tooLong)).toEqual([1, 1]);
 });

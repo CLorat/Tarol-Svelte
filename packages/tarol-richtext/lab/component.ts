@@ -2,6 +2,7 @@ import { flushSync, mount } from 'svelte';
 import type { Editor, Extension, Names, TextRules } from '../src/lib/editor.js';
 import type { Found, FormattedTextEditorProps } from '../src/lib/svelte/index.js';
 import Component from './Component.svelte';
+import { counted } from '../src/lib/view/view.js';
 import { demo } from './demo.js';
 import type { Lab, Outside, Sent } from './lab.js';
 
@@ -241,7 +242,7 @@ const lab: Lab = {
   // the component answers these itself: a test looks at what is on the screen
   opened: () => [],
   told: () => [],
-  drawn: () => now().drawn(),
+  drawn: () => counted(),
   async settled() {
     await new Promise((done) => setTimeout(done));
     now().flush();

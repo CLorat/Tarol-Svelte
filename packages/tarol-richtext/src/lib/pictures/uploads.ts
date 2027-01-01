@@ -22,7 +22,8 @@ export interface PictureTools {
 /** A picture that isn't there yet, such as one of another place that has to be read first. */
 export interface Coming {
   readonly name: string;
-  readonly file: Blob | (() => Promise<Blob>);
+  /** `null`: it didn't come along. Its place is marked until somebody gives the picture, or takes the mark away. */
+  readonly file: Blob | (() => Promise<Blob>) | null;
   /** What the part has besides the picture. */
   readonly more?: Pick<Part, 'alt' | 'width'>;
 }
@@ -34,12 +35,14 @@ interface Item {
   readonly id: string;
   /** Who was first is above. */
   readonly order: number;
-  readonly from: Coming;
+  from: Coming;
   file: Blob | undefined;
   hold: Hold;
   above: boolean;
   instead: boolean;
   readonly replace: boolean;
+  /** What stood in the text when it came: if undo and redo bring that back, it isn't new. */
+  readonly there: ReadonlySet<string>;
   /** What was put between it and its part since: a line that was pasted there. */
   readonly between: Set<string>;
   state: Upload['state'];
@@ -58,6 +61,16 @@ interface Item {
 /** How many are sent at once. One is made smaller at a time: that takes memory and the processor. */
 const lanes = 2;
 const refused = 'File.TypeNotAllowed';
+const missing = 'File.Missing';
+
+/**
+ * How wide a picture is that somebody puts in, in percent of the text. An upright photo is as wide as leaves it lower than the text
+ * is wide, so it can be seen at once and fits on half a page. Nothing for all others.
+ */
+function widthOf({ width, height }: Picture): number | undefined {
+  const fits = (percent: number): boolean => (height / width) * percent <= 90;
+  return height <= 600 || fits(100) ? undefined : ([75, 50].find(fits) ?? 25);
+}
 
 /**
  * Pictures on their way into a text. Their places follow all changes, and the text hears of a picture only when it is stored:
@@ -65,6 +78,8 @@ const refused = 'File.TypeNotAllowed';
  */
 export class Uploads {
   private items: Item[] = [];
+  /** Those whose place was taken out: undo may bring it back, and them with it. */
+  private away: Item[] = [];
   /** The parts that came here, by who was first: another one that comes to the same place has to know. */
   private readonly came = new Map<string, number>();
   /** What is shown of the pictures that came, until the application shows its own. */
@@ -75,7 +90,8 @@ export class Uploads {
   constructor(
     private readonly session: Session,
     private readonly o: {
-      readonly send: SendPicture | undefined;
+      /** Asked each time: an application may give it later. */
+      readonly send: () => SendPicture | undefined;
       readonly tools: PictureTools;
       /** Something about them is another thing now. */
       readonly changed: () => void;
@@ -98,6 +114,17 @@ export class Uploads {
     return this.items.some((i) => i.state !== 'failed');
   }
 
+  /** Whether a picture can come in at all. */
+  get may(): boolean {
+    const { session } = this;
+    return (
+      !session.readOnly &&
+      !session.foreign &&
+      !!this.o.send() &&
+      allowsKind(session.state.setting.rules, { kind: 'image' })
+    );
+  }
+
   /** What a stored picture looks like, if it came from here. */
   look(image: string): Picture | undefined {
     return this.shown.get(image);
@@ -109,20 +136,24 @@ export class Uploads {
     return gapOf(at ? { ...state, selection: caret(at) } : state, true);
   }
 
-  /** Takes pictures in. Gives those that are on their way now; what is too much is said. */
+  /** Takes pictures in. Gives those that are on their way now; what is too much, or can't come in, is said. */
   add(files: readonly Coming[], where: Where, lost = nothingLost()): readonly Upload[] {
     const { session } = this;
-    const { parts, setting } = session.state;
+    const { parts } = session.state;
     const replace = 'replace' in where;
     const id = replace ? where.replace : where.part;
+    const mark = replace && this.may ? this.items.find((i) => i.id === id && i.state === 'failed') : undefined;
+    if (mark && files[0]?.file) return [this.give(mark, files[0])];
     const part = parts[indexOf(parts, id)];
-    if (session.readOnly || session.foreign || !part || (replace && part.kind !== 'image')) return [];
+    const may = this.may && part && (!replace || part.kind === 'image');
     const there = parts.filter((p) => p.image !== undefined).length + this.items.filter((i) => !i.replace).length;
-    const room =
-      !this.o.send || !allowsKind(setting.rules, { kind: 'image' }) ? 0 : replace ? 1 : limits.images - there;
+    const room = !may ? 0 : replace ? 1 : limits.images - there;
     const taken = files.slice(0, Math.max(0, room));
-    lost.pictures += files.length - taken.length;
+    // one that didn't come along was counted where it was read
+    lost.pictures += files.slice(taken.length).filter((f) => f.file).length;
+    if (!part) return [];
     const above = !replace && where.above;
+    const now = new Set(parts.map((p) => p.id));
     const items = taken.map((from): Item => ({
       id: newId(),
       order: this.count++,
@@ -133,10 +164,11 @@ export class Uploads {
       above,
       instead: !replace && where.instead,
       replace,
+      there: now,
       between: new Set(),
-      state: 'waiting',
+      state: from.file ? 'waiting' : 'failed',
       progress: undefined,
-      code: undefined,
+      code: from.file ? undefined : missing,
       preview: undefined,
       small: undefined,
       stored: undefined,
@@ -149,12 +181,33 @@ export class Uploads {
     return items.map((i) => this.say(i));
   }
 
-  /** Where a picture stands that is on its way: above or below which part. */
-  spot(id: string): { readonly part: string; readonly above: boolean; readonly replace: boolean } | undefined {
+  /** Gives one that failed, or didn't come along, another file. */
+  private give(item: Item, { name, file }: Coming): Upload {
+    if (item.preview) this.o.tools.forget(item.preview);
+    Object.assign(item, { from: { ...item.from, name, file }, file: undefined, small: undefined, preview: undefined });
+    this.retry(item);
+    return this.say(item);
+  }
+
+  /** Where a picture stands that is on its way, above or below which part, and how wide it will be. */
+  spot(id: string):
+    | {
+        readonly part: string;
+        readonly above: boolean;
+        readonly replace: boolean;
+        readonly width: number | undefined;
+      }
+    | undefined {
     const item = this.items.find((i) => i.id === id);
     if (!item) return undefined;
     const { above, replace } = item;
-    return { part: replace ? item.hold.point.part : this.beside(item), above, replace };
+    const { part } = item.hold.point;
+    const { parts } = this.session.state;
+    const width = replace ? parts[indexOf(parts, part)]?.width : this.width(item);
+    return { part: replace ? part : this.beside(item), above, replace, width };
+  }
+  private width({ from, preview }: Item): number | undefined {
+    return from.more?.width ?? (preview && widthOf(preview));
   }
 
   /** The part that it comes above or below: past what was put there since, and past pictures that stand before it. */
@@ -176,11 +229,27 @@ export class Uploads {
     const at = selection.kind === 'text' ? selection.head.part : selection.part;
     for (const step of steps)
       if (step.do === 'insert' && !this.storing)
-        for (const { hold, above, between } of this.items)
+        for (const { hold, above, between, there } of this.items)
           if (above ? at === hold.point.part : step.after === hold.point.part || between.has(step.after ?? ''))
-            for (const p of step.parts) between.add(p.id);
+            for (const p of step.parts) if (!there.has(p.id)) between.add(p.id);
     const gone = this.items.filter((i) => i.hold.gone);
-    if (gone.length) this.drop(gone);
+    if (gone.length) this.drop(gone, true);
+    const back = this.away.filter((i) => !i.hold.gone);
+    if (!back.length) return;
+    this.away = this.away.filter((i) => i.hold.gone);
+    this.items.push(...back);
+    for (const item of back) {
+      item.abort = new AbortController();
+      if (item.state === 'failed' || item.stored !== undefined) continue;
+      Object.assign(item, { state: 'waiting', progress: undefined, told: undefined });
+      if (!item.preview) void this.begin(item);
+    }
+    this.o.changed();
+    // the change is still being told: a picture that is stored already comes right after it
+    void Promise.resolve().then(() => {
+      this.wake();
+      this.go();
+    });
   }
 
   /** The text can be changed again: what waited for it comes. */
@@ -190,17 +259,20 @@ export class Uploads {
 
   /** Gives all of them up, and what is remembered of the text they came into. */
   clear(): void {
-    this.drop(this.items);
+    this.drop([...this.items, ...this.away.splice(0)]);
     this.came.clear();
     for (const shown of this.shown.values()) this.o.tools.forget(shown);
     this.shown.clear();
   }
 
-  private drop(items: readonly Item[]): void {
+  /** Gives some up. `away`: only for now. */
+  private drop(items: readonly Item[], away = false): void {
     if (!items.length) return;
     this.items = this.items.filter((i) => !items.includes(i));
+    if (away) this.away.push(...items);
     for (const { abort, hold, preview } of items) {
       abort.abort();
+      if (away) continue;
       hold.release();
       if (preview) this.o.tools.forget(preview);
     }
@@ -233,7 +305,7 @@ export class Uploads {
   }
 
   private retry(item: Item): void {
-    if (item.state !== 'failed' || !this.items.includes(item)) return;
+    if (item.state !== 'failed' || !this.items.includes(item) || !item.from.file) return;
     item.abort = new AbortController();
     this.put(item, { state: 'waiting', code: undefined, progress: undefined });
     if (item.preview) this.go();
@@ -249,6 +321,7 @@ export class Uploads {
   /** Reads the picture and looks how large it is, so that its box has the right size from the start. */
   private async begin(item: Item): Promise<void> {
     const { from, abort } = item;
+    if (!from.file) return;
     try {
       item.file ??= typeof from.file === 'function' ? await from.file() : from.file;
     } catch (e) {
@@ -287,8 +360,8 @@ export class Uploads {
     this.put(item, { state: 'shrinking' });
     try {
       item.small = await this.o.tools.shrink(file, preview);
-    } catch {
-      this.fail(item, refused, abort);
+    } catch (e) {
+      this.fail(item, codeIn(e) ?? refused, abort);
       return;
     }
     if (abort.signal.aborted) return;
@@ -298,8 +371,12 @@ export class Uploads {
 
   private async send(item: Item): Promise<void> {
     const { small, abort, from } = item;
-    const { send } = this.o;
-    if (!small || !send) return;
+    const send = this.o.send();
+    if (!small) return;
+    if (!send) {
+      this.fail(item, 'Network', abort);
+      return;
+    }
     this.put(item, { state: 'sending' });
     const progress = (part: number): void => {
       if (!abort.signal.aborted && item.state === 'sending')
@@ -323,7 +400,7 @@ export class Uploads {
     // whoever hears of it may do something that calls this again
     if (this.storing || this.o.waits() || !this.items.includes(item)) return;
     if (item.hold.gone) {
-      this.drop([item]);
+      this.drop([item], true);
       return;
     }
     this.storing = true;
@@ -338,16 +415,18 @@ export class Uploads {
       else if (this.hasRoom()) {
         part = newId();
         const gap = { part: this.beside(item), above: item.above, instead: item.instead };
-        putIn(change, gap, { id: part, kind: 'image', image, ...from.more });
+        const width = this.width(item);
+        putIn(change, gap, { id: part, kind: 'image', image, ...from.more, ...(width ? { width } : {}) });
         // who writes goes on writing
         if (!gap.instead) change.select(selection);
         this.came.set(part, item.order);
         if (!change.part(gap.part)) this.stay(gap.part, part, item.order);
       } else this.o.lost({ ...nothingLost(), pictures: 1 });
-      if (small && !this.shown.has(image) && item.preview) {
-        this.shown.set(image, item.preview);
-        item.preview = undefined;
-      }
+      const { preview } = item;
+      item.preview = undefined;
+      // the same picture a second time has an address already
+      if (small && preview && change.steps.length && !this.shown.has(image)) this.shown.set(image, preview);
+      else if (preview) this.o.tools.forget(preview);
       this.items = this.items.filter((i) => i !== item);
       item.hold.release();
       if (change.steps.length) session.commit(change);
@@ -381,8 +460,10 @@ export class Uploads {
   }
 }
 
-/** Why an application didn't take it. */
-const codeOf = (e: unknown): string => {
+/** The code that an error brings along. */
+const codeIn = (e: unknown): string | undefined => {
   const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined;
-  return typeof code === 'string' && code ? code : 'Network';
+  return typeof code === 'string' && code ? code : undefined;
 };
+/** Why an application didn't take it. */
+const codeOf = (e: unknown): string => codeIn(e) ?? 'Network';

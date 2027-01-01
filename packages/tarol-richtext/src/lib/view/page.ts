@@ -33,7 +33,6 @@ import {
 import { atom, lengthOfRuns, lookForText, nextPlace, runAt, sliceRuns, textOfRuns } from '../model/runs.js';
 import { sameCell, within } from '../model/cells.js';
 import { cellBeside } from '../model/table.js';
-import type { Gap } from '../model/objects.js';
 import type { Session } from '../model/session.js';
 import type { DrawUpload } from '../pictures.js';
 import type { Coming, Uploads } from '../pictures/uploads.js';
@@ -53,6 +52,7 @@ export interface PageOptions extends Omit<ViewOptions, 'names' | 'editing' | 'wr
   readonly pictureOf?: ((id: string, scope: string) => Promise<Blob>) | undefined;
   readonly label: string;
   readonly lang?: string | undefined;
+  /** Where the ids of pictures count. */
   readonly scope?: string | undefined;
   /** The command of a key. */
   key(name: string): KeyCommand | undefined;
@@ -184,7 +184,7 @@ export class Page {
     this.view = new View(root, {
       draws: o.draws,
       kinds: o.kinds,
-      image: o.image,
+      image: (id) => o.image?.(id),
       look: (id) => o.uploads.look(id),
       names: (): Names => session.state.setting.names,
       editing: () => !session.readOnly,
@@ -285,15 +285,21 @@ export class Page {
     on('drop', (e) => {
       this.drop(e);
     });
-    doc.addEventListener(
-      'dragend',
-      () => {
-        this.dragged = false;
-        this.show(undefined);
-        this.letGo();
-      },
-      { signal, capture: true },
-    );
+    const dropped = (): void => {
+      this.dragged = false;
+      this.show(undefined);
+      this.letGo();
+    };
+    // nobody hears of the end if what was dragged was drawn anew meanwhile; but while something is dragged there is no mouse and no key
+    for (const name of ['pointerdown', 'mousemove', 'keydown'] as const)
+      doc.addEventListener(
+        name,
+        () => {
+          if (this.dragged) dropped();
+        },
+        { signal, capture: true },
+      );
+    doc.addEventListener('dragend', dropped, { signal, capture: true });
     on('focus', () => {
       if (!this.pointer) this.write(true);
     });
@@ -423,7 +429,7 @@ export class Page {
       const { part, replace } = spot;
       // one that failed leaves the old one where it is, and says so below it
       if (replace && all.some((u) => u.id === id && u.state !== 'failed')) replaced.add(part);
-      return { ...spot, width: replace ? this.part(part)?.width : undefined };
+      return spot;
     });
     this.view.replaced(replaced);
     this.view.stand(boxes);
@@ -1455,16 +1461,17 @@ export class Page {
       if (read) {
         // an answer counts, also one without parts: then nothing goes in, and what was left out is said
         for (const [what, n] of Object.entries(read.lost)) lost[what as keyof Lost] += n;
-        this.pasteSlice(
-          read.slice,
-          false,
-          lost,
-          (id) => {
-            const file = read.pictures[Number(id.slice(1))];
-            return id.startsWith('~') && file ? { name: file.name, file } : undefined;
-          },
-          at,
-        );
+        // a place in `pictures` is no id, and a piece that says it is one of ours could have it too
+        const coming = new Map<string, Coming>();
+        const parts = read.slice.parts.map((p) => {
+          const [, n] = /^~(\d*)$/.exec(p.image ?? '') ?? [];
+          if (n === undefined) return p;
+          const id = newId();
+          const file = n ? (read.pictures[Number(n)] ?? null) : null;
+          coming.set(id, { name: file?.name ?? p.alt ?? '', file });
+          return { ...p, image: id };
+        });
+        this.pasteSlice({ ...read.slice, parts }, false, lost, (id) => coming.get(id), at);
       } else {
         this.stand(at);
         const change = pasteText(this.session.state, text, lost);
@@ -1493,7 +1500,9 @@ export class Page {
       // nothing but pictures: the text stays as it is
       const gap = at?.(true);
       const { selection } = session.state;
-      if (!at && selection.kind === 'text' && !isCaret(selection)) session.commit(takeOut(session.state, selection));
+      const may = files.some((f) => f.file) && this.o.uploads.may;
+      if (may && !at && selection.kind === 'text' && !isCaret(selection))
+        session.commit(takeOut(session.state, selection));
       this.o.uploads.add(files, gap && isGap(gap) ? gap : this.o.uploads.gap(), lost);
       return true;
     }
@@ -1503,19 +1512,27 @@ export class Page {
     const old = new Set(state.parts.map((p) => p.id));
     const change = gap ? drop(state, slice, gap, 'copy', lost) : pasteSlice(state, slice, cut, lost);
     if (!change) return false;
-    const places: [Coming, Gap][] = [];
-    for (const p of change.parts) {
+    const all = change.parts.map((p) => p.id);
+    const places: [Coming, number][] = [];
+    for (const [i, p] of change.parts.entries()) {
       const file = old.has(p.id) ? undefined : waits(p);
       if (!file) continue;
-      const i = indexOf(change.parts, p.id);
-      const [above, below] = [change.parts[i - 1], change.parts[i + 1]];
-      const more = { ...(p.alt === undefined ? {} : { alt: p.alt }), ...(p.width ? { width: p.width } : {}) };
-      const gap = { part: above?.id ?? below?.id ?? '', above: !above, instead: false };
-      places.push([{ ...file, more }, gap]);
-      change.remove(i);
+      const more = {
+        ...file.more,
+        ...(p.alt === undefined ? {} : { alt: p.alt }),
+        ...(p.width ? { width: p.width } : {}),
+      };
+      places.push([{ ...file, more }, i]);
     }
+    for (const [, i] of places) change.remove(indexOf(change.parts, all[i] ?? ''));
     session.commit(change, lost);
-    for (const [file, gap] of places) this.o.uploads.add([file], gap, lost);
+    // the end of a change may take a part away that the field doesn't allow
+    const stays = new Set(session.state.parts.map((p) => p.id));
+    for (const [file, i] of places) {
+      const above = all.slice(0, i).findLast((id) => stays.has(id));
+      const part = above ?? all.slice(i).find((id) => stays.has(id)) ?? '';
+      this.o.uploads.add([file], { part, above: above === undefined, instead: false }, lost);
+    }
     return true;
   }
   /** Whether these are the words that were copied here last; a keyboard may take the blanks at the ends away. */
@@ -1551,7 +1568,10 @@ export class Page {
       const cut = typeof piece === 'string' && piece === this.cut;
       const slice = { parts: all, open: [open[0] === true, open[1] === true] } as const;
       const coming = (id: string): Coming | undefined =>
-        here || !pictureOf || from === undefined ? undefined : { name: '', file: () => pictureOf(id, from) };
+        here || !pictureOf || from === undefined
+          ? undefined
+          : // one without a width was meant to be as wide as the text
+            { name: '', file: () => pictureOf(id, from), more: { width: 100 } };
       const did = this.pasteSlice(slice, cut, left, coming, at) || left.pictures > 0;
       if (did) Object.assign(lost, left);
       return did;

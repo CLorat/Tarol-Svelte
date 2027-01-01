@@ -6,7 +6,7 @@
   import { isAddress, limits, type TextError } from '../form/check.js';
   import { normal, partJson, toJson } from '../form/normal.js';
   import { usageOf, type TextUsage } from '../form/usage.js';
-  import { createEditor, type AskedKey, type CellPlace, type Editor } from '../editor.js';
+  import { createEditor, type AskedKey, type CellPlace, type CommandArgs, type Editor } from '../editor.js';
   import type { FormattedText, Names, Part } from '../form/types.js';
   import type { UploadDrawing } from '../pictures.js';
   import AskDialog from './AskDialog.svelte';
@@ -248,7 +248,7 @@
         if (!search) return;
         // a blank directly behind the sign: it was meant as a sign
         if (asked?.words.startsWith(' ')) made.closeAsked();
-        else asking.ask(asked?.words ?? null, asked?.target.split(','));
+        else asking.ask(asked?.words ?? null, asked?.targets);
       },
       onAskedKey,
       onOpen(asked) {
@@ -641,7 +641,12 @@
 </div>
 
 {#if editor && dialog === 'link'}
-  <LinkDialog {say} here={link} onapply={(to) => !!editor?.run('link', to)} onclose={closeDialog} />
+  <LinkDialog
+    {say}
+    here={link}
+    onapply={(to: CommandArgs['link']) => !!editor?.run('link', to)}
+    onclose={closeDialog}
+  />
 {:else if editor && dialog === 'describe' && here.picture}
   <AskDialog
     {say}

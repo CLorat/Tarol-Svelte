@@ -13,7 +13,7 @@ import { toolsOf } from './pictures/shrink.js';
 import { Uploads } from './pictures/uploads.js';
 import { Page } from './view/page.js';
 import { style, type Styles } from './view/style.js';
-import type { AskedKey, BoxOf, Opened } from './model/args.js';
+import type { AskedKey, BoxOf, CommandArgs, Opened } from './model/args.js';
 import type { DrawUpload, Picture, PictureLimits, SendPicture, Upload } from './pictures.js';
 
 export type { Drawing, Drawn, Draw, BlockKind, InlineKind, Extension, PasteRule, ToolbarEntry } from './extension.js';
@@ -44,7 +44,10 @@ export type { Styles } from './view/style.js';
 export type { AskedKey, BoxOf, CommandArgs, Opened, TableOp } from './model/args.js';
 export type { DrawUpload, Picture, PictureLimits, SendPicture, Sending, Upload, UploadDrawing } from './pictures.js';
 
-/** What an editor needs, and whom it tells. */
+/**
+ * What an editor needs, and whom it tells. Functions, `scope` and `pictures` are read when they are needed, so a getter may give
+ * another one later; all else is read once, or has a setter at the editor.
+ */
 export interface EditorOptions {
   /** The text as it is stored. */
   readonly text: FormattedText;
@@ -59,21 +62,21 @@ export interface EditorOptions {
   /** What the styles of paragraphs and of text look like, by their key. */
   readonly styles?: Styles;
   /** The language of the text, for the spelling. */
-  readonly lang?: string;
+  readonly lang?: string | undefined;
   /** Whether it can only be read now, for example while it is saved. */
   readonly readOnly?: boolean;
   /** Where the ids of pictures count: a picture isn't pasted into an editor of another scope. */
-  readonly scope?: string;
+  readonly scope?: string | undefined;
   /** Where a picture is. */
-  readonly image?: (id: string) => Promise<Picture>;
+  readonly image?: ((id: string) => Promise<Picture>) | undefined;
   /** Stores a picture. Without it no picture can come in, only move and go. */
-  readonly upload?: SendPicture;
+  readonly upload?: SendPicture | undefined;
   /** How large a picture may be when it is sent. */
-  readonly pictures?: PictureLimits;
+  readonly pictures?: PictureLimits | undefined;
   /** The picture itself of an id from another `scope`: it is pasted from there, and is stored here anew. Without it it is left out. */
-  readonly pictureOf?: (id: string, scope: string) => Promise<Blob>;
+  readonly pictureOf?: ((id: string, scope: string) => Promise<Blob>) | undefined;
   /** Draws a picture on its way. Without it there is only a bar. */
-  readonly drawUpload?: DrawUpload;
+  readonly drawUpload?: DrawUpload | undefined;
   /** The text changed. */
   readonly onChange?: () => void;
   /** Something else is selected, or the look for what is typed next is another one. */
@@ -85,7 +88,7 @@ export interface EditorOptions {
   /** Something failed: an own kind that throws, a picture that isn't there. The text is whole. */
   readonly onError?: (error: unknown) => void;
   /** Ctrl+click on a target or a link. Without it a link opens in a new tab. */
-  readonly onFollow?: (run: Run) => void;
+  readonly onFollow?: ((run: Run) => void) | undefined;
   /** A picture on its way came, went on, failed, was stored or went. */
   readonly onUploads?: () => void;
   /** Somebody typed `@`, went on, or is done with it: then `null`. */
@@ -102,10 +105,19 @@ export interface EditorOptions {
 
 /** An open question: somebody typed `@` and looks for a target. */
 export interface Asked {
-  /** The kinds of targets that the field allows, with a comma between them. */
-  readonly target: string;
+  /** The kinds of targets that the field allows. */
+  readonly targets: readonly string[];
   /** What was typed behind the `@`. */
   readonly words: string;
+}
+
+/** A command of the editor with what it takes, or one of the application's own. */
+export interface Commanded {
+  <K extends keyof CommandArgs>(
+    name: K,
+    ...arg: undefined extends CommandArgs[K] ? [arg?: CommandArgs[K]] : [arg: CommandArgs[K]]
+  ): boolean;
+  <K extends string>(name: K extends keyof CommandArgs ? never : K, arg?: unknown): boolean;
 }
 
 /** A text that can be written in. */
@@ -119,9 +131,9 @@ export interface Editor {
   /** What is selected. */
   selection(): TextSelection;
   /** Does a command. False if it can't be done here. */
-  run(name: string, arg?: unknown): boolean;
+  readonly run: Commanded;
   /** Whether a command can be done here. */
-  can(name: string, arg?: unknown): boolean;
+  readonly can: Commanded;
   /** Whether a command is on for what is selected, `mixed` if for a part of it. */
   on(name: string, arg?: unknown): On;
   /** Begins with another text. The history of the old one goes. */
@@ -141,7 +153,10 @@ export interface Editor {
   asked(): Asked | null;
   /** Ends the question of `@`. What was typed stays. */
   closeAsked(): void;
-  /** Sends pictures, and puts them at a place, or where the caret is; or one in the place of another. */
+  /**
+   * Sends pictures, and puts them at a place, or where the caret is; or one in the place of another, which may be one on its way
+   * that failed.
+   */
   upload(files: readonly Blob[], where?: { readonly at?: Point } | { readonly replace: string }): readonly Upload[];
   /** The pictures on their way, those that failed among them. */
   readonly uploads: readonly Upload[];
@@ -159,6 +174,8 @@ export interface Editor {
   rules: TextRules;
   /** What targets are called. */
   names: Names;
+  /** What the styles look like. */
+  styles: Styles;
   /** Puts the caret where it was. */
   focus(): void;
   /** Brings the caret into view if somebody writes, for when something covers it now: a list, or a phone's keyboard. */
@@ -167,8 +184,6 @@ export interface Editor {
   goTo(path: string): void;
   /** Reads what the page has and nobody read yet. Commands and `stored` do it themselves. */
   flush(): void;
-  /** How many parts and lines were drawn since the last call, for a test. */
-  drawn(): { parts: number; lines: number };
   /** Lets everything go. */
   destroy(): void;
 }
@@ -185,6 +200,8 @@ export function createEditor(o: EditorOptions): Editor {
   };
   const extensions = guarded(o.extensions ?? [], failed);
   let page: Page | undefined;
+  let styles = o.styles ?? {};
+  let unstyle: (() => void) | undefined;
   let unmount: (() => void) | undefined;
   let question: Hold | undefined;
   let textChanged = false;
@@ -220,8 +237,11 @@ export function createEditor(o: EditorOptions): Editor {
   });
   session.readOnly = o.readOnly ?? false;
   const uploads: Uploads = new Uploads(session, {
-    send: o.upload,
-    tools: toolsOf(() => document, o.pictures),
+    send: () => o.upload,
+    tools: toolsOf(
+      () => document,
+      () => o.pictures,
+    ),
     changed() {
       page?.uploads();
       o.onUploads?.();
@@ -291,7 +311,7 @@ export function createEditor(o: EditorOptions): Editor {
   };
   const asked = (): Asked | null => {
     const now = open();
-    return now ? { target: (session.state.setting.rules.targets ?? []).join(), words: now.words } : null;
+    return now ? { targets: session.state.setting.rules.targets ?? [], words: now.words } : null;
   };
   function ask(change: Change): void {
     if (question && !open()) close();
@@ -372,13 +392,17 @@ export function createEditor(o: EditorOptions): Editor {
         session,
         uploads,
         drawUpload: o.drawUpload,
-        pictureOf: o.pictureOf,
+        get pictureOf() {
+          return o.pictureOf;
+        },
         draws: drawsOf(extensions),
         kinds: session.state.setting.kinds,
         label: o.label,
         lang: o.lang,
-        scope: o.scope,
-        image: o.image,
+        get scope() {
+          return o.scope;
+        },
+        image: (id) => o.image?.(id),
         key: (name) => (Object.hasOwn(table, name) ? table[name] : undefined),
         run,
         done,
@@ -404,13 +428,13 @@ export function createEditor(o: EditorOptions): Editor {
         },
         error: failed,
       });
-      const unstyle = style(mounted.root, o.styles);
+      unstyle = style(mounted.root, styles);
       page = mounted;
       unmount = (): void => {
         if (page !== mounted) return;
         mounted.flush();
         mounted.destroy();
-        unstyle();
+        unstyle?.();
         page = undefined;
         unmount = undefined;
       };
@@ -429,7 +453,7 @@ export function createEditor(o: EditorOptions): Editor {
       return session.state.selection;
     },
     run,
-    can(name, arg) {
+    can(name: string, arg?: unknown) {
       page?.flush();
       return session.can(name, arg);
     },
@@ -467,7 +491,7 @@ export function createEditor(o: EditorOptions): Editor {
       const to = 'replace' in where ? where : uploads.gap('at' in where ? where.at : undefined);
       const all = files.map((file) => ({ name: 'name' in file ? String(file.name) : '', file }));
       const began = uploads.add(all, to, lost);
-      if (files.length > began.length) tell(lost);
+      tell(lost);
       return began;
     },
     get uploads() {
@@ -509,6 +533,15 @@ export function createEditor(o: EditorOptions): Editor {
       page?.view.renamed();
       finish();
     },
+    get styles() {
+      return styles;
+    },
+    set styles(now) {
+      styles = now;
+      if (!page) return;
+      unstyle?.();
+      unstyle = style(page.root, styles);
+    },
     focus: () => page?.focus(),
     reveal: () => page?.reveal(),
     goTo(path) {
@@ -527,11 +560,7 @@ export function createEditor(o: EditorOptions): Editor {
       page?.read();
       finish();
     },
-    drawn() {
-      const { parts = 0, lines = 0 } = page?.view.count ?? {};
-      if (page) Object.assign(page.view.count, { parts: 0, lines: 0 });
-      return { parts, lines };
-    },
+
     destroy() {
       uploads.clear();
       unmount?.();
