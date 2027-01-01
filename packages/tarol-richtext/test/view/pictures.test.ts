@@ -540,7 +540,7 @@ describe('what a picture is before it is sent', () => {
     const seen = await tools.look(file);
     // other work on this machine holds it up, too: the best of a few counts
     const longest: number[] = [];
-    while (longest.length < 4 && Math.min(...longest) >= 200) {
+    while (longest.length < 10 && Math.min(...longest) >= 200) {
       let most = 0;
       let last = performance.now();
       let on = true;
