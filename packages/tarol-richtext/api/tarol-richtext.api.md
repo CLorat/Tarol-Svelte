@@ -88,6 +88,7 @@ export interface OutlineItem {
 export interface OutlineList {
     readonly items: readonly OutlineItem[];
     readonly list: string;
+    readonly type: 'a' | 'i' | undefined;
 }
 
 // @public

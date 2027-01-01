@@ -143,6 +143,45 @@ Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs o
 * The grips of a table no longer lie over its first letters, and the toolbar no longer breaks on a phone while it has no width yet.
 * tarol-design, `MenuButton`: the focus is in the menu as soon as it is shown. A key right behind the click went to the button.
 
+### Changed after two reviews
+
+One reviewer wrote an instruction with it, one read the code: 25 and 14 findings. Each was done again first, and has a test that failed before it
+was put right, or is listed below.
+
+**What can be called**
+
+* `run` and `can` know what each command takes; a wrong argument is an error of the compiler. New command **`removePart`**: a step goes with all that
+  belongs to it.
+* `Asked.targets` is a list; it was one string with commas. `Editor.drawn()` is gone: only tests used it.
+* `Editor.styles` can be set. `upload`, `image`, `pictures`, `pictureOf`, `onFollow` and `drawUpload` are read when they are needed, so they may come
+  later or change; the component passes on its `label`, `lang`, `styles` and functions as they change. **`kinds` are read once**, as before.
+* `OutlineList.type` is `a` or `i` on the second and third level, `undefined` (1.) on the others: whoever draws a text himself writes it into `<ol type>`.
+
+**What a person sees**
+
+* Deeper steps are counted a., b. and i., ii., in the editor, the view, the comparison, on paper and in what is copied. Nothing stored changes.
+* "1)", "a)", "–" and "•" begin a list, typed and pasted.
+* **Tab stays in a list and in a table, Escape and then Tab leaves the text.** It went on to the next button where nothing goes deeper, in the middle of
+  writing. A screen reader is told (`aria-describedby`).
+* Escape that closes something of the editor no longer reaches a dialog around it.
+* A click on a name shows that it is selected, and what is typed comes behind it. Names and pictures within selected words look selected too.
+* Three clicks take the words of the step, never the picture below it. Two clicks beside a line put the caret at its end.
+* A picture or a table at the end has a line behind it, within the field; Enter begins the next step.
+* **A picture that didn't come along leaves its place marked**, with "Choose a file" and "Remove". It isn't in the stored text. What else was lost stands with
+  the toolbar until it is closed.
+* Above a limit the field says which and by how much. Plain text that could never be saved doesn't come in.
+* An upright photo is put in at 75, 50 or 25 %, so that it can be seen at once.
+* The bar of a picture stands within its upper edge, the address of a link below its line. On paper a field is its text alone.
+* The comparison: what belongs to a step stands below its words, "Heading: was level 2, is level 1", "2 of 8 changes".
+
+**tarol-design**: `MenuButton` takes the room that is there, tries all four corners and fades while more entries follow; `Field` gets as narrow as its form.
+
+**Not changed, and why**
+
+* A title of Word and its "Heading 1" both become heading 1: the stored form has no title, and leaving one out would lose words.
+* Of the 27 deliberate breaks that no test noticed, 23 have one now. One was a line too many and is gone. Three change nothing that anybody could see: a
+  timer and an upload box that end with their element, and a second look at an address that the engine refuses already.
+
 ### Tests on the joined tree **[verified]**
 
 | | |
@@ -163,11 +202,13 @@ Each mistake that is listed above got a test that failed before it was put right
 |---|---|---|
 | `.` | 4.2 kB | 4.2 |
 | `./check` | 5.3 kB | 5.4 |
-| `./editor` | 61.0 kB | 62 |
-| `FormattedTextView` | 7.7 kB | 8 |
-| `FormattedTextComparison` | 12.4 kB | 13 |
-| `FormattedTextEditor`, before it is shown | 14.3 kB | 15 |
-| once it is shown, with the engine | 78.1 kB | 79 |
+| `./editor` | 62.6 kB | 63.5 |
+| `FormattedTextView` | 7.9 kB | 8 |
+| `FormattedTextComparison` | 13.0 kB | 13 |
+| `FormattedTextEditor`, before it is shown | 14.4 kB | 15 |
+| once it is shown, with the engine | 80.7 kB | 82 |
+
+1.6 kB of the engine and 1 kB of the field are what the reviews asked for.
 
 ### Limits
 
@@ -175,6 +216,7 @@ Each mistake that is listed above got a test that failed before it was put right
   NVDA; more than one keyboard of a phone.
 * Not in it: tables in tables, pictures in cells, merged cells, column widths, colours, changes by two people merged into one text, dragging by a finger.
 * A video that is pasted is counted as a picture in the line that says what was left out.
+* The places of missing pictures are gone when the page is loaded again: they are not in the text. The field says so before it is saved.
 * The visual baselines of the four new pages of the catalogue have to be made in CI's container.
 * The rest is in the notes of the parts.
 

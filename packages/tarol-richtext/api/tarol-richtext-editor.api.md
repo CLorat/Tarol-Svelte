@@ -6,7 +6,7 @@
 
 // @public
 export interface Asked {
-    readonly target: string;
+    readonly targets: readonly string[];
     readonly words: string;
 }
 
@@ -160,6 +160,7 @@ export interface CommandArgs {
     plain: undefined;
     redo: undefined;
     remove: undefined;
+    removePart: undefined;
     row: TableOp;
     select: TextSelection;
     selectAll: undefined;
@@ -172,6 +173,14 @@ export interface CommandArgs {
     } | undefined;
     textStyle: string | null;
     undo: undefined;
+}
+
+// @public
+export interface Commanded {
+    // (undocumented)
+    <K extends keyof CommandArgs>(name: K, ...arg: undefined extends CommandArgs[K] ? [arg?: CommandArgs[K]] : [arg: CommandArgs[K]]): boolean;
+    // (undocumented)
+    <K extends string>(name: K extends keyof CommandArgs ? never : K, arg?: unknown): boolean;
 }
 
 // @public
@@ -207,13 +216,9 @@ export interface Editor {
     asked(): Asked | null;
     box(of: BoxOf): DOMRect | undefined;
     readonly busy: boolean;
-    can(name: string, arg?: unknown): boolean;
+    readonly can: Commanded;
     closeAsked(): void;
     destroy(): void;
-    drawn(): {
-        parts: number;
-        lines: number;
-    };
     readonly element: HTMLElement | undefined;
     errors(): TextError[];
     flush(): void;
@@ -229,10 +234,11 @@ export interface Editor {
     readOnly: boolean;
     reveal(): void;
     rules: TextRules;
-    run(name: string, arg?: unknown): boolean;
+    readonly run: Commanded;
     saved(text: FormattedText): void;
     selection(): TextSelection;
     stored(): FormattedText;
+    styles: Styles;
     toDos(): TextError[];
     upload(files: readonly Blob[], where?: {
         readonly at?: Point;
@@ -248,31 +254,31 @@ export interface EditorOptions {
         readonly above: number;
         readonly below: number;
     };
-    readonly drawUpload?: DrawUpload;
+    readonly drawUpload?: DrawUpload | undefined;
     readonly extensions?: readonly Extension[];
-    readonly image?: (id: string) => Promise<Picture>;
+    readonly image?: ((id: string) => Promise<Picture>) | undefined;
     readonly label: string;
-    readonly lang?: string;
+    readonly lang?: string | undefined;
     readonly names?: Names;
     readonly onAsked?: (asked: Asked | null) => void;
     readonly onAskedKey?: (key: AskedKey) => boolean;
     readonly onChange?: () => void;
     readonly onDrawn?: () => void;
     readonly onError?: (error: unknown) => void;
-    readonly onFollow?: (run: Run) => void;
+    readonly onFollow?: ((run: Run) => void) | undefined;
     readonly onLost?: (lost: Lost) => void;
     readonly onObject?: (what: 'selected' | 'removed', part: Part) => void;
     readonly onOpen?: (what: Opened) => void;
     readonly onSelect?: () => void;
     readonly onUploads?: () => void;
-    readonly pictureOf?: (id: string, scope: string) => Promise<Blob>;
-    readonly pictures?: PictureLimits;
+    readonly pictureOf?: ((id: string, scope: string) => Promise<Blob>) | undefined;
+    readonly pictures?: PictureLimits | undefined;
     readonly readOnly?: boolean;
     readonly rules: TextRules;
-    readonly scope?: string;
+    readonly scope?: string | undefined;
     readonly styles?: Styles;
     readonly text: FormattedText;
-    readonly upload?: SendPicture;
+    readonly upload?: SendPicture | undefined;
 }
 
 // @public

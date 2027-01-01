@@ -20,6 +20,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Fixed
 
+- tarol-design: a `MenuButton` takes the room beside it instead of half the window, opens within the window wherever its button is, and its last entry fades while more follow. In forced colours an entry that is off no longer looks ticked.
+- tarol-design: `Field` gets as narrow as the form it stands in: with large letters a dialog on a phone cut it off.
 - tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
 
 ## [0.8.0]

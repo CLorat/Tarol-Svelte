@@ -12,8 +12,8 @@ tables, pictures and toolbar; everything newer has only been tried by tests that
 |---|---|---|
 | `@clorat/tarol-richtext` | the stored form: `read`, `normal`, `toJson`, `plain`, `markdown`, `search`, `outline` | 4.2 kB |
 | `@clorat/tarol-richtext/check` | `check(rules, text)`: the same check as the server's (`Tarol.RichText`) | 5.3 kB |
-| `@clorat/tarol-richtext/svelte` | `FormattedTextEditor`, `FormattedTextView`, `FormattedTextComparison` for Svelte 5 | 14, 8 and 12 kB; once an editor is shown it loads 78 kB more |
-| `@clorat/tarol-richtext/editor` | `createEditor`, the engine without a toolbar, and what an extension needs | 61 kB |
+| `@clorat/tarol-richtext/svelte` | `FormattedTextEditor`, `FormattedTextView`, `FormattedTextComparison` for Svelte 5 | 14, 8 and 13 kB; once an editor is shown it loads 81 kB more |
+| `@clorat/tarol-richtext/editor` | `createEditor`, the engine without a toolbar, and what an extension needs | 63 kB |
 
 `./svelte` needs Svelte 5 and `@clorat/tarol-design`; the others need nothing. An application with the default screens of
 `@clorat/tarol-components` writes none of this: a formatted text of its model has the editor and the view already (`richtext` on `ScreenApp`).
@@ -80,8 +80,8 @@ row.textContent = plain(text, { role: { r1: 'Driver' } });
 ## What comes from Word, Excel, Google and web pages
 
 Headings, lists with their levels and numbers, tables, bold, italic, links and pictures come along; words with tabs become a table. What the field
-doesn't allow comes as words. What can't come along is said below the toolbar: pictures on a server (they are never loaded: their server would
-learn who reads what), colours, merged cells, deleted and hidden words, comments. **How sure this is:** LibreOffice and Chrome were recorded; Word, Excel,
+doesn't allow comes as words. What can't come along is said with the toolbar: pictures on a server (they are never loaded: their server would
+learn who reads what; their places are marked and take a file), colours, merged cells, deleted and hidden words, comments. **How sure this is:** LibreOffice and Chrome were recorded; Word, Excel,
 Google and Outlook are made up after public recordings and descriptions. `docs/migration/richtext-2-paste.md` says which is which.
 
 ## The engine alone
@@ -130,12 +130,13 @@ may stay.
 | `row`, `column` | `{ op: 'before' \| 'after' \| 'remove' \| 'back' \| 'on' }`, for all that are selected |
 | `head` | whether the first row is the head |
 | `insertBlock`, `insertInline`, `data` | an own kind and its data |
+| `removePart` | takes the item, picture or table at the caret out, with all that belongs to it |
 | `undo`, `redo`, `selectAll` | |
 
 Pictures come with `editor.upload(files)`, and `editor.uploads()` says how far they are.
 
-Keys: Ctrl+B, I, Z, Shift+Z, Y, Alt+0 to 3, Ctrl+Shift+7 and 8, Alt+Up and Down, Tab and Shift+Tab in a list and from cell to cell. `- `,
-`1. ` and `# ` at the start of a paragraph begin a list or a heading. The component shows all of them under "More", "Keys".
+Keys: Ctrl+B, I, Z, Shift+Z, Y, Alt+0 to 3, Ctrl+Shift+7 and 8, Alt+Up and Down, Tab and Shift+Tab in a list and from cell to cell; Escape and then Tab
+leaves the text. `- `, `1. `, `1) ` and `# ` at the start of a paragraph begin a list or a heading. Deeper steps are counted a. and i. The component shows all of them under "More", "Keys".
 
 What the field no longer allows stays in a stored text, but nobody can write it anew. An address that `isAddress` refuses, such as
 `javascript:`, stays in a stored text and is never a link. Whoever draws a text without these components has to ask `isAddress` too.

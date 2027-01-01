@@ -269,3 +269,17 @@ de and en: `ui.changed` (`{theirs}`), `ui.takeTheirs`, `ui.keepMine`. Every entr
 about 60 B gzip: ThemeRoot 2.75 → 2.81 KB (budget 3 KB), and Combobox (with Field) 3.08 → **3.147 KB**, 47 B over its
 3.1 KB budget [verified, `pnpm size`]. The owner raised the Combobox budget to **3.2 KB** (SV-28) rather than moving the
 texts out of the one catalogue (P7).
+
+## 13. Menus that are longer than their room, fields that are wider than theirs (2027-01-01)
+
+Found by a review of the formatted-text editor, whose toolbar has the longest menus so far.
+
+* `MenuButton` was cut at 24rem or half the window, also where there was room, and ended at a clean edge. It takes the room beside its button
+  now, and its last entry fades while more follow (an animation by its own scrolling; a browser without it shows no fade). It tries all
+  four corners: near the top of a phone it opened off the screen.
+* In forced colours an entry that is off showed the sign of one that is on, as the system gives a transparent border a colour.
+* `Field` has `min-width: 0`: in the grid of a form its box was as wide as twenty letters, at twice the size of the letters wider than a phone.
+
+No change of the API. **Budget raise (SV-15):** MenuButton measures **2.75 KB gzip** (2.6 → 2.8), everything **22.87 KB** (22.75 → 23)
+[verified, `pnpm size`]. The reasons stand in the heads of the components: a comment in a style is part of what is measured and sent.
+Tests: `small-window.test.ts`, `widgets.test.ts`, and the link dialog of `@clorat/tarol-richtext` at twice the size on 360 px.

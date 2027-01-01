@@ -26,7 +26,7 @@ puts pictures in, and drags. Links that write themselves belong to it, too. The 
 * A picture on its way is **not** in the text: not in `stored`, `parts` or the history. Its place is held and moves with what happens around it. When
   it is stored it comes as one step, without moving the caret, and not while a word is composed or the text can only be read.
 * Two are sent at a time, one is made smaller at a time, in the order in which they were chosen. One that fails stays in its box with a code, and
-  can be tried again or given up.
+  can be tried again, get another file (`upload(files, { replace: id })`) or be given up. One that a paste didn't bring has the code `File.Missing`.
 * Made smaller by the browser, away from the page (`createImageBitmap`, `OffscreenCanvas`): at most 2,000 px and 2 MB by default. A PNG with
   clear places stays PNG; a photo as PNG becomes JPEG. SVG is refused: it can hold a program.
 * Another picture in the place of one (`replace`) keeps its words and its width.
@@ -51,6 +51,7 @@ pasted over words links them; at a caret it is written as a link.
 * Shift and an arrow on a selected picture take what is beside it along. The picture was let go.
 * A second press that comes before the first was dealt with counts.
 * `goTo` selects a picture or a table as a whole.
+* After the reviews more changed here: [richtext.md](richtext.md#changed-after-two-reviews).
 
 How it works, for whoever changes it:
 

@@ -78,7 +78,7 @@
     {
       "name": "the editor, with everything it needs (brotli)",
       "path": ".size/engine/engine.js",
-      "limit": "62 kB",
+      "limit": "63.5 kB",
       "brotli": true
     },
     {
@@ -106,7 +106,7 @@
     {
       "name": "FormattedTextEditor: what it loads once a field is shown, with the engine (brotli)",
       "path": ".size/field/EditorField-*.js",
-      "limit": "79 kB",
+      "limit": "82 kB",
       "brotli": true
     }
   ]

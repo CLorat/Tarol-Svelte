@@ -32,7 +32,9 @@ Decisions:
 * **A list goes on over what stands between.** In Word a picture or a table between two steps is rarely set in. If the next item counts
   on, it belongs to the step above, or each picture would end the list. Bullets of a list of their own that stand further in are one level below
   the step.
-* **A picture on a server is never loaded.** Its server would learn who reads what. It is counted as lost.
+* **A picture on a server is never loaded.** Its server would learn who reads what. It is counted as lost, and its place is marked (`~` in a sample),
+  so that somebody can give the file there.
+* **Plain text is measured first**, like HTML: of what has more than 1,500 parts or 200 kB nothing comes in, and that is said.
 * **Pictures from RTF only if both have the same number.** Else one could come to a wrong place, which nobody would notice.
 * **A picture of the cells or words** that a program adds (Excel, LibreOffice) is left aside when there are words.
 * **One line without a look** is left to `text/plain`, and takes the look of the place where it goes, as before.
@@ -112,7 +114,7 @@ browser tests wrote without knowing this code came to what that author expected 
 * Tables in tables, pictures in cells (they go below the table), column widths, colours: as decided for part 2.
 * Hidden rows of LibreOffice Calc aren't in its HTML, so nobody can say that they are missing.
 * Shapes of Word drawn as EMF, and groups of pictures: lost, and said.
-* Numbers such as "1.2.3" come as levels, each with its own number; the sign "a)" becomes "1.".
+* Numbers such as "1.2.3" come as levels, each with its own number; the sign "a)" is "1." on the first level and "a." below it.
 * The number of a heading ("2.1 Scope") stays as words.
 * Whether something is "hidden" in a page is known only where its styles say so; Chromium writes them into the elements, other browsers may not.
 * `Lost.colours` counts pieces, not colours, and guesses what the page's own colour is: the one of more than half of the words.

@@ -19,7 +19,7 @@ description: >-
 6. Don't save while `busy`: a picture on its way isn't in the text yet. Ask before somebody leaves the page.
 7. A dialog around the editor must not close by Escape or by a click beside it: what was written would be gone.
 8. A phone's toolbar needs `interactive-widget=resizes-content` in the page's `<meta name="viewport">`.
-9. Drawing a stored text by yourself: `outline` for its lists, and an `<a>` only if `isAddress(run.link)`: a stored text can hold `javascript:`.
+9. Drawing a stored text by yourself: `outline` for its lists (`type` goes into `<ol type>`: deeper steps are a. and i.), and an `<a>` only if `isAddress(run.link)`: a stored text can hold `javascript:`.
 10. Supported are current Chrome and Edge, on desktop and Android. There are no colours, column widths, tables in tables or pictures in cells.
 
 ## A field
@@ -102,7 +102,7 @@ export const checklist: Extension = {
 `now.set` is a step like every other one: undo takes it back. A command returns a `Change` and changes nothing itself;
 `run(state, arg, asking)` is also called to ask whether it can: a command that goes through many lines may stop at the first then. What a new
 kind can't have (`start`, `style`) goes by itself, and `alt` is said anew from the data; a line never becomes an object.
-The field's rules have to name the kind: `blocks: ['acme.check']`. Pass it as `kinds={[checklist]}` to all three components. `fromSvelte(Box)`
+The field's rules have to name the kind: `blocks: ['acme.check']`. Pass it as `kinds={[checklist]}` to all three components; they are read once. `fromSvelte(Box)`
 from `./svelte` is a `draw`. A rule in `paste` gets an element without its `style` and `on…` attributes, in no page, and gives a run or a part without an id.
 
 ## Common mistakes

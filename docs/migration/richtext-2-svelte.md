@@ -18,6 +18,8 @@ default screens use them, and tarol-codegen knows their types. No editor library
 * **`fromSvelte(Component)`**: draws an own kind with a Svelte component.
 * **`richtextEn`, `richtextDe`**: all words, to be put under an application's own. They are in the components already.
 
+After the reviews the field changed in many places: [richtext.md](richtext.md#changed-after-two-reviews).
+
 **`.` and `./check`**: the types `TextComparison`, `TextPartChange` and what they consist of; `usageOf(rules, text)` says how near a text is
 to its nearest limit.
 
@@ -119,5 +121,5 @@ A letter in a text of 1,500 parts and 450 kB took 24 to 40 ms from the key to th
 * Task: "a checklist in the text" → an `Extension` with `fromSvelte(Box)`, its kind in `rules.blocks`, a `toolbar` entry.
 * Task: a default screen with the rules in code → `rules={{ 'writeGuide.text': … }}` on `ScreenApp`.
 * Mistake to avoid: importing `./svelte` where only `plain` is needed (a list): `.` has it.
-* Mistake to avoid: a new `rules` or `kinds` object on every draw; `kinds` are read once.
+* Mistake to avoid: a new `rules` object on every draw, or `kinds` that come later: they are read once. Functions, `label`, `lang` and `styles` may change.
 * Mistake to avoid: a dialog around the editor that Escape closes.
