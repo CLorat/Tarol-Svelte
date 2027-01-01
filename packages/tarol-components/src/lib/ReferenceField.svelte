@@ -43,6 +43,11 @@
   let asked = $state('');
   $effect(() => {
     const text = typed;
+    // chosen or emptied: nothing is searched, and a read of the page's data again doesn't ask for it once more
+    if (text === '') {
+      asked = '';
+      return;
+    }
     const pause = setTimeout(() => (asked = text), 150);
     return () => {
       clearTimeout(pause);

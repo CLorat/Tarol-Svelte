@@ -21,6 +21,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 ### Fixed
 
 - tarol-design: a text marked with the mouse beyond the edge of a `Dialog` closed it: the browser makes a click beside it of that. With `closeOnBackdrop` the press has to begin there too.
+- tarol-components: a reference's box no longer asks for the last search again when a form is saved right after something was chosen.
 - tarol-design: a `Dialog` that was closed with Escape, its cross or a click beside it, and is opened again at once, stays open, as one that the application closed already did.
 
 ## [0.8.0]
