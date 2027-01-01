@@ -6,7 +6,21 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Added
 
-- `@clorat/tarol-richtext` (new package): formatted text. `.` reads and writes the stored form of `Tarol.RichText` and gives its words, `/check` is the server's check in the page, `/editor` is an editor without a library: headings, lists up to four levels deep, bold, italic, styles, web addresses, links to things of the application, undo, and blocks of the application's own. What a field forbids, an address that would run something, and a piece on the clipboard that no editor wrote never get into the text. Supported are current Chrome and Edge, on desktop and Android; others are not tested yet. It has no toolbar yet, and tables and pictures are drawn but not changed (docs/migration/richtext.md).
+- `@clorat/tarol-richtext` (new package): formatted text. `.` reads and writes the stored form of `Tarol.RichText` and gives its words, `/check` is the server's check in the page, `/editor` is an editor without a library: headings, lists up to four levels deep, bold, italic, styles, web addresses, links to things of the application, undo, and blocks of the application's own. What a field forbids, an address that would run something, and a piece on the clipboard that no editor wrote never get into the text. Supported are current Chrome and Edge, on desktop and Android; others are not tested yet (docs/migration/richtext.md).
+- tarol-richtext: `/svelte` with `FormattedTextEditor` (the editor with its toolbar, "@", dialogs for links and pictures, and what is still to do), `FormattedTextView` for reading and `FormattedTextComparison` for two versions; `fromSvelte` draws a block of the application's own with a Svelte component. In English and German.
+- tarol-richtext: tables are written and changed (rows, columns, selected cells, Tab and arrows, lists in cells); pictures come from a file, the clipboard or a camera, are made smaller before they are sent and get a description; words, parts and pictures are dragged; an address that is typed becomes a link.
+- tarol-richtext: paste with formatting from Word, Excel, Google Docs, LibreOffice, Outlook and web pages, and words with tabs as a table. What can't come along is said. Nothing pasted gets into the page as HTML, and a picture on a server is never loaded.
+- tarol-components: `ScreenApp`, `CommandForm` and `ScreenDetail` write and show the formatted texts of a model; `richtext` on `ScreenApp` gives what only the app knows. `FormattedField` is the field for a form of your own, and `ChangeForm` takes `busy`.
+- tarol-design: `MenuButton` has items to tick (`checked`), `hint`, `separator`, a snippet `item` and `keepFocus` for a toolbar over a text; the width of a `Dialog` is `--t-dialog-width`.
+- tarol-svelte: `form.register('text.*')`: a field shows the server's errors for all paths below its own.
+
+### Changed
+
+- **Breaking**, tarol-codegen: a formatted text of the server (`x-tarol-type` `FormattedText`, `TextPart`, `TextRun`) is the type of `@clorat/tarol-richtext`, no longer one of the client's own: the application needs that package.
+
+### Fixed
+
+- tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
 
 ## [0.8.0]
 

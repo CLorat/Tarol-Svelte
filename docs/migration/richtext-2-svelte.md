@@ -82,10 +82,8 @@ such a server: its application needs the package.
 
 Checks were proven by breaking what they watch, one at a time: thirteen places in `./svelte`, eight in the default screens **[verified]**.
 
-**The robot on the component [verified].** The cases of `e2e/` with real keys, mouse and clipboard were played once on `lab/component.html`
-instead of the engine's own page, with two lines in `robot.ts` that wait for the engine (not committed): 517 of 523 on the desktop
-and all 125 of the simulated phones passed. Of the six, five ask for something that this page doesn't have (another order of Tab because of
-the toolbar, a second editor, a box that scrolls); the sixth, a click on a table that begins the text, fails on the engine's page too.
+**The robot on the component.** The cases of `e2e/` with real keys, mouse and clipboard are played on `lab/component.html` too, in projects of their
+own ([richtext.md](richtext.md#5-part-2-joined)).
 
 ## 4. Sizes **[verified]** (brotli)
 
@@ -97,7 +95,7 @@ the toolbar, a second editor, a box that scrolls); the sixth, a click on a table
 | once it is shown: the engine and all that writes | 77.7 kB, 60.8 of it the engine | 12 beside the engine |
 
 The plan counted the views without the stored form, the words and the look that they need. The engine grew by pictures and by the readers of
-Word, Excel and pages since the limits were set, so two limits of `tarol-richtext` are too low now. `CommandForm` has 1.4 kB (gzip) more.
+Word, Excel and pages since the limits were set, so two limits of `tarol-richtext` were too low; they are raised (SV-67). `CommandForm` has 1.4 kB (gzip) more.
 
 A letter in a text of 1,500 parts and 450 kB took 24 to 40 ms from the key to the picture in the whole component, without a task over
 50 ms **[verified, on this machine]**. `changeForm` compares the whole text with `JSON.stringify` on every change: 1 ms for that text.
@@ -110,7 +108,6 @@ A letter in a text of 1,500 parts and 450 kB took 24 to 40 ms from the key to th
 * A command whose input says which text somebody started from (`startedFrom` against the view's `textMark`) gets an ordinary text field in the
   default form: the manifest doesn't say what fills it (BC-37). Until then the application gives it with `inputs`.
 * The headings of a text are larger than the title of a default detail.
-* The editor shows a target without a name as `[role]`, the view as `[Role]`.
 * A comparison says "Moved" but not from where, and for a table only "Changed".
 * Changes by two people at once are not merged: the newer text is offered, and one of the two is taken.
 

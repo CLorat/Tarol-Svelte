@@ -69,7 +69,7 @@ part 2 the editor would come to about 50 kB.
 
 **Proposal for the owner (SV-67):** load it on its own, `import('../clipboard/in.js')` when the editor first gets the focus. The editor is then 31 kB
 at once, and 11 kB follow which nobody waits for. A paste that comes earlier keeps its data and waits. Everything else calls it as now. Not
-done here: `view/page.ts` belongs to the engine.
+done: [decisions.md](decisions.md), SV-67.
 
 ## 4. Samples, and how sure each is
 
@@ -121,7 +121,7 @@ browser tests wrote without knowing this code came to what that author expected 
 
 | | Where | |
 |---|---|---|
-| the samples | `test/clipboard/corpus.test.ts` | what each comes to; pasted into six places and with six sorts of rules, checked as the server does, all words kept, one undo gives back what was. `TAROL_WRITE_SAMPLES=1` writes the `.json` anew, to be read in the diff |
+| the samples | `test/clipboard/corpus.test.ts` | what each comes to; pasted into eight places, a cell and selected cells among them, and with six sorts of rules, checked as the server does, all words kept, one undo gives back what was. `TAROL_WRITE_SAMPLES=1` writes the `.json` anew, to be read in the diff |
 | broken HTML | `test/clipboard/fuzz.test.ts` | 1,000 mixes of two samples, cut, doubled, reversed, half of them with random rules; 40,000 were run once. `TAROL_FUZZ`. Then 21 texts that are written to stop the page |
 | one by one | `test/clipboard/{html,rtf,tabs,outside}.test.ts` | |
 | in the page | `test/view/outside.test.ts`, `e2e/samples.spec.ts` | the names of signs, `PasteRule`, a paste event; every sample over the clipboard of the built page under the strict policy: nothing refused, nothing asked from another server |
@@ -130,9 +130,9 @@ browser tests wrote without knowing this code came to what that author expected 
 them showed a real mistake: a picture right before the end of the selection was dropped. The last change only made it slower, and stays unnoticed.
 
 **Found by the fuzz, in part 1**: a pasted heading below a pasted item gets the level of the item when the caret stands in a sub-item
-(`pasteSlice`). It is written down for the engine; `test/clipboard/fine.ts` leaves this place out until then.
+(`pasteSlice`). It is right now, and `test/clipboard/fine.ts` looks at it.
 
-## 7. For the others of part 2
+## 7. For the others of part 2 (all done)
 
 * **Engine**, in `view/page.ts`: an answer of `readOutside` counts also without parts (too long, only a picture of a server): then nothing goes in
   and `lost` is said. As it is, `text/plain` goes in instead. `pasteText` should give its `lost` to `readTabs(lines, lost)`. The heading above.

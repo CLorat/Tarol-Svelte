@@ -111,6 +111,10 @@ What the defaults do:
   checked in the browser. "(required)" stands at what must be filled in, never at a yes/no; an empty optional text is sent as
   `null`. A 400's field error and a code the model maps (`errorFields`) appear at the field; other
   refusals above the button; a warning offers "Confirm".
+* **Formatted text** (a field of the shape `formatted`): the form has the editor of `@clorat/tarol-richtext`, the detail its view; write
+  neither. The rules come from the model (`texts`); where it says `code`, give them: `rules={{ 'writeGuide.text': rules }}`. What only the
+  app knows goes in `richtext={{ search, names, wantNames, href, image, upload, pictures, kinds, styles, problem }}`; without `search` there is no
+  "@", without `upload` no picture. See the `tarol-richtext` skill.
 
 Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page: `(params)`), `cells` (`(row, column)`),
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:

@@ -27,7 +27,7 @@ puts pictures in, and drags. Links that write themselves belong to it, too. The 
   it is stored it comes as one step, without moving the caret, and not while a word is composed or the text can only be read.
 * Two are sent at a time, one is made smaller at a time, in the order in which they were chosen. One that fails stays in its box with a code, and
   can be tried again or given up.
-* Made smaller by the browser, away from the page (`createImageBitmap`, `OffscreenCanvas`): at most 1,600 px and 2 MB by default. A PNG with
+* Made smaller by the browser, away from the page (`createImageBitmap`, `OffscreenCanvas`): at most 2,000 px and 2 MB by default. A PNG with
   clear places stays PNG; a photo as PNG becomes JPEG. SVG is refused: it can hold a program.
 * Another picture in the place of one (`replace`) keeps its words and its width.
 
@@ -95,7 +95,7 @@ How it works, for whoever changes it:
 |---|---|---|---|
 | `.` | 3.7 kB | 3.7 kB | 3.8 kB |
 | `./check` | 4.75 kB | 4.7 kB | 5 kB |
-| `./editor` | 44.2 kB | 29.3 kB | 45 kB; the goal was 44 |
+| `./editor`, with the stand-in for the reader of other programs' HTML | 44.2 kB | 29.3 kB | 45 kB; the goal was 44. With the reader: [richtext.md](richtext.md#5-part-2-joined) |
 
 The smallest of five runs on a machine with three times its load, the page built:
 

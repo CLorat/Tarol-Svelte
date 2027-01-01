@@ -25,11 +25,13 @@ The tests of part 2 that were written from the contract and the plan alone, befo
 
 ## 2. How it is run
 
-As before: `pnpm --filter @clorat/tarol-richtext e2e`. What isn't there yet waits: a case says `needs: ['engine']`, a file asks
-`later('svelte')`. **To switch a part on, take its name out of `waiting` in `lib/later.ts`**; to try it before, `RICHTEXT_NOW=engine,paste,svelte`.
-When the list is empty, the file and its uses can go.
+As before: `pnpm --filter @clorat/tarol-richtext e2e`. Four projects: `chromium` and `phone` on the engine's own page, `component` and
+`component phone` with the same cases on the editor with its toolbar (`RICHTEXT_PAGE=component` does it for the monkey, too). Until the parts
+were joined, what wasn't there yet waited; nothing does any more.
 
-## 3. What was run
+## 3. What was run, before the parts were joined
+
+What was run on the joined tree is in [richtext.md](richtext.md#5-part-2-joined).
 
 On this branch, against part 1 (Chromium and its phone profile):
 
@@ -54,19 +56,19 @@ toolbar, the focus at a tap on a hit): seven tests failed.
 
 ## 4. Mistakes it found
 
-Each has a case; those that failed on part 1 wait for the engine as well, so that this branch stays green.
+Each has a case, and all are right now.
 
 | What | Case | Now |
 |---|---|---|
-| a keyboard without compositions puts a word right in a link: the word isn't linked any more; if it was the only one, the address is gone | `phone.spec.ts`, "of a link is put right" | open: the engine forgets the word at the key 229 that this phone sends between taking it out and writing |
-| the same, and one undo: the word is gone altogether, the one that was typed doesn't come back | "a word put right, then undone" | open, the same reason |
+| a keyboard without compositions puts a word right in a link: the word isn't linked any more; if it was the only one, the address is gone | `phone.spec.ts`, "of a link is put right" | right: a deletion and what is written right behind it are one step |
+| the same, and one undo: the word is gone altogether, the one that was typed doesn't come back | "a word put right, then undone" | right, the same |
 | Ctrl+Shift+Left over the name of a target, then an input method: what was composed is lost | `cases/composing.ts`, "over a target selected as a word" | right in engine 09fe85a |
 | `@dri` with a composing keyboard and a tap on the hit: the question stays in the text before the target | `component.phone.spec.ts`, "a tap on the strip" | right with engine 09fe85a and svelte 619e2b7 |
-| a table pasted into a step stands outside of it, without its level | `cases/tables.ts`, "a table of a page in a step", "words with tabs in a step" | open |
-| a key right behind the one that opened a menu goes to the button, not into the menu; Escape then leaves it open (tarol-design, `MenuButton`) | `inMenu()` in `component.spec.ts` waits for it | open, small |
+| a table pasted into a step stands outside of it, without its level | `cases/tables.ts`, "a table of a page in a step", "words with tabs in a step" | right |
+| a key right behind the one that opened a menu goes to the button, not into the menu; Escape then leaves it open (tarol-design, `MenuButton`) | `test/widgets.test.ts` of tarol-design | right: the focus is in the menu as soon as it is shown |
 
-To decide: `toDos()` compares with the stored text, the contract (2.4) says without. So what is stored and no longer allowed is never listed in
-"things to do".
+`toDos()` compared with the stored text, so what is stored and no longer allowed was never listed in "things to do". Now `errors()` compares, and
+`toDos()` lists everything.
 
 ## 5. What is weak
 

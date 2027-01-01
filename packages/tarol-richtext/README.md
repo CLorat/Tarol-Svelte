@@ -10,8 +10,8 @@ tables, pictures and toolbar; everything newer has only been tried by tests that
 
 | Import | What | brotli |
 |---|---|---|
-| `@clorat/tarol-richtext` | the stored form: `read`, `normal`, `toJson`, `plain`, `markdown`, `search`, `outline` | 3.7 kB |
-| `@clorat/tarol-richtext/check` | `check(rules, text)`: the same check as the server's (`Tarol.RichText`) | 4.8 kB |
+| `@clorat/tarol-richtext` | the stored form: `read`, `normal`, `toJson`, `plain`, `markdown`, `search`, `outline` | 4.2 kB |
+| `@clorat/tarol-richtext/check` | `check(rules, text)`: the same check as the server's (`Tarol.RichText`) | 5.3 kB |
 | `@clorat/tarol-richtext/svelte` | `FormattedTextEditor`, `FormattedTextView`, `FormattedTextComparison` for Svelte 5 | 14, 8 and 12 kB; once an editor is shown it loads 78 kB more |
 | `@clorat/tarol-richtext/editor` | `createEditor`, the engine without a toolbar, and what an extension needs | 61 kB |
 

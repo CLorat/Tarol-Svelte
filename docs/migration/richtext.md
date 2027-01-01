@@ -4,6 +4,10 @@ The owner decided on 2026-12-31 to build the editor for formatted text ourselves
 on a library: "Go full self Made". `Tarol.RichText` is the same form on the server. This step is the new package `@clorat/tarol-richtext`
 without a toolbar; part 2 brings the Svelte components, changing tables and pictures, and HTML from Word.
 
+Sections 1 to 4 say what part 1 was; [section 5](#5-part-2-joined) is what there is now. Part 2 was built in four parts with a note each: the
+[engine](richtext-2-engine.md) (tables, pictures, dragging, links), [pasting](richtext-2-paste.md), the [components](richtext-2-svelte.md) and the
+[tests from outside](richtext-2-robot.md).
+
 **Supported: current Chrome and Edge, on desktop and Android. Others not yet tested** (owner, 2026-12-31).
 
 ## 1. Changes (every public API and behaviour change)
@@ -126,13 +130,63 @@ Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs o
   some letters beside it.
 * When a composed word is ended by a command, the page loses the focus for a moment. That a phone's keyboard doesn't flicker is **[unverified]**.
 
-## 5. Skill evaluation checklist (`tarol-richtext`)
+## 5. Part 2, joined
 
-* Task: "let people format the description, with bold and lists" → `createEditor` with the field's `rules`, `mount`, buttons over
+### Changed when the parts were joined
+
+* **`Editor.errors()`** says what keeps the text from being saved: what the stored text has already may stay. **`Editor.toDos()`** lists all that can be put
+  right, also what is stored and no longer allowed. `toDos()` did the first of the two before, so nobody heard of the second.
+* **`names[kind]['']`** is what is said of a target without a name. The editor says `[Role]` like the view.
+* **`Editor.reveal()`** brings the caret into view. The component calls it when a phone's keyboard opens or the list for "@" does: the toolbar then lay
+  over the line that somebody had tapped. In a dialog that scrolls it always did.
+* A key right behind what selects something (F2, Ctrl+K, Alt+F10) counts for that. F2 on a picture was lost before the next frame.
+* The grips of a table no longer lie over its first letters, and the toolbar no longer breaks on a phone while it has no width yet.
+* tarol-design, `MenuButton`: the focus is in the menu as soon as it is shown. A key right behind the click went to the button.
+
+### Tests on the joined tree **[verified]**
+
+| | |
+|---|---|
+| `pnpm verify`: format, build, lint, types, sizes, packages, API reports, `eng` | without an error |
+| all unit and page tests of the repository | 3,370 passed; 215 left out, 192 of them cases that only a page can play |
+| the robot on the engine's page, desktop and phone | 1,055 and 269 passed, none left out |
+| the same cases on the editor with its toolbar, desktop and phone | 741 and 211 passed |
+| the monkey with everything of part 2, 100 steps each | 80 runs on the engine's page and 60 on the component without a problem |
+| the catalogue with axe | 126 passed |
+| the recording of the real phone, played outside the repository | before every input the caret stands where the phone had it |
+
+Each mistake that is listed above got a test that failed before it was put right.
+
+### Sizes **[verified]** (brotli)
+
+| Bundle | Measured | Budget (SV-67) |
+|---|---|---|
+| `.` | 4.2 kB | 4.2 |
+| `./check` | 5.3 kB | 5.4 |
+| `./editor` | 61.0 kB | 62 |
+| `FormattedTextView` | 7.7 kB | 8 |
+| `FormattedTextComparison` | 12.4 kB | 13 |
+| `FormattedTextEditor`, before it is shown | 14.3 kB | 15 |
+| once it is shown, with the engine | 78.1 kB | 79 |
+
+### Limits
+
+* **Not tried by people [unverified]**: any real phone with the toolbar, tables and pictures; Word, Excel, Google and Outlook on a real clipboard; TalkBack and
+  NVDA; more than one keyboard of a phone.
+* Not in it: tables in tables, pictures in cells, merged cells, column widths, colours, changes by two people merged into one text, dragging by a finger.
+* A video that is pasted is counted as a picture in the line that says what was left out.
+* The visual baselines of the four new pages of the catalogue have to be made in CI's container.
+* The rest is in the notes of the parts.
+
+## 6. Skill evaluation checklist (`tarol-richtext`)
+
+* Task: "an editor without our toolbar" → `createEditor` with the field's `rules`, `mount`, buttons over
   `run`/`can`/`on`, saving `stored()` and then `saved()`. No editor library, no Markdown.
+* Task: "let people format the description in our own form" → `FormattedTextEditor` with `bind:value`, `rules` and `busy`; see also
+  [richtext-2-svelte.md](richtext-2-svelte.md#6-evaluation-checklist).
 * Task: "show the description in the list" → `read` and `plain`; no `innerHTML`.
 * Task: "a checklist in the text" → an `Extension` with a block of `place: 'line'`, `alt`, `check`, and the kind in `rules.blocks`.
 * Mistake to avoid: saving `parts()`; `load` after a save (the history is gone); `document.execCommand`; writing into the editor's DOM.
-* Mistake to avoid: `toDos()` on every letter; a button that takes the focus (`mousedown` without `preventDefault`).
+* Mistake to avoid: `errors()` or `toDos()` on every letter; a button that takes the focus (`mousedown` without `preventDefault`).
 * Mistake to avoid: a control of an own kind in the order of Tab, or one without `focus`: no key reaches it.
 * Mistake to avoid: drawing `run.link` as an `<a>` without `isAddress`.
