@@ -59,7 +59,7 @@ export interface Kinds {
 export const limits: Readonly<{
     bytes: 200000;
     parts: 1500;
-    images: 20;
+    images: 50;
     targets: 200;
     columns: 12;
     rows: 200;
@@ -140,6 +140,15 @@ export interface TextRules {
     readonly textStyles?: readonly string[];
     readonly webLinks?: boolean;
 }
+
+// @public
+export interface TextUsage {
+    readonly of: 'bytes' | 'parts' | 'images' | 'max';
+    readonly part: number;
+}
+
+// @public
+export function usageOf(rules: TextRules, text: FormattedText): TextUsage;
 
 // (No @packageDocumentation comment for this package)
 

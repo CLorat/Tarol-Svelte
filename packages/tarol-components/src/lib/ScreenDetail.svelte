@@ -2,7 +2,7 @@
   @component
   The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record),
   each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a
-  record or a list of records as a table (`RecordTable`).
+  record or a list of records as a table (`RecordTable`), a formatted text as such (`texts`).
   The screen's changing actions on the aggregate that the caller's roles and the record's state allow form a menu; each opens its form in a Dialog,
   with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list
   of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values
@@ -17,6 +17,7 @@
   import { Button, getMessages } from '@clorat/tarol-design';
   import { getTarol, query, type ReadRequest } from '@clorat/tarol-svelte';
   import DetailLayout from './DetailLayout.svelte';
+  import FormattedValue from './FormattedValue.svelte';
   import RecordTable from './RecordTable.svelte';
   import ScreenActions, { type ScreenActionPreset } from './ScreenActions.svelte';
   import ScreenList from './ScreenList.svelte';
@@ -163,11 +164,14 @@
       {#each fields as f (f)}
         {const custom = $derived(overrideOf(ctx.overrides.values, read.request, f))}
         {const s = $derived(shapeOf(f))}
-        <div class="t-field-row">
+        {const formatted = $derived(!custom && (s?.type === 'formatted' || model?.texts?.includes(f)))}
+        <div class={['t-field-row', { 't-wide': formatted }]}>
           <dt>{label(f)}</dt>
           <dd>
             {#if custom}
               {@render custom(v[f], f, v)}
+            {:else if formatted}
+              <FormattedValue value={v[f]} />
             {:else if s?.type === 'id' && s.id && typeof v[f] === 'string' && ctx.href(s.id, v[f])}
               <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names, ctx.format)}</a>
             {:else if s && (s.type === 'record' || (s.type === 'list' && s.of?.type === 'record'))}
@@ -257,6 +261,10 @@
   }
   .t-field-row {
     display: contents;
+  }
+  /* a text has the whole width, its label stands above */
+  .t-wide > * {
+    grid-column: 1 / -1;
   }
   dt {
     color: var(--t-color-fg-muted);

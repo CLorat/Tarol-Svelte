@@ -81,6 +81,40 @@ describe('an own kind', () => {
     expect(events.sort()).toEqual(['-cell', '-line', '-other', '-thing']);
   });
 
+  it('is let go with the line of a cell that it stands in', () => {
+    const lines = ['one', 'two'].map((alt) => ({ kind: 'paragraph', runs: [sign(alt)] }));
+    const table = { id: 'd', kind: 'table', columns: [{ id: 'k' }], rows: [{ id: 'r', cells: [{ lines }] }] };
+    const s = open([table]);
+    expect(events).toEqual(['+one', '+two']);
+    events.length = 0;
+    const at = { part: 'd', row: 'r', column: 'k' };
+    s.editor.run('select', { kind: 'text', anchor: { ...at, line: 0, at: 1 }, head: { ...at, line: 1, at: 1 } });
+    s.editor.run('backspace');
+    expect(events).toEqual(['-two']);
+  });
+
+  it('hears that the text can only be read, and that it can be written again', () => {
+    const heard: string[] = [];
+    const told: Extension = {
+      name: 'own',
+      blocks: [
+        {
+          kind: 'own.thing',
+          place: 'object',
+          draw: (_, first) => {
+            const hear = ({ editing }: Drawn): void => void heard.push(editing ? 'write' : 'read');
+            hear(first);
+            return { update: hear, destroy: () => undefined };
+          },
+        },
+      ],
+    };
+    const { editor } = open([{ id: 'b', kind: 'own.thing', alt: 'thing' }], told);
+    editor.readOnly = true;
+    editor.readOnly = false;
+    expect(heard).toEqual(['write', 'read', 'write']);
+  });
+
   it('that fails anywhere is told to the application, and the text goes on', () => {
     const bad: Extension = {
       name: 'bad',

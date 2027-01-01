@@ -1,6 +1,6 @@
 // A selection that begins or ends at a picture or an own block. The browser has no place to write there, says nothing and
 // loses what is typed, unless the editor gives it one.
-import { gboard, letters, press, type, type Action } from './lib/actions.ts';
+import { direct, gboard, letters, press, type, type Action } from './lib/actions.ts';
 import type { TextSelection } from './lib/lab.ts';
 import { expect, test } from './lib/test.ts';
 
@@ -26,6 +26,7 @@ const ways: [name: string, action: Action][] = [
   ['keys', type('one')],
   ['a word that is composed', { compose: ['o', 'on'], commit: 'one' }],
   ['a phone', gboard(letters('one'), 'done')],
+  ['a phone without compositions', direct(letters('one'))],
 ];
 
 test.describe('a selection that ends at an object', () => {

@@ -3,8 +3,12 @@ import type { Case } from './case.ts';
 import { canonical, read, write } from './notation.ts';
 import { Robot } from './robot.ts';
 
+/** The page of the engine alone, or of the editor with its toolbar, on which the same has to work. */
+export type Where = 'lab' | 'component';
+
 /** One page for all cases of a worker, opened anew for each: a context for each would take most of the time. */
-export const test = base.extend<{ robot: Robot }, { shared: { page: Page } }>({
+export const test = base.extend<{ robot: Robot; where: Where }, { shared: { page: Page } }>({
+  where: ['lab', { option: true }],
   shared: [
     async ({ browser }, use, info) => {
       const { baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, permissions } = info.project.use;
@@ -19,9 +23,9 @@ export const test = base.extend<{ robot: Robot }, { shared: { page: Page } }>({
     },
     { scope: 'worker' },
   ],
-  robot: async ({ shared }, use, info) => {
+  robot: async ({ shared, where }, use, info) => {
     const robot = new Robot(shared.page);
-    await robot.open();
+    await robot.open('', where);
     await use(robot);
     await robot.close();
     if (info.status !== info.expectedStatus) {
@@ -40,7 +44,7 @@ const parts = (s: string) => {
 };
 export function play(cases: readonly Case[]): void {
   for (const c of cases)
-    test(c.name, async ({ robot, browserName }) => {
+    test(c.name, async ({ robot, where, browserName }) => {
       test.skip(
         browserName !== 'chromium' && c.do.some((a) => 'compose' in a || 'phone' in a),
         'compositions need the debugging protocol of Chromium',
@@ -52,6 +56,11 @@ export function play(cases: readonly Case[]): void {
         const s = await robot.state();
         expect(write(s.parts, null), c.why).toBe(parts(c.to));
       } else expect(await robot.written(), c.why).toBe(canonical(c.to));
+      // the component says it in words
+      if (c.lost && where === 'lab')
+        expect(await robot.page.evaluate(() => window.lab.lost() ?? {}), 'what was left out').toEqual(c.lost);
+      // a picture is looked at before it is sent
+      if (c.left) await expect.poll(() => robot.left(), 'on their way').toEqual(c.left);
       expect(await robot.wrong(), 'what must always hold').toEqual([]);
       if (!c.noUndo) {
         expect(await robot.thereAndBack(), 'undo to the start, redo to the end').toEqual([]);

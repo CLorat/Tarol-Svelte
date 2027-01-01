@@ -1,5 +1,5 @@
 // What a case or the monkey does. Plain JSON, so that a failure can be printed, shortened and played again.
-import type { Rules, TextSelection } from './lab.ts';
+import type { Point, Rules, TextSelection } from './lab.ts';
 
 /** A place on the screen: some words of the text, and where in them. "of" says which one when they stand there more than once. */
 export interface Where {
@@ -7,7 +7,24 @@ export interface Where {
   side?: 'start' | 'middle' | 'end';
   of?: number;
 }
-export type Keyboard = 'gboard' | 'samsung' | 'swiftkey';
+/** `direct` composes nothing: every letter is an `insertText` of its own, as one real phone was seen to do. */
+export type Keyboard = 'gboard' | 'samsung' | 'swiftkey' | 'direct';
+/** A picture that the page makes for a test. */
+export interface Pic {
+  width?: number;
+  height?: number;
+  type?: string;
+  name?: string;
+}
+/** What another program or the system hands over, by a paste or a drop. */
+export interface Outside {
+  html?: string;
+  text?: string;
+  rtf?: string;
+  files?: Pic[];
+}
+/** A cell by its row and column, counted from 1, of the first table. */
+export type Cell = readonly [row: number, column: number];
 export type Action =
   | { key: string; times?: number }
   | { type: string }
@@ -26,6 +43,24 @@ export type Action =
   | { paste: Record<string, string>; plain?: boolean }
   /** another program changes the page: see others.ts */
   | { other: string; words?: string; by?: string }
+  /** how long each picture takes from now on, and whether it fails: `true` for the connection, or a code */
+  | { takes: number; fails?: boolean | string }
+  /** pictures as the button of the toolbar gives them */
+  | { send: Pic[]; at?: Point; replace?: string }
+  /** the nth picture on its way */
+  | { retry: number }
+  | { cancel: number }
+  /** until no picture is on its way any more */
+  | { arrive: true }
+  /** a paste that is made in the page: for files and RTF, which no other page can put on the clipboard */
+  | { outside: Outside }
+  | { drop: Outside; at: Point; over?: boolean; copy?: boolean }
+  /** the mouse takes what is selected by some of its words, or a picture, and carries it */
+  | { carry: Where | { part: string }; to: Where; copy?: boolean }
+  | { cell: Cell; mods?: string[] }
+  | { cells: Cell; to: Cell }
+  | { readOnly: boolean }
+  | { saved: true }
   | { focus: 'before' | 'after' | 'text' }
   | { wait: number };
 export type PhoneKey =
@@ -45,6 +80,8 @@ export type PhoneKey =
   | { correct: string }
   /** a tap on a suggestion */
   | { suggestion: string }
+  /** Backspace that is held down: as many, one right behind the other */
+  | { held: number }
   | { swipe: string }
   | { voice: string[] }
   /** the caret was put into a word: the keyboard marks it as composed and leaves it as it is */
@@ -59,6 +96,7 @@ export const compose = (shown: string[], commit = shown.at(-1)!): Action => ({ c
 export const gboard = (...keys: PhoneKey[]): Action => ({ phone: 'gboard', keys });
 export const samsung = (...keys: PhoneKey[]): Action => ({ phone: 'samsung', keys });
 export const swiftkey = (...keys: PhoneKey[]): Action => ({ phone: 'swiftkey', keys });
+export const direct = (...keys: PhoneKey[]): Action => ({ phone: 'direct', keys });
 export const paste = (data: Record<string, string> | string, plain = false): Action => ({
   paste: typeof data === 'string' ? { 'text/plain': data } : data,
   ...(plain ? { plain } : {}),

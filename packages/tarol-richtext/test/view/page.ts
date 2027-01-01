@@ -6,6 +6,8 @@ import {
   type FormattedText,
   type TextRules,
 } from '../../src/lib/editor.js';
+import type { Line } from '../../src/lib/form/types.js';
+import { samePoint, type Place } from '../../src/lib/model/point.js';
 import { lengthOfRuns, textOfRuns } from '../../src/lib/model/runs.js';
 import type { Session } from '../../src/lib/model/session.js';
 import { View } from '../../src/lib/view/view.js';
@@ -39,15 +41,16 @@ export function show(text: FormattedText, o: Partial<EditorOptions> = {}): Shown
   const host = document.createElement('div');
   document.body.append(host);
   const errors: unknown[] = [];
-  const editor = createEditor({
+  const usual: EditorOptions = {
     text,
     rules: all,
     label: 'Text',
     names,
     extensions: [demo],
     onError: (e) => errors.push(e),
-    ...o,
-  });
+  };
+  // not spread: a getter stays one
+  const editor = createEditor(Object.defineProperties<EditorOptions>(usual, Object.getOwnPropertyDescriptors(o)));
   editor.mount(host);
   const root = host.firstElementChild as HTMLElement;
   return {
@@ -92,13 +95,20 @@ export function drawnAnew(session: Session, draws: ConstructorParameters<typeof 
 export function lostPlaces(view: View, session: Session): string[] {
   const bad: string[] = [];
   for (const p of session.state.parts) {
-    if (!view.line(p.id)) continue;
-    for (let at = 0; at <= lengthOfRuns(p.runs ?? []); at++) {
-      const place = view.placeAt({ part: p.id, at });
-      const back = place && view.pointAt(place[0], place[1], 'caret');
-      if (back?.part !== p.id || back.at !== at)
-        bad.push(`${p.id} "${textOfRuns(p.runs ?? [])}" at ${String(at)} comes back as ${JSON.stringify(back)}`);
-    }
+    const lines: [Place, Line][] = (p.rows ?? []).flatMap((r) =>
+      r.cells.flatMap((c, x) =>
+        c.lines.map((l, line): [Place, Line] => [{ part: p.id, row: r.id, column: p.columns?.[x]?.id ?? '', line }, l]),
+      ),
+    );
+    if (view.line({ part: p.id })) lines.push([{ part: p.id }, p]);
+    for (const [where, { runs = [] }] of lines)
+      for (let at = 0; at <= lengthOfRuns(runs); at++) {
+        const point = { ...where, at };
+        const place = view.placeAt(point);
+        const back = place && view.pointAt(place[0], place[1], 'caret');
+        if (!back || !samePoint(back, point))
+          bad.push(`${JSON.stringify(point)} "${textOfRuns(runs)}" comes back as ${JSON.stringify(back)}`);
+      }
   }
   return bad;
 }

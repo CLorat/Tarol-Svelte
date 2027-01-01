@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../dist/tokens.css';
 import { expectAccessible } from './axe.js';
 import ManyTabs from './fixtures/ManyTabs.svelte';
+import Toolbar from './fixtures/Toolbar.svelte';
 import Widgets from './fixtures/Widgets.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
@@ -163,6 +164,21 @@ describe('menu button', () => {
     expect(values().chosen).toEqual([]);
   });
 
+  it('has the focus at once: the next key can be quicker than the event of the browser', () => {
+    render(Widgets);
+    const button = page.getByRole('button', { name: 'Actions' }).element() as HTMLElement;
+    button.focus();
+    button.click(); // as Enter does
+    expect(focused()?.textContent.trim()).toBe('Edit');
+    const press = (key: string) => focused()?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    press('Escape');
+    expect(open(document.querySelector('[role=menu]'))).toBe(false);
+    expect(focused()).toBe(button);
+    press('ArrowUp');
+    press('ArrowUp');
+    expect(focused()?.textContent.trim()).toBe('Edit');
+  });
+
   it('toggles by click and closes on a click outside', async () => {
     render(Widgets);
     const button = page.getByRole('button', { name: 'Actions' });
@@ -173,6 +189,71 @@ describe('menu button', () => {
     await userEvent.click(button);
     await userEvent.click(page.getByRole('heading', { name: 'Widgets' }));
     expect(open(document.querySelector('[role=menu]'))).toBe(false);
+  });
+});
+
+describe('menu button over a text', () => {
+  const button = () => page.getByRole('button', { name: 'Look' });
+  const text = () => page.getByRole('textbox', { name: 'Text' });
+  const menu = () => document.querySelector('[role=menu]');
+
+  it('opened with the mouse it leaves the focus in the text, before and after a choice', async () => {
+    render(Toolbar);
+    await userEvent.click(text());
+    await userEvent.click(button());
+    expect(open(menu())).toBe(true);
+    expect(focused()).toBe(text().element());
+    await expectAccessible();
+    await userEvent.click(page.getByRole('menuitemcheckbox', { name: 'Italic' }));
+    expect(open(menu())).toBe(false);
+    expect(focused()).toBe(text().element());
+    await expect.element(page.getByTestId('chosen')).toHaveTextContent('italic');
+  });
+
+  it('opened by a key it takes the focus as always, also after a mouse opened it', async () => {
+    render(Toolbar);
+    await userEvent.click(text());
+    await userEvent.click(button());
+    await userEvent.keyboard('{Escape}');
+    expect(open(menu())).toBe(false);
+    button().element().focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect.poll(() => focused()?.textContent.trim()).toContain('Bold');
+    await userEvent.keyboard('{Escape}');
+    expect(focused()).toBe(button().element());
+    // a command that opens it is no pointer either
+    await userEvent.click(button());
+    await userEvent.click(text());
+    (button().element() as HTMLElement).click();
+    expect(focused()?.textContent.trim()).toContain('Bold');
+  });
+
+  it('says what is on, shows a shortcut beside the name and a line between two sorts', async () => {
+    render(Toolbar);
+    await userEvent.click(button());
+    const bold = page.getByRole('menuitemcheckbox', { name: 'Bold', exact: true });
+    await expect.element(bold).toHaveAttribute('aria-checked', 'true');
+    // the colours of the system give every border one of their own: a sign that isn't meant has to be away, not see-through
+    const sign = (name: string) =>
+      getComputedStyle(page.getByRole('menuitemcheckbox', { name }).element(), '::before').visibility;
+    expect([sign('Bold'), sign('Italic')]).toEqual(['visible', 'hidden']);
+    expect(bold.element().querySelector('kbd')?.textContent).toBe('Ctrl+B');
+    expect(bold.element().querySelector('b')?.textContent).toBe('Bold');
+    expect(menu()?.querySelectorAll('hr')).toHaveLength(1);
+    await expect.element(page.getByRole('menuitem', { name: 'Without' })).toBeVisible();
+    await userEvent.click(bold);
+    await userEvent.click(button());
+    await expect.element(bold).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('passes its attributes to the button, and one that is off opens nothing', async () => {
+    render(Toolbar, { disabled: true });
+    await expect.element(button()).toHaveAttribute('title', 'How the letters look');
+    (button().element() as HTMLElement).click();
+    expect(open(menu())).toBe(false);
+    button().element().focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(open(menu())).toBe(false);
   });
 });
 

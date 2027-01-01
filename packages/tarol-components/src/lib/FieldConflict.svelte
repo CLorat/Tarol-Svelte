@@ -33,7 +33,12 @@
     form.resolve(path, choice);
     await tick(); // the buttons are gone, and with them the focus: on with the control
     const find = (s: string): HTMLElement | null | undefined => field?.querySelector<HTMLElement>(s);
-    (find('[type=radio]:checked') ?? find('input, select, textarea') ?? find('button'))?.focus();
+    (
+      find('[type=radio]:checked') ??
+      find('[role=textbox]') ??
+      find('input, select, textarea') ??
+      find('button')
+    )?.focus();
   }
 </script>
 

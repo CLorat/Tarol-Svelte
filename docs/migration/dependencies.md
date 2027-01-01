@@ -10,6 +10,9 @@ Runtime dependencies are rare and enforced by `eng/check-deps.mjs`; dev dependen
 | `svelte` | peer of `tarol-svelte`, `tarol-design`, `tarol-components`, `tarol-admin`; also their dev dependency in the exact version, else Dependabot raises only the root and the apps and two versions are installed | ^5.58.0 | MIT | app baseline 15.8 KB | Svelte core team, weekly releases | SV-3 |
 | `oauth4webapi` | `tarol-oidc` | 3.8.8 | MIT | 6.9 KB | single maintainer (panva), certified OpenID implementation, zero dependencies | SV-7 |
 
+The editor for formatted text (`@clorat/tarol-richtext`) has no dependency from outside this repository: it takes the place of an editor library
+(the plan counted 68 kB brotli for one) with 61 kB of our own ([richtext.md](richtext.md)).
+
 ## Development only (not shipped)
 
 | Package | Version | Licence | Why |

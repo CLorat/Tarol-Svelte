@@ -3,6 +3,10 @@
   Label, hint and error around one control. The control snippet receives the ids to wire: `id`, `aria-describedby` and
   `aria-invalid`, so the error is announced with the field.
 -->
+<!--
+  `min-width`: in a grid or a row it gets as narrow as they are. A box has a width of its own, which with large letters is more than a
+  phone's. Said here because a comment in a style is sent to every page.
+-->
 <script module lang="ts">
   /** What the control snippet receives. */
   export interface FieldControl {
@@ -62,6 +66,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--t-space-1);
+    min-width: 0;
     font-size: var(--t-text-sm);
   }
   label {

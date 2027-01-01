@@ -1,0 +1,24 @@
+{
+  "parts": [
+    "Home",
+    "#1 Tyres",
+    "Check them **every day**, as [the rules](https://example.org/tyres) say, see below and here.",
+    "**Pressure**",
+    "**Front**",
+    "8 bar",
+    "**Rear**",
+    "7 bar",
+    "img ~ A tyre",
+    "A tyre that is worn",
+    "Never drive on a flat one.",
+    "H₂O at 10⁵ Pa, and xth.",
+    "one\\n  two",
+    "Print"
+  ],
+  "lost": {
+    "pictures": 1,
+    "headings": 1,
+    "links": 2,
+    "styles": 1
+  }
+}

@@ -61,15 +61,52 @@ describe('a selection comes to rest', () => {
   test('over several parts: as it is, in its direction', () => {
     expect(rest(range('bbbbbb', 1, 'pppppp', 0))).toEqual(range('bbbbbb', 1, 'pppppp', 0));
   });
-  test('in a cell: the table, as long as cells are not written in', () => {
-    const cell = { part: 'tttttt', row: 'rrrrrr', column: 'cccccc', line: 0, at: 0 };
+  describe('in a table', () => {
+    const cell = (text: string) => ({ lines: [{ kind: 'paragraph', runs: [{ text }] }] });
     const table: Part = {
       id: 'tttttt',
       kind: 'table',
-      columns: [{ id: 'cccccc' }],
-      rows: [{ id: 'rrrrrr', cells: [{ lines: [{ kind: 'paragraph', runs: [] }] }] }],
+      columns: [{ id: 'cccccc' }, { id: 'dddddd' }],
+      rows: [
+        { id: 'rrrrrr', cells: [cell('ab'), cell('c')] },
+        { id: 'ssssss', cells: [cell(''), cell('def')] },
+      ],
     };
-    expect(rest(caret(cell), [table])).toEqual(object('tttttt'));
+    const parts = [text('aaaaaa', 'one'), table, text('bbbbbb', 'two')];
+    const point = (row: string, column: string, x = 0, n = 0) => ({ part: 'tttttt', row, column, line: n, at: x });
+    const from = (anchor: Point, head: Point): TextSelection => rest({ kind: 'text', anchor, head }, parts);
+    test('a caret stays in its cell, at the nearest place there is', () => {
+      expect(rest(caret(point('rrrrrr', 'cccccc', 1)), parts)).toEqual(caret(point('rrrrrr', 'cccccc', 1)));
+      expect(rest(caret(point('ssssss', 'dddddd', 9, 4)), parts)).toEqual(caret(point('ssssss', 'dddddd', 3)));
+      expect(rest(caret(point('zzzzzz', 'dddddd')), parts)).toEqual(caret(point('rrrrrr', 'dddddd')));
+      expect(rest(caret({ part: 'tttttt', row: 'ssssss', at: 0 }), parts)).toEqual(caret(point('ssssss', 'cccccc')));
+    });
+    test('from one cell to another: cells, in their direction', () => {
+      expect(from(point('ssssss', 'dddddd', 2), point('rrrrrr', 'cccccc'))).toEqual({
+        kind: 'cells',
+        part: 'tttttt',
+        anchor: { row: 'ssssss', column: 'dddddd' },
+        head: { row: 'rrrrrr', column: 'cccccc' },
+      });
+    });
+    test('from a cell out of the table: all of the table goes along', () => {
+      const inside = point('rrrrrr', 'dddddd', 1);
+      expect(from(inside, { part: 'bbbbbb', at: 1 })).toEqual(range('tttttt', 0, 'bbbbbb', 1));
+      expect(from({ part: 'bbbbbb', at: 1 }, inside)).toEqual(range('bbbbbb', 1, 'tttttt', 0));
+      expect(from({ part: 'aaaaaa', at: 1 }, inside)).toEqual(range('aaaaaa', 1, 'tttttt', 1));
+      expect(from({ part: 'tttttt', at: 0 }, inside)).toEqual(object('tttttt'));
+    });
+    test('cells that are gone: the nearest there are', () => {
+      const cells = { row: 'zzzzzz', column: 'dddddd' };
+      expect(rest({ kind: 'cells', part: 'tttttt', anchor: cells, head: cells }, parts)).toMatchObject({
+        anchor: { row: 'rrrrrr', column: 'dddddd' },
+      });
+      expect(rest({ kind: 'cells', part: 'aaaaaa', anchor: cells, head: cells }, parts)).toEqual(at('aaaaaa', 0));
+    });
+    test('of a table that a newer version wrote: the table', () => {
+      const newer = { ...table, rows: [{ ...table.rows![0]!, shade: 1 }] } as unknown as Part;
+      expect(rest(caret(point('rrrrrr', 'cccccc')), [newer])).toEqual(at('tttttt', 0));
+    });
   });
 });
 

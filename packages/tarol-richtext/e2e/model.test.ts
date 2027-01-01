@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { clipboard } from './cases/clipboard.ts';
 import { composing } from './cases/composing.ts';
 import { deleting } from './cases/deleting.ts';
+import { links } from './cases/links.ts';
 import { lists } from './cases/lists.ts';
 import { marks } from './cases/marks.ts';
 import { selecting } from './cases/selecting.ts';
+import { pictures } from './cases/pictures.ts';
+import { tables } from './cases/tables.ts';
 import { typing } from './cases/typing.ts';
 import { undoing } from './cases/undoing.ts';
 import type { Part as Stored } from '../src/lib/form/types.ts';
@@ -20,6 +23,7 @@ import { NeedsPage, Player, type Doing } from '../test/play.ts';
 function doing(a: Action): Doing {
   if ('key' in a || 'type' in a || 'run' in a || 'paste' in a) return a;
   if ('select' in a) return { run: 'select', arg: a.select };
+  if ('compose' in a && !a.commit) throw new NeedsPage('a composition that is given up');
   if ('compose' in a)
     return a.commit.endsWith(' ') ? { type: a.commit } : { run: 'insertText', arg: { text: a.commit } };
   throw new NeedsPage(Object.keys(a)[0]);
@@ -34,6 +38,9 @@ for (const [name, cases] of Object.entries({
   undoing,
   clipboard,
   composing,
+  tables,
+  pictures,
+  links,
 }))
   describe(`${name}, without a page`, () => {
     for (const c of cases)

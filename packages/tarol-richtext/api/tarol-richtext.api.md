@@ -88,6 +88,7 @@ export interface OutlineItem {
 export interface OutlineList {
     readonly items: readonly OutlineItem[];
     readonly list: string;
+    readonly type: 'a' | 'i' | undefined;
 }
 
 // @public
@@ -130,6 +131,57 @@ export interface Run extends Look {
 
 // @public
 export function search(text: FormattedText): string;
+
+// @public
+export interface TextCellChange {
+    readonly op: TextChange;
+    readonly what?: readonly string[] | null | undefined;
+    readonly words?: readonly TextRunChange[] | null | undefined;
+}
+
+// @public
+export type TextChange = 'same' | 'added' | 'removed' | 'changed' | 'look' | 'moved';
+
+// @public
+export interface TextColumnChange {
+    readonly id: string;
+    readonly op: TextChange;
+    readonly was?: string | null | undefined;
+}
+
+// @public
+export interface TextComparison {
+    readonly changed: number;
+    readonly parts: readonly TextPartChange[];
+    readonly rough: boolean;
+}
+
+// @public
+export interface TextPartChange {
+    readonly after?: Part | null | undefined;
+    readonly before?: Part | null | undefined;
+    readonly columns?: readonly TextColumnChange[] | null | undefined;
+    readonly moved?: boolean | null | undefined;
+    readonly op: TextChange;
+    readonly rows?: readonly TextRowChange[] | null | undefined;
+    readonly what?: readonly string[] | null | undefined;
+    readonly words?: readonly TextRunChange[] | null | undefined;
+}
+
+// @public
+export interface TextRowChange {
+    readonly cells: readonly TextCellChange[];
+    readonly id: string;
+    readonly moved?: boolean | null | undefined;
+    readonly op: TextChange;
+    readonly was?: string | null | undefined;
+}
+
+// @public
+export interface TextRunChange {
+    readonly op: TextChange;
+    readonly run: Run;
+}
 
 // @public
 export function toJson(text: FormattedText): string;

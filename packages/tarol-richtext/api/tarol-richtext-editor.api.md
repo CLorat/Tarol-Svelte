@@ -6,9 +6,12 @@
 
 // @public
 export interface Asked {
-    readonly target: string;
+    readonly targets: readonly string[];
     readonly words: string;
 }
+
+// @public
+export type AskedKey = 'ArrowDown' | 'ArrowUp' | 'Enter' | 'Tab' | 'Escape';
 
 // @public
 export type Block = readonly [from: number, to: number];
@@ -19,6 +22,13 @@ export interface BlockKind extends KindCheck {
     readonly kind: string;
     readonly place: 'line' | 'object';
 }
+
+// @public
+export type BoxOf = 'caret' | 'selection' | 'asked' | Point | {
+    readonly part: Part['id'];
+    readonly row?: string;
+    readonly column?: string;
+};
 
 // @public
 export interface Cell {
@@ -37,11 +47,14 @@ export class Change {
     get after(): State;
     readonly before: State;
     caret(place: string | Place, at: number): this;
+    readonly cells: Map<string, Set<string>>;
     clear(): this;
     cut(input: TextRange): this;
+    empty(cell: Place): this;
     insert(after: string | null, parts: readonly Part[]): this;
     join(place: string | Place): this;
     line(): Point;
+    lines(input: Place, was: readonly Line[], lines: readonly Line[]): this;
     move(input: Block, after: string | null): this;
     next: Look | undefined;
     origin: Origin;
@@ -85,6 +98,90 @@ export interface Command {
 }
 
 // @public
+export interface CommandArgs {
+    ask: undefined;
+    bold: undefined;
+    column: TableOp;
+    delete: {
+        readonly unit?: 'letter' | 'word' | 'line';
+        readonly back?: boolean;
+    };
+    enter: undefined;
+    head: undefined;
+    image: {
+        readonly image?: string;
+        readonly alt?: string | null;
+        readonly width?: number | null;
+    };
+    indent: undefined;
+    insertBlock: {
+        readonly kind: string;
+        readonly data?: Data;
+        readonly alt?: string;
+    };
+    insertImage: {
+        readonly image: string;
+        readonly alt?: string;
+        readonly width?: number;
+    };
+    insertInline: {
+        readonly kind: string;
+        readonly data?: Data;
+        readonly alt?: string;
+    };
+    insertTable: {
+        readonly rows: number;
+        readonly columns: number;
+        readonly head?: boolean;
+    };
+    insertTarget: {
+        readonly target: string;
+        readonly id: string;
+    };
+    insertText: {
+        readonly text: string;
+    };
+    italic: undefined;
+    kind: {
+        readonly kind: string;
+        readonly level?: number;
+        readonly start?: number;
+        readonly data?: Data;
+    };
+    lineBreak: undefined;
+    link: string | null | {
+        readonly address: string;
+        readonly words: string;
+    };
+    move: {
+        readonly by: -1 | 1;
+    };
+    outdent: undefined;
+    plain: undefined;
+    redo: undefined;
+    remove: undefined;
+    removePart: undefined;
+    row: TableOp;
+    select: TextSelection;
+    selectAll: undefined;
+    start: {
+        readonly at: number;
+    } | null;
+    style: string | null;
+    tab: {
+        readonly back?: boolean;
+    } | undefined;
+    textStyle: string | null;
+    undo: undefined;
+}
+
+// @public
+export interface Commanded {
+    <K extends keyof CommandArgs>(name: K, ...arg: undefined extends CommandArgs[K] ? [arg?: CommandArgs[K]] : [arg: CommandArgs[K]]): boolean;
+    <K extends string>(name: K extends keyof CommandArgs ? never : K, arg?: unknown): boolean;
+}
+
+// @public
 export function createEditor(o: EditorOptions): Editor;
 
 // @public
@@ -110,50 +207,76 @@ export interface Drawn {
 }
 
 // @public
+export type DrawUpload = (host: HTMLElement, upload: Upload) => UploadDrawing;
+
+// @public
 export interface Editor {
     asked(): Asked | null;
-    can(name: string, arg?: unknown): boolean;
+    box(of: BoxOf): DOMRect | undefined;
+    readonly busy: boolean;
+    readonly can: Commanded;
+    closeAsked(): void;
     destroy(): void;
-    drawn(): {
-        parts: number;
-        lines: number;
-    };
+    readonly element: HTMLElement | undefined;
+    errors(): TextError[];
     flush(): void;
     focus(): void;
     goTo(path: string): void;
     hold(point: Point): Hold;
     load(text: FormattedText): void;
+    marker(): Point | null;
     mount(host: HTMLElement): () => void;
     names: Names;
     on(name: string, arg?: unknown): On;
     parts(): readonly Part[];
     readOnly: boolean;
+    reveal(): void;
     rules: TextRules;
-    run(name: string, arg?: unknown): boolean;
+    readonly run: Commanded;
     saved(text: FormattedText): void;
     selection(): TextSelection;
     stored(): FormattedText;
+    styles: Styles;
     toDos(): TextError[];
+    upload(files: readonly Blob[], where?: {
+        readonly at?: Point;
+    } | {
+        readonly replace: string;
+    }): readonly Upload[];
+    readonly uploads: readonly Upload[];
 }
 
 // @public
 export interface EditorOptions {
+    readonly covered?: () => {
+        readonly above: number;
+        readonly below: number;
+    };
+    readonly drawUpload?: DrawUpload | undefined;
     readonly extensions?: readonly Extension[];
-    readonly image?: (id: string) => Promise<Picture>;
+    readonly image?: ((id: string) => Promise<Picture>) | undefined;
     readonly label: string;
-    readonly lang?: string;
+    readonly lang?: string | undefined;
     readonly names?: Names;
+    readonly onAsked?: (asked: Asked | null) => void;
+    readonly onAskedKey?: (key: AskedKey) => boolean;
     readonly onChange?: () => void;
+    readonly onDrawn?: () => void;
     readonly onError?: (error: unknown) => void;
-    readonly onFollow?: (run: Run) => void;
+    readonly onFollow?: ((run: Run) => void) | undefined;
     readonly onLost?: (lost: Lost) => void;
     readonly onObject?: (what: 'selected' | 'removed', part: Part) => void;
+    readonly onOpen?: (what: Opened) => void;
     readonly onSelect?: () => void;
+    readonly onUploads?: () => void;
+    readonly pictureOf?: ((id: string, scope: string) => Promise<Blob>) | undefined;
+    readonly pictures?: PictureLimits | undefined;
     readonly readOnly?: boolean;
     readonly rules: TextRules;
-    readonly scope?: string;
+    readonly scope?: string | undefined;
     readonly styles?: Styles;
     readonly text: FormattedText;
+    readonly upload?: SendPicture | undefined;
 }
 
 // @public
@@ -164,6 +287,8 @@ export interface Extension {
     readonly inputRules?: readonly InputRule[];
     readonly keys?: Readonly<Record<string, string | KeyCommand>>;
     readonly name: string;
+    readonly paste?: readonly PasteRule[];
+    readonly toolbar?: readonly ToolbarEntry[];
 }
 
 // @public
@@ -241,7 +366,7 @@ export interface Look {
 }
 
 // @public
-export type Lost = Record<'pictures' | 'tables' | 'headings' | 'links' | 'colours' | 'styles' | 'deleted' | 'hidden' | 'failed' | 'newer', number>;
+export type Lost = Record<'pictures' | 'tables' | 'headings' | 'links' | 'colours' | 'styles' | 'deleted' | 'hidden' | 'failed' | 'newer' | 'cells' | 'cut' | 'comments' | 'tooLong', number>;
 
 // @public
 export type Members = {
@@ -261,6 +386,9 @@ export type Names = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
 // @public
 export type On = boolean | 'mixed';
+
+// @public
+export type Opened = 'toolbar' | 'link' | 'picture' | 'table';
 
 // @public
 export type Origin = 'type' | 'compose' | 'delete' | 'command' | 'paste' | 'drop' | 'undo' | 'rule';
@@ -286,10 +414,22 @@ export interface PartsStep {
 }
 
 // @public
+export interface PasteRule {
+    read(element: Element): Omit<Part, 'id'> | Run | undefined;
+    readonly selector: string;
+}
+
+// @public
 export interface Picture {
     readonly height: number;
     readonly url: string;
     readonly width: number;
+}
+
+// @public
+export interface PictureLimits {
+    readonly bytes?: number;
+    readonly side?: number;
 }
 
 // @public
@@ -323,6 +463,16 @@ export interface Run extends Look {
 }
 
 // @public
+export interface Sending {
+    readonly name: string;
+    readonly progress: (part: number) => void;
+    readonly signal: AbortSignal;
+}
+
+// @public
+export type SendPicture = (picture: Blob, how: Sending) => Promise<string>;
+
+// @public
 export interface SetStep extends Place {
     readonly do: 'set';
     readonly members: Members;
@@ -335,7 +485,7 @@ export interface Setting {
     readonly kinds: Kinds;
     readonly names: Names;
     readonly rules: TextRules;
-    readonly stored: ReadonlyMap<string, Part>;
+    readonly stored: Pick<ReadonlyMap<string, Part>, 'get'>;
 }
 
 // @public
@@ -370,6 +520,11 @@ export interface TableMoveStep {
     readonly op: 'move';
     readonly part: string;
     readonly wasAfter: string | null;
+}
+
+// @public
+export interface TableOp {
+    readonly op: 'before' | 'after' | 'remove' | 'back' | 'on';
 }
 
 // @public
@@ -438,6 +593,34 @@ export interface TextStep extends Place {
     readonly insert: readonly Run[];
     readonly to: number;
     readonly was: readonly Run[];
+}
+
+// @public
+export interface ToolbarEntry {
+    readonly arg?: unknown;
+    readonly command: string;
+    readonly icon?: string;
+    readonly label: string;
+    readonly needs?: string;
+}
+
+// @public
+export interface Upload {
+    readonly cancel: () => void;
+    readonly code?: string;
+    readonly id: string;
+    readonly name: string;
+    readonly preview?: Picture;
+    readonly progress?: number;
+    readonly retry: () => void;
+    readonly state: 'waiting' | 'shrinking' | 'sending' | 'failed';
+}
+
+// @public
+export interface UploadDrawing {
+    destroy(): void;
+    focus?(): void;
+    update(upload: Upload): void;
 }
 
 // (No @packageDocumentation comment for this package)

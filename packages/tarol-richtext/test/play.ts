@@ -1,3 +1,4 @@
+import { readOutside } from '../src/lib/clipboard/in.js';
 import { pasteSlice, pasteText, sliceOf, type Slice } from '../src/lib/clipboard/slice.js';
 import type { FormattedText, Names } from '../src/lib/form/types.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
@@ -41,8 +42,14 @@ export class Player {
     else if ('type' in what) for (const c of what.type) this.type(c);
     else if ('run' in what) this.session.run(what.run, what.arg);
     else {
-      const text = typeof what.paste === 'string' ? what.paste : what.paste['text/plain'];
-      const change = text === undefined ? undefined : pasteText(this.session.state, text, nothingLost());
+      const data: Partial<Record<string, string>> =
+        typeof what.paste === 'string' ? { 'text/plain': what.paste } : what.paste;
+      const [text = '', html = '', rtf = ''] = [data['text/plain'], data['text/html'], data['text/rtf']];
+      const { state } = this.session;
+      // as the page does, but for pictures, which are sent
+      const read = readOutside({ html, text, rtf, files: [] }, { rules: state.setting.rules, paste: [] });
+      const lost = nothingLost();
+      const change = read ? pasteSlice(state, read.slice, false, lost) : pasteText(state, text, lost);
       if (change) this.session.commit(change);
     }
   }
@@ -52,7 +59,7 @@ export class Player {
     if (c === '\n') this.press('Enter');
     else {
       this.session.run('insertText', { text: c });
-      if (c === ' ') this.session.afterBlank();
+      this.session.afterTyped(c);
     }
   }
 
@@ -88,10 +95,10 @@ export class Player {
     }
     switch (name) {
       case 'Enter':
-        session.run('enter');
+        if (session.run('enter')) session.afterTyped('\n');
         return;
       case 'Shift+Enter':
-        session.run('lineBreak');
+        if (session.run('lineBreak')) session.afterTyped('\n');
         return;
       case 'Backspace':
         session.run('backspace');

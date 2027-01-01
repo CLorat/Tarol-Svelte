@@ -8,6 +8,7 @@ import { nothingLost } from '../src/lib/model/allowed.js';
 import { changeOf } from '../src/lib/model/change.js';
 import { Session } from '../src/lib/model/session.js';
 import { demo } from './demo.js';
+import { grid } from './grid.js';
 import { names } from './play.js';
 import { Dice, randomParts, randomRules } from './random.js';
 
@@ -116,6 +117,19 @@ describe('plain text', () => {
     expect(pasteText(s.state, 'a\u0000\u200bb', nothingLost())?.parts[0]?.runs).toEqual([{ text: 'ab' }]);
     expect(pasteText(s.state, '', nothingLost())).toBeUndefined();
   });
+  it.each<[string, string, boolean]>([
+    ['1,500 lines', 'x\n'.repeat(1500), true],
+    ['1,501 lines', 'x\n'.repeat(1501), false],
+    ['1,501 items', '- x\n'.repeat(1501), false],
+    ['one line of 200 kB', 'ä'.repeat(99_000), true],
+    ['one line above it', 'ä'.repeat(100_001), false],
+    ['a hundred lines above it', `${'x'.repeat(2001)}\n`.repeat(100), false],
+  ])('of %s is taken as a whole, or not at all', (_, text, taken) => {
+    const s = session([part('a', 'paragraph', 'here')]);
+    const lost = nothingLost();
+    expect(pasteText(s.state, text, lost) !== undefined).toBe(taken);
+    expect(lost).toEqual({ ...nothingLost(), tooLong: taken ? 0 : 1 });
+  });
 });
 
 describe('HTML for other programs', () => {
@@ -134,6 +148,12 @@ describe('HTML for other programs', () => {
     expect(html).toBe(
       '<ol start="3"><li><p>&lt;b&gt;&amp;</p><ul><li><p><strong><span data-target="role:r1">Driver</span></strong></p></li></ul></li></ol>' +
         '<p data-style="note"><a href="https://a.example/?x=1&amp;y=2">a \u00a0b<br>c</a></p>',
+    );
+  });
+  it('numbers of a deeper level are letters and small roman ones, as in the editor', () => {
+    const step = (id: string, level: number): Part => part(id, 'number', id, { level });
+    expect(htmlOf({ parts: [step('a', 1), step('b', 2), step('c', 3), step('d', 4)], open: [false, false] })).toBe(
+      '<ol><li><p>a</p><ol type="a"><li><p>b</p><ol type="i"><li><p>c</p><ol><li><p>d</p></li></ol></li></ol></li></ol></li></ol>',
     );
   });
   it('has no link with an address that is none', () => {
@@ -334,5 +354,48 @@ describe('a line that becomes another kind', () => {
     expect(as(picture, { kind: 'demo.check', level: 1 })).toEqual(picture);
     expect(as(part('aaaaaa', 'paragraph', 'x'), { kind: 'image' })?.kind).toBe('paragraph');
     expect(as(part('aaaaaa', 'paragraph', 'x'), { kind: 'demo.assets', alt: 'All' })?.kind).toBe('paragraph');
+  });
+});
+
+describe('in the words of a step', () => {
+  const steps = [
+    part('o', 'number', 'outer', { level: 1 }),
+    part('a', 'number', 'one', { level: 2 }),
+    part('b', 'paragraph', '', { level: 2 }),
+    part('c', 'number', 'two', { level: 2 }),
+  ];
+  const table = grid('a ¦ b', {}, '');
+  /** What stands behind the outer step, in short. */
+  const put = (id: string, at: number, parts: Part[]): string => {
+    const s = session(steps);
+    select(s, id, at);
+    s.commit(pasteSlice(s.state, { parts, open: [false, false] }, false, nothingLost())!);
+    return s.state.parts
+      .slice(1)
+      .map((p) => `${p.kind}${String(p.level ?? '')}`)
+      .join(' ');
+  };
+  it('a table belongs to the step: between its words, below it, and in the place of an empty line', () => {
+    expect(put('a', 1, [table])).toBe('number2 table2 number2 paragraph2 number2');
+    expect(put('a', 3, [table])).toBe('number2 table2 paragraph2 number2');
+    expect(put('b', 0, [table])).toBe('number2 table2 number2');
+  });
+  it('paragraphs of a page belong to it too, and so does what of the step stands behind them', () => {
+    const page = [part('x', 'paragraph', 'x'), part('y', 'paragraph', 'y'), table, part('z', 'paragraph', 'z')];
+    expect(put('a', 1, page)).toBe('number2 paragraph2 table2 paragraph2 paragraph2 number2');
+    expect(put('b', 0, [part('x', 'paragraph', 'x', { level: 1 }), table])).toBe('number2 paragraph1 table1 number2');
+  });
+  it('what comes with steps of its own keeps its depth', () => {
+    const own = [part('s', 'number', 's', { level: 1 }), { ...table, level: 1 }, table];
+    expect(put('b', 0, own)).toBe('number2 number1 table1 table number1');
+  });
+  it('a heading behind an item keeps its rank, and what stands under it its place', () => {
+    const more = [
+      part('s', 'bullet', 's', { level: 1 }),
+      { ...table, level: 1 },
+      part('h', 'heading', 'H', { level: 2 }),
+      table,
+    ];
+    expect(put('a', 3, more)).toBe('number2 table2 heading2 table paragraph number1');
   });
 });

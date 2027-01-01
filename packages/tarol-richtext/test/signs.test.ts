@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pasteText } from '../src/lib/clipboard/slice.js';
+import { readSigns } from '../src/lib/clipboard/signs.js';
+import { pasteSlice, pasteText } from '../src/lib/clipboard/slice.js';
 import type { Part } from '../src/lib/form/types.js';
 import { plain } from '../src/lib/form/words.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
@@ -34,13 +35,13 @@ const short = (parts: readonly Part[]): string[] =>
 describe('plain text with the signs of a list', () => {
   it('is a list again after a keyboard brought it back as words', () => {
     // as it came from a phone
-    const text = '1. Check the lorry\n   - the engine is off\n- both wheels are blocked\n1. Open, because goods \n2. ';
+    const text = '1. Close the gate\n   - the lamp is red\n- nobody stands behind it\n1. Lift the \n2. ';
     const parts = paste(text);
     expect(short(parts)).toEqual([
-      'number1 Check the lorry',
-      'bullet2 the engine is off',
-      'bullet1 both wheels are blocked',
-      'number1 Open, because goods ',
+      'number1 Close the gate',
+      'bullet2 the lamp is red',
+      'bullet1 nobody stands behind it',
+      'number1 Lift the ',
       'number1 ',
     ]);
     expect(plain({ parts })).toBe(text);
@@ -72,6 +73,30 @@ describe('plain text with the signs of a list', () => {
       'paragraph End',
     ]);
   });
+  it('knows the signs that people type: brackets, letters, dashes', () => {
+    expect(short(paste('1) one\n2) two\n– x\n– y'))).toEqual(['number1 one', 'number1 two', 'bullet1 x', 'bullet1 y']);
+    // letters count what stands under a number, also where nobody set them in
+    expect(short(paste('1) one\na) x\nb) y\n2) two'))).toEqual([
+      'number1 one',
+      'number2 x',
+      'number2 y',
+      'number1 two',
+    ]);
+    expect(short(paste('a) x\nb) y'))).toEqual(['number1 x', 'number1 y']);
+    expect(short(paste('z) x\nsee c) y'))).toEqual(['paragraph z) x', 'paragraph see c) y']);
+  });
+  it('of many lines is read in the time of its length', () => {
+    const lines = (n: number): string => Array.from({ length: n }, (_, i) => `${String((i * 7) % 9000)}. x`).join('\n');
+    const timeOf = (n: number): number => {
+      const text = lines(n);
+      const from = performance.now();
+      readSigns(text.split('\n'));
+      return performance.now() - from;
+    };
+    timeOf(2000);
+    // each line beside each other would take a hundred times as long
+    expect(timeOf(40_000)).toBeLessThan(Math.max(50, timeOf(4000)) * 30);
+  });
   it('takes the last sign without its blank, which a keyboard took away', () => {
     expect(short(paste('1. one\n2.'))).toEqual(['number1 one', 'number1 ']);
     expect(short(paste('- one\n-'))).toEqual(['bullet1 one', 'bullet1 ']);
@@ -93,6 +118,15 @@ describe('plain text with the signs of a list', () => {
       return short(paste('- x\n   - y\n- z', part('a', 'number', text, { level: 2 }), true, [above])).slice(1);
     };
     expect(into('')).toEqual(['bullet2 x', 'bullet3 y', 'bullet2 z']);
+    const html = { parts: [part('', 'bullet', 'x', { level: 1 }), part('', 'bullet', 'y', { level: 2 })] };
+    const s = new Session({
+      text: { v: 1, parts: [part('u', 'number', 'u', { level: 1 }), part('a', 'number', '', { level: 2 })] },
+      rules: { lists: true },
+    });
+    s.select({ kind: 'text', anchor: { part: 'a', at: 0 }, head: { part: 'a', at: 0 } });
+    const change = pasteSlice(s.state, { ...html, open: [false, false] }, false, nothingLost());
+    if (change) s.commit(change);
+    expect(short(s.state.parts)).toEqual(['number1 u', 'bullet2 x', 'bullet3 y']);
     expect(into('on')).toEqual(['number2 onx', 'bullet3 y', 'bullet2 z']);
   });
   it('is no deeper than a list can be', () => {

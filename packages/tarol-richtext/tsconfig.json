@@ -1,5 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "noEmit": true, "types": ["node"], "resolveJsonModule": true },
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "svelte"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true
+  },
   "include": ["src", "test", "lab", "*.config.ts"]
 }

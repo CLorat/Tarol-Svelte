@@ -22,6 +22,7 @@
   import type { LiveTopic } from '@clorat/tarol-svelte';
   import type { Component, Snippet } from 'svelte';
   import type { PageWindowsProps } from './PageWindows.svelte';
+  import type { ScreenRichText } from './formatted.js';
   import type { UserResolver } from './users.js';
   import type { ScreenOverrides } from './screen-context.js';
   import type { Finding, Notation, ScreenApi, ScreenAppModel, ScreenModel } from './screens.js';
@@ -113,6 +114,11 @@
      * page with its ids. Without it a user is shown by its id.
      */
     users?: UserResolver | undefined;
+    /**
+     * What formatted texts need of the app: the search for `@`, the names of what a text leads to, its pictures and own
+     * kinds. The editor and the reading view are loaded only where a text is shown.
+     */
+    richtext?: ScreenRichText | undefined;
     /** The menu's head, above its entries (the app's badge); `closed` is the menu's state. */
     navHead?: Snippet<[closed: boolean]> | undefined;
     /** The menu's foot, below its entries (the user, sign-out); `closed` is the menu's state. */
@@ -187,6 +193,7 @@
     locale,
     notation,
     users,
+    richtext,
     navHead,
     navFoot,
     navClosed = $bindable(),
@@ -199,6 +206,7 @@
     values,
     asides,
     inputs,
+    rules,
   }: ScreenAppProps = $props();
   const t = getMessages();
   const uid = $props.id();
@@ -231,7 +239,10 @@
       return open;
     },
     get overrides() {
-      return { screens, pages, cells, values, asides, inputs };
+      return { screens, pages, cells, values, asides, inputs, rules };
+    },
+    get richtext() {
+      return richtext;
     },
     href(aggregate, id) {
       const r = detailRoute(app, open, aggregate, id);

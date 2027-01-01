@@ -4,6 +4,10 @@ The owner decided on 2026-12-31 to build the editor for formatted text ourselves
 on a library: "Go full self Made". `Tarol.RichText` is the same form on the server. This step is the new package `@clorat/tarol-richtext`
 without a toolbar; part 2 brings the Svelte components, changing tables and pictures, and HTML from Word.
 
+Sections 1 to 4 say what part 1 was; [section 5](#5-part-2-joined) is what there is now. Part 2 was built in four parts with a note each: the
+[engine](richtext-2-engine.md) (tables, pictures, dragging, links), [pasting](richtext-2-paste.md), the [components](richtext-2-svelte.md) and the
+[tests from outside](richtext-2-robot.md).
+
 **Supported: current Chrome and Edge, on desktop and Android. Others not yet tested** (owner, 2026-12-31).
 
 ## 1. Changes (every public API and behaviour change)
@@ -126,13 +130,106 @@ Speed on a text at the limits (1,500 parts, 199 kB), the smallest of five runs o
   some letters beside it.
 * When a composed word is ended by a command, the page loses the focus for a moment. That a phone's keyboard doesn't flicker is **[unverified]**.
 
-## 5. Skill evaluation checklist (`tarol-richtext`)
+## 5. Part 2, joined
 
-* Task: "let people format the description, with bold and lists" → `createEditor` with the field's `rules`, `mount`, buttons over
+### Changed when the parts were joined
+
+* **`Editor.errors()`** says what keeps the text from being saved: what the stored text has already may stay. **`Editor.toDos()`** lists all that can be put
+  right, also what is stored and no longer allowed. `toDos()` did the first of the two before, so nobody heard of the second.
+* **`names[kind]['']`** is what is said of a target without a name. The editor says `[Role]` like the view.
+* **`Editor.reveal()`** brings the caret into view. The component calls it when a phone's keyboard opens or the list for "@" does: the toolbar then lay
+  over the line that somebody had tapped. In a dialog that scrolls it always did.
+* A key right behind what selects something (F2, Ctrl+K, Alt+F10) counts for that. F2 on a picture was lost before the next frame.
+* The grips of a table no longer lie over its first letters, and the toolbar no longer breaks on a phone while it has no width yet.
+* tarol-design, `MenuButton`: the focus is in the menu as soon as it is shown. A key right behind the click went to the button.
+
+### Changed after two reviews
+
+One reviewer wrote an instruction with it, one read the code: 25 and 14 findings. Each was done again first, and has a test that failed before it
+was put right, or is listed below.
+
+**What can be called**
+
+* `run` and `can` know what each command takes; a wrong argument is an error of the compiler. New command **`removePart`**: a step goes with all that
+  belongs to it.
+* `Asked.targets` is a list; it was one string with commas. `Editor.drawn()` is gone: only tests used it.
+* `Editor.styles` can be set. `upload`, `image`, `pictures`, `pictureOf`, `onFollow` and `drawUpload` are read when they are needed, so they may come
+  later or change; the component passes on its `label`, `lang`, `styles` and functions as they change. **`kinds` are read once**, as before.
+* `OutlineList.type` is `a` or `i` on the second and third level, `undefined` (1.) on the others: whoever draws a text himself writes it into `<ol type>`.
+
+**What a person sees**
+
+* Deeper steps are counted a., b. and i., ii., in the editor, the view, the comparison, on paper and in what is copied. Nothing stored changes.
+* "1)", "a)", "–" and "•" begin a list, typed and pasted.
+* **Tab stays in a list and in a table, Escape and then Tab leaves the text.** It went on to the next button where nothing goes deeper, in the middle of
+  writing. A screen reader is told (`aria-describedby`).
+* Escape that closes something of the editor no longer reaches a dialog around it.
+* A click on a name shows that it is selected, and what is typed comes behind it. Names and pictures within selected words look selected too.
+* Three clicks take the words of the step, never the picture below it. Two clicks beside a line put the caret at its end.
+* A picture or a table at the end has a line behind it, within the field; Enter begins the next step.
+* **A picture that didn't come along leaves its place marked**, with "Choose a file" and "Remove". It isn't in the stored text. What else was lost stands with
+  the toolbar until it is closed.
+* Above a limit the field says which and by how much. Plain text that could never be saved doesn't come in.
+* An upright photo is put in at 75, 50 or 25 %, so that it can be seen at once.
+* The bar of a picture stands within its upper edge, the address of a link below its line. On paper a field is its text alone.
+* The comparison: what belongs to a step stands below its words, "Heading: was level 2, is level 1", "2 of 8 changes".
+
+**tarol-design**: `MenuButton` takes the room that is there, tries all four corners and fades while more entries follow; `Field` gets as narrow as its form.
+
+**Not changed, and why**
+
+* A title of Word and its "Heading 1" both become heading 1: the stored form has no title, and leaving one out would lose words.
+* Of the 27 deliberate breaks that no test noticed, 23 have one now. One was a line too many and is gone. Three change nothing that anybody could see: a
+  timer and an upload box that end with their element, and a second look at an address that the engine refuses already.
+
+### Tests on the joined tree **[verified]**
+
+| | |
+|---|---|
+| `pnpm verify`: format, build, lint, types, sizes, packages, API reports, `eng` | without an error |
+| all unit and page tests of the repository | 3,492 passed; 215 left out, 192 of them cases that only a page can play |
+| the robot on the engine's page, desktop and phone | 1,060 and 269 passed, none left out |
+| the same cases on the editor with its toolbar, desktop and phone | 741 and 211 passed |
+| the monkey with everything of part 2, 100 steps each | 60 runs on the engine's page and 60 on the component without a problem, after the reviews; 140 before |
+| the catalogue with axe | 126 passed |
+| the recording of the real phone, played outside the repository | before every input the caret stands where the phone had it |
+
+Each mistake that is listed above got a test that failed before it was put right. The robot found two more in what the reviews had changed, and
+has one more rule since: what a selected text goes over looks selected, and nothing else does.
+
+### Sizes **[verified]** (brotli)
+
+| Bundle | Measured | Budget (SV-67) |
+|---|---|---|
+| `.` | 4.2 kB | 4.2 |
+| `./check` | 5.3 kB | 5.4 |
+| `./editor` | 62.6 kB | 63.5 |
+| `FormattedTextView` | 7.9 kB | 8 |
+| `FormattedTextComparison` | 13.0 kB | 13 |
+| `FormattedTextEditor`, before it is shown | 14.4 kB | 15 |
+| once it is shown, with the engine | 80.7 kB | 82 |
+
+1.6 kB of the engine and 1 kB of the field are what the reviews asked for.
+
+### Limits
+
+* **Not tried by people [unverified]**: any real phone with the toolbar, tables and pictures; Word, Excel, Google and Outlook on a real clipboard; TalkBack and
+  NVDA; more than one keyboard of a phone.
+* Not in it: tables in tables, pictures in cells, merged cells, column widths, colours, changes by two people merged into one text, dragging by a finger.
+* A video that is pasted is counted as a picture in the line that says what was left out.
+* The places of missing pictures are gone when the page is loaded again: they are not in the text. The field says so before it is saved.
+* The visual baselines of the four new pages of the catalogue have to be made in CI's container.
+* The rest is in the notes of the parts.
+
+## 6. Skill evaluation checklist (`tarol-richtext`)
+
+* Task: "an editor without our toolbar" → `createEditor` with the field's `rules`, `mount`, buttons over
   `run`/`can`/`on`, saving `stored()` and then `saved()`. No editor library, no Markdown.
+* Task: "let people format the description in our own form" → `FormattedTextEditor` with `bind:value`, `rules` and `busy`; see also
+  [richtext-2-svelte.md](richtext-2-svelte.md#6-evaluation-checklist).
 * Task: "show the description in the list" → `read` and `plain`; no `innerHTML`.
 * Task: "a checklist in the text" → an `Extension` with a block of `place: 'line'`, `alt`, `check`, and the kind in `rules.blocks`.
 * Mistake to avoid: saving `parts()`; `load` after a save (the history is gone); `document.execCommand`; writing into the editor's DOM.
-* Mistake to avoid: `toDos()` on every letter; a button that takes the focus (`mousedown` without `preventDefault`).
+* Mistake to avoid: `errors()` or `toDos()` on every letter; a button that takes the focus (`mousedown` without `preventDefault`).
 * Mistake to avoid: a control of an own kind in the order of Tab, or one without `focus`: no key reaches it.
 * Mistake to avoid: drawing `run.link` as an `<a>` without `isAddress`.

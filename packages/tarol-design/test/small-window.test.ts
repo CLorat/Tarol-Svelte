@@ -143,6 +143,29 @@ describe('a long menu', () => {
   });
 });
 
+describe('a menu that is cut', () => {
+  const fade = () => getComputedStyle(document.querySelector('[role=menu]')!, '::after').opacity;
+  it('uses all the room there is, and its last item fades while more of them follow', async () => {
+    await render(800, 768);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await frames();
+    const menu = document.querySelector('[role=menu]')!;
+    expect(menu.getBoundingClientRect().bottom).toBeGreaterThan(740);
+    expect(fade()).toBe('1');
+    await userEvent.keyboard('{End}');
+    await frames();
+    expect(fade()).toBe('0');
+  });
+  it('doesn’t fade when everything is in it', async () => {
+    await render(800, 2000);
+    await page.getByRole('button', { name: 'Actions' }).click();
+    await frames();
+    const menu = document.querySelector('[role=menu]')!;
+    expect(menu.scrollHeight).toBe(menu.clientHeight);
+    expect(fade()).toBe('0');
+  });
+});
+
 describe('a long heading', () => {
   it('of a dialog breaks inside a word instead of leaving a phone', async () => {
     await render(320, 640, { title: 'Informationssicherheitsbeauftragte'.repeat(3).slice(0, 80) });

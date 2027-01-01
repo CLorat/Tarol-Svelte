@@ -106,6 +106,7 @@ export interface Schema {
     readonly 'x-tarol-email'?: string;
     readonly 'x-tarol-id'?: string;
     readonly 'x-tarol-rules'?: readonly GeneratedRule[];
+    readonly 'x-tarol-type'?: string;
     readonly $ref?: string;
     readonly additionalProperties?: Schema | boolean;
     readonly allOf?: readonly Schema[];

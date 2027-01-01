@@ -64,6 +64,62 @@ const breaks: [name: string, what: { change: (p: Part[]) => void } | (() => void
     () => ((p) => (window.lab.selection = () => p))({ kind: 'part', part: 'p00077' } as const),
     /isn't there/,
   ],
+  [
+    'another look in a cell',
+    parts((p) => (p[3]!.rows![0]!.cells[1]!.lines[0]!.runs[0]!.bold = true)),
+    /page: the table p00004 shows/,
+  ],
+  [
+    'the caret in another cell',
+    () => {
+      const inCell = (column: string, at: number) => ({ part: 'p00004', row: 'r00001', column, line: 0, at }) as const;
+      window.lab.select({ kind: 'text', anchor: inCell('c00001', 1), head: inCell('c00001', 1) });
+      window.lab.selection = () => ({ kind: 'text', anchor: inCell('c00002', 0), head: inCell('c00002', 0) });
+    },
+    /page: the head is at .*c00001.*not .*c00002/,
+  ],
+  [
+    'a selected picture that nobody sees',
+    () => ((p) => (window.lab.selection = () => p))({ kind: 'part', part: 'p00004' } as const),
+    /page: selected are {2}and should be p00004/,
+  ],
+  [
+    'a name in a selected text that doesn’t look selected',
+    () =>
+      ((p) => (window.lab.selection = () => p))({
+        kind: 'text',
+        anchor: { part: 'p00002', at: 0 },
+        head: { part: 'p00005', at: 0 },
+      } as const),
+    /page: selected are {2}and should be .*p00004/,
+  ],
+  [
+    'selected cells that nobody sees',
+    () =>
+      ((p) => (window.lab.selection = () => p))({
+        kind: 'cells',
+        part: 'p00004',
+        anchor: { row: 'r00001', column: 'c00001' },
+        head: { row: 'r00001', column: 'c00002' },
+      } as const),
+    /page: selected are {2}and should be r00001\/c00001,r00001\/c00002/,
+  ],
+  [
+    'a picture on its way that nobody sees',
+    () => (window.lab.uploads = () => [{ id: 'u1', name: 'one.png', state: 'sending' }]),
+    /page: on their way are {2}and should be u1/,
+  ],
+  [
+    'selected cells that are not there',
+    () =>
+      ((p) => (window.lab.selection = () => p))({
+        kind: 'cells',
+        part: 'p00004',
+        anchor: { row: 'r00001', column: 'c00001' },
+        head: { row: 'r00009', column: 'c00001' },
+      } as const),
+    /the selected cell .*r00009.* isn't there/,
+  ],
   ['a problem', () => (window.lab.problems = () => ['x']), /problem: x/],
   [
     'an exception',

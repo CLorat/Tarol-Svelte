@@ -24,6 +24,13 @@ const cases: [name: string, before: string, keyboard: Keyboard, keys: PhoneKey[]
   ['Enter in the middle of a word', 'on|e', 'samsung', [word('x'), 'done'], 'onx|e'],
   ['a blank in the middle of a word', 'on|e', 'gboard', [word('x y'), 'done'], 'onx y|e'],
   ['a caret in a word', 'one t|wo', 'gboard', ['touchWord', 'done'], 'one t|wo'],
+  ['no compositions: two words', '|', 'direct', [word('one two')], 'one two|'],
+  ['no compositions: a correction', 'a |', 'direct', [word('teh'), { correct: 'the' }, word('x')], 'a the x|'],
+  ['no compositions: a suggestion in the middle', 'a wrod| c', 'direct', [{ suggestion: 'word' }], 'a word | c'],
+  ['no compositions: a full stop', '|', 'direct', [word('one '), 'fullStop'], 'one. |'],
+  ['no compositions: Backspace held', 'one two|', 'direct', [{ held: 5 }], 'on|'],
+  ['no compositions: voice', 'a |', 'direct', [{ voice: ['b', 'b c'] }], 'a b c|'],
+  ['no compositions: swipe two words', '|', 'direct', [{ swipe: 'one' }, { swipe: 'two' }], 'one two|'],
 ];
 for (const [name, before, keyboard, keys, after] of cases)
   test(name, async ({ page }) => {
@@ -47,6 +54,48 @@ for (const [name, before, keyboard, keys, after] of cases)
     });
     expect(now).toBe(after);
   });
+
+test('a keyboard without compositions sends what the real phone was heard to send', async ({ page }) => {
+  await page.setContent('<div data-testid="text" contenteditable style="white-space:pre-wrap"></div>');
+  await page.evaluate(() => {
+    const e = document.querySelector<HTMLElement>('[contenteditable]')!;
+    e.focus();
+    const heard: string[] = [];
+    (window as unknown as { heard: string[] }).heard = heard;
+    for (const name of ['keydown', 'compositionstart', 'beforeinput', 'input', 'keyup', 'selectionchange'])
+      document.addEventListener(name, (x) => {
+        let s = name;
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- "229" is all that a phone says
+        if (x instanceof KeyboardEvent) s += ` ${x.key} ${x.keyCode}`;
+        if (x instanceof InputEvent) {
+          const [r] = x.getTargetRanges();
+          s += ` ${x.inputType}${x.data === null ? '' : ` "${x.data}"`}${x.isComposing ? ' composing' : ''}`;
+          if (name === 'beforeinput')
+            s += `${x.cancelable ? '' : ' for good'}${r && !r.collapsed ? ` ${r.startOffset}-${r.endOffset}` : ''}`;
+        }
+        heard.push(s);
+      });
+  });
+  const phone = new Phone(page, await page.context().newCDPSession(page), 'text');
+  await phone.press('direct', [word('ok')]);
+  await phone.press('direct', [{ correct: 'OK' }, 'backspace', 'enter']);
+  await page.waitForTimeout(50);
+  const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+  const key = 'keydown Unidentified 229';
+  const up = 'keyup Unidentified 229';
+  expect(heard.filter((x) => x !== 'selectionchange')).toEqual([
+    ...['o', 'k'].flatMap((c) => [key, `beforeinput insertText "${c}"`, `input insertText "${c}"`, up]),
+    ...[key, 'beforeinput deleteContentBackward 0-2', 'input deleteContentBackward', up],
+    ...[key, 'beforeinput insertText "OK "', 'input insertText "OK "', up],
+    ...[
+      'keydown Backspace 8',
+      'beforeinput deleteContentBackward 2-3',
+      'input deleteContentBackward',
+      'keyup Backspace 8',
+    ],
+    ...['keydown Enter 13', 'beforeinput insertParagraph', 'input insertParagraph', 'keyup Enter 13'],
+  ]);
+});
 
 // what stands above the word mustn't move the place the keyboard writes to
 const box = '<ul><li><div><span contenteditable="false"><input type="checkbox"></span><p>b</p></div></li></ul>';

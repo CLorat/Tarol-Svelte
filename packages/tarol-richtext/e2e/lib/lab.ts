@@ -65,6 +65,14 @@ export type TextSelection =
   | { kind: 'part'; part: string }
   | { kind: 'cells'; part: string; anchor: { row: string; column: string }; head: { row: string; column: string } };
 
+export interface Upload {
+  id: string;
+  name: string;
+  state: 'waiting' | 'shrinking' | 'sending' | 'failed';
+  progress?: number;
+  code?: string;
+}
+
 export interface Lab {
   ready: Promise<void>;
   load(
@@ -75,6 +83,8 @@ export interface Lab {
       names?: Record<string, Record<string, string>>;
       readOnly?: boolean;
       scope?: string;
+      /** Only on the page of the component: how its search for targets behaves. */
+      search?: 'slow' | 'fails';
     },
   ): void;
   stored(): FormattedText;
@@ -89,8 +99,24 @@ export interface Lab {
   readOnly(yes: boolean): void;
   lost(): Record<string, number> | null;
   toDos(): unknown[];
-  asked(): { target: string; words: string } | null;
-  upload(ms: number, fails?: boolean): void;
+  asked(): { targets: readonly string[]; words: string } | null;
+  upload(ms: number, fails?: boolean | string): void;
+  send(files: File[], where?: { at?: Point } | { replace: string }): string[];
+  uploads(): Upload[];
+  retry(id: string): void;
+  cancel(id: string): void;
+  sent(): { id: string; name: string; type: string; bytes: number; width: number; height: number; file: Blob }[];
+  picture(width: number, height: number, type?: string, name?: string): Promise<File>;
+  paste(what: { html?: string; text?: string; rtf?: string; files?: File[] }): void;
+  drop(
+    what: { html?: string; text?: string; rtf?: string; files?: File[] },
+    at: Point,
+    o?: { over?: boolean; copy?: boolean },
+  ): void;
+  marker(): Point | null;
+  box(of: unknown): { x: number; y: number; width: number; height: number } | null;
+  opened(): string[];
+  told(): string[];
   drawn(): { parts: number; lines: number };
   settled(): Promise<void>;
   problems(): string[];

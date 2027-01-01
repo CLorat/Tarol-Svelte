@@ -10,17 +10,27 @@ import type { ChangeHistory as ChangeHistory_2 } from '@clorat/tarol-svelte';
 import { Component } from 'svelte';
 import { ComponentConstructorOptions } from 'svelte';
 import type { Created } from '@clorat/tarol-client';
+import type { Extension } from '@clorat/tarol-richtext/editor';
 import type { FileLink } from '@clorat/tarol-client';
 import { Form } from '@clorat/tarol-svelte';
+import type { FormattedText } from '@clorat/tarol-richtext/editor';
 import type { List } from '@clorat/tarol-svelte';
 import { LiveTopic } from '@clorat/tarol-svelte';
+import type { Names } from '@clorat/tarol-richtext/editor';
+import type { Picture } from '@clorat/tarol-richtext/editor';
+import type { PictureLimits } from '@clorat/tarol-richtext/editor';
 import type { Query } from '@clorat/tarol-svelte';
 import type { Result } from '@clorat/tarol-client';
 import { Rule } from '@clorat/tarol-svelte';
 import type { Rules } from '@clorat/tarol-svelte';
+import type { Search } from '@clorat/tarol-richtext/svelte';
+import type { SendPicture } from '@clorat/tarol-richtext/editor';
 import { Snippet } from 'svelte';
+import type { Styles } from '@clorat/tarol-richtext/editor';
 import { SvelteComponent } from 'svelte';
 import type { TarolClient } from '@clorat/tarol-client';
+import type { TextRules } from '@clorat/tarol-richtext/check';
+import type { TextRules as TextRules_2 } from '@clorat/tarol-richtext/editor';
 import type { Violation } from '@clorat/tarol-client';
 
 // Warning: (ae-forgotten-export) The symbol "Props" needs to be exported by the entry point index.d.ts
@@ -270,7 +280,7 @@ export interface FieldConflictProps<V> {
 }
 
 // @public
-export type FieldKind = 'text' | 'textarea' | 'scan' | 'number' | 'date' | 'datetime' | 'time' | 'checkbox' | 'select' | 'reference' | 'references' | 'choices' | 'texts' | 'record' | 'records' | 'unsupported';
+export type FieldKind = 'text' | 'textarea' | 'scan' | 'number' | 'date' | 'datetime' | 'time' | 'checkbox' | 'select' | 'reference' | 'references' | 'choices' | 'texts' | 'record' | 'records' | 'formatted' | 'unsupported';
 
 // @public
 export function fieldKind(shape: FieldShape, hint?: string, picker?: boolean): FieldKind;
@@ -360,6 +370,14 @@ export function formatDuration(value: string, locale?: string, style?: 'short' |
 
 // @public
 export function formatQuery(filters: readonly QueryFilter[], chosen: Readonly<Record<string, ChosenValue | undefined>>, search: string | null | undefined): string;
+
+// Warning: (ae-forgotten-export) The symbol "Props_17" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const FormattedField: Component<Props_17, {}, "busy">;
+
+// @public
+export type FormattedField = ReturnType<typeof FormattedField>;
 
 // Warning: (ae-forgotten-export) The symbol "T" needs to be exported by the entry point index.d.ts
 //
@@ -665,6 +683,7 @@ export interface ReadModel {
     }[];
     readonly rowActions?: readonly RowActionModel[];
     readonly search?: readonly string[];
+    readonly texts?: readonly string[];
     readonly title?: string;
     readonly users?: readonly string[];
 }
@@ -812,6 +831,7 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
         readonly formats: readonly string[];
     }>>>>;
     readonly screens: readonly S[];
+    readonly texts?: Readonly<Record<string, Readonly<Record<string, TextRules | 'code'>>>>;
 }
 
 // @public
@@ -834,6 +854,7 @@ export interface ScreenAppProps extends ScreenOverrides {
     navLabel: string;
     navPosition?: 'side' | 'bottom' | undefined;
     notation?: Notation | undefined;
+    richtext?: ScreenRichText | undefined;
     roles: readonly string[];
     routes?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
     texts: Readonly<Record<string, string>>;
@@ -852,6 +873,7 @@ export interface ScreenContext {
     link(route: string): string;
     readonly open: readonly ScreenModel[];
     readonly overrides: ScreenOverrides;
+    readonly richtext?: ScreenRichText | undefined;
     readonly roles: readonly string[];
     readonly texts: Readonly<Record<string, string>>;
     readonly wantUsers?: ((ids: readonly string[]) => void) | undefined;
@@ -896,6 +918,7 @@ export interface ScreenOverrides {
     readonly cells?: Readonly<Record<string, CellSnippet>> | undefined;
     readonly inputs?: Readonly<Record<string, InputSnippet>> | undefined;
     readonly pages?: Readonly<Record<string, Snippet<[params: Readonly<Record<string, string>>]>>> | undefined;
+    readonly rules?: Readonly<Record<string, TextRules>> | undefined;
     readonly screens?: Readonly<Record<string, Snippet<[screen: ScreenModel]>>> | undefined;
     readonly values?: Readonly<Record<string, ValueSnippet>> | undefined;
 }
@@ -907,6 +930,20 @@ export interface ScreenReadModel {
     readonly request: string;
     readonly route: string;
     readonly tabs?: readonly ListTabModel[];
+}
+
+// @public
+export interface ScreenRichText {
+    readonly href?: ((target: string, id: string) => string | undefined) | undefined;
+    readonly image?: ((id: string) => Promise<Picture>) | undefined;
+    readonly kinds?: readonly Extension[] | undefined;
+    readonly names?: Names | undefined;
+    readonly pictures?: PictureLimits | undefined;
+    readonly problem?: ((code: string) => string | undefined) | undefined;
+    readonly search?: Search | undefined;
+    readonly styles?: Styles | undefined;
+    readonly upload?: SendPicture | undefined;
+    readonly wantNames?: ((targets: readonly TextTarget[]) => void) | undefined;
 }
 
 // Warning: (ae-forgotten-export) The symbol "Props_6" needs to be exported by the entry point index.d.ts
@@ -964,6 +1001,12 @@ export function terms(text: string): string[];
 
 // @public
 export function text(texts: Readonly<Record<string, string>>, keys: readonly string[], fallback: string): string;
+
+// @public
+export interface TextTarget {
+    readonly id: string;
+    readonly target: string;
+}
 
 // @public
 export function toCsv<T>(columns: readonly Column<T>[], rows: readonly T[]): string;

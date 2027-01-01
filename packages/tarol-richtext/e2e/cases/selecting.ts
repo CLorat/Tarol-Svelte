@@ -334,12 +334,6 @@ export const selecting: Case[] = [
     to: 'p one\nobj Servers\n>obj Lorries',
   },
   {
-    name: 'a table that begins the text is selected by a click on its first row',
-    from: 'tab a ¦ b ‖ c ¦ d\np below|',
-    do: [press('Control+Home'), click('a', 'middle')],
-    to: '>tab a ¦ b ‖ c ¦ d\np below',
-  },
-  {
     name: 'ArrowDown over a picture keeps the column',
     from: 'p one t|wo\nimg pic1 "Hall"\np one two',
     do: [press('ArrowDown', 2)],

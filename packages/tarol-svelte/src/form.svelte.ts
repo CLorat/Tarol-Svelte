@@ -97,6 +97,7 @@ export interface Form<I, T> {
   /**
    * Declares that a field shows this path (`FormField` calls it); returns the undo. A client rule's error on a path no
    * field shows and the input has no value for (an id the change builder adds) goes to {@link Form.formError} on submit.
+   * With `.*` at its end the field shows all that is below the path too: a formatted text's `text.<part>` from the server.
    */
   register(path: string): () => void;
   /** Marks a field as touched and checks it against its rules (call it on blur). */
@@ -388,7 +389,12 @@ export function changeForm<I extends object, T = undefined>(
           // paths no field of this input can show ('' is the whole body, e.g. malformed JSON) go to formError
           formError = orphaned(
             serverErrors,
-            (p) => p === '' || (at(input, p) === undefined && !(rulePath(p) in rules)),
+            (p) =>
+              p === '' ||
+              (at(input, p) === undefined &&
+                !(rulePath(p) in rules) &&
+                // nor one that shows all below its path (`text.*`)
+                !Object.keys(shown).some((k) => shown[k] && k.endsWith('*') && p.startsWith(k.slice(0, -1)))),
             (p) => serverDetails[p] ?? [],
           );
         } else {

@@ -39,6 +39,9 @@ describe('fieldKind', () => {
     expect(fieldKind(field('startRental', 'bike'))).toBe('text');
     expect(fieldKind(field('startRental', 'note'), 'multiline')).toBe('textarea');
     expect(fieldKind(field('startRental', 'bike'), 'scan')).toBe('scan');
+    expect(fieldKind({ type: 'formatted' })).toBe('formatted');
+    // a client from before the type was known: the model's hint says it
+    expect(fieldKind({ type: 'unknown' }, 'formatted')).toBe('formatted');
     expect(fieldKind(field('issueInvoice', 'amount'))).toBe('number');
     expect(fieldKind(field('countRide', 'day'))).toBe('date');
     expect(fieldKind(field('reportDamage', 'kind'))).toBe('select');

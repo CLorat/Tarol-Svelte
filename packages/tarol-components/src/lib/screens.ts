@@ -1,12 +1,14 @@
 // The model of a screen app: what tarol-codegen's `shapes` (from the OpenAPI document) and Tarol-Language's `app` (from
 // the model, screens.ts) say, and the pure functions the default screens render from. No Svelte here: unit-tested in Node.
 import type { ChangeRequest, Created } from '@clorat/tarol-client';
+import type { TextRules } from '@clorat/tarol-richtext/check';
 import type { ReadRequest, Rules } from '@clorat/tarol-svelte';
+import { noText } from './formatted.js';
 
 /**
  * One field as tarol-codegen's `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
  * `duration` (a `TimeSpan`, `1.02:03:04`), `uuid`, `id` (an id of the aggregate `id`), `enum` (named `enum` in
- * `shapes.enums`, or inline `values`), `list` (of `of`), `record` (its `fields`) or `unknown`; and `user`, which the default
+ * `shapes.enums`, or inline `values`), `list` (of `of`), `record` (its `fields`), `formatted` (a formatted text) or `unknown`; and `user`, which the default
  * screens give a member the model types `User` (`ReadModel.users`). `nullable`: null is a value; `optional`: the member may
  * be absent.
  */
@@ -200,6 +202,8 @@ export interface ReadModel {
    * (`request`, a tarol-codegen read of kind `file`) that signs a link to it.
    */
   readonly photos?: readonly PhotoModel[];
+  /** A view's formatted texts (Tarol-Language `FormattedText` fields, D-95): shown as such. */
+  readonly texts?: readonly string[];
 }
 
 /** A photo of a view: its field and the file view's request (`{ field: 'photo', request: 'rentalDetailsPhoto' }`). */
@@ -244,13 +248,18 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
   readonly pickers: Readonly<
     Record<string, { readonly list: string; readonly label: string; readonly labelRef?: string | undefined }>
   >;
-  /** Input hints per command and field (`multiline`; `scan`: typed or scanned). */
+  /** Input hints per command and field (`multiline`; `scan`: typed or scanned; `formatted`: a formatted text). */
   readonly hints: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /**
    * Per command and scanned input: the barcode formats the camera looks for, `[]` for every format (Tarol-Language D-68;
    * absent when the model scans nothing).
    */
   readonly scans?: Readonly<Record<string, Readonly<Record<string, { readonly formats: readonly string[] }>>>>;
+  /**
+   * Per command and formatted text what it allows (Tarol-Language D-95; `TextRules` of `@clorat/tarol-richtext`), or `code`:
+   * the app gives the rules (ScreenApp's `rules`).
+   */
+  readonly texts?: Readonly<Record<string, Readonly<Record<string, TextRules | 'code'>>>>;
   /** Per command: the field a coded refusal belongs to. */
   readonly errorFields: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The screens the roles may open. */
@@ -291,16 +300,19 @@ export type FieldKind =
   | 'texts'
   | 'record'
   | 'records'
+  | 'formatted'
   | 'unsupported';
 
 /**
  * The input for a field shape: text (with its client rules from `rules`), a number, a date, a date-time or a time; a box
  * for a boolean; a select for an enum; a reference picker (`Combobox`) for an id with a picker list, several for a list
  * of them; boxes for a list of enum values; a list of texts; one input per member for a record, one row of them per entry
- * for a list of records (S-7). A list of ids without a picker list, or of anything else, is `unsupported`: the app
+ * for a list of records (S-7); the editor for a formatted text. A list of ids without a picker list, or of anything else, is `unsupported`: the app
  * provides that field.
  */
 export function fieldKind(shape: FieldShape, hint?: string, picker = true): FieldKind {
+  // the hint too: a client generated before the type was known says `unknown`
+  if (shape.type === 'formatted' || hint === 'formatted') return 'formatted';
   switch (shape.type) {
     case 'text':
     case 'uuid':
@@ -392,6 +404,7 @@ function emptyValue(shape: FieldShape): unknown {
   if (shape.type === 'list') return [];
   if (shape.type === 'record' && shape.fields && !shape.nullable) return blankRecord(shape);
   if (shape.type === 'boolean' && !shape.nullable) return false;
+  if (shape.type === 'formatted' && !shape.nullable) return noText;
   return null;
 }
 

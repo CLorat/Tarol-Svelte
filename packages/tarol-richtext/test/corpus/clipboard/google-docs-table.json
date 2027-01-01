@@ -1,0 +1,11 @@
+{
+  "parts": [
+    "table head",
+    "  Load | Straps",
+    "  Pallet | 2 / or a net",
+    "  Drums, in the net | "
+  ],
+  "lost": {
+    "cells": 1
+  }
+}

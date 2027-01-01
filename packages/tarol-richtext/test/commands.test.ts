@@ -13,10 +13,10 @@ const text = (id: string, words: string, more: Partial<Part> = {}): Part => ({
   runs: words ? [{ text: words }] : [],
   ...more,
 });
-const begin = (parts: Part[], selection: TextSelection, stored: FormattedText = { v: 1, parts }): Session => {
+const begin = (parts: readonly Part[], selection: TextSelection, stored: FormattedText = { v: 1, parts }): Session => {
   const session = new Session({
     text: stored,
-    rules: { images: true, lists: true, bold: true, paragraphStyles: ['note'] },
+    rules: { images: true, lists: true, bold: true, headings: [1, 2], paragraphStyles: ['note'] },
     kinds: {},
     names: {},
   });
@@ -25,6 +25,8 @@ const begin = (parts: Part[], selection: TextSelection, stored: FormattedText = 
 };
 const caret = (part: string, at: number): TextSelection => ({ kind: 'text', anchor: { part, at }, head: { part, at } });
 const object = (part: string): TextSelection => ({ kind: 'part', part });
+const short = (parts: readonly Part[]): string =>
+  parts.map((p) => (p.runs ? `${p.kind}${String(p.level ?? '')} ${p.runs[0]?.text ?? ''}` : '[]')).join('|');
 
 describe('Backspace and Delete with the caret beside a picture', () => {
   const pictures = [image('pppppp'), image('qqqqqq')];
@@ -49,6 +51,32 @@ describe('Backspace and Delete with the caret beside a picture', () => {
   test("at the edge of the text: there is nothing on that side, so it can't be done", () => {
     expect(begin(pictures, caret('pppppp', 0)).can('backspace')).toBe(false);
     expect(begin(pictures, caret('qqqqqq', 1)).can('forward')).toBe(false);
+  });
+});
+
+describe('a picture that is selected', () => {
+  test('is selected as a whole when the selection goes from one side of it to the other', () => {
+    const s = begin([text('aaaaaa', 'one'), image('pppppp')], caret('aaaaaa', 1));
+    s.select({ kind: 'text', anchor: { part: 'pppppp', at: 1 }, head: { part: 'pppppp', at: 0 } });
+    expect(s.state.selection).toEqual(object('pppppp'));
+  });
+  test('gets another picture, words and a width, and loses the last two again', () => {
+    const s = begin([text('aaaaaa', 'one'), { ...image('pppppp'), alt: 'Hall' }], object('pppppp'));
+    const now = (arg: unknown): Partial<Part> | undefined => {
+      s.run('image', arg);
+      return s.state.parts[1];
+    };
+    const bare = image('pppppp');
+    expect(now({ width: 40 })).toEqual({ ...bare, alt: 'Hall', width: 40 });
+    // no width that a text can have: it stays as it is
+    for (const width of ['wide', 9, 101, 50.5]) expect(now({ width })).toMatchObject({ width: 40 });
+    expect(now({ image: 'p2' })).toEqual({ ...bare, image: 'p2', alt: 'Hall', width: 40 });
+    expect(now({ width: null })).toEqual({ ...bare, image: 'p2', alt: 'Hall' });
+    expect(now({ alt: null })).toEqual({ ...bare, image: 'p2' });
+    expect(now({ image: '' })).toEqual({ ...bare, image: 'p2' });
+    expect(s.can('image', {})).toBe(false);
+    s.select(caret('aaaaaa', 1));
+    expect(s.can('image', { width: 40 })).toBe(false);
   });
 });
 
@@ -80,14 +108,96 @@ describe('a command that has nothing to do', () => {
 });
 
 describe('Enter beside and in what belongs to a picture', () => {
+  const deep = { ...image('pppppp'), level: 1 };
+  const item = text('aaaaaa', 'a', { kind: 'number', level: 1 });
   test('a selected picture stays: a line begins below it, as deep as it is', () => {
-    for (const name of ['enter', 'lineBreak']) {
-      const deep = { ...image('pppppp'), level: 1 };
-      const s = begin([text('aaaaaa', 'a', { kind: 'bullet', level: 1 }), deep], object('pppppp'));
-      expect(s.run(name), name).toBe(true);
-      expect(s.state.parts).toMatchObject([{ id: 'aaaaaa' }, deep, { kind: 'paragraph', level: 1, runs: [] }]);
-      expect(s.state.parts).toHaveLength(3);
+    const s = begin([item, deep], object('pppppp'));
+    expect(s.run('lineBreak')).toBe(true);
+    expect(s.state.parts).toMatchObject([item, deep, { kind: 'paragraph', level: 1, runs: [] }]);
+    expect(s.state.parts).toHaveLength(3);
+  });
+  test.each<[string, readonly Part[], TextSelection, string]>([
+    ['behind the last thing of a step the next step begins', [item, deep], caret('pppppp', 1), 'number1 a|[]|number1 '],
+    ['so it does for a selected one', [item, deep], object('pppppp'), 'number1 a|[]|number1 '],
+    [
+      'with the steps below it going on',
+      [item, deep, text('bbbbbb', 'b', { kind: 'number', level: 1 })],
+      caret('pppppp', 1),
+      'number1 a|[]|number1 |number1 b',
+    ],
+    [
+      'within a step a paragraph of the step begins',
+      [item, deep, text('bbbbbb', 'b', { level: 1 })],
+      caret('pppppp', 1),
+      'number1 a|[]|paragraph1 |paragraph1 b',
+    ],
+    [
+      'between two pictures of a step too',
+      [item, deep, { ...deep, id: 'qqqqqq' }],
+      caret('pppppp', 1),
+      'number1 a|[]|paragraph1 |[]',
+    ],
+    ['above the first one a paragraph', [image('pppppp')], caret('pppppp', 0), 'paragraph |[]'],
+    ['outside of a list it is a paragraph', [image('pppppp')], caret('pppppp', 1), '[]|paragraph '],
+  ])('%s', (_, parts, selection, now) => {
+    const s = begin(parts, selection);
+    expect(s.run('enter')).toBe(true);
+    expect(short(s.state.parts)).toBe(now);
+    s.run('undo');
+    expect(s.state.parts).toEqual(parts);
+  });
+  test('behind it a line can begin as what somebody chooses', () => {
+    for (const [arg, now] of [
+      [{ kind: 'number' }, 'number1 a|[]|number1 '],
+      [{ kind: 'heading', level: 2 }, 'number1 a|[]|heading2 '],
+      [{ kind: 'paragraph' }, 'number1 a|[]|paragraph '],
+    ] as const) {
+      const s = begin([item, deep], caret('pppppp', 1));
+      expect(s.can('kind', arg)).toBe(true);
+      s.run('kind', arg);
+      expect(short(s.state.parts)).toBe(now);
+      expect(s.state.selection).toEqual(caret(s.state.parts[2]?.id ?? '', 0));
     }
+    // a selected picture is no place for a line
+    expect(begin([item, deep], object('pppppp')).can('kind', { kind: 'number' })).toBe(false);
+  });
+});
+
+describe('a paragraph or an item is taken out as a whole', () => {
+  const item = (id: string, level: number): Part => text(id, id[0] ?? '', { kind: 'number', level });
+  const step = [
+    item('aaaaaa', 1),
+    { ...image('pppppp'), level: 1 },
+    item('bbbbbb', 2),
+    text('cccccc', 'c', { level: 1 }),
+    item('dddddd', 1),
+  ];
+  test.each<[string, readonly Part[], TextSelection, string, string]>([
+    ['a step with its picture and its sub-steps', step, caret('aaaaaa', 1), 'number1 d', 'dddddd 0'],
+    ['a sub-step alone', step, caret('bbbbbb', 0), 'number1 a|[]|paragraph1 c|number1 d', 'cccccc 0'],
+    ['the last one', step, caret('dddddd', 0), 'number1 a|[]|number2 b|paragraph1 c', 'cccccc 1'],
+    [
+      'all that a selection touches',
+      step,
+      { kind: 'text', anchor: { part: 'cccccc', at: 0 }, head: { part: 'dddddd', at: 1 } },
+      'number1 a|[]|number2 b',
+      'bbbbbb 1',
+    ],
+  ])('%s', (_, parts, selection, now, at) => {
+    const s = begin(parts, selection);
+    expect(s.can('removePart')).toBe(true);
+    s.run('removePart');
+    expect(short(s.state.parts)).toBe(now);
+    const { selection: to } = s.state;
+    expect(to.kind === 'text' && `${to.head.part} ${String(to.head.at)}`).toBe(at);
+    s.run('undo');
+    expect(s.state.parts).toEqual(parts);
+  });
+  test('the only one leaves an empty paragraph, and a picture or a cell has commands of its own', () => {
+    const s = begin([item('aaaaaa', 1)], caret('aaaaaa', 0));
+    s.run('removePart');
+    expect(short(s.state.parts)).toBe('paragraph ');
+    expect(begin(step, object('pppppp')).can('removePart')).toBe(false);
   });
 });
 

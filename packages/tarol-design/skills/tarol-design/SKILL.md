@@ -48,7 +48,8 @@ description: >-
    takes it back (to the chosen option's label where one is chosen).
    For a server search pass `filter={false}` (Enter then takes the exact name only; `more={false}` when the options are every match, `more` for a first page the box filters itself), fetch in `onquery(text)` and set `options`; `loading` shows the loading
    text, and Enter waits for the options; `empty` says why there are none (the search failed). Dates: `<DateField bind:value>` binds `'YYYY-MM-DD' | null` (a backend `DateOnly`).
-9. Actions in a menu: `<MenuButton items={[{ id, label, disabled? }]} onselect={(id) => …}>Actions</MenuButton>`; never a
+9. Actions in a menu: `<MenuButton items={[{ id, label, disabled? }]} onselect={(id) => …}>Actions</MenuButton>` (an item with `checked` is one to
+   tick, `keepFocus` leaves the focus in a text when a pointer opens it); never a
    `<select>` for actions. Sections: `<Tabs label tabs={[{ id, label }]} bind:selected>{#snippet children(id)}…{/snippet}</Tabs>`.
    Keyboard (arrows, Home/End, Escape, focus return) is built in; do not add your own key handlers, and
    no height: a long menu or list fits the window and scrolls. `keep={[ids]}` keeps

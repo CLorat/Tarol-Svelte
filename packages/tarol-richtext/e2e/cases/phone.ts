@@ -1,4 +1,4 @@
-import { click, gboard, letters, press, run, samsung, swiftkey, type } from '../lib/actions.ts';
+import { click, direct, gboard, letters, press, run, samsung, swiftkey, type } from '../lib/actions.ts';
 import type { Case } from '../lib/case.ts';
 
 /** On a phone's screen, with a phone's keyboards. */
@@ -493,5 +493,181 @@ export const phone: Case[] = [
     from: 'p one\nimg pic1 "Hall"\np below here',
     do: [{ tap: { words: 'Hall' } }, { tap: { words: 'here', side: 'end' } }, gboard(letters('x'), 'done')],
     to: 'p one\nimg pic1 "Hall"\np below herex|',
+  },
+];
+
+/** Only for a keyboard that composes nothing: every letter for itself, a word put right by a deletion with a range, Backspace held. */
+export const without: Case[] = [
+  {
+    name: 'a word is put right by the blank, three times in a line',
+    from: 'p |',
+    do: [
+      direct(letters('teh'), { correct: 'the' }, letters('dor'), { correct: 'door' }, letters('si'), { correct: 'is' }),
+    ],
+    to: 'p the door is |',
+  },
+  {
+    name: 'a corrected word in the middle of a line',
+    from: 'p one | three',
+    do: [direct(letters('tow'), { correct: 'two' })],
+    to: 'p one two | three',
+  },
+  {
+    name: 'a bold word is put right: it stays bold',
+    from: 'p a *wro|* c',
+    do: [direct(letters('d'), { correct: 'word' })],
+    to: 'p a *word |* c',
+  },
+  {
+    name: 'the only word of an item is put right',
+    from: '# one\n# teh|',
+    do: [direct({ correct: 'the' })],
+    to: '# one\n# the |',
+    why: 'for a moment the line is empty',
+  },
+  {
+    name: 'the first word of a line under a picture is put right',
+    from: '# one\nimg1 pic1 "Hall"\np1 teh|',
+    do: [direct({ correct: 'the' })],
+    to: '# one\nimg1 pic1 "Hall"\np1 the |',
+  },
+  {
+    name: 'a word right behind a target is put right',
+    from: 'p {role:r1}teh|',
+    do: [direct({ correct: 'the' })],
+    to: 'p {role:r1}the |',
+  },
+  {
+    name: 'a word right before a target is put right',
+    from: 'p teh|{role:r1}',
+    do: [direct({ correct: 'the' })],
+    to: 'p the |{role:r1}',
+  },
+  {
+    name: 'a word whose last letters are bold is put right: it looks as its first letter did',
+    from: 'p a t*eh|*',
+    do: [direct({ correct: 'the' })],
+    to: 'p a the |',
+    why: 'what replaces a selection takes the look of the first letter that goes',
+  },
+  {
+    name: 'a word behind a line break is put right',
+    from: 'p one⏎teh|',
+    do: [direct({ correct: 'the' })],
+    to: 'p one⏎the |',
+  },
+  {
+    name: 'the last word of a link is put right: it stays linked',
+    from: 'p a <see teh|> b',
+    do: [direct({ enterWith: 'the' })],
+    to: 'p a <see the>\np |␣b',
+    why: 'the keyboard takes the word out and puts another one in, at once: for a person a letter was put right',
+  },
+  {
+    name: 'the only word of a link is put right: it stays linked',
+    from: 'p a <teh|> b',
+    do: [direct({ enterWith: 'the' })],
+    to: 'p a <the>\np |␣b',
+  },
+  {
+    name: 'a word put right, then undone: first the one word, then the other',
+    from: 'p a |',
+    do: [direct(letters('teh'), { correct: 'the' }), run('undo')],
+    to: 'p a teh|',
+    why: 'the correction is one thing that somebody may not want; what was typed must come back',
+  },
+  {
+    name: 'words from the bar above the keyboard, each with its blank',
+    from: 'p |',
+    do: [direct({ lines: 'wir ' }, { lines: 'laden ' }, { lines: 'heute ' }, { lines: 'aus' }, letters('.'))],
+    to: 'p wir laden heute aus.|',
+  },
+  {
+    name: 'a first word at once in an empty item',
+    from: '# a\n# |',
+    do: [direct({ lines: 'open ' })],
+    to: '# a\n# open |',
+  },
+  {
+    name: 'a whole word at once over a selected one',
+    from: 'p a ^bcd| e',
+    do: [direct({ lines: 'xyz' })],
+    to: 'p a xyz| e',
+  },
+  {
+    name: 'a letter at once over several parts',
+    from: 'p a^b\n# c\n- d|e',
+    do: [direct(letters('xy'))],
+    to: 'p axy|e',
+  },
+  {
+    name: 'Backspace held within a line',
+    from: 'p a\np one two|',
+    do: [direct({ held: 5 })],
+    to: 'p a\np on|',
+  },
+  {
+    name: 'Backspace held over the start of the line into the one above',
+    from: 'p one\np two|',
+    do: [direct({ held: 5 })],
+    to: 'p on|',
+  },
+  {
+    name: 'Backspace held through an item: it becomes a paragraph of the step above, then joins',
+    from: '# one\n# two|',
+    do: [direct({ held: 6 })],
+    to: '# on|',
+    why: 'three letters, the number, the line, a letter',
+  },
+  {
+    name: 'Backspace held through a target and a bold word',
+    from: 'p x {role:r1} *ab*|',
+    do: [direct({ held: 5 })],
+    to: 'p x|',
+  },
+  {
+    name: 'Backspace held to the start of everything, and on',
+    from: 'h1 ab|',
+    do: [direct({ held: 8 }, ...['new'].map(letters))],
+    to: 'p new|',
+  },
+  {
+    name: 'Backspace held at a picture takes it as a whole, once it is selected',
+    from: 'p a\nimg pic1 "Hall"\np b|',
+    do: [direct({ held: 2 })],
+    to: 'p a\n>img pic1 "Hall"\np',
+    why: 'the letter, then the picture is only selected',
+  },
+  {
+    name: 'a heading by its sign, letter by letter',
+    from: 'p |',
+    do: [direct(letters('# Title'), 'enter', letters('- a'), 'enter', letters('b'))],
+    to: 'h1 Title\n- a\n- b|',
+  },
+  {
+    name: 'Enter in an empty item, up two levels, and a next step',
+    from: '# a\n-- b|',
+    do: [direct('enter', 'enter', letters('c'))],
+    to: '# a\n-- b\n# c|',
+  },
+  {
+    name: 'bold for what comes next, then letters and a word put right',
+    from: 'p a |',
+    do: [run('bold'), direct(letters('teh'), { correct: 'the' }, letters('x'))],
+    to: 'p a *the x|*',
+  },
+  {
+    name: 'its clipboard with one line stays in the line',
+    from: 'p a| b',
+    do: [direct({ lines: ' long text from elsewhere' })],
+    to: 'p a long text from elsewhere| b',
+  },
+  {
+    name: 'its clipboard with a list, whose last lines are empty',
+    from: 'h1 Title|',
+    do: [direct('enter', { lines: '- sweep\n1. Lift, while nobody \n2. \n3. \n4. stands below it\n5. ' })],
+    to: 'h1 Title\n- sweep\n# Lift, while nobody␣\n#\n#\n# stands below it\n# |',
+    why: 'a phone gave its clipboard so; every line has its sign',
+    anyCaret: true,
   },
 ];

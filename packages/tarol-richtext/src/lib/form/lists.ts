@@ -41,10 +41,18 @@ export function numbers(lines: readonly Line[]): number[] {
   });
 }
 
+/**
+ * How the numbers of a level are written, as HTML's `type` of a list says it: 1. and under it a. and i., so that "step 2" means
+ * one step. The fourth level begins again with 1.
+ */
+export const typeOf = (level: number): 'a' | 'i' | undefined => (level === 2 ? 'a' : level === 3 ? 'i' : undefined);
+
 /** A list of the outline: its items stand under each other. */
 export interface OutlineList {
   /** `number` for a numbered list, else the kind of its items. */
   readonly list: string;
+  /** How its numbers are written: 1. if missing. */
+  readonly type: 'a' | 'i' | undefined;
   /** The items. */
   readonly items: readonly OutlineItem[];
 }
@@ -66,6 +74,7 @@ export type OutlineNode = number | OutlineList;
 export function outline(lines: readonly Line[]): OutlineNode[] {
   interface Open {
     list: string;
+    type: 'a' | 'i' | undefined;
     items: { at: number; number: number; under: OutlineNode[] }[];
   }
   const top: OutlineNode[] = [];
@@ -84,14 +93,14 @@ export function outline(lines: readonly Line[]): OutlineNode[] {
     open = open.slice(0, level);
     // a text of somebody else may jump over a level: that one gets an item without a line
     while (open.length < level - 1) {
-      const list: Open = { list: 'bullet', items: [{ at: -1, number: 0, under: [] }] };
+      const list: Open = { list: 'bullet', type: undefined, items: [{ at: -1, number: 0, under: [] }] };
       under(open.length).push(list);
       open.push(list);
     }
     let list = open[level - 1];
     if (list?.list !== line.kind || line.start !== undefined) {
       open.length = level - 1;
-      list = { list: line.kind, items: [] };
+      list = { list: line.kind, type: line.kind === 'number' ? typeOf(level) : undefined, items: [] };
       under(level - 1).push(list);
       open.push(list);
     }

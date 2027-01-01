@@ -31,8 +31,8 @@ export interface CellPlace {
 }
 
 /**
- * What is selected: text (a caret if both ends are the same), one whole part, or cells of a table. In a cell nobody can
- * select yet: `select` refuses it.
+ * What is selected: text (a caret if both ends are the same), one whole part, or the cells between two corners of a table.
+ * Text in a table stays in one cell: from cell to cell it is cells, and over the border of the table the table goes along whole.
  */
 export type TextSelection =
   | { readonly kind: 'text'; readonly anchor: Point; readonly head: Point }
@@ -77,6 +77,31 @@ export function cellAt(parts: readonly Part[], place: Place): readonly Line[] {
   const part = parts[indexOf(parts, place.part)];
   const column = part?.columns?.findIndex((c) => c.id === place.column) ?? -1;
   return part?.rows?.find((r) => r.id === place.row)?.cells[column]?.lines ?? [];
+}
+
+/** The rows and the columns between the two corners of selected cells, from the first to the one behind the last. */
+export function cornersOf(
+  { rows = [], columns = [] }: Part,
+  { anchor, head }: { readonly anchor: CellPlace; readonly head: CellPlace },
+): { readonly rows: readonly [number, number]; readonly columns: readonly [number, number] } {
+  const between = (list: readonly { readonly id: string }[], a: string, b: string): [number, number] => {
+    const [x, y] = [a, b].map((id) => list.findIndex((item) => item.id === id)) as [number, number];
+    return [Math.min(x, y), Math.max(x, y) + 1];
+  };
+  return { rows: between(rows, anchor.row, head.row), columns: between(columns, anchor.column, head.column) };
+}
+
+/** The cells that are selected, row by row. */
+export function cellsOf(
+  table: Part,
+  selection: { readonly anchor: CellPlace; readonly head: CellPlace },
+): (CellPlace & { readonly part: string })[] {
+  const at = cornersOf(table, selection);
+  return (table.rows ?? [])
+    .slice(...at.rows)
+    .flatMap((r) =>
+      (table.columns ?? []).slice(...at.columns).map((c) => ({ part: table.id, row: r.id, column: c.id })),
+    );
 }
 
 /** The line at a place. */
