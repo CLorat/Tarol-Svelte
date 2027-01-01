@@ -5,6 +5,7 @@ import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { expectAccessible } from './axe.js';
+import Formatted from './fixtures/Formatted.svelte';
 import Guides from './fixtures/Guides.svelte';
 import { guideClient, guides } from './fixtures/guides.js';
 
@@ -185,5 +186,48 @@ describe('a form', () => {
     await page.getByRole('button', { name: 'Use the new value' }).click();
     await expect.element(box()).toHaveTextContent('Theirs');
     await expect.element(box()).toHaveFocus();
+  });
+});
+
+describe('a field of its own', () => {
+  const field = () => {
+    const ends = vi.fn();
+    const register = vi.fn((path: string) => () => {
+      ends(path);
+    });
+    const text: FormattedText = { v: 1, parts: [{ id: 'aaaaa1', kind: 'paragraph', runs: [{ text: 'One' }] }] };
+    interface Held {
+      held: () => FormattedText | null;
+      send: (now: boolean) => void;
+    }
+    const made: Held = mount(Formatted, { target: document.body, props: { text, register } });
+    app = made;
+    flushSync();
+    return { ...made, register, ends };
+  };
+  it('without any words is null, as the command wants it', async () => {
+    const { held } = field();
+    await expect.element(box()).toBeVisible();
+    await box().click();
+    await userEvent.keyboard('{Control>}a{/Control}{Backspace}');
+    expect(held()).toBeNull();
+    await userEvent.keyboard('x');
+    expect(held()?.parts).toMatchObject([{ kind: 'paragraph', runs: [{ text: 'x' }] }]);
+  });
+  it('can’t be written in while the form is being sent', async () => {
+    const { send: sending } = field();
+    await expect.element(box()).not.toHaveAttribute('aria-readonly');
+    sending(true);
+    await expect.element(box()).toHaveAttribute('aria-readonly', 'true');
+    sending(false);
+    await expect.element(box()).not.toHaveAttribute('aria-readonly');
+  });
+  it('tells the form that it is gone: an error of it is said elsewhere then', async () => {
+    const { register, ends } = field();
+    expect(register.mock.calls).toEqual([['text'], ['text.*']]);
+    expect(ends).not.toHaveBeenCalled();
+    await unmount(app!);
+    app = undefined;
+    expect(ends.mock.calls).toEqual([['text'], ['text.*']]);
   });
 });
