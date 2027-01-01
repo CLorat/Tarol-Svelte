@@ -11,8 +11,8 @@ import {
   type PlanSheets,
 } from '../src/lib/plans/index.js';
 import { arrange } from '../src/lib/plans/plan.js';
-import forms from './corpus/plans/form.json?raw';
-import places from './corpus/plans/place.json?raw';
+import forms from './corpus/plans/form.json';
+import places from './corpus/plans/place.json';
 
 interface FormCase {
   name: string;
@@ -32,7 +32,7 @@ interface PlaceCase {
 describe('the stored form', () => {
   // JSON.parse takes the last of two members with one name, so a page can't see that there are two
   const unseen = ['sheets twice', 'x twice'];
-  const all = (JSON.parse(forms) as { form: FormCase[] }).form;
+  const all = forms.form as FormCase[];
   it('has the two samples that no page can see', () => {
     expect(all.filter((c) => unseen.includes(c.name)).length).toBe(2);
     expect(all.length).toBeGreaterThan(40);
@@ -53,7 +53,7 @@ describe('the stored form', () => {
 });
 
 describe('whether a place counts', () => {
-  for (const c of (JSON.parse(places) as { place: PlaceCase[] }).place)
+  for (const c of places.place as PlaceCase[])
     it(c.name, () => {
       expect(placeToDo(c.place, c.on)).toEqual(
         c.says === undefined ? undefined : { code: c.says, ...(c.detail === undefined ? {} : { detail: c.detail }) },
@@ -62,7 +62,7 @@ describe('whether a place counts', () => {
 
   it('the plan that is shown says the same about its own places', () => {
     let n = 0;
-    for (const c of (JSON.parse(places) as { place: PlaceCase[] }).place) {
+    for (const c of places.place as PlaceCase[]) {
       const here = c.on.find((o) => o.of === c.place.of && o.kind === c.place.kind);
       if (!here?.plan) continue;
       n++;

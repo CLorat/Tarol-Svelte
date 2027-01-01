@@ -1,3 +1,5 @@
+import type { Result } from '@clorat/tarol-client';
+
 /** The colour of a state (a token). A state also has its name and a sign, so it is never said by its colour alone. */
 export type PlanTone = 'accent' | 'danger' | 'warning' | 'success' | 'muted';
 
@@ -79,6 +81,12 @@ export interface PlanItem {
   /** The address of its own plan, e.g. that of a room. */
   plan?: string | undefined;
 }
+
+/**
+ * Saves where an entry stands; without a place it is taken off. A Result of the client, or anything with `ok`: what it
+ * refuses, and a promise that fails, keeps the spot.
+ */
+export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown>>;
 
 /** What is shown: the switches that are on. None of a row is as good as all of them. */
 export interface PlanFilter {
@@ -198,9 +206,21 @@ export function holding(rows: readonly PlanRow[]): ReadonlyMap<string, readonly 
   return held;
 }
 
-interface Spot {
+/** A point of a sheet. */
+export interface Spot {
   readonly x: number;
   readonly y: number;
+}
+
+/** What is nearest to a spot. Further away than a tenth of the sheet's width, nobody calls it near. */
+export function nearTo(rows: readonly PlanRow[], s: Spot): PlanRow | undefined {
+  let near: PlanRow | undefined;
+  let best = unit / 10;
+  for (const r of rows) {
+    const far = Math.hypot((r.spot?.x ?? 0) - s.x, (r.spot?.y ?? 0) - s.y);
+    if (far <= best) [near, best] = [r, far];
+  }
+  return near;
 }
 
 /**
