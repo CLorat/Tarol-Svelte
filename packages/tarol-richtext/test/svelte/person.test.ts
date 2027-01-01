@@ -146,6 +146,14 @@ describe('the description of a picture', () => {
   });
 });
 
+it('behind the last picture the toolbar says that text is written there', async () => {
+  const { editor } = await field({ value: text(p('a', 'One', step), { ...image, level: 1 }) });
+  editor.focus();
+  editor.run('select', { kind: 'text', anchor: { part: 'i', at: 1 }, head: { part: 'i', at: 1 } });
+  await frame();
+  await expect.element(tool(/^Kind of paragraph/)).toHaveTextContent('Text');
+});
+
 describe('a menu', () => {
   it('stays in the window, wherever the toolbar of a phone is, and uses the room there is', async () => {
     await page.viewport(360, 400);

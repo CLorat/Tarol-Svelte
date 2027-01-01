@@ -118,6 +118,10 @@ export function kindHere({ editor, rules, say, kinds }: Tools): { readonly id: s
     const own = isOwn(kind) ? (entryOf(kinds, kind) ?? say.own('kind', kind)) : '';
     return { id: '', words: kind === 'image' ? say('picture') : kind === 'table' ? say('table') : own };
   }
+  // the line beside a picture or a table: what is written there is text
+  const { anchor, head } = selection.kind === 'text' ? selection : {};
+  if (anchor && anchor.part === head?.part && anchor.at === head.at && anchor.row === undefined)
+    if (!editor.parts().find((p) => p.id === anchor.part)?.runs) return { id: 'text', words: say('kind.text') };
   const style = (rules.paragraphStyles ?? []).find((key) => editor.on('style', key) === true);
   if (style !== undefined) return { id: `style:${style}`, words: say.own('style', style) };
   for (const level of [1, 2, 3])
