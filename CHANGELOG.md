@@ -4,6 +4,19 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- tarol-components: a picture of a plan may be a function that fetches it (`FetchPicture`), where an address can't say who is signed in: `src` and `small` of a `PlanSheet`, `sheetsOf`, `picture` of `PlanSheetsField` and of `plans` on `ScreenApp`. It is called once somebody sees the picture, for the large one with the first zoom; aborted when nobody looks any more; shared by everything in one view; at most 32 MiB are kept, and the object URLs are made and revoked by the view. `PlanSheet.file` says which file it is, so that it isn't fetched again after a read; `sheetsOf` sets it.
+- tarol-components: `holder` of a `PlanItem`, for a room that your own filter leaves out and whose things are still shown: it has its pin, says that it is only there for what is in it, and is counted and listed nowhere.
+- tarol-components: `numbers` on `PlanView` (`PlanNumbers`), how many entries there are of each sort where not all are sent: "1,000 of 4,300 shown", on the switches, sheets, groups and pins. They count only for the switches they were counted with, and never if they are less than what is drawn. `more` on `PlanPlacing`.
+
+### Changed
+
+- tarol-components: a plan's picture that can't be had has "Try again" beside the words, also with an address, and a `PlanCutout` says it at all. If only the large one is missing, the page says that it shows the small one.
+- tarol-components: the default screens ask `plans.picture` for a picture when it is seen, no longer for all of them at once. A detail whose pictures can't be had shows its plan with the pins and "Try again"; it went back to the tables.
+- tarol-components: a bubble of a plan counts only entries that are shown, not the rooms that are only there for what is in them.
+- tarol-components: to upgrade, code that reads `src` or `small` of a `PlanSheet` as a string asks `typeof … === 'string'` first (what `sheetsOf` makes of addresses keeps strings), and `plan.again` is in `plansEn` and `plansDe`, no longer in `sheetsEn` and `sheetsDe`.
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

@@ -3296,7 +3296,7 @@
   "PlanCutout": {
     "package": "@clorat/tarol-components/plans",
     "name": "PlanCutout",
-    "doc": "Where one thing stands: a small piece of the sheet around its pin, and below it the words, e.g. \"Building 2, Ground floor\". For the thing's own page; it links to the plan, which opens at it (`at` of PlanView). It loads the small picture where there is one. A place that doesn't count any more is said, not drawn.",
+    "doc": "Where one thing stands: a small piece of the sheet around its pin, and below it the words, e.g. \"Building 2, Ground floor\". For the thing's own page; it links to the plan, which opens at it (`at` of PlanView). It loads the small picture where there is one; where a function fetches it, that is called once the cutout is in view. A place that doesn't count any more is said, not drawn.",
     "extends": "",
     "props": [
       {
@@ -3444,6 +3444,14 @@
         "doc": "Whether an entry can be taken off. Default `true`."
       },
       {
+        "name": "more",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "There are more entries than these: what has no place yet is then at least as many (\"40+\")."
+      },
+      {
         "name": "zoom",
         "type": "number",
         "optional": true,
@@ -3493,11 +3501,11 @@
       },
       {
         "name": "picture",
-        "type": "(id: string) => string | Promise<string>",
+        "type": "(id: string) => string | FetchPicture | Promise<string>",
         "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "Where a file is, by its id; a promise if the address has to be asked for."
+        "doc": "Where a file is, by its id: its address, a promise if that has to be asked for, or a function that fetches the file. Called once somebody sees the picture."
       },
       {
         "name": "upload",
@@ -3650,6 +3658,14 @@
         "bindable": false,
         "default": "false",
         "doc": "There are more entries than these: the plan then says so, and writes its numbers as \"40+\"."
+      },
+      {
+        "name": "numbers",
+        "type": "PlanNumbers",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "How many there are of each sort, from who knows all: then the numbers are exact, and say how many of them are shown."
       },
       {
         "name": "note",

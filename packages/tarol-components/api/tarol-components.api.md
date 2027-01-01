@@ -1013,7 +1013,8 @@ export interface ScreenPlanOf extends PlanOf {
 export interface ScreenPlans {
     readonly items?: ((field: ScreenPlanField) => Promise<readonly PlanItem[]>) | undefined;
     readonly on?: ((field: ScreenPlanField) => Promise<readonly ScreenPlanOf[]>) | undefined;
-    readonly picture: (id: string, sheets?: ScreenPlanSheets) => string | Promise<string>;
+    // Warning: (ae-forgotten-export) The symbol "FetchPicture" needs to be exported by the entry point index.d.ts
+    readonly picture: (id: string, sheets?: ScreenPlanSheets) => string | FetchPicture | Promise<string>;
     readonly upload?: ((picture: Blob, how: Sending, sheets?: ScreenPlanSheets) => Promise<string>) | undefined;
 }
 

@@ -432,7 +432,7 @@ describe('a new drawing', () => {
     await expect.element(page.getByText('Do the entries still fit?')).toHaveFocus();
     // the small one is there already; the large one comes when somebody looks closer
     await expect.poll(() => question.element().querySelectorAll('.t-fits-old img').length).toBe(1);
-    expect([...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
+    await expect.poll(() => [...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
     const pins = [...question.element().querySelectorAll<HTMLElement>('[data-drawn]')];
     expect(pins.map((p) => [p.title, p.style.left, p.style.top])).toEqual([['Camera 1', '25%', '20%']]);
     const over = question.element().querySelector('.t-fits-new')!;
@@ -734,7 +734,7 @@ describe('found by who tried it', () => {
     await userEvent.click(button('Remove First floor'));
     await userEvent.click(button('Put First floor back'));
     await expect.poll(() => document.querySelectorAll('.t-sheets-picture img').length).toBe(2);
-    expect(asked.sort()).toEqual([ground.picture.small, upper.picture.id]);
+    await expect.poll(() => [...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
   });
 
   it('sends no small picture for one that was cancelled, nor anything for a sheet that was taken out', async () => {

@@ -12,6 +12,9 @@ import type { SendPicture } from '@clorat/tarol-richtext/editor';
 import type { Snippet } from 'svelte';
 
 // @public
+export type FetchPicture = (signal: AbortSignal) => Promise<Blob | string>;
+
+// @public
 export function placeOn(place: PlaceOnPlan | null | undefined, here: Pick<PlanOf, 'of' | 'kind'>, plans: readonly PlanOf[]): Pick<PlanItem, 'place' | 'placed' | 'gone'>;
 
 // @public
@@ -71,6 +74,7 @@ export interface PlanItem {
         href?: string | undefined;
     } | undefined;
     gone?: boolean | undefined;
+    holder?: boolean | undefined;
     href?: string | undefined;
     inside?: string | undefined;
     key: string;
@@ -99,6 +103,18 @@ export interface PlanNarrowed {
 }
 
 // @public
+export interface PlanNumbers {
+    filter?: PlanFilter | undefined;
+    groups?: Readonly<Partial<Record<'inside' | 'above' | 'unplaced' | 'gone', number>>> | undefined;
+    holds?: Readonly<Record<string, number>> | undefined;
+    kinds?: Readonly<Record<string, number>> | undefined;
+    sheets?: Readonly<Record<string, number>> | undefined;
+    states?: Readonly<Record<string, number>> | undefined;
+    total: number;
+    without?: number | undefined;
+}
+
+// @public
 export interface PlanOf {
     readonly kind?: string | undefined;
     readonly of: string;
@@ -124,6 +140,7 @@ export interface PlanPlacingProps {
     items: readonly PlanItem[];
     kinds?: readonly PlanKind[] | undefined;
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
+    more?: boolean | undefined;
     onclose: (unsaved?: Promise<string | undefined>) => void;
     onplace: SavePlace;
     sheet?: string | undefined;
@@ -140,11 +157,12 @@ export const plansEn: Catalogue;
 
 // @public
 export interface PlanSheet {
+    file?: string | undefined;
     height: number;
     id: string;
     name: string;
-    small?: string | undefined;
-    src: string;
+    small?: string | FetchPicture | undefined;
+    src: string | FetchPicture;
     width: number;
 }
 
@@ -168,7 +186,7 @@ export interface PlanSheetsFieldProps {
     max?: number | undefined;
     nullable?: boolean | undefined;
     path: string;
-    picture: (id: string) => string | Promise<string>;
+    picture: (id: string) => string | FetchPicture | Promise<string>;
     removed?: readonly StoredPlanSheet[] | undefined;
     required?: boolean | undefined;
     stored?: (() => PlanSheets | null | undefined) | undefined;
@@ -204,6 +222,7 @@ export interface PlanViewProps {
     more?: boolean | undefined;
     narrowed?: PlanNarrowed | undefined;
     note?: string | undefined;
+    numbers?: PlanNumbers | undefined;
     onopen?: ((item: PlanItem) => void) | undefined;
     onplace?: SavePlace | undefined;
     onspot?: ((place: PlanPlace) => void) | undefined;
@@ -230,7 +249,10 @@ export const sheetsDe: Catalogue;
 export const sheetsEn: Catalogue;
 
 // @public
-export const sheetsOf: (plan: PlanSheets | null | undefined, picture: (id: string) => string) => PlanSheet[];
+export const sheetsOf: <P extends string | FetchPicture>(plan: PlanSheets | null | undefined, picture: (id: string) => P) => (PlanSheet & {
+    src: P;
+    small?: P | undefined;
+})[];
 
 // @public
 export interface StoredPlanPicture {

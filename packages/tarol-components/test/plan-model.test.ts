@@ -98,9 +98,9 @@ describe('a detail with something on its plan', () => {
     ]);
     // the sheets are in the record already
     expect(asked.filter((a) => a.startsWith('/rooms/')).length).toBe(1);
-    expect(plans.picture.mock.calls).toEqual([
-      [sheets.room.sheets[0]!.picture.id, { aggregate: 'Room', id: ids.room, field: 'plan' }],
-    ]);
+    await expect
+      .poll(() => plans.picture.mock.calls)
+      .toEqual([[sheets.room.sheets[0]!.picture.id, { aggregate: 'Room', id: ids.room, field: 'plan' }]]);
     await expectAccessible();
   });
 
@@ -403,6 +403,7 @@ describe('a place in a detail', () => {
       `/rooms/${ids.room}`,
       `/buildings/${ids.building}`,
     ]);
+    await expect.poll(() => plans.picture.mock.calls.length).toBe(1);
     expect(plans.picture).toHaveBeenCalledExactlyOnceWith(sheets.room.sheets[0]!.picture.id, {
       aggregate: 'Room',
       id: ids.room,

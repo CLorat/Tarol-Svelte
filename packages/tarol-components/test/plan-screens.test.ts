@@ -129,7 +129,8 @@ describe('a detail', () => {
     render('buildings', { plans: all({ picture }) });
     await expect.element(page.getByRole('listitem').filter({ hasText: 'First floor' })).toBeVisible();
     await expect.poll(() => document.querySelectorAll('.t-fields img').length).toBe(2);
-    expect(asked.sort()).toEqual([plan.sheets[0]?.picture.small, plan.sheets[1]?.picture.id]);
+    // each once it is in view
+    await expect.poll(() => [...asked].sort()).toEqual([plan.sheets[0]?.picture.small, plan.sheets[1]?.picture.id]);
     await expectAccessible();
   });
 });
