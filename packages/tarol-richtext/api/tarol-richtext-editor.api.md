@@ -177,9 +177,7 @@ export interface CommandArgs {
 
 // @public
 export interface Commanded {
-    // (undocumented)
     <K extends keyof CommandArgs>(name: K, ...arg: undefined extends CommandArgs[K] ? [arg?: CommandArgs[K]] : [arg: CommandArgs[K]]): boolean;
-    // (undocumented)
     <K extends string>(name: K extends keyof CommandArgs ? never : K, arg?: unknown): boolean;
 }
 

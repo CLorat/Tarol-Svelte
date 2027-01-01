@@ -4,11 +4,12 @@
   item, Arrow Up on its last; Arrow keys move (wrapping), Home/End, Enter or Space choose, Escape closes and returns focus
   to the button, Tab closes. A click outside closes it (light dismiss). Use it for actions, not for choosing a value; an item
   with `checked` is a box that is on or off. Further attributes (`title`, `aria-label`, `tabindex`) go to the button.
-
-  How it looks, here as comments in a style are sent to every page: it takes the room beside the button, or opens on the other side
-  where that is less than a few items; one of the two always has as much as `max-height` says first. Where it is cut, `::after` fades
-  its last item into its own colour, and isn't seen where nothing scrolls. The sign of a box that is off is `hidden`, not without a
-  colour: a theme of the system gives every border its own.
+-->
+<!--
+  How it looks, said here because a comment in a style is sent to every page: it takes the room beside the button, or opens on
+  the other side where that is less than a few items; one of the two always has as much as `max-height` says first. Where it is
+  cut, `::after` fades its last item into its own colour, and isn't seen where nothing scrolls. The sign of a box that is off is
+  `hidden`, not without a colour: a theme of the system gives every border its own.
 -->
 <script module lang="ts">
   /** One action. */

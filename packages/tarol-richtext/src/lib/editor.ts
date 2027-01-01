@@ -113,10 +113,12 @@ export interface Asked {
 
 /** A command of the editor with what it takes, or one of the application's own. */
 export interface Commanded {
+  /** One of the editor's own. */
   <K extends keyof CommandArgs>(
     name: K,
     ...arg: undefined extends CommandArgs[K] ? [arg?: CommandArgs[K]] : [arg: CommandArgs[K]]
   ): boolean;
+  /** One of an extension: whether its argument is right is for it to say. */
   <K extends string>(name: K extends keyof CommandArgs ? never : K, arg?: unknown): boolean;
 }
 
