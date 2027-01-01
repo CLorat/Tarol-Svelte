@@ -180,6 +180,7 @@
                   place={plan === 'place'}
                   name={heading(v)}
                   field={{ request: read.request, field: f, id }}
+                  record={{ aggregate: Agg, id, values: v }}
                   plans={ctx.plans}
                 />
               {:catch}

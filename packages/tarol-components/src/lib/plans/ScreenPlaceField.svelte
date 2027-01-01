@@ -9,7 +9,8 @@
   import type { PlanItem, SavePlace } from './plan.js';
   import PlanPlacing from './PlanPlacing.svelte';
   import ScreenPlace from './ScreenPlace.svelte';
-  import { sheetsWith, type ScreenPlanField, type ScreenPlanOf, type ScreenPlans } from './screen-plans.js';
+  import { isUnknown, type Plans } from './model.js';
+  import { sheetsWith, type ScreenPlanOf, type ScreenPlans } from './screen-plans.js';
   import { placeOn, readPlace, type PlaceOnPlan } from './stored.js';
   import { placingDe, placingEn } from './words-placing.js';
   import { words } from './words.js';
@@ -19,7 +20,7 @@
     path,
     label,
     name,
-    field,
+    own,
     picture,
     on,
     nullable,
@@ -30,9 +31,11 @@
     label: string;
     /** What is placed: the record. */
     name: string;
-    field: ScreenPlanField;
+    /** Its id, if it has one already. */
+    own: string;
     picture: ScreenPlans['picture'];
-    on: NonNullable<ScreenPlans['on']>;
+    /** Asks what it may be on. */
+    on: () => Promise<Plans>;
     nullable: boolean;
     required: boolean;
   } = $props();
@@ -40,7 +43,7 @@
   let root = $state<HTMLElement>();
   const place = $derived(readPlace(at(form.values, path)));
   // svelte-ignore state_referenced_locally
-  const asked = on(field);
+  const asked = on();
   $effect(() => form.register(path));
 
   let open = $state(false);
@@ -53,7 +56,6 @@
   }
   /** Whose plan it is put on: the position in the list. */
   let chosen = $state<string>();
-  const own = $derived(field.id ?? '');
   const isOn = (p: ScreenPlanOf, where: PlaceOnPlan | undefined): boolean =>
     p.of === where?.of && (p.kind ?? undefined) === (where.kind ?? undefined);
   const wholePlans = (all: readonly ScreenPlanOf[]): readonly ScreenPlanOf[] =>
@@ -88,9 +90,10 @@
         notModified: false,
       });
     };
-  const inWords = (theirs: unknown, all: readonly ScreenPlanOf[]): string => {
+  const inWords = (theirs: unknown, { plans: all, hidden }: Plans): string => {
     const there = readPlace(theirs);
     if (!there) return say('plan.unplaced');
+    if (isUnknown(there, { plans: all, hidden })) return say('plan.somewhere');
     const p = all.find((o) => isOn(o, there));
     const sheet = p?.plan?.sheets.find((s) => s.id === there.sheet)?.name;
     return p && sheet !== undefined ? `${p.name}, ${sheet}` : say('plan.gone');
@@ -103,7 +106,8 @@
     <legend>
       {label}{#if required}<span class="t-place-required">&nbsp;({say('ui.required')})</span>{/if}
     </legend>
-    {#await asked then all}
+    {#await asked then found}
+      {const all = $derived(found.plans)}
       {const may = $derived(wholePlans(all))}
       {const first = $derived(may.findIndex((p) => isOn(p, place)))}
       {const now = $derived(may[Number(chosen ?? Math.max(0, first))])}
@@ -116,7 +120,7 @@
           />
         {/if}
         {#key now}
-          {#await sheetsWith(now.plan, picture) then sheets}
+          {#await sheetsWith(now.plan, picture, now.sheets) then sheets}
             <PlanPlacing
               {sheets}
               items={itemsOf(now, all)}
@@ -136,7 +140,9 @@
           {/await}
         {/key}
       {:else}
-        <div class="t-place-now"><ScreenPlace {place} {name} plans={all} {picture} {say} /></div>
+        <div class="t-place-now">
+          <ScreenPlace {place} {name} plans={isUnknown(place, found) ? undefined : all} {picture} {say} />
+        </div>
         {#if may.length === 0}
           <p class="t-place-required">{say('plan.noPlans')}</p>
         {:else}
@@ -168,7 +174,7 @@
           </div>
         {/if}
       {/if}
-      <FieldConflict {form} {path} text={(theirs) => inWords(theirs, all)} />
+      <FieldConflict {form} {path} text={(theirs) => inWords(theirs, found)} />
     {:catch}
       <p role="alert">{say('plan.failed')}</p>
     {/await}
