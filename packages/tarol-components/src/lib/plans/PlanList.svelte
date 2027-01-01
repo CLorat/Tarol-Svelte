@@ -8,6 +8,8 @@
     title: string;
     rows: readonly PlanRow[];
     sheet?: string | undefined;
+    /** How many belong here, if somebody knows it. */
+    all?: number | undefined;
   }
 </script>
 
@@ -22,7 +24,7 @@
     sheet,
     at,
     say,
-    count,
+    share,
     tone,
     about,
     opens,
@@ -35,8 +37,8 @@
     /** The entry that is shown: its group is open, and it is scrolled to. */
     at: string | undefined;
     say: Say;
-    /** A number of entries. */
-    count: (n: number) => string;
+    /** How many are here, of all of them. */
+    share: (n: number, all: number | undefined) => string;
     tone: (item: PlanItem) => PlanTone | undefined;
     /** What an entry is besides its name. */
     about: (row: PlanRow) => readonly string[];
@@ -66,7 +68,8 @@
 
 <div class="t-plan-list" bind:this={list}>
   {#each groups as g (g.key)}
-    {#if g.rows.length > 0}
+    {const missing = $derived((g.all ?? 0) - g.rows.length)}
+    {#if g.rows.length > 0 || missing > 0}
       {const limit = $derived(
         Math.max(lengths[g.key] ?? page, g.key === atGroup ? g.rows.findIndex((r) => r.item.key === at) + 1 : 0),
       )}
@@ -78,7 +81,7 @@
           if (e.currentTarget.isConnected && e.currentTarget.open !== open) folds = { ...folds, [g.key]: !open };
         }}
       >
-        <summary>{g.title} <span>{count(g.rows.length)}</span></summary>
+        <summary>{g.title} <span>{share(g.rows.length, g.all)}</span></summary>
         <ul>
           {#each open ? g.rows.slice(0, limit) : [] as r (r.item.key)}
             <li class={{ 't-plan-at': r.item.key === at }}>
@@ -113,7 +116,7 @@
           <button type="button" class="t-plan-more" onclick={() => (lengths = { ...lengths, [g.key]: limit + page })}>
             {say('plan.more', { n: Math.min(page, g.rows.length - limit) })}
           </button>
-        {/if}
+        {:else if open && missing > 0}<p>{say('plan.notListed', { n: missing })}</p>{/if}
       </details>
     {/if}
   {/each}
@@ -182,6 +185,12 @@
     display: block;
     color: var(--t-color-fg-muted);
     font-size: var(--t-text-xs);
+  }
+  p {
+    margin: 0;
+    padding: var(--t-space-2);
+    color: var(--t-color-fg-muted);
+    font-size: var(--t-text-sm);
   }
   .t-plan-more {
     min-block-size: 2.75rem;

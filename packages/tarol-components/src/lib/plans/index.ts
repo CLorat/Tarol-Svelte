@@ -12,6 +12,7 @@ export type {
   PlanItem,
   PlanKind,
   PlanNarrowed,
+  PlanNumbers,
   PlanPlace,
   PlanSheet,
   PlanState,

@@ -15,6 +15,7 @@
     PlanItem,
     PlanKind,
     PlanNarrowed,
+    PlanNumbers,
     PlanPlace,
     PlanSheet,
     PlanState,
@@ -43,6 +44,8 @@
     narrowed?: PlanNarrowed | undefined;
     /** There are more entries than these: the plan then says so, and writes its numbers as "40+". */
     more?: boolean | undefined;
+    /** How many there are of each sort, from who knows all: then the numbers are exact, and say how many of them are shown. */
+    numbers?: PlanNumbers | undefined;
     /** A sentence that is always shown and printed, e.g. "Shows what you may see." */
     note?: string | undefined;
     /** Opens the page of an entry that has no `href`. */
@@ -83,6 +86,7 @@
     mostPins,
     nearest,
     reveal,
+    sameFilter,
     unit,
     ways,
     worst,
@@ -107,6 +111,7 @@
     at = $bindable(),
     narrowed,
     more = false,
+    numbers,
     note,
     onopen,
     onspot,
@@ -118,8 +123,6 @@
     card,
   }: PlanViewProps = $props();
   const say = words();
-  /** A number of entries. Where not all were read, it is at least that many. */
-  const count = (n: number): string => say.number(n) + (more ? '+' : '');
   const pictures = picturesHere();
   const filter = $derived(given ?? {});
   const id = $props.id();
@@ -127,14 +130,51 @@
   let view = $state<HTMLDivElement>();
   let end = $state<HTMLSpanElement>();
 
-  // ---- what is shown ----
+  // ---- how many ----
   const rows = $derived(arrange(sheets, items));
   const byKey = $derived(new Map(rows.map((r) => [r.item.key, r])));
   const shown = $derived(rows.filter((r) => fits(r, filter)));
+  /** The entries that are given. */
+  const mine = $derived(items.filter((i) => !i.holder).length);
+  /** All there are, from outside. Fewer than are given can't be all. */
+  const total = $derived(numbers && numbers.total >= mine ? numbers.total : undefined);
+  const partly = $derived(total === undefined ? more : total > mine);
+  /** Numbers that count: as long as something is missing, and for the switches that are on. */
+  const told = $derived(numbers && partly && sameFilter(numbers.filter, filter) ? numbers : undefined);
+  const isTold = (n: number, all: number | undefined): all is number => all !== undefined && all >= n;
+  /** A number of entries: how many there are, or, where nobody says it, at least as many as are given. */
+  const count = (n: number, all?: number, open = partly): string =>
+    isTold(n, all) ? say.number(all) : say.number(n) + (open ? '+' : '');
+  /** How many the switches keep of all there are, if it is known: the numbers of a row's own switches add up to it. */
+  const kept = $derived.by(() => {
+    for (const row of ['kinds', 'states'] as const)
+      if (filter[row]?.length) return filter[row].reduce((sum, key) => sum + (told?.[row]?.[key] ?? NaN), 0);
+    return filter.unplaced ? told?.without : total;
+  });
+  /** Something that the switches keep isn't here. What they leave out can be missing without anybody seeing less. */
+  const less = $derived(partly && kept !== shown.length);
+  /** The same where they stand below it, or are drawn: "40 of 200". */
+  const share = (n: number, all: number | undefined): string =>
+    isTold(n, all) && all > n ? say('plan.part', { n, total: all }) : count(n, all, less);
+  const sheetText = ({ id: key, name }: PlanSheet): string => {
+    const [n, all] = [onSheet.get(key)?.length ?? 0, told?.sheets?.[key]];
+    if (!isTold(n, all)) return say('plan.sheetOf', { name, n: less ? count(n) : n });
+    return all > n ? say('plan.sheetPart', { name, n, total: all }) : say('plan.sheetOf', { name, n });
+  };
+  /** What stands in some entries of the plan. */
+  const within = (of: readonly PlanRow[]): { n: number; text: string; rows: PlanRow[]; exact: boolean } => {
+    const each = of.map(({ item: { key } }) => ({ rows: held.get(key) ?? [], all: told?.holds?.[key] }));
+    const n = each.reduce((sum, { rows: r, all }) => sum + (isTold(r.length, all) ? all : r.length), 0);
+    const given = each.flatMap((e) => e.rows);
+    const exact = !less || each.every((e) => isTold(e.rows.length, e.all));
+    return { n, text: say.number(n) + (exact ? '' : '+'), rows: given, exact: exact && given.length === n };
+  };
+
+  // ---- what is shown ----
   /** What fits and stands in something on the plan, by the key of that. */
   const held = $derived(holding(shown));
   /** What has a pin: an entry that fits, or that holds one. */
-  const pinned = $derived(rows.filter((r) => r.group === 'here' && (fits(r, filter) || held.has(r.item.key))));
+  const pinned = $derived(rows.filter((r) => r.group === 'here' && (fits(r, filter) || within([r]).n > 0)));
   /** The entries of each sheet that fit. */
   const onSheet = $derived(
     new Map(sheets.map((s) => [s.id, shown.filter((r) => r.group === 'here' && r.spot?.sheet === s.id)])),
@@ -153,7 +193,12 @@
   // a kind or state that an entry names and nobody described goes by its key
   const known = (list: readonly PlanKind[], key: 'kind' | 'state'): PlanKind[] => [
     ...list,
-    ...[...new Set(items.flatMap((i) => i[key] ?? []))]
+    ...[
+      ...new Set([
+        ...items.flatMap((i) => (i.holder ? [] : (i[key] ?? []))),
+        ...Object.keys(numbers?.[`${key}s`] ?? {}),
+      ]),
+    ]
       .filter((k) => !list.some((x) => x.key === k))
       .map((k) => ({ key: k, name: k })),
   ];
@@ -171,8 +216,11 @@
     const on = filter[row] ?? [];
     given = { ...filter, [row]: on.includes(key) ? on.filter((k) => k !== key) : [...on, key] };
   }
-  const keeps = (row: 'kinds' | 'states', key: string): number =>
-    rows.filter((r) => r.item[row === 'kinds' ? 'kind' : 'state'] === key && fits(r, filter, row)).length;
+  const keeps = (row: 'kinds' | 'states', key: string): string =>
+    count(
+      rows.filter((r) => r.item[row === 'kinds' ? 'kind' : 'state'] === key && fits(r, filter, row)).length,
+      told?.[row]?.[key],
+    );
   const unplaced = $derived(rows.filter((r) => r.mark && fits(r, filter, 'unplaced')).length);
   /** The names of what is on. One that nobody knows, e.g. from an old link, still hides the rest: it goes by its key. */
   const names = (list: readonly PlanKind[], on: readonly string[] = []): string[] => [
@@ -187,10 +235,12 @@
   ]);
   /** "9 of 200 shown: Overdue", or how many there are. */
   const line = $derived.by(() => {
-    const all = narrowed?.total ?? items.length;
-    const total = more ? say('plan.many', { n: all }) : all;
-    if (chosen.length === 0 && !more) return say('plan.all', { n: all });
-    const of = say('plan.shown', { n: shown.length, total });
+    const all = narrowed?.total ?? total ?? mine;
+    if (chosen.length === 0 && !partly) return say('plan.all', { n: all });
+    const of = say('plan.shown', {
+      n: shown.length,
+      total: partly && total === undefined ? say('plan.many', { n: all }) : all,
+    });
     return chosen.length > 0 ? `${of}: ${chosen.join(', ')}` : of;
   });
   function showAll(): void {
@@ -286,21 +336,23 @@
     });
   });
   const stop = $derived(drawn.some((p) => p.key === active) ? active : drawn[0]?.key);
-  const insideOf = (p: Pin): PlanRow[] => p.rows.flatMap((r) => held.get(r.item.key) ?? []);
+  /** The entries of a pin that are shown themselves: the others only hold some. */
+  const ownOf = (p: Pin): PlanRow[] => p.rows.filter((r) => fits(r, filter));
   /** What a pin stands for: the entries that fit, and those in them. */
-  const allOf = (p: Pin): PlanRow[] => [...p.rows.filter((r) => fits(r, filter)), ...insideOf(p)];
+  const allOf = (p: Pin): PlanRow[] => [...ownOf(p), ...within(p.rows).rows];
   const toneOf = (p: Pin): ReturnType<typeof worst> => worst(allOf(p).map((r) => stateOf(r.item)?.tone));
-  /** "2 Overdue, 1 In order" of some entries. */
-  const sums = (of: readonly PlanRow[]): string =>
+  /** "2 Overdue, 1 In order" of some entries; `exact`: they are all. */
+  const sums = (of: readonly PlanRow[], exact: boolean): string =>
     allStates
       .flatMap((s) => {
         const n = of.filter((r) => r.item.state === s.key).length;
-        return n > 0 ? [say('plan.holdsWith', { n: count(n), state: s.name })] : [];
+        return n > 0 ? [say('plan.holdsWith', { n: exact ? n : `${say.number(n)}+`, state: s.name })] : [];
       })
       .join(', ');
-  const holds = (i: PlanItem): string | undefined => {
-    const inside = held.get(i.key);
-    return inside && [say('plan.holds', { n: count(inside.length) }), sums(inside)].filter(Boolean).join(', ');
+  const holds = (r: PlanRow): string | undefined => {
+    const inside = within([r]);
+    if (inside.n === 0) return undefined;
+    return [say('plan.holds', { n: inside.text }), sums(inside.rows, inside.exact)].filter(Boolean).join(', ');
   };
   const markOf = (r: PlanRow): string | undefined => r.mark && say(`plan.${r.mark}`);
   const placeOf = (r: PlanRow): string | undefined =>
@@ -318,17 +370,20 @@
       stateOf(r.item)?.name,
       r.group === 'above' && !r.item.above ? undefined : placeOf(r),
       r.group === 'inside' || r.group === 'above' ? markOf(r) : undefined,
-      holds(r.item),
+      r.item.holder ? say('plan.holder') : undefined,
+      holds(r),
       r.item.note,
     ].filter((s) => s !== undefined && s !== '') as string[];
   const nameOf = (p: Pin): string => {
     const first = p.rows[0];
     if (p.rows.length === 1 && first) return [first.item.name, ...about(first)].join(', ');
-    const inside = insideOf(p).length;
+    const [own, inside] = [ownOf(p).length, within(p.rows)];
     return [
-      say('plan.bundle', { n: p.rows.length }),
-      inside > 0 ? say('plan.bundleHolds', { n: count(inside) }) : '',
-      sums(allOf(p)),
+      // what only holds others has a pin in the bubble, but is none of the entries
+      say(own === p.rows.length ? 'plan.bundle' : 'plan.pins', { n: p.rows.length }),
+      own > 0 && own < p.rows.length ? say('plan.all', { n: own }) : '',
+      inside.n > 0 ? say(own > 0 ? 'plan.bundleHolds' : 'plan.holds', { n: inside.text }) : '',
+      sums(allOf(p), inside.exact),
     ]
       .filter(Boolean)
       .join(', ');
@@ -555,12 +610,19 @@
 
   // ---- the list ----
   const groups = $derived([
-    ...sheets.map((s) => ({ key: `sheet ${s.id}`, title: s.name, rows: onSheet.get(s.id) ?? [], sheet: s.id })),
+    ...sheets.map((s) => ({
+      key: `sheet ${s.id}`,
+      title: s.name,
+      rows: onSheet.get(s.id) ?? [],
+      sheet: s.id,
+      all: told?.sheets?.[s.id],
+    })),
     ...(['inside', 'above', 'unplaced', 'gone'] as const).map((g) => ({
       key: g,
       title: say(`plan.${g}`),
       rows: shown.filter((r) => r.group === g),
       sheet: undefined,
+      all: told?.groups?.[g],
     })),
   ]);
   let wide = $state(true);
@@ -699,6 +761,7 @@
       {onplace}
       {mayPlace}
       takeOff={what && mayTakeOff(what)}
+      more={partly}
       onclose={placed}
     />
   {/if}
@@ -727,7 +790,7 @@
                 </span>
               {:else}<PlanSign tone={(one as PlanState).tone} />{/if}
               {one.name}
-              <span class="t-plan-count">{count(keeps(row, one.key))}</span>
+              <span class="t-plan-count">{keeps(row, one.key)}</span>
             </button>
           {/each}
           {#if row === 'states'}{@render without()}{/if}
@@ -737,7 +800,9 @@
     {#if allStates.length === 0}{@render without()}{/if}
     {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
     {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
-    {#if tooMany || more}<p class="t-plan-warn">{say('plan.tooMany', { n: tooMany ? mostPins : items.length })}</p>{/if}
+    {#if tooMany || (partly && total === undefined)}
+      <p class="t-plan-warn">{say('plan.tooMany', { n: tooMany ? mostPins : mine })}</p>
+    {:else if less}<p class="t-plan-warn">{say('plan.notAll', { n: mine, total })}</p>{/if}
   </div>
 
   <div class="t-plan-beside">
@@ -759,7 +824,7 @@
         sheet={current?.id}
         {at}
         {say}
-        {count}
+        {share}
         {about}
         tone={(i: PlanItem) => stateOf(i)?.tone}
         onpick={pick}
@@ -778,11 +843,10 @@
     {#if sheets.length > 1}
       <div bind:this={row} class="t-plan-sheets" role="group" aria-label={say('plan.sheets')}>
         {#each sheets as s (s.id)}
-          {const n = $derived(onSheet.get(s.id)?.length ?? 0)}
           <button
             type="button"
             aria-pressed={s.id === current?.id}
-            aria-label={say('plan.sheetOf', { name: s.name, n: more ? count(n) : n })}
+            aria-label={sheetText(s)}
             onclick={() => {
               away();
               sheet = s.id;
@@ -796,13 +860,12 @@
                 decoding="async"
               />{/if}
             <span>{s.name}</span>
-            <span class="t-plan-count">{count(n)}</span>
+            <span class="t-plan-count">{share(onSheet.get(s.id)?.length ?? 0, told?.sheets?.[s.id])}</span>
           </button>
         {/each}
       </div>
     {/if}
     {#if current}
-      {const here = $derived(onSheet.get(current.id)?.length ?? 0)}
       <div class="t-plan-tools">
         <button type="button" class="t-plan-skip" onclick={() => end?.focus()}>{say('plan.skip')}</button>
         <Button
@@ -865,7 +928,7 @@
           class={['t-plan-view', { 't-plan-moves': look.zoom > 1 || large }]}
           style:aspect-ratio="{unit} / {deepest}"
           role="group"
-          aria-label={say('plan.sheetOf', { name: current.name, n: more ? count(here) : here })}
+          aria-label={sheetText(current)}
           tabindex={drawn.length === 0 ? 0 : undefined}
           onclick={tap}
           onkeydown={keys}
@@ -881,6 +944,8 @@
             {#each drawn as p (p.key)}
               {const only = $derived(p.rows.length === 1 ? p.rows[0] : undefined)}
               {const link = $derived(only?.item.href)}
+              {const inside = $derived(within(p.rows))}
+              {const own = $derived(ownOf(p).length)}
               <svelte:element
                 this={link === undefined ? 'button' : 'a'}
                 href={link}
@@ -891,7 +956,7 @@
                   {
                     't-plan-bubble': !only,
                     't-plan-marked': marked.has(p.key),
-                    't-plan-holder': only && !fits(only, filter),
+                    't-plan-holder': own === 0,
                   },
                 ]}
                 data-pin={p.key}
@@ -909,11 +974,9 @@
               >
                 {#if only}
                   {@render drawing(only.item)}
-                  {#if held.has(only.item.key)}
-                    <span class="t-plan-count" data-drawn={count(held.get(only.item.key)?.length ?? 0)}></span>
-                  {/if}
+                  {#if inside.n > 0}<span class="t-plan-count" data-drawn={inside.text}></span>{/if}
                   <span class="t-plan-name">{only.item.name}</span>
-                {:else}<span class="t-plan-count">{say.number(p.rows.length)}</span>{/if}
+                {:else}<span class="t-plan-count">{own > 0 ? say.number(own) : inside.text}</span>{/if}
                 <PlanSign tone={toneOf(p)} />
               </svelte:element>
             {/each}
@@ -932,7 +995,7 @@
           </div>
           {#if shows === 'loading'}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
           {:else if shows === 'picture' && standing.length === 0}<p class="t-plan-over">
-              {say('plan.nothingHere')}
+              {(told?.sheets?.[current.id] ?? 0) > 0 ? sheetText(current) : say('plan.nothingHere')}
             </p>{/if}
 
           <span class="t-plan-hidden" role="status">{said}</span>
@@ -974,10 +1037,12 @@
                 {:else}<span>{place}</span>{/if}
               {/if}
               {#if atRow.mark}<span>{markOf(atRow)}</span>{/if}
-              {#if holds(atRow.item)}<span>{holds(atRow.item)}</span>{/if}
+              {#if holds(atRow)}<span>{holds(atRow)}</span>{/if}
               {#if atRow.item.note}<span>{atRow.item.note}</span>{/if}
               {@render card?.(atRow.item)}
-              {#if !fits(atRow, filter)}<span class="t-plan-hint">{say('plan.hidden')}</span>{/if}
+              {#if !fits(atRow, filter)}
+                <span class="t-plan-hint">{say(atRow.item.holder ? 'plan.holder' : 'plan.hidden')}</span>
+              {/if}
               <div class="t-plan-actions">
                 {@render way(atRow.item)}
                 {#if canPlace(atRow.item)}{@render mover(atRow)}{/if}
@@ -1015,7 +1080,7 @@
 </section>
 
 {#snippet without()}
-  {#if unplaced > 0 || filter.unplaced}
+  {#if unplaced > 0 || (told?.without ?? 0) > 0 || filter.unplaced}
     <button
       type="button"
       class="t-plan-without"
@@ -1023,7 +1088,7 @@
       onclick={() => (given = { ...filter, unplaced: !filter.unplaced })}
     >
       {say('plan.without')}
-      <span class="t-plan-count">{count(unplaced)}</span>
+      <span class="t-plan-count">{count(unplaced, told?.without)}</span>
     </button>
   {/if}
 {/snippet}

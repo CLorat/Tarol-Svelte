@@ -27,6 +27,8 @@
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
     /** Whether an entry can be taken off. Default `true`. */
     takeOff?: boolean | undefined;
+    /** There are more entries than these: what has no place yet is then at least as many ("40+"). */
+    more?: boolean | undefined;
     /** How much larger than the whole sheet an entry that has a place is shown at first, from 1. PlanView passes its own. */
     zoom?: number | undefined;
     /**
@@ -58,6 +60,7 @@
     onplace,
     mayPlace = () => true,
     takeOff = true,
+    more = false,
     zoom = 1,
     onclose,
   }: PlanPlacingProps = $props();
@@ -284,7 +287,9 @@
   }
 
   /** What has no place yet. */
-  const todo = $derived(rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && mayPlace(r.item)));
+  const todo = $derived(
+    rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && !r.item.holder && mayPlace(r.item)),
+  );
   /** The first of them after this one, or else the first of all. */
   const next = $derived.by(() => {
     const at = rows.findIndex((r) => r.item.key === item);
@@ -490,7 +495,7 @@
       {#if done}
         {#if holds}{say(`plan.${done.what}`, { name: done.name })}
         {:else if problem === undefined}{say('plan.isOther', { name: done.name })}{/if}
-        {#if todo.length > 0}{say('plan.toGo', { n: todo.length })}{/if}
+        {#if todo.length > 0}{say('plan.toGo', { n: more ? `${say.number(todo.length)}+` : todo.length })}{/if}
         {#if nudged && next}{say('plan.nextFirst', { next: say('plan.next', { name: next.item.name }) })}{/if}
       {/if}
     </p>

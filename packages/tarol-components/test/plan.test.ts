@@ -7,6 +7,7 @@ import {
   fits,
   holding,
   nearest,
+  sameFilter,
   worst,
   type PlanItem,
   type PlanSheet,
@@ -178,4 +179,13 @@ it('says the same in both languages', () => {
   expect(Object.keys(plansDe)).toEqual(Object.keys(plansEn));
   const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
   for (const [id, text] of Object.entries(plansEn)) expect([id, holes(plansDe[id]!)]).toEqual([id, holes(text)]);
+});
+
+describe('numbers from outside', () => {
+  it('count for the same switches, in any order, and for no others', () => {
+    expect(sameFilter(undefined, { kinds: [], unplaced: false })).toBe(true);
+    expect(sameFilter({ kinds: ['a', 'b'], states: ['x'] }, { states: ['x'], kinds: ['b', 'a'] })).toBe(true);
+    expect(sameFilter({ kinds: ['a'] }, { states: ['a'] })).toBe(false);
+    expect(sameFilter({ kinds: ['a'] }, { kinds: ['a'], unplaced: true })).toBe(false);
+  });
 });
