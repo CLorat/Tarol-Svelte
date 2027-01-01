@@ -105,6 +105,32 @@ const items = (): string[] =>
   [...document.querySelectorAll('ol.t-history > li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim());
 
 describe('ChangeHistory', () => {
+  it.each([
+    ['en', 'Placed on a plan', 'another spot', 'Ground floor, First floor'],
+    ['de', 'Auf einem Plan eingezeichnet', 'eine andere Stelle', 'Ground floor, First floor'],
+  ])('says a place on a plan, and its sheets, in words: %s', async (locale, somewhere, moved, names) => {
+    const place = { of: owner, kind: 'Room', sheet: item, x: 2500, y: 1000 };
+    const sheet = (name: string) => ({ id: item, name, picture: { id: owner, width: 4, height: 3 } });
+    const rows = [
+      row(4, 'drawn', 'plan', { sheets: [] }, { sheets: [sheet('Ground floor'), sheet('First floor')] }),
+      row(3, 'put', 'place', place, { ...place, x: 1 }),
+      row(2, 'put', 'place', null, place),
+      row(1, 'put', 'place', place, { ...place, of: item }),
+    ];
+    const label = (id: string) => Promise.resolve(id === item ? 'Room 12' : undefined);
+    app = mount(History, {
+      target: document.body,
+      props: { client: client(rows).client, targets: [item], locale, label },
+    });
+    await expect.poll(() => items()[3]).toContain('Room 12');
+    const [drawn, spot, put] = items();
+    expect(drawn).toContain(names);
+    expect(spot).toContain(moved);
+    expect(put).toContain(somewhere);
+    // no id and no number of a place
+    expect(document.querySelector('ol.t-history')?.textContent).not.toMatch(/0196f000|2500|width/);
+  });
+
   it('labels events, fields and enum values from the messages, and falls back to readable names', async () => {
     app = mount(History, {
       target: document.body,

@@ -74,6 +74,7 @@
 <script lang="ts">
   import { Button, getMessages, Skeleton } from '@clorat/tarol-design';
   import { SvelteMap } from 'svelte/reactivity';
+  import { placeWord } from './place-words.js';
   import { changeEventId, changeFieldId, changeOwner, readableEvent, readableName } from './history-text.js';
   import QueryState from './QueryState.svelte';
 
@@ -174,6 +175,18 @@
   const separator = ', ';
   const isRecord = (v: unknown): v is Readonly<Record<string, unknown>> =>
     v !== null && typeof v === 'object' && !Array.isArray(v);
+  /** A place on a plan, and the sheets of one, in words: ids and numbers say nothing to a person. */
+  const ofPlan = (v: unknown, before: unknown): string | undefined => {
+    if (!isRecord(v)) return undefined;
+    const { of, sheet, sheets } = v;
+    if (of && sheet)
+      return isRecord(before) && before['of'] === of && before['sheet'] === sheet
+        ? placeWord(t, 'plan.otherSpot')
+        : (names.get(of as string) ?? placeWord(t, 'plan.somewhere'));
+    if (Array.isArray(sheets) && sheets.every((s: { picture?: unknown } | null) => s?.picture))
+      return sheets.map((s: { name?: string }) => s.name).join(separator) || t('ui.historyNone');
+    return undefined;
+  };
 </script>
 
 {#snippet shown(v: unknown, enumType: string | undefined)}
@@ -208,7 +221,8 @@
     {:else if withheld}
       <em class="t-history-withheld">{t('ui.historyWithheld')}</em>
     {:else}
-      {@render shown(v, enums[`${changeOwner(c)}.${f.field}`])}
+      {const words = $derived(ofPlan(v, which === 'after' ? f.before : undefined))}
+      {#if words === undefined}{@render shown(v, enums[`${changeOwner(c)}.${f.field}`])}{:else}{words}{/if}
     {/if}
   </span>
 {/snippet}
