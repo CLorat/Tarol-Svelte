@@ -4,6 +4,7 @@ import { getContext, setContext, type Snippet } from 'svelte';
 import type { TextRules } from '@clorat/tarol-richtext/check';
 import type { Column } from './column.js';
 import type { ScreenRichText } from './formatted.js';
+import type { ScreenPlans } from './plans/screen-plans.js';
 import type { ScreenApi, ScreenAppModel, ScreenModel, ValueFormat } from './screens.js';
 
 /** A cell of a default list: the row and its column. */
@@ -53,6 +54,8 @@ export interface ScreenContext {
   readonly overrides: ScreenOverrides;
   /** What the app gives for formatted texts. */
   readonly richtext?: ScreenRichText | undefined;
+  /** What the app gives for plans. */
+  readonly plans?: ScreenPlans | undefined;
   /** The screens the caller may open (`navigation(roles)` with the hidden ones too, for detail links). */
   readonly open: readonly ScreenModel[];
   /** The hash link to an aggregate's record, or `undefined` when no screen shows it. */
