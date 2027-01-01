@@ -168,10 +168,10 @@ describe('a change log that is a moment behind', () => {
     const { state, h, more } = await slowly(7);
     Object.assign(state, { count: 8, behind: false });
     await pass(1000);
-    expect(shown(h)).toEqual([8, 7]);
+    expect([shown(h), h.loading]).toEqual([[8, 7], true]); // the older ones still load
     await pass(500);
     await more;
-    expect(shown(h)).toEqual([8, 7, 6, 5]);
+    expect([shown(h), h.loading]).toEqual([[8, 7, 6, 5], false]);
   });
 
   it('leaves out older changes that were on their way when more than a page is new', async () => {

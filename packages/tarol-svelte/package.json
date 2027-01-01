@@ -45,7 +45,7 @@
     {
       "name": "svelte bindings (compiled, without svelte and tarol-client)",
       "path": ".size/bundle.js",
-      "limit": "5.38 kB",
+      "limit": "5.47 kB",
       "gzip": true
     },
     {
@@ -57,7 +57,7 @@
     {
       "name": "changeHistory (with the read loop of query)",
       "path": ".size/history.js",
-      "limit": "3.25 kB",
+      "limit": "3.29 kB",
       "gzip": true
     },
     {

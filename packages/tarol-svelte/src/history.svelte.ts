@@ -117,7 +117,6 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
   const size = options.maxTargets ?? options.limits?.target?.maxItems ?? 100;
   const kinds: Pick<ChangesQuery, 'kind'> = options.changesOnly ? { kind: ['Created', 'Changed', 'Removed'] } : {};
   let chunks = $state.raw<readonly Chunk<R>[]>([]);
-  let loading = $state(false);
   let ready = $state(false);
   let violation = $state<Violation | undefined>();
   let requestId = $state<string | undefined>();
@@ -142,7 +141,7 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
     return { ok: true, value: out, status: 200, replayed: false, stale: anyStale, notModified: false };
   };
 
-  const refresh = track<Chunk<R>[]>(
+  const log = track<Chunk<R>[]>(
     tarol,
     () => {
       const ids = targets();
@@ -171,7 +170,6 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
         requestId = r.requestId;
       }
     },
-    (v) => (loading = v),
   );
 
   const items = $derived(toChanges(mergePages(chunks), options.access === true));
@@ -184,7 +182,7 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
       return chunks.some((c) => c.next !== null);
     },
     get loading() {
-      return loading;
+      return log.loading;
     },
     get ready() {
       return ready;
@@ -198,13 +196,12 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
     get stale() {
       return stale;
     },
-    refresh,
+    refresh: log.refresh,
     async more() {
       const before = chunks;
-      if (loading || !before.some((c) => c.next !== null)) return;
+      if (!before.some((c) => c.next !== null)) return;
       const at = generation;
-      loading = true;
-      try {
+      await log.more(async () => {
         const signal = new AbortController().signal;
         const pages = await Promise.all(
           before.map((c) => (c.next === null ? Promise.resolve(null) : page(c.targets, signal, c.next))),
@@ -222,9 +219,7 @@ export function changeHistory<R extends HistoryRow = HistoryRow>(
         });
         violation = undefined;
         requestId = undefined;
-      } finally {
-        loading = false;
-      }
+      });
     },
   };
 }

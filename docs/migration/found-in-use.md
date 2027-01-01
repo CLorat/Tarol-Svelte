@@ -33,3 +33,20 @@ history is `stale`: nobody can say that yet.
 
 Tests: `tarol-svelte/test/behind.svelte.test.ts`; `tarol-components/test/history.test.ts`, "keeps still over an empty change log …";
 `tarol-components/test/components.test.ts`, "says that an empty list is behind …".
+
+## 2. A list said too late that it loads **[verified]**
+
+The read of a new question starts in an effect. In between, `loading` was still `false` and `items` were the answer to the question before. A
+`Combobox` whose Enter waits for the options of the typed text looked just then, because the effects of a component inside run before those
+of the page around it: it took the only row found for the text before.
+
+* `loading` is now also `true` while the question that is wanted isn't the one that was sent. It is worked out when somebody looks, so there is
+  no moment in between. Also before the very first read: a page that looks then sees `loading`, not an empty list.
+* The cause is in the loop that `query`, `list`, `all` and `changeHistory` share, so all four say it at once.
+* A next page (`more()`) counts as loading while its question is the wanted one. Before, its end set `loading` to `false` also while the read of a
+  newer question was running. And a next page of the question before no longer holds up the new one.
+* The request is now worked out in a `$derived`. What changes: a function that **writes** `$state` while it makes the request is refused by
+  Svelte (`state_unsafe_mutation`); reading is what it was for. A request object that the page keeps and changes in place still works.
+
+Tests: `tarol-svelte/test/asking.svelte.test.ts`; `tarol-components/test/search.test.ts`, "waits with Enter for the answer to what is typed" (a
+box of an app over `list`, asked a moment after the last letter).

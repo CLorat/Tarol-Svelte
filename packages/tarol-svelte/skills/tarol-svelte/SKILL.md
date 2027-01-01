@@ -15,7 +15,8 @@ description: >-
    connection is optional). Every rune below takes the client from that context; call the runes during component
    initialisation (top level of `<script>`), not in event handlers.
 2. Pass a **function** that returns the request: `list(() => ({ path: '/auctions', query: { settled, sort } }))`. It may
-   read `$state`; when that changes the rune reads again (a list restarts at page 1). Return `null` to read nothing.
+   read `$state`; when that changes the rune reads again (a list restarts at page 1). Return `null` to read nothing. It must
+   not write `$state` (Svelte throws `state_unsafe_mutation`).
 3. Lists are keyset-paged: `items`, `hasMore`, `more()`. Never compute offsets. A revalidation (focus, own change, push,
    `refresh()`) reads the loaded pages again (at most 20) and keeps them; don't reload them yourself.
    Rows that others change: `list(…, { key: (r) => r.id })`, else a row that moved between two pages is there twice.
@@ -24,7 +25,7 @@ description: >-
    `hosts.truncated` the list is longer than `max`: say so on the page. A table uses `list`.
 4. A read failure does not throw: check `violation` (`{ kind: 'error', code }` or `{ kind: 'invalid', errors }`). The last
    good `value`/`items` stay visible while revalidating. `loading` is `true` on every revalidation (focus, own change,
-   push); `ready` turns `true` with the first value and stays so: gate "create the edit form once" on `ready`.
+   push) and from the moment the `$state` behind the request changed: `items` are then the answer to the request before; `ready` turns `true` with the first value and stays so: gate "create the edit form once" on `ready`.
    While the server builds a list anew (`Projection.Building`, after an update), every read asks again every 5 s until it is
    there: show `violation` (`QueryState` does) and write no timer.
 5. Live data: `query(() => requests.auctionView({ auction: id }), { live: topics.bidPlaced })` (the generated `topics`)

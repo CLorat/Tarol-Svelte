@@ -58,7 +58,7 @@ A view by id names its stream: the generated `requests.auctionView({ auction })`
 `live: { topic, subject: null }` for a topic whose messages are about another stream (e.g. a saga's). A list has no
 subject and re-reads on every message. A burst of messages makes one read in flight and at most one after it.
 
-Size: 5.25 kB gzip / 4.71 kB brotli compiled (budget 5.25 kB), without Svelte and `@clorat/tarol-client`. Plain Svelte 5 apps (SV-3); nothing touches
+Size: 5.47 kB gzip / 4.9 kB brotli compiled (budget 5.47 kB), without Svelte and `@clorat/tarol-client`. Plain Svelte 5 apps (SV-3); nothing touches
 `window` at import time.
 
 Licence: AGPL-3.0-only, or a commercial licence from the copyright holder.

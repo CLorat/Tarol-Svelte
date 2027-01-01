@@ -25,6 +25,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-design: `Field` gets as narrow as the form it stands in: with large letters a dialog on a phone cut it off.
 - tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
 - tarol-svelte: a `changeHistory` that was opened right after a change shows it without being opened again. While the server's change log is behind (`stale`), the history asks again by itself, five times within about half a minute. It keeps waiting for a pushed message also when the page gets the focus meanwhile, and what is shown stays as it is while it asks.
+- tarol-svelte: `loading` of `list`, `query`, `all` and `changeHistory` is true from the moment their question changes, not from the effect that sends it, and until the new answer also when a next page of the question before ends first. A `Combobox` over a list, in which Enter had been pressed for the new text, took the only row found for the text before. The function that gives the request may read `$state` and must not write it.
 
 ### Fixed
 

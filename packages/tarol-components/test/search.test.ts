@@ -10,6 +10,7 @@ import { expectAccessible } from './axe.js';
 import { typeNow } from './fake.js';
 import Depots from './fixtures/Depots.svelte';
 import { depotsClient } from './fixtures/depots.js';
+import Picker from './fixtures/Picker.svelte';
 
 let app: ReturnType<typeof mount> | undefined;
 beforeEach(() => page.viewport(1024, 900));
@@ -299,5 +300,21 @@ describe('a reference to a list that can be searched', () => {
     await option('Ben').click();
     await expect.element(manager).toHaveValue('Ben');
     expect(s.searched()).toEqual([]);
+  });
+});
+
+describe('a box of an app over a list', () => {
+  it('waits with Enter for the answer to what is typed, and never takes the one found before', async () => {
+    const s = server();
+    app = mount(Picker, { target: document.body, props: { client: s.client, wait: 100 } });
+    const box = page.getByRole('combobox', { name: 'Person' });
+    await box.fill('ada');
+    await expect.element(page.getByRole('option', { name: 'Ada' })).toBeVisible();
+    await box.fill('ben');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByTestId('chosen')).not.toHaveTextContent('nobody');
+    await expect.element(page.getByTestId('chosen')).toHaveTextContent('p2');
+    await expect.element(box).toHaveValue('Ben');
+    expect(s.searched()).toEqual(['ada', 'ben']);
   });
 });

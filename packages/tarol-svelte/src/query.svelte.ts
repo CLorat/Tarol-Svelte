@@ -69,7 +69,7 @@ export interface Query<T> {
   readonly value: T | undefined;
   /**
    * `true` while a read is in flight, also each revalidation (focus, own change, push): use {@link Query.ready} to wait for
-   * the first value, e.g. to create an edit form once.
+   * the first value, e.g. to create an edit form once. It is `true` from the moment the request changed.
    */
   readonly loading: boolean;
   /** `true` once a first value arrived; it never turns back to `false` (revalidations keep the value). */
@@ -100,7 +100,10 @@ export interface List<T> {
   readonly total: number | undefined;
   /** `true` when there is a next page. */
   readonly hasMore: boolean;
-  /** `true` while a page is being read, also each revalidation. */
+  /**
+   * `true` while a page is being read, also each revalidation, and from the moment the request changed: `items` are then the
+   * answer to the request before.
+   */
   readonly loading: boolean;
   /** `true` once a first page arrived; it never turns back to `false`. */
   readonly ready: boolean;
@@ -150,7 +153,7 @@ export interface All<T> {
    * a join over `items` is then not the whole answer.
    */
   readonly truncated: boolean;
-  /** `true` while the pages are being read, also each revalidation. */
+  /** `true` while the pages are being read, also each revalidation, and from the moment the request changed. */
   readonly loading: boolean;
   /** `true` once a first answer arrived; it never turns back to `false`. */
   readonly ready: boolean;
@@ -201,6 +204,15 @@ export function revalidated(client: TarolClient, again = false): Promise<unknown
 /** How long after "the list is being built" a read asks again, in milliseconds. */
 const buildingAgain = 5000;
 
+/** What {@link track} gives its rune (internal). */
+interface Tracked {
+  /** A read or a next page is running, or the question changed and its read is about to start. */
+  readonly loading: boolean;
+  readonly refresh: () => Promise<void>;
+  /** Runs `page`, which reads a next page, unless something is loading; it is loading itself until its question changes. */
+  readonly more: (page: () => Promise<void>) => Promise<void>;
+}
+
 /**
  * Runs the shared loop: re-read on argument change, focus, own change and push topic, and while the server builds the list;
  * abort the previous read.
@@ -210,11 +222,16 @@ export function track<T>(
   source: () => Source<T> | null,
   options: QueryOptions,
   apply: (r: Result<T>, again: boolean) => void,
-  setLoading: (v: boolean) => void,
-): () => Promise<void> {
+): Tracked {
+  let loading = $state(false);
+  // the read starts in an effect, a moment after the question changed: what is shown in between is not its answer
+  const wanted = $derived(source()); // reads the caller's $state
+  let asked: Source<T> | null = null;
   let current: Source<T> | null = null;
   let controller: AbortController | undefined;
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  /** The question whose next page is being read. */
+  let paging = $state.raw<Source<T> | null>(null);
   // the latest position of a pushed message that no answer has reached yet: whatever reads next has to wait for it too
   let after: string | undefined;
 
@@ -226,7 +243,7 @@ export function track<T>(
     const c = (controller = new AbortController());
     const position = after;
     // asked again by itself: what is shown stays as it is until there is something new
-    if (!times) setLoading(true);
+    if (!times) loading = true;
     try {
       const r = await s.load(c.signal, position);
       if (c.signal.aborted) return;
@@ -241,7 +258,7 @@ export function track<T>(
     } catch (error) {
       if (!c.signal.aborted) throw error;
     } finally {
-      if (controller === c) setLoading(false);
+      if (controller === c) loading = false;
     }
   };
 
@@ -262,7 +279,7 @@ export function track<T>(
   };
 
   $effect(() => {
-    current = source(); // reads the caller's $state: a filter change re-runs this effect
+    current = asked = wanted; // a filter change re-runs this effect
     void run();
     return () => {
       current = null; // nothing is read for a page that is gone
@@ -320,7 +337,22 @@ export function track<T>(
     };
   });
 
-  return () => run();
+  const tracked: Tracked = {
+    refresh: () => run(),
+    get loading() {
+      return loading || (wanted !== null && (wanted !== asked || wanted === paging));
+    },
+    async more(page) {
+      if (tracked.loading) return;
+      const s = (paging = asked);
+      try {
+        await page();
+      } finally {
+        if (paging === s) paging = null;
+      }
+    },
+  };
+  return tracked;
 }
 
 /**
@@ -331,17 +363,16 @@ export function track<T>(
 export function query<T>(request: () => ReadRequest | null, options: QueryOptions = {}): Query<T> {
   const tarol = options.tarol ?? getTarol();
   let value = $state<T | undefined>();
-  let loading = $state(false);
   let ready = $state(false);
   let violation = $state<Violation | undefined>();
   let requestId = $state<string | undefined>();
   let version = $state<number | undefined>();
   let stale = $state(false);
 
-  const refresh = track<T>(
+  const read = track<T>(
     tarol,
     () => {
-      const r = request();
+      const r = $state.snapshot(request());
       return r
         ? {
             subject: r.subject,
@@ -366,7 +397,6 @@ export function query<T>(request: () => ReadRequest | null, options: QueryOption
         requestId = r.requestId;
       }
     },
-    (v) => (loading = v),
   );
 
   return {
@@ -374,7 +404,7 @@ export function query<T>(request: () => ReadRequest | null, options: QueryOption
       return value;
     },
     get loading() {
-      return loading;
+      return read.loading;
     },
     get ready() {
       return ready;
@@ -391,15 +421,15 @@ export function query<T>(request: () => ReadRequest | null, options: QueryOption
     get stale() {
       return stale;
     },
-    refresh,
+    refresh: read.refresh,
     patch(update) {
       const before = value;
-      if (before === undefined) return () => void refresh();
+      if (before === undefined) return () => void read.refresh();
       const shown = (value = update(before));
       return () => {
         // a read that arrived meanwhile is newer than both: keep it
         if (value === shown) value = before;
-        void refresh();
+        void read.refresh();
       };
     },
   };
@@ -418,7 +448,6 @@ export function list<T>(request: () => ReadRequest | null, options: ListOptions<
   let items = $state.raw<readonly T[]>([]);
   let next = $state<string | null>(null);
   let total = $state<number | undefined>();
-  let loading = $state(false);
   let ready = $state(false);
   let violation = $state<Violation | undefined>();
   let requestId = $state<string | undefined>();
@@ -428,41 +457,40 @@ export function list<T>(request: () => ReadRequest | null, options: ListOptions<
   let pages = 1;
   let got = 1;
 
-  const read = (r: ReadRequest, signal: AbortSignal, after?: string, readAfter?: string) =>
+  const page = (r: ReadRequest, signal: AbortSignal, after?: string, readAfter?: string) =>
     tarol.client.read<Page<T>>(r.path, {
       query: after === undefined ? { ...r.query } : { ...r.query, after },
       signal,
       readAfter,
     });
 
-  const refresh = track<Page<T>>(
+  const read = track<Page<T>>(
     tarol,
     () => {
-      const r = (last = request());
-      pages = 1; // another request (a filter, a sort): its first page only
+      const r = (last = $state.snapshot(request()));
       if (!r) return null;
+      let started = false;
       return {
         subject: r.subject,
         load: async (signal, readAfter) => {
-          const first = await read(r, signal, undefined, readAfter);
+          if (!started) pages = 1; // another request (a filter, a sort): its first page only
+          started = true;
+          const first = await page(r, signal, undefined, readAfter);
           if (!first.ok) return first;
           let { items: rows, next: cursor } = first.value;
-          let { stale: anyStale, notModified } = first;
+          let anyStale = first.stale;
           // the pages more() added too (SVC-4): a page's ETag covers only its own rows, so each is asked, and one that
           // did not change is a 304. `pages` is read each time: a more() that answered meanwhile counts
           let n = 1;
           for (; n < Math.min(pages, revalidatedPages) && cursor !== null; n++) {
-            const page = await read(r, signal, cursor, readAfter);
-            if (!page.ok) return page;
-            rows = append(rows, page.value.items, options.key);
-            cursor = page.value.next;
-            anyStale ||= page.stale;
-            notModified &&= page.notModified;
+            const more = await page(r, signal, cursor, readAfter);
+            if (!more.ok) return more;
+            rows = append(rows, more.value.items, options.key);
+            cursor = more.value.next;
+            anyStale ||= more.stale;
           }
           if (!signal.aborted) got = n; // a read given up must not count for the one that replaced it
-          return n === 1
-            ? first
-            : { ...first, value: { ...first.value, items: rows, next: cursor }, stale: anyStale, notModified };
+          return n === 1 ? first : { ...first, value: { ...first.value, items: rows, next: cursor }, stale: anyStale };
         },
       };
     },
@@ -482,7 +510,6 @@ export function list<T>(request: () => ReadRequest | null, options: ListOptions<
         requestId = r.requestId;
       }
     },
-    (v) => (loading = v),
   );
 
   return {
@@ -496,7 +523,7 @@ export function list<T>(request: () => ReadRequest | null, options: ListOptions<
       return next !== null;
     },
     get loading() {
-      return loading;
+      return read.loading;
     },
     get ready() {
       return ready;
@@ -510,38 +537,35 @@ export function list<T>(request: () => ReadRequest | null, options: ListOptions<
     get stale() {
       return stale;
     },
-    refresh,
+    refresh: read.refresh,
     patch(update) {
       const before = items;
       const shown = (items = update(before));
       return () => {
         if (items === shown) items = before;
-        void refresh();
+        void read.refresh();
       };
     },
     async more() {
       const r = last;
       const after = next;
-      if (!r || after === null || loading) return;
-      loading = true;
-      try {
-        const page = await read(r, new AbortController().signal, after);
+      if (!r || after === null) return;
+      await read.more(async () => {
+        const added = await page(r, new AbortController().signal, after);
         // the filters changed meanwhile, or a revalidation found another page after the ones shown
         if (r !== last || next !== after) return;
-        if (page.ok) {
+        if (added.ok) {
           pages++;
-          items = append(items, page.value.items, options.key);
-          next = page.value.next;
-          total = page.value.total ?? total; // the newer count, with rows added since the first page
+          items = append(items, added.value.items, options.key);
+          next = added.value.next;
+          total = added.value.total ?? total; // the newer count, with rows added since the first page
           violation = undefined;
           requestId = undefined;
         } else {
-          violation = page.violation;
-          requestId = page.requestId;
+          violation = added.violation;
+          requestId = added.requestId;
         }
-      } finally {
-        loading = false;
-      }
+      });
     },
   };
 }
@@ -556,7 +580,6 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
   let items = $state.raw<readonly T[]>([]);
   let total = $state<number | undefined>();
   let complete = $state(false);
-  let loading = $state(false);
   let ready = $state(false);
   let violation = $state<Violation | undefined>();
   let requestId = $state<string | undefined>();
@@ -564,10 +587,10 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
   let shown: ReadRequest | null = null;
   let last: ReadRequest | null = null;
 
-  const refresh = track<Rows<T>>(
+  const read = track<Rows<T>>(
     tarol,
     () => {
-      const r = request();
+      const r = $state.snapshot(request());
       return r
         ? {
             subject: r.subject,
@@ -601,7 +624,6 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
         requestId = r.requestId;
       }
     },
-    (v) => (loading = v),
   );
 
   return {
@@ -618,7 +640,7 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
       return ready && !complete;
     },
     get loading() {
-      return loading;
+      return read.loading;
     },
     get ready() {
       return ready;
@@ -632,6 +654,6 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
     get stale() {
       return stale;
     },
-    refresh,
+    refresh: read.refresh,
   };
 }
