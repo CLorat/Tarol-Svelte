@@ -124,11 +124,12 @@ export interface PlanPlacingProps {
     items: readonly PlanItem[];
     kinds?: readonly PlanKind[] | undefined;
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
-    onclose: () => void;
+    onclose: (unsaved?: Promise<string | undefined>) => void;
     onplace: SavePlace;
     sheet?: string | undefined;
     sheets: readonly PlanSheet[];
     takeOff?: boolean | undefined;
+    zoom?: number | undefined;
 }
 
 // @public
@@ -219,7 +220,7 @@ export function readPlace(value: unknown): PlaceOnPlan | undefined;
 export function readPlan(value: unknown): PlanSheets | undefined;
 
 // @public
-export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown>>;
+export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown> | undefined>;
 
 // @public
 export const sheetsDe: Catalogue;

@@ -27,8 +27,13 @@
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
     /** Whether an entry can be taken off. Default `true`. */
     takeOff?: boolean | undefined;
-    /** Somebody is done, or leaves. */
-    onclose: () => void;
+    /** How much larger than the whole sheet an entry that has a place is shown at first, from 1. PlanView passes its own. */
+    zoom?: number | undefined;
+    /**
+     * Somebody is done, or leaves. Who doesn't wait until it is saved leaves too: then `unsaved` comes, a promise of the words why
+     * it wasn't saved, or of nothing if it was. Show them, for nobody else does.
+     */
+    onclose: (unsaved?: Promise<string | undefined>) => void;
   }
 </script>
 
@@ -38,6 +43,7 @@
   import { PanZoom } from './pan-zoom.svelte.js';
   import { arrange, depth, letters, mostPins, nearTo, unit, ways, type Spot } from './plan.js';
   import PlanPicture from './PlanPicture.svelte';
+  import PlanZoom from './PlanZoom.svelte';
   import { placingDe, placingEn } from './words-placing.js';
   import { spotText, words } from './words.js';
 
@@ -50,6 +56,7 @@
     onplace,
     mayPlace = () => true,
     takeOff = true,
+    zoom = 1,
     onclose,
   }: PlanPlacingProps = $props();
   const say = words({ en: placingEn, de: placingDe });
@@ -61,6 +68,11 @@
   const json = (i: PlanItem): string => JSON.stringify(i.place ?? null);
   /** What was saved here, until the application gives the entry anew. */
   let saved = $state.raw<Readonly<Record<string, { before: string; place: PlanPlace | undefined }>>>({});
+  $effect.pre(() => {
+    // once the application has given another place, only that counts, also when it is the one from before again
+    const old = items.filter((i) => saved[i.key] && saved[i.key]?.before !== json(i)).map((i) => i.key);
+    if (old.length > 0) saved = Object.fromEntries(Object.entries(saved).filter(([key]) => !old.includes(key)));
+  });
   const rows = $derived(
     arrange(
       sheets,
@@ -76,10 +88,11 @@
   /** Where it stands on this plan now. */
   const stands = $derived(row?.group === 'here' ? row.spot : undefined);
   let chosen = $state<string>();
-  const current = $derived([chosen, sheet].flatMap((key) => sheets.find((s) => s.id === key) ?? [])[0] ?? sheets[0]);
+  const current = $derived(sheets.find((s) => s.id === chosen) ?? sheets[0]);
   const deep = $derived(current ? depth(current) : unit);
-  const here = $derived(rows.filter((r) => r.group === 'here' && r.spot?.sheet === current?.id));
-  const others = $derived(here.filter((r) => r.item.key !== item));
+  const others = $derived(
+    rows.filter((r) => r.group === 'here' && r.spot?.sheet === current?.id && r.item.key !== item),
+  );
 
   // ---- the cross ----
   const look = new PanZoom(
@@ -91,9 +104,9 @@
   let shows = $state<'loading' | 'picture' | 'nothing'>('loading');
   /** The spot under the cross, as it is stored. */
   const spot = $derived<Spot>({ x: Math.round(look.x), y: Math.round(look.y) });
-  const near = $derived(nearTo(others, spot));
 
   interface Done {
+    readonly key: string;
     readonly name: string;
     readonly what: 'isPlaced' | 'isTaken' | 'isBack';
     /** What "Undo" brings back. Without it there is no way back: the entry stood on another plan. */
@@ -101,9 +114,37 @@
   }
   /** What was saved last. While it is shown, nothing can be moved. */
   let done = $state.raw<Done>();
-  let saving = $state(false);
+  /** What is being saved, and the words that come of it if it isn't. */
+  let saving = $state.raw<{
+    readonly place: PlanPlace | undefined;
+    readonly unsaved: Promise<string | undefined>;
+  }>();
+  /** Whether that takes so long that somebody wonders. */
+  let slow = $state(false);
   let problem = $state<string>();
   const aims = $derived(done === undefined);
+  /** Somebody has clicked the sheet before going on to the next one. */
+  let nudged = $state(false);
+  /** The spot that counts: what is being saved, or else what is under the cross. */
+  const aimed = $derived(saving?.place ?? spot);
+  const near = $derived(nearTo(others, aimed));
+  /** Whose pin that is: who sees it has only its letters. And how many there are, if not all are drawn. */
+  const tag = $derived.by(() => {
+    if (slow) return say('plan.saving');
+    if (!aims) return '';
+    return [
+      ...(near ? [say('plan.spotNear', { name: near.item.name })] : []),
+      ...(others.length >= mostPins ? [say('plan.shown', { n: mostPins, total: others.length + 1 })] : []),
+    ].join(' · ');
+  });
+  const pins = $derived.by(() => {
+    const own = saving?.place ?? stands;
+    return [
+      ...(row && own?.sheet === current?.id ? [{ item: row.item, spot: own }] : []),
+      // the one it is about is never the one that is left out
+      ...others.slice(0, mostPins - 1),
+    ];
+  });
 
   function turn(to: string): void {
     chosen = to;
@@ -116,10 +157,10 @@
     const first = begun === undefined;
     begun = item = key;
     done = problem = undefined;
-    if (stands) {
-      if (stands.sheet !== current?.id) turn(stands.sheet);
-      look.show(stands.x, stands.y);
-    } else if (first && current) turn(current.id);
+    nudged = false;
+    const from = stands?.sheet ?? (first ? (sheets.find((s) => s.id === sheet) ?? sheets[0])?.id : undefined);
+    if (from !== undefined && from !== chosen) turn(from);
+    if (stands) look.show(stands.x, stands.y, first ? zoom : 1);
     void tick().then(() => {
       view?.focus({ preventScroll: true });
       root?.scrollIntoView({ block: 'nearest' });
@@ -132,65 +173,108 @@
         begin(key);
       });
   });
+  /** Where the cross was left when its sheet was taken out of the plan: that is a spot that nobody has chosen. */
+  let left = $state.raw<Spot & { readonly sheet: string }>();
+  const lost = $derived(left?.sheet === current?.id && left?.x === look.x && left.y === look.y);
+  $effect.pre(() => {
+    const [to] = sheets;
+    if (chosen === undefined || !to || sheets.some((s) => s.id === chosen)) return;
+    untrack(() => {
+      turn(to.id);
+      left = { sheet: to.id, x: look.x, y: look.y };
+    });
+  });
   function moveTo({ x, y }: Spot): void {
     if (!saving) look.show(x, y);
   }
 
   // ---- saving ----
-  function reasonOf(r: Exclude<Awaited<ReturnType<typeof onplace>>, { ok: true }> | undefined): string {
+  type Answer = Awaited<ReturnType<typeof onplace>>;
+  /** Why something wasn't saved, and whether the same can work at the next try. */
+  function reasonOf(r: Exclude<Answer, { ok: true }>): { readonly says: string; readonly again?: string } {
     const v = r?.violation;
     const code = v?.kind === 'invalid' ? Object.values(v.errors)[0]?.[0] : v?.code;
-    return say.code(code);
+    if (code === 'Stream.VersionConflict') return { says: say('plan.changed') };
+    const passes = !r || r.status === 0 || r.status === 408 || r.status === 429 || r.status >= 500;
+    return { says: say.code(code), ...(passes ? { again: say('plan.spotKept') } : {}) };
   }
-  async function save(what: Done['what'], place: PlanPlace | undefined, was?: Done['was']): Promise<boolean> {
-    const given = items.find((i) => i.key === item);
+  async function save(
+    key: string,
+    what: Done['what'],
+    place: PlanPlace | undefined,
+    was?: Done['was'],
+  ): Promise<boolean> {
+    const given = items.find((i) => i.key === key);
     if (saving || !given) return false;
-    saving = true;
     problem = undefined;
     const before = json(given);
-    let r: Awaited<ReturnType<typeof onplace>> | undefined;
-    try {
-      r = await onplace(given, place);
-    } catch {
-      r = undefined;
-    }
-    saving = false;
-    if (!r?.ok) {
-      problem = reasonOf(r);
+    const sent = (async () => {
+      try {
+        const r = await onplace(given, place);
+        return r?.ok ? undefined : reasonOf(r);
+      } catch {
+        return reasonOf(undefined);
+      }
+    })();
+    const named = (reason: string): string => say('plan.notSavedNamed', { name: given.name, reason });
+    saving = { place, unsaved: sent.then((no) => no && named(no.says)) };
+    const timer = setTimeout(() => (slow = true), 500);
+    const no = await sent;
+    clearTimeout(timer);
+    saving = undefined;
+    slow = false;
+    if (no) {
+      // the application may have gone on to another entry
+      problem =
+        item === key
+          ? [say('plan.notSaved', { reason: no.says }), ...(aims && no.again ? [no.again] : [])].join(' ')
+          : named(no.says);
       return false;
     }
-    saved = { ...saved, [given.key]: { before, place } };
-    done = { name: given.name, what, was };
+    saved = { ...saved, [key]: { before, place } };
+    if (item !== key) return true;
+    done = { key, name: given.name, what, was };
     await tick();
     root?.querySelector<HTMLElement>('.t-placing-actions button')?.focus({ preventScroll: true });
     return true;
   }
-  async function put(to: Spot): Promise<void> {
-    if (!aims || !current || !row) return;
-    const place = { sheet: current.id, x: to.x, y: to.y };
+  /** Puts it at a spot: the one that was tapped, or else the one under the cross, if somebody has chosen that. */
+  async function put(tapped?: Spot): Promise<void> {
+    if (!aims || saving || !current || !row || (lost && !tapped)) return;
+    if (wrong.length > 0 && !tapped) {
+      empty = true;
+      await tick();
+      root?.querySelector<HTMLElement>('.t-placing-bar [aria-invalid]')?.focus();
+      return;
+    }
+    const { x, y } = tapped ?? spot;
+    const place = { sheet: current.id, x, y };
     // what stood on another plan can't be put back from here, and where there is no taking off, the first place has no way back
     const was = stands ? { place: stands } : row.mark === 'unplaced' && takeOff ? { place: undefined } : undefined;
-    if (!(await save('isPlaced', place, was)) && problem !== undefined) {
-      // the sheet can be moved while it is being saved
-      chosen = place.sheet;
-      look.show(place.x, place.y);
-    }
+    const key = item;
+    if (await save(key, 'isPlaced', place, was)) return;
+    if (item !== key || !sheets.some((s) => s.id === place.sheet)) return;
+    // the sheet can be moved while it is being saved
+    chosen = place.sheet;
+    look.show(place.x, place.y);
   }
-  const undo = (was: NonNullable<Done['was']>): Promise<boolean> => save(was.place ? 'isBack' : 'isTaken', was.place);
+  const undo = ({ key, was }: Done): Promise<boolean> | undefined =>
+    was && save(key, was.place ? 'isBack' : 'isTaken', was.place);
 
-  /** What has no place yet: the first after this one, or else the first of all. */
-  const todo = $derived(
-    rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && r.item.key !== item && mayPlace(r.item)),
-  );
+  /** What has no place yet. */
+  const todo = $derived(rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && mayPlace(r.item)));
+  /** The first of them after this one, or else the first of all. */
   const next = $derived.by(() => {
     const at = rows.findIndex((r) => r.item.key === item);
-    return todo.find((r) => rows.indexOf(r) > at) ?? todo[0];
+    const rest = todo.filter((r) => r.item.key !== item);
+    return rest.find((r) => rows.indexOf(r) > at) ?? rest[0];
   });
 
   // ---- by pointer and keys ----
   function tap(e: MouseEvent): void {
     // a click that no pointer made has no spot
     if (!view || e.detail === 0) return;
+    nudged = !aims;
     const box = view.getBoundingClientRect();
     const [x, y] = look.at(e.clientX - box.left - view.clientLeft, e.clientY - box.top - view.clientTop);
     if (x >= 0 && y >= 0 && x <= unit && y <= deep) void put({ x: Math.round(x), y: Math.round(y) });
@@ -202,7 +286,7 @@
       // a step is never less than one of the unit
       const by = Math.max(1, (e.shiftKey ? 1 : 10) / look.scale);
       moveTo({ x: spot.x + way[0] * by, y: spot.y + way[1] * by });
-    } else if (e.key === 'Enter') void put(spot);
+    } else if (e.key === 'Enter') void put();
     else if (e.key === '+' || e.key === '=') look.by(1.5);
     else if (e.key === '-') look.by(1 / 1.5);
     else if (e.key === '0') look.fit();
@@ -222,19 +306,31 @@
     leave();
   }
   function leave(): void {
-    // nobody would see what becomes of it
-    if (!saving) onclose();
+    onclose(saving?.unsaved);
   }
 
   // ---- the bar ----
-  /** What is being typed: the field keeps it, also "23." and what would be rounded. */
-  let typed = $state.raw<{ readonly axis: 'x' | 'y'; readonly value: number | null }>();
-  const measure = (axis: 'x' | 'y'): number | null =>
-    typed?.axis === axis ? typed.value : Math.round((1000 * spot[axis]) / (axis === 'x' ? unit : deep)) / 10;
-  function type(axis: 'x' | 'y', value: number | null): void {
-    typed = { axis, value };
-    if (value !== null && value >= 0 && value <= 100)
-      moveTo({ ...spot, [axis]: (value / 100) * (axis === 'x' ? unit : deep) });
+  type Axis = 'x' | 'y';
+  /** What is being typed, while the cross stays where that brought it: the field keeps "23.", what would be rounded, and what is no measure. */
+  let typed = $state.raw<Spot & { readonly values: Readonly<Partial<Record<Axis, number | null>>> }>();
+  const typing = $derived(typed?.x === spot.x && typed.y === spot.y ? typed.values : {});
+  const isMeasure = (v: number | null | undefined): v is number => typeof v === 'number' && v >= 0 && v <= 100;
+  const wrong = $derived((['x', 'y'] as const).filter((a) => typing[a] !== undefined && !isMeasure(typing[a])));
+  /** An empty field is only wrong once somebody has left it, or wants to put the entry there. */
+  let empty = $state(false);
+  const measure = (axis: Axis): number | null =>
+    typing[axis] === undefined
+      ? Math.round((1000 * aimed[axis]) / (axis === 'x' ? unit : deep)) / 10
+      : (typing[axis] ?? null);
+  function type(axis: Axis, value: number | null): void {
+    const values = { ...typing, [axis]: value };
+    empty = false;
+    if (isMeasure(value)) moveTo({ ...spot, [axis]: (value / 100) * (axis === 'x' ? unit : deep) });
+    typed = { ...spot, values };
+  }
+  function typedIn(axis: Axis): void {
+    empty = true;
+    if (typed && !wrong.includes(axis)) typed = { ...typed, values: { ...typing, [axis]: undefined } };
   }
   const spots = $derived(
     rows.flatMap((r) =>
@@ -254,10 +350,14 @@
     if (p.sheet !== current?.id) turn(p.sheet);
     look.show(p.x, p.y);
   }
-  /** What is read aloud: once, when the cross has rested for a moment. */
+  /** What is read aloud: once, when the cross has rested for a moment, or when it takes long to save. */
   let said = $state('');
   $effect(() => {
-    const [s, all, d] = [spot, others, deep];
+    const [s, all, d, waits] = [spot, others, deep, slow];
+    if (waits) {
+      said = say('plan.saving');
+      return;
+    }
     if (!aims) {
       said = '';
       return;
@@ -284,7 +384,8 @@
   {#if row && current}
     <p>
       <strong>{done ? row.item.name : title}</strong>
-      {#if aims}<span class="t-placing-hint">{say('plan.crossHow')}</span>{/if}
+      <!-- it keeps its room, or the sheet would jump under the finger -->
+      <span class={['t-placing-hint', { 't-placing-off': !aims }]}>{say('plan.crossHow')}</span>
     </p>
     {#if sheets.length > 1}
       <div class="t-placing-sheets" role="group" aria-label={say('plan.sheets')}>
@@ -292,7 +393,7 @@
           <button
             type="button"
             aria-pressed={s.id === current.id}
-            disabled={saving}
+            disabled={saving !== undefined}
             onclick={() => {
               if (s.id !== current.id) turn(s.id);
             }}
@@ -308,7 +409,7 @@
       <div
         bind:this={view}
         {@attach look.attach}
-        class="t-placing-view"
+        class={['t-placing-view', { 't-placing-still': !aims }]}
         style:aspect-ratio="{unit} / {deep}"
         role="application"
         tabindex="0"
@@ -324,10 +425,11 @@
           style:transform="translate({look.left}px, {look.top}px)"
         >
           {#key current.id}<PlanPicture sheet={current} {look} bind:shows />{/key}
-          {#each here.slice(0, mostPins) as r (r.item.key)}
+          {#each pins as r (r.item.key)}
             <!-- who can't see them hears what is near -->
             <span
               aria-hidden="true"
+              title={r.item.name}
               class={['t-placing-pin', { 't-placing-own': r.item.key === item, 't-placing-near': aims && r === near }]}
               style:left="{(r.spot?.x ?? 0) / 100}%"
               style:top="{(100 * (r.spot?.y ?? 0)) / deep}%"
@@ -338,56 +440,38 @@
             ></span>
           {/each}
         </div>
-        {#if aims}<span class="t-placing-cross"></span>{/if}
+        {#if aims && !saving?.place}<span class="t-placing-cross"></span>{/if}
         {#if shows !== 'picture'}
           <span class={['t-placing-over', { 't-placing-late': shows === 'loading' }]}>
             {say(shows === 'nothing' ? 'plan.noPicture' : 'plan.loading')}
           </span>
         {/if}
+        {#if tag}<span class="t-placing-over t-placing-name" aria-hidden="true">{tag}</span>{/if}
       </div>
-      <div class="t-placing-zoom">
-        <Button
-          variant="secondary"
-          aria-label={say('plan.zoomIn')}
-          title={say('plan.zoomIn')}
-          onclick={() => {
-            look.by(1.5);
-          }}
-        >
-          +
-        </Button>
-        <Button
-          variant="secondary"
-          aria-label={say('plan.zoomOut')}
-          title={say('plan.zoomOut')}
-          onclick={() => {
-            look.by(1 / 1.5);
-          }}
-        >
-          −
-        </Button>
-      </div>
+      <PlanZoom {look} {say} />
     </div>
     <span id="{id}-keys" hidden>{say('plan.crossKeys')}</span>
     <span class="t-placing-hidden" role="status">{said}</span>
 
     {#if problem !== undefined}
       <p class="t-placing-problem" role="alert">
-        {[say('plan.notSaved', { reason: problem }), ...(aims ? [say('plan.spotKept')] : [])].join(' ')}
+        {problem}
       </p>
     {/if}
+    {#if aims && lost}<p class="t-placing-problem" role="alert">{say('plan.sheetLost')}</p>{/if}
     <p role="status">
       {#if done}
         {say(`plan.${done.what}`, { name: done.name })}
         {#if todo.length > 0}{say('plan.toGo', { n: todo.length })}{/if}
+        {#if nudged && next}{say('plan.nextFirst', { next: say('plan.next', { name: next.item.name }) })}{/if}
       {/if}
     </p>
     {#if done}
-      {const was = $derived(done.was)}
+      {const last = $derived(done)}
       <div class="t-placing-actions">
         {#if next}
           <Button
-            aria-disabled={saving}
+            aria-disabled={saving !== undefined}
             onclick={() => {
               if (!saving) begin(next.item.key);
             }}
@@ -396,7 +480,11 @@
           </Button>
         {/if}
         <Button variant={next ? 'secondary' : 'primary'} onclick={leave}>{say('plan.done')}</Button>
-        {#if was}<Button variant="secondary" loading={saving} onclick={() => undo(was)}>{say('plan.undo')}</Button>{/if}
+        {#if last.was}
+          <Button variant="secondary" loading={saving !== undefined} onclick={() => undo(last)}>
+            {say('plan.undo')}
+          </Button>
+        {/if}
         <Button
           variant="secondary"
           onclick={() => {
@@ -420,18 +508,21 @@
             min="0"
             max="100"
             step="0.1"
-            readonly={saving}
+            readonly={saving !== undefined}
+            error={wrong.includes(axis) && (empty || measure(axis) !== null) ? say('plan.measure') : undefined}
             bind:value={
               () => measure(axis),
               (v) => {
                 type(axis, v);
               }
             }
-            onblur={() => (typed = undefined)}
+            onblur={() => {
+              typedIn(axis);
+            }}
             onkeydown={(e) => {
               if (e.key !== 'Enter') return;
               e.preventDefault();
-              void put(spot);
+              void put();
             }}
           />
         {/each}
@@ -452,11 +543,15 @@
         {/if}
       </div>
       <div class="t-placing-actions">
-        <Button loading={saving} onclick={() => put(spot)}>{say('plan.put')}</Button>
-        <Button variant="secondary" aria-disabled={saving} onclick={leave}>{say('plan.cancel')}</Button>
+        <Button loading={saving !== undefined} aria-disabled={lost} onclick={() => put()}>{say('plan.put')}</Button>
+        <Button variant="secondary" onclick={leave}>{say(slow ? 'plan.leaveIt' : 'plan.cancel')}</Button>
         {#if stands && takeOff}
           {const was = $derived(stands)}
-          <Button variant="secondary" aria-disabled={saving} onclick={() => save('isTaken', undefined, { place: was })}>
+          <Button
+            variant="secondary"
+            aria-disabled={saving !== undefined}
+            onclick={() => save(item, 'isTaken', undefined, { place: was })}
+          >
             {say('plan.takeOff')}
           </Button>
         {/if}
@@ -485,6 +580,12 @@
   }
   p:empty {
     display: none;
+  }
+  p:has(> .t-placing-hint) > * {
+    display: block;
+  }
+  .t-placing-off {
+    visibility: hidden;
   }
   .t-placing-hint {
     color: var(--t-color-fg-muted);
@@ -547,6 +648,9 @@
     user-select: none;
     isolation: isolate;
   }
+  .t-placing-still {
+    cursor: grab;
+  }
   /* a spot of a picture is the same in every language: left and top, not start */
   .t-placing-sheet {
     position: absolute;
@@ -608,6 +712,9 @@
     font-size: var(--t-text-sm);
     pointer-events: none;
   }
+  .t-placing-name {
+    inset-block: auto var(--t-space-2);
+  }
   /* most pictures are there at once: then nothing flashes */
   .t-placing-late {
     animation: t-placing-late 0s 0.5s backwards;
@@ -617,19 +724,12 @@
       visibility: hidden;
     }
   }
-  .t-placing-zoom {
-    position: absolute;
-    inset-block-start: var(--t-space-2);
-    inset-inline-end: var(--t-space-2);
-    display: flex;
-    flex-direction: column;
-    gap: var(--t-space-2);
-  }
   .t-placing-bar {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
     gap: var(--t-space-2) var(--t-space-3);
-    align-items: end;
+    /* an error below one of them doesn't move the others */
+    align-items: start;
   }
   .t-placing-same {
     min-inline-size: 0;

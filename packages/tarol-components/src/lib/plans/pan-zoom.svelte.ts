@@ -15,8 +15,8 @@ export class PanZoom {
   /** The spot in the middle, in the sheet's unit. */
   x = $state(unit / 2);
   #y = $state(0);
-  /** It stays on the sheet, also when that gets another picture, which is lower. */
-  readonly y = $derived.by(() => Math.min(this.#y, this.#depth()));
+  /** It stays on the sheet, also when that gets another picture, which is lower. A place may be on the last step that has any of it. */
+  readonly y = $derived.by(() => Math.min(this.#y, Math.ceil(this.#depth())));
   /** How much larger than the whole sheet, from 1. */
   zoom = $state(1);
   #depth: () => number;
@@ -78,7 +78,7 @@ export class PanZoom {
   // the middle stays on the sheet, so it never gets out of sight
   #middle(x: number, y: number): void {
     this.x = Math.min(unit, Math.max(0, x));
-    this.#y = Math.min(this.#depth(), Math.max(0, y));
+    this.#y = Math.min(Math.ceil(this.#depth()), Math.max(0, y));
   }
 
   /** Attach it to the view. */
@@ -121,8 +121,9 @@ export class PanZoom {
         return;
       }
       const now = spot(e);
-      // a click trembles
-      if (down.length === 1 && !this.moved && Math.hypot(now.x - from.x, now.y - from.y) < 4) return;
+      // a click trembles, and a finger slips when it taps
+      const slip = e.pointerType === 'touch' ? 10 : 4;
+      if (down.length === 1 && !this.moved && Math.hypot(now.x - from.x, now.y - from.y) < slip) return;
       if (!this.moved) {
         this.moved = true;
         // a fast finger leaves the view, and what it was put on

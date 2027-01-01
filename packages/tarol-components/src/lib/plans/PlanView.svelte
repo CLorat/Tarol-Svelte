@@ -605,18 +605,26 @@
   /** The entry that is being placed: what does it is loaded then, and stands here instead of the view. */
   let placing = $state<string>();
   let Placing = $state.raw<typeof PlanPlacing>();
-  let failed = $state(false);
+  /** The entry whose button was pressed, while what places it is loaded. */
+  let waits = $state<string>();
+  /** What didn't work, in words. */
+  let failed = $state<string>();
   const canPlace = (i: PlanItem): boolean => onplace !== undefined && sheets.length > 0 && mayPlace(i);
   async function place(i: PlanItem): Promise<void> {
-    failed = false;
+    failed = undefined;
+    waits = i.key;
     try {
       Placing ??= (await import('./PlanPlacing.svelte')).default;
-      placing = i.key;
+      // the last one that was pressed
+      if (waits === i.key) placing = i.key;
     } catch {
-      failed = true;
+      failed = say('plan.failed');
     }
+    if (waits === i.key) waits = undefined;
   }
-  async function placed(): Promise<void> {
+  async function placed(unsaved?: Promise<string | undefined>): Promise<void> {
+    // who didn't wait is told here if it wasn't saved
+    void unsaved?.then((why) => (failed = why));
     const key = placing;
     placing = undefined;
     if (key === undefined || !byKey.has(key)) return;
@@ -648,7 +656,13 @@
 {/snippet}
 
 {#snippet mover(r: PlanRow, name?: string)}
-  <button type="button" class="t-plan-link t-plan-place" aria-label={name} onclick={() => place(r.item)}>
+  <button
+    type="button"
+    class="t-plan-link t-plan-place"
+    aria-label={name}
+    aria-busy={waits === r.item.key || undefined}
+    onclick={() => place(r.item)}
+  >
     {say(r.group === 'here' ? 'plan.move' : 'plan.place')}
   </button>
 {/snippet}
@@ -665,7 +679,17 @@
   onfocusout={left}
 >
   {#if Placing && placing !== undefined && onplace}
-    <Placing {sheets} {items} {kinds} sheet={current?.id} bind:item={placing} {onplace} {mayPlace} onclose={placed} />
+    <Placing
+      {sheets}
+      {items}
+      {kinds}
+      sheet={current?.id}
+      zoom={look.zoom}
+      bind:item={placing}
+      {onplace}
+      {mayPlace}
+      onclose={placed}
+    />
   {/if}
   <div class="t-plan-top">
     <p class="t-plan-line">
@@ -701,7 +725,7 @@
     {/each}
     {#if allStates.length === 0}{@render without()}{/if}
     {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
-    {#if failed}<p class="t-plan-warn" role="alert">{say('plan.failed')}</p>{/if}
+    {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
     {#if tooMany || more}<p class="t-plan-warn">{say('plan.tooMany', { n: tooMany ? mostPins : items.length })}</p>{/if}
   </div>
 
@@ -1125,6 +1149,9 @@
     font-size: var(--t-text-sm);
     text-decoration: underline;
     cursor: pointer;
+  }
+  .t-plan-place[aria-busy]::after {
+    content: ' …';
   }
 
   /* the list scrolls by itself: as high as the plan beside it, or above the plan with the plan still near */

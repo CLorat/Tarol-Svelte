@@ -1,4 +1,4 @@
-import type { Result } from '@clorat/tarol-client';
+import type { ChangeRequest, Result, TarolClient } from '@clorat/tarol-client';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
@@ -16,6 +16,7 @@ import {
 } from '../src/lib/plans/index.js';
 import { expectAccessible } from './axe.js';
 import Plan from './fixtures/Plan.svelte';
+import PlanSaves from './fixtures/PlanSaves.svelte';
 
 const picture = (w: number, h: number) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${String(w)}" height="${String(h)}"><rect width="100%" height="100%" fill="white"/></svg>`)}`;
@@ -54,12 +55,12 @@ const no = (code: string): Result<unknown> => ({ ok: false, status: 409, violati
 /** The application: it saves, and gives the entries anew. */
 class Server {
   items = $state.raw<readonly PlanItem[]>(first);
-  answer: () => Promise<Result<unknown>> = () => Promise.resolve(ok);
+  answer: () => Promise<Result<unknown> | undefined> = () => Promise.resolve(ok);
   readonly calls: [string, PlanPlace | undefined][] = [];
   save: SavePlace = async (item, place) => {
     this.calls.push([item.key, place]);
     const r = await this.answer();
-    if (r.ok) this.items = this.items.map((i) => (i.key === item.key ? { key: i.key, name: i.name, place } : i));
+    if (r?.ok) this.items = this.items.map((i) => (i.key === item.key ? { key: i.key, name: i.name, place } : i));
     return r;
   };
 }
@@ -78,14 +79,17 @@ interface More {
   theme?: 'light' | 'dark';
   mayPlace?: (i: PlanItem) => boolean;
   takeOff?: boolean;
-  onclose?: () => void;
+  zoom?: number;
+  sheet?: string;
+  onclose?: (unsaved?: Promise<string | undefined>) => void;
   target?: HTMLElement;
 }
+let placing: { sheets: readonly PlanSheet[]; item: string };
 /** PlanPlacing alone, as on the page of one thing. */
 function render(item: string, more: More = {}) {
   const server = new Server();
   const { locale, theme, target, ...props } = more;
-  const placing = $state({
+  const given = $state({
     sheets,
     item,
     kinds: [{ key: 'door', name: 'Doors', symbol: 'D' }],
@@ -96,10 +100,11 @@ function render(item: string, more: More = {}) {
       return server.items;
     },
   });
+  placing = given;
   app = mount(Plan, {
     target: target ?? document.body,
     // the application's own messages count first
-    props: { locale: locale ?? 'en', theme: theme ?? 'light', words: locale === 'de' ? de : en, placing },
+    props: { locale: locale ?? 'en', theme: theme ?? 'light', words: locale === 'de' ? de : en, placing: given },
   });
   flushSync();
   return server;
@@ -327,7 +332,7 @@ describe('after saving', () => {
     await userEvent.click(button('Put it here'));
     await expect.element(page.getByText('Door 1 is placed. 3 are not placed yet.')).toBeVisible();
     await userEvent.click(button('Undo'));
-    await expect.element(page.getByText('Door 1 is taken off. 3 are not placed yet.')).toBeVisible();
+    await expect.element(page.getByText('Door 1 is taken off. 4 are not placed yet.')).toBeVisible();
     expect(server.calls.at(-1)).toEqual(['d1', undefined]);
     expect(button('Undo').query()).toBeNull();
     await unmount(app!);
@@ -416,11 +421,19 @@ describe('what goes wrong', () => {
     await userEvent.fill(left(), '12.3');
     await userEvent.fill(top(), '40');
     const alert = page.getByRole('alert');
+    const kept = ' The spot is kept, so you can try again.';
     for (const [answer, says] of [
+      // the same again would be refused again
       [() => Promise.resolve(no('Place.SheetGone')), 'This sheet is no longer in the plan.'],
-      [() => Promise.resolve({ ...no('Network'), status: 0 } as Result<unknown>), en['Network']],
+      [() => Promise.resolve({ ...no('Network'), status: 0 } as Result<unknown>), `${String(en['Network'])}${kept}`],
+      [() => Promise.resolve({ ...no('Camera.Sold'), status: 503 } as Result<unknown>), `That did not work.${kept}`],
       [() => Promise.resolve(no('Camera.Sold')), 'That did not work.'],
-      [() => Promise.reject(new Error('x')), 'That did not work.'],
+      [() => Promise.reject(new Error('x')), `That did not work.${kept}`],
+      [() => Promise.resolve(undefined), `That did not work.${kept}`],
+      [
+        () => Promise.resolve(no('Stream.VersionConflict')),
+        'Somebody else has changed this entry in the meantime. The spot is kept: see where it stands now, and try again.',
+      ],
       [
         () =>
           Promise.resolve({
@@ -433,9 +446,7 @@ describe('what goes wrong', () => {
     ] as const) {
       server.answer = answer;
       await userEvent.click(button('Put it here'));
-      await expect
-        .element(alert)
-        .toHaveTextContent(`Not saved. ${String(says)} The spot is kept, so you can try again.`);
+      await expect.poll(alerted).toBe(`Not saved. ${says}`);
       expect(under().map(Math.round)).toEqual([1230, 2000]);
       await expect.element(button('Put it here')).toHaveFocus();
     }
@@ -447,7 +458,7 @@ describe('what goes wrong', () => {
     expect(server.calls.at(-1)).toEqual(['d1', { sheet: 'ground', x: 1230, y: 2000 }]);
   });
 
-  it('brings the cross to the spot that was tapped, also when the sheet was moved meanwhile; nobody leaves before', async () => {
+  it('brings the cross to the spot that was tapped, also when the sheet was moved meanwhile', async () => {
     const onclose = vi.fn();
     const server = render('d1', { onclose });
     let answer: (r: Result<unknown>) => void = () => undefined;
@@ -455,13 +466,11 @@ describe('what goes wrong', () => {
     await userEvent.click(surface(), at(2000, 1000));
     await expect.element(button('Put it here')).toHaveAttribute('aria-busy', 'true');
     drag(-150, 30);
-    await userEvent.keyboard('{Escape}');
-    expect(onclose).not.toHaveBeenCalled();
     // a second tap while the first is on its way
     await userEvent.click(surface(), at(4000, 1000));
     expect(server.calls.length).toBe(1);
-    answer(no('Stream.VersionConflict'));
-    await expect.poll(alerted).toContain(en['Stream.VersionConflict']);
+    answer(no('Camera.Sold'));
+    await expect.poll(alerted).toBe('Not saved. That did not work.');
     const [x, y] = [server.calls[0]![1]!.x, server.calls[0]![1]!.y];
     expect(under().map(Math.round)).toEqual([x, y]);
     await userEvent.keyboard('{Escape}');
@@ -485,6 +494,359 @@ describe('what goes wrong', () => {
     await expect.element(page.getByText('The entry you were looking for is not among these.')).toBeVisible();
     await userEvent.click(button('Close'));
     expect(onclose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('found by who tried it', () => {
+  const own = () => document.querySelector<HTMLElement>('.t-placing-own');
+  const where = () => own() && [own()!.style.left, own()!.style.top];
+  const later = () => {
+    let answer: (r?: Result<unknown>) => void = () => undefined;
+    const r = new Promise<Result<unknown> | undefined>((done) => (answer = done));
+    return { r: () => r, answer };
+  };
+
+  it('shows the spot that is being saved at once, says so when it takes long, and lets people leave', async () => {
+    const onclose = vi.fn<(unsaved?: Promise<string | undefined>) => void>();
+    const server = render('d1', { onclose });
+    const { r, answer } = later();
+    server.answer = r;
+    await userEvent.click(surface(), at(2000, 1000));
+    await expect.poll(() => server.calls.length).toBe(1);
+    const { x, y } = server.calls[0]![1]!;
+    expect(where()).toEqual([`${String(x / 100)}%`, `${String((100 * y) / 5000)}%`]);
+    expect(document.querySelector('.t-placing-cross')).toBeNull();
+    // the sheet didn't move, and the measures are those of the spot
+    expect(one('.t-placing-sheet').getBoundingClientRect().x).toBeCloseTo(
+      surface().getBoundingClientRect().x + (surface().offsetWidth - one('.t-placing-sheet').offsetWidth) / 2,
+      0,
+    );
+    await expect.element(left()).toHaveValue(Math.round(x / 10) / 10);
+    await expect.poll(() => one('.t-placing-name').textContent).toBe('Being saved …');
+    expect(one('.t-placing-hidden').textContent).toBe('Being saved …');
+    await userEvent.click(button('Don’t wait'));
+    expect(onclose).toHaveBeenCalledOnce();
+    answer(no('Place.SheetGone'));
+    await expect(onclose.mock.lastCall?.[0]).resolves.toBe('Door 1: not saved. This sheet is no longer in the plan.');
+  });
+
+  it('Escape leaves too while it is being saved, and there is nothing to say if that works', async () => {
+    const onclose = vi.fn<(unsaved?: Promise<string | undefined>) => void>();
+    const server = render('d1', { onclose });
+    const { r, answer } = later();
+    server.answer = r;
+    await userEvent.click(button('Put it here'));
+    await userEvent.keyboard('{Escape}');
+    answer(ok);
+    await expect(onclose.mock.lastCall?.[0]).resolves.toBeUndefined();
+  });
+
+  it('the plan says it to who didn’t wait', async () => {
+    const { r, answer } = later();
+    renderView({ at: 'd4', onplace: r });
+    await userEvent.click(button('Place'));
+    await userEvent.click(button('Put it here'));
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByRole('group', { name: 'Door 4' })).toBeVisible();
+    expect(alerted()).toBeUndefined();
+    answer(no('Place.NotHere'));
+    await expect.poll(alerted).toBe('Door 4: not saved. It no longer belongs on this plan.');
+  });
+
+  it('works at the second try after somebody else’s change, with an action that reads again', async () => {
+    let camera = {
+      id: 'c1',
+      name: 'Camera 1',
+      version: 1,
+      place: { sheet: 'ground', x: 1000, y: 1000 } as PlanPlace | null,
+    };
+    const sent: [string, number | undefined][] = [];
+    const listeners = new Set<() => void>();
+    const client = {
+      read: () => Promise.resolve({ ...ok, value: [camera] }),
+      change: (r: ChangeRequest, o?: { expectedVersion?: number }) => {
+        sent.push([r.method, o?.expectedVersion]);
+        if (o?.expectedVersion !== camera.version) return Promise.resolve(no('Stream.VersionConflict'));
+        const { place = null } = (r.body ?? {}) as { place?: PlanPlace };
+        camera = { ...camera, version: camera.version + 1, place };
+        for (const l of listeners) l();
+        return Promise.resolve(ok);
+      },
+      url: (p: string) => p,
+      invalidate: () => undefined,
+      run: () => Promise.reject(new Error('no operation')),
+      onChange: (l: () => void) => (listeners.add(l), () => listeners.delete(l)),
+      position: null,
+    } as unknown as TarolClient;
+    app = mount(PlanSaves, { target: document.body, props: { client, sheets } });
+    await userEvent.click(button('Move'));
+    await userEvent.fill(left(), '30');
+    camera = { ...camera, version: 2, place: { sheet: 'ground', x: 9000, y: 500 } };
+    await userEvent.click(button('Put it here'));
+    await expect.poll(alerted).toMatch(/^Not saved. Somebody else has changed this entry/);
+    // one sees where the other one has put it
+    await expect.poll(where).toEqual(['90%', '10%']);
+    await userEvent.click(button('Put it here'));
+    await expect.element(page.getByText(/^Camera 1 is placed/)).toBeVisible();
+    await userEvent.click(button('Undo'));
+    await expect.element(page.getByText(/^Camera 1 is back/)).toBeVisible();
+    await userEvent.click(button('Move'));
+    await userEvent.click(button('Take off'));
+    await expect.element(page.getByText(/^Camera 1 is taken off/)).toBeVisible();
+    expect(sent).toEqual([
+      ['PUT', 1],
+      ['PUT', 2],
+      ['PUT', 3],
+      ['DELETE', 4],
+    ]);
+  });
+
+  it('puts nothing while a field has no measure, whichever way, and says so', async () => {
+    const server = render('d1');
+    const field = () => page.getByRole('spinbutton', { name: 'From the left, %' });
+    await userEvent.fill(field(), '');
+    await userEvent.type(field(), '150');
+    await expect.element(field()).toHaveAccessibleDescription('A number from 0 to 100.');
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(button('Put it here'));
+    await expect.element(field()).toHaveFocus();
+    await expect.element(field()).toHaveValue(150);
+    surface().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.fill(field(), '-1');
+    await userEvent.keyboard('{Enter}');
+    // empty is no measure either, but nobody is told while they type
+    await userEvent.fill(field(), '');
+    await expect.element(field()).not.toHaveAccessibleDescription();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(field()).toHaveAccessibleDescription('A number from 0 to 100.');
+    await userEvent.fill(top(), '40');
+    await userEvent.click(button('Put it here'));
+    await settled();
+    expect(server.calls).toEqual([]);
+    await expectAccessible();
+    // the cross goes on, and with it the field
+    surface().focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.element(field()).not.toHaveAccessibleDescription();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => server.calls.length).toBe(1);
+  });
+
+  it('a tap counts although a field has no measure', async () => {
+    const server = render('d1');
+    await userEvent.fill(left(), '150');
+    await userEvent.click(surface(), at(2000, 1000));
+    await expect.poll(() => server.calls.length).toBe(1);
+  });
+
+  it('a tap below the sheet or beside it puts nothing', async () => {
+    const server = render('d1');
+    await userEvent.click(surface(), at(5000, 5150));
+    await userEvent.click(surface(), at(10_100, 1000));
+    drag(200, 100);
+    await userEvent.click(surface(), at(5000, -150));
+    await userEvent.click(surface(), at(-150, 1000));
+    await settled();
+    expect(server.calls).toEqual([]);
+  });
+
+  it('forgets what it saved once the application has given the entry anew', async () => {
+    const server = render('c1');
+    await userEvent.fill(left(), '50');
+    await userEvent.click(button('Put it here'));
+    await expect.poll(where).toEqual(['50%', '20%']);
+    // somebody else moves it back
+    server.items = first;
+    await expect.poll(where).toEqual(['10%', '20%']);
+    await unmount(app!);
+    const other = render('d1');
+    await userEvent.click(button('Put it here'));
+    await userEvent.click(button('Next: Door 4'));
+    other.items = first;
+    await userEvent.click(button('Put it here'));
+    await expect.element(page.getByText('Door 4 is placed. 3 are not placed yet.')).toBeVisible();
+  });
+
+  it('keeps to the entry that was saved when the application goes on to another one meanwhile', async () => {
+    const server = render('c1');
+    const { r, answer } = later();
+    server.answer = r;
+    await userEvent.fill(left(), '50');
+    await userEvent.click(button('Put it here'));
+    placing.item = 'd4';
+    await expect.element(page.getByRole('application', { name: 'Spot for Door 4' })).toBeVisible();
+    answer(ok);
+    await settled();
+    expect(button('Undo').query()).toBeNull();
+    await expect.element(button('Put it here')).toBeVisible();
+    // and what was refused is said of the right one
+    const second = later();
+    server.answer = second.r;
+    await userEvent.click(button('Put it here'));
+    placing.item = 'd5';
+    await settled();
+    second.answer(no('Place.NotHere'));
+    await expect.poll(alerted).toBe('Door 4: not saved. It no longer belongs on this plan.');
+    expect(server.calls.map(([key]) => key)).toEqual(['c1', 'd4']);
+  });
+
+  it('doesn’t take a spot over to another sheet when the one it is on is taken out', async () => {
+    const server = render('d1');
+    await userEvent.click(button('First floor'));
+    await userEvent.fill(left(), '20');
+    placing.sheets = sheets.slice(0, 1);
+    await expect.poll(alerted).toBe('The sheet you were on is no longer in the plan. Choose the spot anew.');
+    await expect.element(button('Put it here')).toHaveAttribute('aria-disabled', 'true');
+    (button('Put it here').element() as HTMLElement).click();
+    surface().focus();
+    await userEvent.keyboard('{Enter}');
+    await settled();
+    expect(server.calls).toEqual([]);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(alerted()).toBeUndefined();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => server.calls.length).toBe(1);
+  });
+
+  it('shows whose pin is near, and has the name of each on it', async () => {
+    render('d1');
+    expect(document.querySelector('.t-placing-name')).toBeNull();
+    await userEvent.fill(left(), '10.5');
+    await userEvent.fill(top(), '20');
+    await expect.poll(() => document.querySelector('.t-placing-name')?.textContent).toBe('Near Camera 1');
+    expect(one('.t-placing-pin').title).toBe('Camera 1');
+  });
+
+  it('begins as close as one was, and the whole sheet is one press away', async () => {
+    const { given } = renderView({ at: 'c1' });
+    await expect.element(button('Move')).toBeVisible();
+    const wide = () => one('.t-placing-sheet').getBoundingClientRect().width;
+    await userEvent.click(button('Zoom in'));
+    await userEvent.click(button('Move'));
+    await expect.element(page.getByRole('application')).toBeVisible();
+    const close = wide();
+    expect(under().map(Math.round)).toEqual([1000, 1000]);
+    await userEvent.click(button('Whole sheet'));
+    expect(close).toBeGreaterThan(1.4 * wide());
+    expect(under().map(Math.round)).toEqual([1000, 1000]);
+    expect(given.at).toBe('c1');
+  });
+
+  it('says that “Next” comes first when somebody clicks on, and the sheet doesn’t look as if it took a spot', async () => {
+    const server = render('d1');
+    expect(getComputedStyle(surface()).cursor).toBe('crosshair');
+    await userEvent.click(button('Put it here'));
+    await expect.element(button('Undo')).toBeVisible();
+    expect(getComputedStyle(surface()).cursor).toBe('grab');
+    await userEvent.click(surface(), at(2000, 1000));
+    await expect.element(page.getByText('Press “Next: Door 4” first.', { exact: false })).toBeVisible();
+    expect(server.calls.length).toBe(1);
+    await userEvent.click(button('Next: Door 4'));
+    expect(page.getByText('first.', { exact: false }).query()).toBeNull();
+  });
+
+  it.each(['en', 'de'])('the sheet stays where it is on a phone when an entry is placed (%s)', async (locale) => {
+    await page.viewport(360, 740);
+    const server = render('d1', { locale });
+    await settled();
+    const y = () => surface().getBoundingClientRect().top + scrollY;
+    const before = y();
+    await userEvent.click(surface(), at(5000, 2500));
+    await expect.poll(() => server.calls.length).toBe(1);
+    await expect.element(button(/^(Undo|Rückgängig)$/)).toBeVisible();
+    expect(y()).toBe(before);
+    await userEvent.click(button(/Door 4/));
+    await expect.element(button(/^(Put it here|Hierhin setzen)$/)).toBeVisible();
+    expect(y()).toBe(before);
+  });
+
+  it('takes the spot of one that stands on the last step of the sheet', async () => {
+    const server = render('d1');
+    placing.sheets = [{ id: 'low', name: 'Low', src: picture(3000, 1000), width: 3000, height: 1000 }];
+    server.items = [
+      { key: 'd1', name: 'Door 1' },
+      { key: 'a', name: 'A', ...on('low', 10_000, 3334) },
+    ];
+    await settled();
+    await userEvent.click(page.getByRole('combobox', { name: 'Same spot as' }));
+    await userEvent.click(page.getByRole('option', { name: 'A' }));
+    await expect.element(page.getByRole('combobox')).toHaveValue('A');
+    await userEvent.click(button('Put it here'));
+    await expect.poll(() => server.calls).toEqual([['d1', { sheet: 'low', x: 10_000, y: 3334 }]]);
+  });
+
+  it('draws the one it is about, however many there are, and says that some are not drawn', async () => {
+    const server = render('d1');
+    server.items = Array.from({ length: 1200 }, (_, i) => ({
+      key: `k${String(i)}`,
+      name: `K ${String(i)}`,
+      ...on('ground', (i % 100) * 100, 4000),
+    }));
+    placing.item = 'k1199';
+    await expect.poll(where).toEqual(['99%', '80%']);
+    expect(document.querySelectorAll('.t-placing-pin').length).toBe(1000);
+    expect(one('.t-placing-name').textContent).toContain('1,000 of 1,200 shown');
+  });
+
+  it('a step is never less than one of the unit, however close one is', async () => {
+    const server = render('d1');
+    // one with so many pixels that a step on the screen is less than one of the unit
+    placing.sheets = [{ id: 'ground', name: 'Ground', src: picture(60_000, 30_000), width: 60_000, height: 30_000 }];
+    await settled();
+    for (let i = 0; i < 12; i++) await userEvent.click(button('Zoom in'));
+    surface().focus();
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}{Enter}');
+    await expect.poll(() => server.calls).toEqual([['d1', { sheet: 'ground', x: 5001, y: 2500 }]]);
+  });
+
+  it('a finger that slips a little still taps, a mouse that does so moves the sheet', async () => {
+    const server = render('d1');
+    const slips = (pointerType: string, by: number) => {
+      surface().setPointerCapture = () => undefined;
+      const b = surface().getBoundingClientRect();
+      for (const [type, x] of [
+        ['pointerdown', 0],
+        ['pointermove', by],
+        ['pointerup', by],
+        ['click', by],
+      ] as const)
+        surface().dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 1,
+            isPrimary: true,
+            button: 0,
+            detail: 1,
+            buttons: type === 'pointermove' || type === 'pointerdown' ? 1 : 0,
+            pointerType,
+            clientX: b.x + b.width / 2 + x,
+            clientY: b.y + b.height / 2,
+          }),
+        );
+      flushSync();
+    };
+    slips('mouse', 8);
+    slips('touch', 12);
+    await settled();
+    expect(server.calls).toEqual([]);
+    slips('touch', 8);
+    await expect.poll(() => server.calls.length).toBe(1);
+  });
+
+  it('shows that “Place” was pressed until what places is there', async () => {
+    renderView({ at: 'd4' });
+    await expect.element(button('Place')).toBeVisible();
+    const b = button('Place').element() as HTMLButtonElement;
+    expect(b.getAttribute('aria-busy')).toBeNull();
+    b.click();
+    flushSync();
+    expect(b.getAttribute('aria-busy')).toBe('true');
+    expect(getComputedStyle(b, '::after').content).toContain('…');
+    await expect.element(page.getByRole('application')).toBeVisible();
+    await userEvent.click(button('Cancel'));
+    await expect.element(button('Place')).not.toHaveAttribute('aria-busy');
   });
 });
 

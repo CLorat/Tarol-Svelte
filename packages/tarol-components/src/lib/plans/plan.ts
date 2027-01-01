@@ -83,10 +83,11 @@ export interface PlanItem {
 }
 
 /**
- * Saves where an entry stands; without a place it is taken off. A Result of the client, or anything with `ok`: what it
- * refuses, and a promise that fails, keeps the spot.
+ * Saves where an entry stands; without a place it is taken off. It answers with the client's Result, as `run` of an `action` does:
+ * what is refused, no answer, and a promise that fails keep the spot. After `Stream.VersionConflict` read the entry again before
+ * you answer (`action` does), or the next try is refused too.
  */
-export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown>>;
+export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown> | undefined>;
 
 /** What is shown: the switches that are on. None of a row is as good as all of them. */
 export interface PlanFilter {
