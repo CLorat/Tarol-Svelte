@@ -110,3 +110,11 @@ A menu was as wide as its longest entry, so one of 100 letters went out of the w
 * **The label of a field** (`Field`, so also `TextField`, `NumberField`, `DateField`, `Combobox`, `ScanInput`) breaks a long word.
 
 Tests: `tarol-design/test/small-window.test.ts`, "a menu with long entries", "a letter in a menu", "a long label".
+
+## 7. Exceptions that matched nothing **[verified]**
+
+Three of the four exceptions in `osv-scanner.toml` were for `minimatch` 9.0.9 and `glob` 10.5.0, which testcontainers no longer brings. `pnpm
+audit` names one advisory, the one in `semver` 7.7.4 below API Extractor; its exception stays. OSV-Scanner itself was not run here
+**[unverified]**: it runs in `security.yml`.
+
+`eng/tests/osv-scanner.test.mjs` fails from now on when the version an exception is for has left the lockfile.
