@@ -22,18 +22,22 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
    loads what does it with the first press. Give the changed item back in `items`.
 3. A refusal and a lost connection keep the spot and say why: return the `Result`, don't throw and don't show it yourself. Words for
    your own codes come from the app's messages.
-4. Save on the **entry**, with its version: two people who place two things don't meet. Don't save the whole plan.
-5. `PlanPlacing` is the same alone, for the page of one thing: `sheets`, `items` (**all** of the plan, for "Same spot as"),
-   `bind:item` (its key), `onplace`, `onclose`. `takeOff={false}` where a place is required.
-6. **Sheets:** `PlanSheetsField` in a `ChangeForm`, bound by `path`, with `picture(id)`, `upload(blob, { name, signal, progress })`
+4. Save on the **entry**, with its version: two people who place two things don't meet, and who moves the same one as somebody else is
+   told. Save with `action`: after `Stream.VersionConflict` it reads the entries again before it answers, so the next try can work; with
+   `client.change` you have to do that, or every try is refused. Don't save the whole plan.
+5. Taking off is a request of its own, without a place. One route with `{ place: null }` is refused by a server that wants a place there.
+6. `PlanPlacing` is the same alone, for the page of one thing: `sheets`, `items` (**all** of the plan, for "Same spot as"),
+   `bind:item` (its key), `onplace`, `onclose(unsaved)`. Who doesn't wait for a slow connection leaves before it is saved: then `unsaved` is a promise of
+   the words why it wasn't, or of nothing. Show them; PlanView does. `takeOff={false}` where a place is required.
+7. **Sheets:** `PlanSheetsField` in a `ChangeForm`, bound by `path`, with `picture(id)`, `upload(blob, { name, signal, progress })`
    (the same function as for the pictures of a formatted text) and `bind:busy`, which `ChangeForm` takes. Files are sent at once, the plan is
-   saved with the form.
-7. Give it `stored` (the saved plan) and `items` (what stands on the sheets): the first is what a new drawing is compared with, the
+   saved with the form. The form isn't sent while a question about a new drawing is open or a picture has failed: the field says so.
+8. Give it `stored` (the saved plan) and `items` (what stands on the sheets): the first is what a new drawing is compared with, the
    second is counted before a sheet goes and shown when somebody is asked "Do the entries still fit?".
-8. Never give a sheet an id of your own choosing and never use one again: every place on it names the id. A new drawing with the same
+9. Never give a sheet an id of your own choosing and never use one again: every place on it names the id. A new drawing with the same
    proportions keeps the sheet; another building or floor is a new sheet. The field does both.
-9. It takes JPEG, PNG and WebP, at most 50 sheets. A PDF is said to be one: a page has to be saved as a picture first.
-10. In `ScreenApp` a field of the shape `plan` or `place` needs `plans={{ picture, upload, items, on }}`. `on(field)` answers with
+10. It takes JPEG, PNG and WebP, at most 50 sheets. A PDF is said to be one: a page has to be saved as a picture first.
+11. In `ScreenApp` a field of the shape `plan` or `place` needs `plans={{ picture, upload, items, on }}`. `on(field)` answers with
     everything whose plan the place may be on; the model doesn't say that. Without it the form says that the field has no input.
 
 ## Example
@@ -41,25 +45,29 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
 ```svelte
 <script lang="ts">
   import { PlanView, placeOn, sheetsOf, type PlanItem, type PlanSheets, type PlaceOnPlan, type SavePlace } from '@clorat/tarol-components/plans';
-  import { getTarol } from '@clorat/tarol-svelte';
+  import { action } from '@clorat/tarol-svelte';
 
   interface Camera {
     id: string;
     name: string;
+    version: number;
     place: PlaceOnPlan | null;
   }
   const { building, cameras, mayPlace }: { building: { id: string; name: string; plan: PlanSheets }; cameras: Camera[]; mayPlace: boolean } =
     $props();
-  const { client } = getTarol();
   const here = $derived({ of: building.id, plan: building.plan });
   const items = $derived(cameras.map((c): PlanItem => ({ key: c.id, name: c.name, ...placeOn(c.place, here, [here]) })));
 
-  const save: SavePlace = (item, place) =>
-    client.change({
-      method: 'PUT',
-      path: `/cameras/${item.key}/place`,
-      body: { place: place ? { of: building.id, ...place } : null },
-    });
+  // `awaitRevalidation`: "Undo" and "Next" then send the version that there is after this change
+  const put = action(
+    (i: { id: string; place: PlaceOnPlan }) => ({ method: 'PUT', path: `/cameras/${i.id}/place`, body: { place: i.place } }),
+    { awaitRevalidation: true },
+  );
+  const takeOff = action((i: { id: string }) => ({ method: 'DELETE', path: `/cameras/${i.id}/place` }), { awaitRevalidation: true });
+  const save: SavePlace = ({ key: id }, place) => {
+    const expects = { expectedVersion: cameras.find((c) => c.id === id)?.version };
+    return place ? put.run({ id, place: { of: building.id, ...place } }, expects) : takeOff.run({ id }, expects);
+  };
 </script>
 
 <PlanView
@@ -70,7 +78,7 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
 />
 ```
 
-The sheets, in the building's form:
+`cameras` comes from a `query` or `list` of the same client, which both actions read again. The sheets, in the building's form:
 
 ```svelte
 <ChangeForm {form} submitLabel="Save plan" {busy}>
@@ -84,6 +92,8 @@ The sheets, in the building's form:
 |---|---|
 | `onplace` for everybody | "Place" for people whose change is refused |
 | `onplace` that shows an error and returns nothing | it says "That did not work." as well; return the `Result` |
+| `client.change` with the version, and nothing that reads again | "Put it here" is refused for ever after somebody else's change: use `action` |
+| no version | who saves last overwrites the other one without a word |
 | only the placed entries in `items` | "Next" has nothing to go on with |
 | `ChangeForm` without `busy` | the plan is saved without the picture that is still on its way |
 | the picture's bytes in the plan | the plan has ids; `upload` stores the file |
