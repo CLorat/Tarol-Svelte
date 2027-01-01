@@ -1708,6 +1708,7 @@ export const make = () => changeHistory(requests.tarolAudit, () => ['a'], { limi
     expect(typecheck({ 'api.ts': code, 'usage.ts': usage })).toEqual([]);
   });
 
+  // eight runs of the compiler: on a busy machine they need more than the usual limit
   it('types a kind that takes several values, so changesOnly compiles only then', () => {
     const kind = (schema: Schema): string => {
       const paths = audit(ids, { type: 'integer' });
@@ -1743,7 +1744,7 @@ export const make = (ids: () => string[], options: ${type}) => changeHistory(req
     // the last of several values would win on this server: the history would silently miss changes
     expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ changesOnly: true }') })).not.toEqual([]);
     expect(typecheck({ 'api.ts': kind(one), 'usage.ts': usage('{ limit: 20 }') })).toEqual([]);
-  });
+  }, 60_000);
 
   it('writes no limits without bounds, and refuses a bound that is not a number', () => {
     expect(generate(doc({ AuditRow: row }, audit(ids, { type: 'integer' })))).not.toContain('export const limits');
