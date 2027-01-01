@@ -349,6 +349,17 @@ describe('what a plan shows', () => {
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
   });
 
+  it('forgets the list that a phone never shows, also when the browser tells it late that a group is open', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    await page.viewport(360, 640);
+    const given = render();
+    // more is read before the event of an open group comes, and the list has gone by then
+    given.items = given.items.slice(1);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(document.querySelector('.t-plan-list')).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('says that there is no plan yet, and that a picture is missing', async () => {
     const given = render({ sheets: [] });
     await expect.element(page.getByText('There is no plan yet.')).toBeVisible();
