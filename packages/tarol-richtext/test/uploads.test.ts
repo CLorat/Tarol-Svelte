@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { check, type TextRules } from '../src/lib/form/check.js';
+import { check, limits, type TextRules } from '../src/lib/form/check.js';
 import type { Part } from '../src/lib/form/types.js';
 import { nothingLost } from '../src/lib/model/allowed.js';
 import { changeOf } from '../src/lib/model/change.js';
@@ -522,8 +522,8 @@ describe('another picture in the place of one', () => {
 
 describe('how many', () => {
   const some = (n: number): Part[] => [p('a', 'a'), ...Array.from({ length: n }, (_, i) => image(`i${String(i)}`))];
-  test('twenty, with those on their way; what is too much is said', async () => {
-    const { up, add, lost, arrive, now } = play(some(17), at('a', 1));
+  test('as many as the limit says, with those on their way; what is too much is said', async () => {
+    const { up, add, lost, arrive, now } = play(some(limits.images - 3), at('a', 1));
     add('x');
     const said = nothingLost();
     expect(up.add([file('y'), file('z'), file('q')], up.gap(), said)).toHaveLength(2);
@@ -531,11 +531,11 @@ describe('how many', () => {
     // one that takes the place of another one is none more
     expect(up.add([file('r')], { replace: 'i0' })).toHaveLength(1);
     await arrive('x');
-    expect(now().match(/\[/g)).toHaveLength(18);
+    expect(now().match(/\[/g)).toHaveLength(limits.images - 2);
     expect(lost).not.toHaveBeenCalled();
   });
   test('one that has no room any more when it is stored is said, too', async () => {
-    const { add, lost, arrive, now, s } = play(some(19), at('a', 1));
+    const { add, lost, arrive, now, s } = play(some(limits.images - 1), at('a', 1));
     add('x');
     s.run('insertImage', { image: 'other' });
     await arrive('x');
@@ -632,7 +632,7 @@ describe('what is shown of pictures is let go', () => {
       'when there is no room for it any more',
       async ({ add, arrive, s }) => {
         add('x');
-        for (let i = 0; i < 20; i++) s.run('insertImage', { image: `other${String(i)}` });
+        for (let i = 0; i < limits.images; i++) s.run('insertImage', { image: `other${String(i)}` });
         await arrive('x');
       },
     ],

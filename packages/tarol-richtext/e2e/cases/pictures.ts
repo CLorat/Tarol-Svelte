@@ -351,27 +351,28 @@ const cases: Case[] = [
   },
 ];
 
-const twenty = Array.from({ length: 19 }, (_, i) => `img pic${i + 1}`).join('\n');
+/** One less than a text may have. */
+const almost = Array.from({ length: 49 }, (_, i) => `img pic${i + 1}`).join('\n');
 const limits: Case[] = [
   {
-    name: 'a twentieth picture still comes, a twenty-first doesn’t',
-    from: `p a|\n${twenty}`,
+    name: 'the last picture there is room for still comes, one more doesn’t',
+    from: `p a|\n${almost}`,
     do: [send('one.png', 'two.png'), arrive],
-    to: `p a|\nimg up1\n${twenty}`,
+    to: `p a|\nimg up1\n${almost}`,
     left: [],
   },
   {
     name: 'pictures on their way count, too',
-    from: `p a|\n${twenty}`,
+    from: `p a|\n${almost}`,
     do: [slow, one, send('two.png'), arrive],
-    to: `p a|\nimg up1\n${twenty}`,
+    to: `p a|\nimg up1\n${almost}`,
     left: [],
   },
   {
     name: 'pasted pictures above the limit are said',
-    from: `p a|\n${twenty}`,
+    from: `p a|\n${almost}`,
     do: [{ outside: { files: [{}, {}, {}] } }, arrive],
-    to: `p a|\nimg up1\n${twenty}`,
+    to: `p a|\nimg up1\n${almost}`,
     lost: { pictures: 2 },
   },
 ];

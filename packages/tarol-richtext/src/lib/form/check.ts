@@ -68,7 +68,7 @@ export interface Kinds {
 export const limits = Object.freeze({
   bytes: 200_000,
   parts: 1_500,
-  images: 20,
+  images: 50,
   targets: 200,
   columns: 12,
   rows: 200,

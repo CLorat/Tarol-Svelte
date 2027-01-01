@@ -156,15 +156,15 @@ describe('what is to do, and the limits', () => {
     expect(line?.classList.contains('t-error') ?? false).toBe(error);
   });
 
-  it('pictures are counted, and with 20 no more can come', async () => {
-    const pictures = Array.from({ length: 20 }, (_, i) => ({
+  it('pictures are counted, and with 50 no more can come', async () => {
+    const pictures = Array.from({ length: 50 }, (_, i) => ({
       id: `pict${String(i).padStart(2, '0')}`,
       kind: 'image',
       image: 'pic1',
     }));
     await field({ value: text(...pictures) });
-    await expect.element(page.getByText('20 of 20 pictures are used')).toBeVisible();
-    await expect.element(tool('Picture: a text has at most 20')).toHaveAttribute('aria-disabled', 'true');
+    await expect.element(page.getByText('50 of 50 pictures are used')).toBeVisible();
+    await expect.element(tool('Picture: a text has at most 50')).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

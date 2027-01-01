@@ -59,7 +59,7 @@ export interface Kinds {
 export const limits: Readonly<{
     bytes: 200000;
     parts: 1500;
-    images: 20;
+    images: 50;
     targets: 200;
     columns: 12;
     rows: 200;
