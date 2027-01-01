@@ -209,7 +209,7 @@
   </Field>
 </div>
 {#if offered}
-  <Dialog bind:open title={label}>
+  <Dialog bind:open title={label} closeOnBackdrop>
     <!-- the camera's picture: no audio, no controls; the status below says what to do -->
     <video bind:this={video} class="t-scan-video" muted playsinline></video>
     <p class="t-scan-status" role="status">{failed ? t('ui.scanFailed') : t('ui.scanning')}</p>

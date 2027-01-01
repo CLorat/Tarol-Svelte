@@ -14,14 +14,19 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-components: `mayTakeOff` on `PlanView`, and `sheets` on `ScreenList`: the names of the sheets that the page around the list shows.
 - tarol-codegen: a schema with `x-tarol-import` (`{ name, from }`) becomes a type of that npm package, imported and exported again, instead of one of the client's own. `PlanSheets`, `PlaceOnPlan` and `FormattedText` get the shapes `plan`, `place` and `formatted` by it. Without it, and for every document of an older server, the client is the same as before.
 - tarol-richtext: `cleanText` of `/check`: a text without the characters that nobody would see, as the server wants a name.
+- tarol-design: `closeOnBackdrop` on `Dialog`, for one that only shows something: a click beside it closes it.
 
 ### Changed
 
+- tarol-design: a click beside a `Dialog` no longer closes it, which lost what was typed. An application that wants it gives `closeOnBackdrop`. The overview of keys of the text editor and the camera of `ScanInput` still close by it.
 - tarol-components: a place on a plan, and the sheets of one, are words in a list, a table of records and a change history ("Not placed yet", "Placed on a plan", what it is on, the sheets' names). They were JSON, or each id and number.
 - tarol-components: a list of records on a detail (`RecordTable`) has no column for the records' own id, as a list has none.
 
 ### Fixed
 
+- tarol-design: a text marked with the mouse beyond the edge of a `Dialog` closed it: the browser makes a click beside it of that. With `closeOnBackdrop` the press has to begin there too.
+- tarol-components: a reference's box no longer asks for the last search again when a form is saved right after something was chosen.
+- tarol-design: a `Dialog` that was closed with Escape, its cross or a click beside it, and is opened again at once, stays open, as one that the application closed already did.
 - tarol-components: `PlanView` said "On the plan of {name}" for an entry with `placed` and no `above`. It says "On another plan".
 - tarol-components: `PlanView` on a phone made Svelte warn in the console (`derived_inert`) when something more was read while it appeared. Nothing was shown wrong.
 

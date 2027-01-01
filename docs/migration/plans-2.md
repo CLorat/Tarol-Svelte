@@ -199,7 +199,7 @@ the record's id): the page makes the part anew for another one.
 `ChangeHistory` (4.68 → 5.00 kB, budget 5) and `PlanView` (22.15 → 22.23, budget 22.3) stay within theirs, and no other bundle grew. `ScreenApp` pays for finding out what stands on
 a plan, for names and links of places in lists and records, and for the words. Reading the steps, the plan and placing are loaded with the first plan. `CommandForm` has no new
 code: what is loaded later now shares more with it, and one file became two, which compress worse. Its parts that only a form with a plan needs were moved out first, which
-took 1.5 of 1.9 kB back. The budgets wait for the owner (SV-71).
+took 1.5 of 1.9 kB back. The budgets wait for the owner (SV-72).
 
 ### Tests **[verified]**
 

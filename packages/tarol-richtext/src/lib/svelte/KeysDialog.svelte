@@ -43,7 +43,7 @@
   });
 </script>
 
-<Dialog bind:open title={say('keys')} {onclose}>
+<Dialog bind:open title={say('keys')} closeOnBackdrop {onclose}>
   <dl>
     {#each rows as [, what, keys] (what)}
       <div>

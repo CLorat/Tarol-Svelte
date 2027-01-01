@@ -3,7 +3,8 @@
   A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at
   the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with
   one only further down than the window, the browser says where). Focus returns to the element that opened it. A click
-  on the backdrop closes it unless `dismissible` is false. It is 32rem wide at most, or `--t-dialog-width`.
+  beside it does nothing, so that none loses what was typed; `closeOnBackdrop` lets it close, for a dialog that only shows
+  something. It is 32rem wide at most, or `--t-dialog-width`.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -16,8 +17,10 @@
     title: string;
     /** The id of the text in the body that says what it is about: read out with the title when it opens. */
     describedby?: string | undefined;
-    /** Backdrop click and Escape close it. Default `true`. */
+    /** Escape and the cross close it. Default `true`; with `false` only the app's own buttons do. */
     dismissible?: boolean | undefined;
+    /** A click beside it closes it too. Default `false`: what was typed would be gone. Nothing without `dismissible`. */
+    closeOnBackdrop?: boolean | undefined;
     /** The body. */
     children: Snippet;
     /** Actions at the bottom (buttons). */
@@ -26,11 +29,22 @@
     onclose?: (() => void) | undefined;
   }
 
-  let { open = $bindable(false), title, describedby, dismissible = true, children, footer, onclose }: Props = $props();
+  let {
+    open = $bindable(false),
+    title,
+    describedby,
+    dismissible = true,
+    closeOnBackdrop = false,
+    children,
+    footer,
+    onclose,
+  }: Props = $props();
   const t = getMessages();
   const id = $props.id();
   let dialog = $state<HTMLDialogElement>();
   let opener: HTMLElement | null | undefined;
+  /** The press began beside it. A text that is marked with the mouse often ends there, and that is a click on the dialog too. */
+  let beside = false;
 
   $effect(() => {
     const d = dialog;
@@ -49,6 +63,11 @@
     } else if (!open && d.open) d.close();
   });
 
+  /** Says at once that it is closed: whoever opens it again before the browser says so gets it. */
+  function shut(): void {
+    open = false;
+    dialog?.close();
+  }
   function closed(): void {
     if (dialog?.open) return; // the browser says it a moment late: opened again meanwhile, this is about the time before
     open = false;
@@ -64,17 +83,22 @@
   aria-describedby={describedby}
   onclose={closed}
   oncancel={(e) => {
-    if (!dismissible) e.preventDefault();
+    if (e.target !== dialog) return; // a file dialog that was closed says it too
+    if (dismissible) open = false;
+    else e.preventDefault();
+  }}
+  onpointerdown={(e) => {
+    beside = e.target === dialog;
   }}
   onclick={(e) => {
-    if (dismissible && e.target === dialog) dialog.close();
+    if (closeOnBackdrop && dismissible && beside && e.target === dialog) shut();
   }}
 >
   <div class="t-dialog-panel">
     <header>
       <h2 id="{id}-title">{title}</h2>
       {#if dismissible}
-        <button type="button" class="t-dialog-close" aria-label={t('ui.close')} onclick={() => dialog?.close()}>
+        <button type="button" class="t-dialog-close" aria-label={t('ui.close')} onclick={shut}>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.75" />
           </svg>
