@@ -200,6 +200,7 @@ export interface PlanViewProps {
     kinds?: readonly PlanKind[] | undefined;
     label: string;
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
+    mayTakeOff?: ((item: PlanItem) => boolean) | undefined;
     more?: boolean | undefined;
     narrowed?: PlanNarrowed | undefined;
     note?: string | undefined;
