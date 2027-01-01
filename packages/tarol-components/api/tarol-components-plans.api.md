@@ -6,6 +6,9 @@
 
 import { Catalogue } from '@clorat/tarol-design';
 import { Component } from 'svelte';
+import type { Form } from '@clorat/tarol-svelte';
+import type { Result } from '@clorat/tarol-client';
+import type { SendPicture } from '@clorat/tarol-richtext/editor';
 import type { Snippet } from 'svelte';
 
 // @public
@@ -28,6 +31,12 @@ export interface PlaceToDo {
 
 // @public
 export function placeToDo(place: PlaceOnPlan, plans: readonly PlanOf[]): PlaceToDo | undefined;
+
+// @public
+export const placingDe: Catalogue;
+
+// @public
+export const placingEn: Catalogue;
 
 // @public
 export const PlanCutout: Component<PlanCutoutProps, {}, "">;
@@ -104,6 +113,25 @@ export interface PlanPlace {
 }
 
 // @public
+export const PlanPlacing: Component<PlanPlacingProps, {}, "item">;
+
+// @public
+export type PlanPlacing = ReturnType<typeof PlanPlacing>;
+
+// @public
+export interface PlanPlacingProps {
+    item: string;
+    items: readonly PlanItem[];
+    kinds?: readonly PlanKind[] | undefined;
+    mayPlace?: ((item: PlanItem) => boolean) | undefined;
+    onclose: () => void;
+    onplace: SavePlace;
+    sheet?: string | undefined;
+    sheets: readonly PlanSheet[];
+    takeOff?: boolean | undefined;
+}
+
+// @public
 export const plansDe: Catalogue;
 
 // @public
@@ -122,6 +150,28 @@ export interface PlanSheet {
 // @public
 export interface PlanSheets {
     readonly sheets: readonly StoredPlanSheet[];
+}
+
+// @public
+export const PlanSheetsField: Component<PlanSheetsFieldProps, {}, "busy">;
+
+// @public
+export type PlanSheetsField = ReturnType<typeof PlanSheetsField>;
+
+// @public
+export interface PlanSheetsFieldProps {
+    busy?: boolean | undefined;
+    form: Form<object, unknown>;
+    items?: readonly PlanItem[] | undefined;
+    label: string;
+    max?: number | undefined;
+    nullable?: boolean | undefined;
+    path: string;
+    picture: (id: string) => string | Promise<string>;
+    removed?: readonly StoredPlanSheet[] | undefined;
+    required?: boolean | undefined;
+    stored?: (() => PlanSheets | null | undefined) | undefined;
+    upload: SendPicture;
 }
 
 // @public
@@ -148,10 +198,12 @@ export interface PlanViewProps {
     items: readonly PlanItem[];
     kinds?: readonly PlanKind[] | undefined;
     label: string;
+    mayPlace?: ((item: PlanItem) => boolean) | undefined;
     more?: boolean | undefined;
     narrowed?: PlanNarrowed | undefined;
     note?: string | undefined;
     onopen?: ((item: PlanItem) => void) | undefined;
+    onplace?: SavePlace | undefined;
     onspot?: ((place: PlanPlace) => void) | undefined;
     sheet?: string | undefined;
     sheets: readonly PlanSheet[];
@@ -165,6 +217,15 @@ export function readPlace(value: unknown): PlaceOnPlan | undefined;
 
 // @public
 export function readPlan(value: unknown): PlanSheets | undefined;
+
+// @public
+export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown>>;
+
+// @public
+export const sheetsDe: Catalogue;
+
+// @public
+export const sheetsEn: Catalogue;
 
 // @public
 export const sheetsOf: (plan: PlanSheets | null | undefined, picture: (id: string) => string) => PlanSheet[];
