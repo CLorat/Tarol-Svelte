@@ -24,6 +24,7 @@ import type { Result } from '@clorat/tarol-client';
 import { Rule } from '@clorat/tarol-svelte';
 import type { Rules } from '@clorat/tarol-svelte';
 import type { Search } from '@clorat/tarol-richtext/svelte';
+import type { Sending } from '@clorat/tarol-richtext/editor';
 import type { SendPicture } from '@clorat/tarol-richtext/editor';
 import { Snippet } from 'svelte';
 import type { Styles } from '@clorat/tarol-richtext/editor';
@@ -264,6 +265,13 @@ export interface DurationUnits {
     readonly second: string;
 }
 
+// @public
+export interface EntriesModel {
+    readonly field: string;
+    readonly label: string;
+    readonly plan: OnPlanModel;
+}
+
 // Warning: (ae-forgotten-export) The symbol "$$IsomorphicComponent_4" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -292,8 +300,10 @@ export interface FieldShape {
     readonly id?: string;
     readonly nullable?: true;
     readonly of?: FieldShape;
+    readonly on?: readonly PlanThingModel[];
     readonly optional?: true;
     readonly record?: string;
+    readonly sheets?: Readonly<Record<string, string>>;
     readonly type: string;
     readonly values?: readonly (string | number)[];
 }
@@ -589,6 +599,17 @@ export interface Notation {
 }
 
 // @public
+export interface OnPlanModel {
+    readonly entry?: string;
+    readonly name?: string;
+    readonly on: number;
+    readonly place: string;
+    readonly put?: string;
+    readonly takeOff?: string;
+    readonly things: readonly string[];
+}
+
+// @public
 export const PageWindows: Component<PageWindowsProps, {}, "">;
 
 // @public
@@ -624,6 +645,44 @@ export type PhotoField = ReturnType<typeof PhotoField>;
 export interface PhotoModel {
     readonly field: string;
     readonly request: string;
+}
+
+// @public
+export type PlanInputModel = {
+    readonly place: string;
+    readonly entry?: string;
+} | {
+    readonly aggregate: string;
+    readonly field: string;
+    readonly max: number;
+};
+
+// @public
+export interface PlanSheetsModel {
+    readonly aggregate: string;
+    readonly at: readonly PlanStepModel[];
+    readonly field: string;
+    readonly views: readonly string[];
+}
+
+// @public
+export interface PlansModel {
+    readonly inputs: Readonly<Record<string, Readonly<Record<string, PlanInputModel>>>>;
+    readonly places: Readonly<Record<string, 'code' | readonly PlanThingModel[]>>;
+}
+
+// @public
+export interface PlanStepModel {
+    readonly field: string;
+    readonly views: readonly string[];
+}
+
+// @public
+export interface PlanThingModel {
+    readonly aggregate: string;
+    readonly at: readonly PlanStepModel[];
+    readonly kind?: string;
+    readonly sheets: PlanSheetsModel;
 }
 
 // @public
@@ -673,14 +732,12 @@ export interface ReadModel {
     readonly aggregate: string;
     readonly columns?: readonly (string | ColumnModel)[];
     readonly copies?: Readonly<Record<string, string>>;
+    readonly entries?: readonly EntriesModel[];
     readonly kind: 'view' | 'list';
     readonly photos?: readonly PhotoModel[];
+    readonly places?: Readonly<Record<string, string>>;
     readonly references?: Readonly<Record<string, string>>;
-    readonly related?: readonly {
-        readonly request: string;
-        readonly column: string;
-        readonly label: string;
-    }[];
+    readonly related?: readonly RelatedModel[];
     readonly rowActions?: readonly RowActionModel[];
     readonly search?: readonly string[];
     readonly texts?: readonly string[];
@@ -721,6 +778,14 @@ export const ReferenceField: Component<Props_16, {}, "">;
 
 // @public
 export type ReferenceField = ReturnType<typeof ReferenceField>;
+
+// @public
+export interface RelatedModel {
+    readonly column: string;
+    readonly label: string;
+    readonly plan?: OnPlanModel;
+    readonly request: string;
+}
 
 // @public
 export interface Route {
@@ -826,6 +891,7 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
         readonly label: string;
         readonly labelRef?: string | undefined;
     }>>;
+    readonly plans?: PlansModel;
     readonly reads: Readonly<Record<string, ReadModel>>;
     readonly scans?: Readonly<Record<string, Readonly<Record<string, {
         readonly formats: readonly string[];
@@ -940,14 +1006,26 @@ export interface ScreenPlanOf extends PlanOf {
     // Warning: (ae-forgotten-export) The symbol "PlanItem" needs to be exported by the entry point index.d.ts
     readonly items?: readonly PlanItem[] | undefined;
     readonly name: string;
+    readonly sheets?: ScreenPlanSheets | undefined;
 }
 
 // @public
 export interface ScreenPlans {
     readonly items?: ((field: ScreenPlanField) => Promise<readonly PlanItem[]>) | undefined;
     readonly on?: ((field: ScreenPlanField) => Promise<readonly ScreenPlanOf[]>) | undefined;
-    readonly picture: (id: string) => string | Promise<string>;
-    readonly upload?: SendPicture | undefined;
+    readonly picture: (id: string, sheets?: ScreenPlanSheets) => string | Promise<string>;
+    readonly upload?: ((picture: Blob, how: Sending, sheets?: ScreenPlanSheets) => Promise<string>) | undefined;
+}
+
+// @public
+export interface ScreenPlanSheets {
+    readonly aggregate: string;
+    readonly at?: {
+        readonly aggregate: string;
+        readonly id: string;
+    } | undefined;
+    readonly field: string;
+    readonly id: string;
 }
 
 // @public

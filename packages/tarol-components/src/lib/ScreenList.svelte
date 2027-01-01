@@ -20,13 +20,16 @@
   import ScreenActions from './ScreenActions.svelte';
   import { getScreenContext, overrideOf } from './screen-context.js';
   import {
+    asQuery,
     enumValues,
     formatValue,
     humanize,
     referencedAggregates,
     sortOf,
+    targetOf,
     text,
     userIds,
+    withPlace,
     withReference,
     withUser,
     type ListTabModel,
@@ -43,13 +46,15 @@
     fixed?: Readonly<Record<string, unknown>> | undefined;
     /** The heading, instead of the list's own. */
     title?: string | undefined;
+    /** The names of the sheets that the page shows itself, by their ids: a place on one is called so. */
+    sheets?: Readonly<Record<string, string>> | undefined;
     /** The tab it opens on (the route's `?tab=`); "All" for none or an unknown key. */
     tab?: string | undefined;
   }
 
   type Row = Readonly<Record<string, unknown>>;
 
-  let { screen, read, fixed, title: heading, tab: opened }: Props = $props();
+  let { screen, read, fixed, title: heading, sheets, tab: opened }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
   // one page per read: the props never change while it lives (ScreenApp keys it by route)
@@ -75,8 +80,14 @@
     );
   // a member typed User is shown by the person's name (S-15)
   const users = (model?.users ?? []).filter((u) => !hidden.has(u));
-  const shapeOf = (name: string) =>
-    users.includes(name) ? withUser(shape.fields[name]) : withReference(shape.fields[name], references[name]);
+  const places = model?.places ?? {};
+  const shapeOf = (name: string) => {
+    const s = shape.fields[name];
+    const place = places[name];
+    if (place !== undefined || s?.type === 'place')
+      return withPlace(s, place === undefined ? undefined : ctx.app.plans?.places[place], sheets);
+    return users.includes(name) ? withUser(s) : withReference(s, references[name]);
+  };
   // a reference column that a copied name follows is shown by the name (the id says nothing to a person)
   const followed = new Set(Object.values(copies));
   // a list inside a page leaves out what the page fixes: the column, and the names copied through it (Tarol Atlas 19)
@@ -85,10 +96,13 @@
     .map((c) => (typeof c === 'object' ? c.name : c))
     .filter((c) => !hidden.has(c) && !followed.has(c) && !isFixed(c));
   // the model's references, and those inside the records a column shows (a fixed child's asset type), read once by name
+  // and what the places are on
   const inRecords = Object.fromEntries(
     visible.flatMap((c) => {
-      const f = shape.fields[c];
-      return f && (f.type === 'record' || (f.type === 'list' && f.of?.type === 'record')) ? [[c, f] as const] : [];
+      const f = shapeOf(c);
+      return f && (f.type === 'place' || f.type === 'record' || (f.type === 'list' && f.of?.type === 'record'))
+        ? [[c, f] as const]
+        : [];
     }),
   );
   const names = referenceNames(ctx, referencedAggregates(inRecords, shown(references)));
@@ -98,7 +112,7 @@
     return {
       key: name,
       header: label(name),
-      text: (row: Row) => formatValue(row[name], s, ctx.texts, t, names, ctx.format),
+      text: (row: Row) => formatValue(row[name], name in places ? shapeOf(name) : s, ctx.texts, t, names, ctx.format),
       ...(sort ? { sort: { value: sort, direction: 'ascending' as const } } : {}),
       ...(s?.type === 'number' || s?.type === 'integer' ? { align: 'end' as const } : {}),
       ...(s?.type === 'list' ? { wrap: true } : {}),
@@ -115,11 +129,6 @@
   // svelte-ignore state_referenced_locally
   let tab = $state(opened !== undefined && tabs.some((x) => x.key === opened) ? opened : '*');
   const tabQuery = $derived(tabs.find((x) => x.key === tab)?.query ?? {});
-  // a fixed value is sent as the endpoint reads it: a set filter's as a set
-  const asQuery = (values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
-    Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, shape.filters?.[k]?.type === 'list' && !Array.isArray(v) ? [v] : v]),
-    );
   const allFilters: ListFilter<Row>[] = Object.entries(shape.filters ?? {}).flatMap(([name, f]) => {
     const item = f.type === 'list' ? f.of : f;
     // a filter's values are labelled by the row field's enum (an inline enum in the query has no name)
@@ -142,6 +151,12 @@
       },
     ];
   });
+  /** The page of the thing whose plan a place is on, unless that is the page it is shown on. */
+  const placeHref = (v: unknown, name: string): string | undefined => {
+    const s = shapeOf(name);
+    const at = name in places ? targetOf(v, s) : undefined;
+    return at && !s?.sheets?.[(v as { sheet: string }).sheet] ? ctx.href(at.aggregate, at.id) : undefined;
+  };
   // a value the page fixes is no filter to choose (ListScreen hides those a tab fixes)
   const filters = allFilters.filter(({ key }: { readonly key: string }) => !(fixed && key in fixed));
   let chosen = $state<Readonly<Record<string, ChosenValue>>>({});
@@ -149,7 +164,7 @@
   let search = $state('');
   const part = $derived(search.trim());
   const query = $derived.by(() => {
-    const q: Record<string, unknown> = { count: true, ...asQuery(tabQuery), ...asQuery(fixed ?? {}) };
+    const q: Record<string, unknown> = { count: true, ...asQuery(shape, tabQuery), ...asQuery(shape, fixed ?? {}) };
     for (const [k, v] of Object.entries(chosen)) {
       // the screen's filters take one value each (no `multiple`): a list sends it as its set
       const one = typeof v === 'string' ? v : (v?.[0] ?? null);
@@ -200,12 +215,15 @@
     {const custom = $derived(overrideOf(ctx.overrides.cells, read.request, column.key))}
     {const ref = $derived(references[column.key])}
     {const via = $derived(copies[column.key])}
+    {const on = $derived(placeHref(row[column.key], column.key))}
     {#if custom}
       {@render custom(row, column)}
     {:else if ref && typeof row[column.key] === 'string' && ctx.href(ref, String(row[column.key]))}
       <a href={ctx.href(ref, String(row[column.key]))}>{column.text?.(row)}</a>
     {:else if via && references[via] && typeof row[via] === 'string' && ctx.href(references[via], row[via])}
       <a href={ctx.href(references[via], row[via])}>{column.text?.(row)}</a>
+    {:else if on}
+      <a href={on}>{column.text?.(row)}</a>
     {:else if column.key === visible[0] && detail(String(row['id']))}
       <a href={detail(String(row['id']))}>{column.text?.(row)}</a>
     {:else}

@@ -117,3 +117,12 @@ See [../migration/richtext-2-svelte.md](../migration/richtext-2-svelte.md).
 | # | Pri | Change | Why the client needs it | Where | Blocks | Status |
 |---|---|---|---|---|---|---|
 | BC-37 | P1 | **Which field of the view fills an input**: the manifest says for `startedFrom: String` with `guard current: input.startedFrom == mark(text)` that the view's `textMark` goes in, as it was when the form was opened; the default form then sends it and shows no field | the form shows an ordinary text field for it, which nobody can fill, so the default screens can't be used for a text that two people may change [verified by reading: `docs/language.md`, "Formatted text", and `CommandForm`] | Tarol-Language, generator-ui (`screens.ts`: per command and input the field of the view) | such a command in the default screens; the application gives the input with `inputs` meanwhile | open |
+
+## Found while reading what the model says about plans (2027-01-01)
+
+See [../migration/plans-2.md](../migration/plans-2.md#6-what-the-model-says).
+
+| # | Pri | Change | Why the client needs it | Where | Blocks | Status |
+|---|---|---|---|---|---|---|
+| BC-38 | P2 | **The version of a row in a generated list**, as a member that the OpenAPI document marks as such | a change from a list is sent with the version that was seen. A row has none, so the plan in a detail reads the record's view before every save, and without a right to a view it sends no version | Tarol-Net `Tarol.Queries`, Tarol-Language | nothing; one more read for each save | open |
+| BC-39 | P3 | **"This or that" in the filters of a list**, or a filter of its own for "belongs here or has a place here" | the filters are joined with "and", so a plan asks each list twice and throws away what came twice | Tarol-Net `Tarol.Queries`, `Tarol.Queries.Npgsql` | nothing; one more read for each list on a plan | open |

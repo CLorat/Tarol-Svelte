@@ -10,11 +10,13 @@
   is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so.
   A change's photo input named like it shows it in the form, kept unless another is chosen.
   Below the fields, each related list (`related`) the roles may read: the rows of
-  another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.
+  another list whose reference column holds this record (`ScreenList` with that value fixed). What the model puts on a plan
+  (`plan` of `related`, `entries`) stands there instead of in a table, once the plan has a sheet and the app says where
+  pictures are. Needs a ScreenApp.
 -->
 <script lang="ts">
   import { fileLink } from '@clorat/tarol-client';
-  import { Button, getMessages } from '@clorat/tarol-design';
+  import { Button, getMessages, Skeleton } from '@clorat/tarol-design';
   import { getTarol, query, type ReadRequest } from '@clorat/tarol-svelte';
   import DetailLayout from './DetailLayout.svelte';
   import FormattedValue from './FormattedValue.svelte';
@@ -22,6 +24,7 @@
   import ScreenActions, { type ScreenActionPreset } from './ScreenActions.svelte';
   import ScreenList from './ScreenList.svelte';
   import { referenceNames } from './names.svelte.js';
+  import { planGroups, type PlanGroup } from './plan-groups.js';
   import { getScreenContext, overrideOf } from './screen-context.js';
   import {
     changeActions,
@@ -30,8 +33,10 @@
     idParam,
     memberLabel,
     referencedAggregates,
+    sheetNames,
     text,
     userIds,
+    withPlace,
     withReference,
     withUser,
     type FieldShape,
@@ -68,7 +73,26 @@
   // svelte-ignore state_referenced_locally
   const params = param && id !== undefined ? { [param]: id } : {};
   const view = query<View>(() => build?.(params) ?? null);
-  const names = referenceNames(ctx, referencedAggregates(shape.fields, references));
+  /** A field's shape; the places in its records with what they may be on, and the sheets that the page shows itself. */
+  const placed = (name: string, sheets?: Readonly<Record<string, string>>): FieldShape => {
+    const s = shape.fields[name] ?? { type: 'text' };
+    const within = (of: FieldShape): FieldShape => ({
+      ...of,
+      ...(of.fields && {
+        fields: Object.fromEntries(
+          Object.entries(of.fields).map(([m, f]) => {
+            const place = model?.places?.[`${name}.${m}`];
+            return [m, place === undefined ? f : withPlace(f, ctx.app.plans?.places[place], sheets)];
+          }),
+        ),
+      }),
+    });
+    return s.of ? { ...s, of: within(s.of) } : within(s);
+  };
+  const names = referenceNames(
+    ctx,
+    referencedAggregates(Object.fromEntries(Object.keys(shape.fields).map((f) => [f, placed(f)])), references),
+  );
   // svelte-ignore state_referenced_locally
   const Agg = read.aggregate;
   const fields = Object.keys(shape.fields).filter((k) => k !== 'id');
@@ -127,6 +151,34 @@
   // svelte-ignore state_referenced_locally
   const aside = ctx.overrides.asides?.[read.request];
   const related = (model?.related ?? []).filter((r) => ctx.app.may?.(r.request, ctx.roles) ?? true);
+  // what stands on a plan: one plan instead of its sheets and of a table for each. What the app shows itself stays its own
+  // svelte-ignore state_referenced_locally
+  const groups = planGroups(ctx.app, read.request, ({ list, field }) =>
+    list ? related.includes(list) : !overrideOf(ctx.overrides.values, read.request, field ?? ''),
+  ).filter(({ sheets: s }) => s.at.length > 0 || !overrideOf(ctx.overrides.values, read.request, s.field));
+  /** Whether each of them stands there; `undefined` while nobody knows yet, and then there is no table either. */
+  let stands = $state<(boolean | undefined)[]>([]);
+  /** Whether a record may have sheets: of its own it is seen, and those of something else have to be read. */
+  const sheeted = ({ sheets: s }: PlanGroup, v: View): boolean =>
+    ctx.plans !== undefined && (s.at.length > 0 || !(s.field in v) || Object.keys(sheetNames(v[s.field])).length > 0);
+  const onPlan = (key: string, v: View): boolean =>
+    groups.some(
+      (g, i) =>
+        sheeted(g, v) &&
+        stands[i] !== false &&
+        (g.sources.some((s) => s.key === key) || (g.sheets.at.length === 0 && g.sheets.field === key)),
+    );
+  /** The names of the sheets that this page shows, by their ids. */
+  const ownSheets = (v: View): Record<string, string> =>
+    Object.fromEntries(
+      fields.flatMap((f) => (shape.fields[f]?.type === 'plan' ? Object.entries(sheetNames(v[f])) : [])),
+    );
+  const loadPlan = (i: number) =>
+    import('./plans/ScreenPlanView.svelte').catch((e: unknown) => {
+      stands[i] = false; // the tables say the same
+      throw e;
+    });
+  const idOf = (v: View): string => (typeof v['id'] === 'string' ? v['id'] : (id ?? ''));
   // the view's photos: a signed link per photo the roles may read, asked for again when the view is read again (after an
   // edit that may have changed it); `null` when the record has none (404 File.NotFound), absent while loading or on error
   const { client } = getTarol();
@@ -158,10 +210,23 @@
     text(ctx.texts, [r.label, `read.${r.request.charAt(0).toUpperCase()}${r.request.slice(1)}`], humanize(r.request));
 </script>
 
+{#snippet rowButtons(field: string, row: Row)}
+  {#each onRows.filter((r) => r.field === field && offers(r, row)) as r (r.request)}
+    <Button
+      variant="secondary"
+      onclick={() => {
+        runOnRow(r, row, shape.fields[field] ?? { type: 'record' });
+      }}
+    >
+      {commandLabel(r.action)}
+    </Button>
+  {/each}
+{/snippet}
+
 <DetailLayout query={view} title={heading} aside={aside ? asideOf : undefined}>
   {#snippet children(v: View)}
     <dl class="t-fields">
-      {#each fields as f (f)}
+      {#each fields.filter((f) => !onPlan(f, v)) as f (f)}
         {const custom = $derived(overrideOf(ctx.overrides.values, read.request, f))}
         {const s = $derived(shapeOf(f))}
         {const formatted = $derived(!custom && (s?.type === 'formatted' || model?.texts?.includes(f)))}
@@ -180,6 +245,7 @@
                   place={plan === 'place'}
                   name={heading(v)}
                   field={{ request: read.request, field: f, id }}
+                  record={{ aggregate: Agg, id: id ?? (idOf(v) || undefined), values: v }}
                   plans={ctx.plans}
                 />
               {:catch}
@@ -188,25 +254,13 @@
             {:else if s?.type === 'id' && s.id && typeof v[f] === 'string' && ctx.href(s.id, v[f])}
               <a href={ctx.href(s.id, v[f])}>{formatValue(v[f], s, ctx.texts, t, names, ctx.format)}</a>
             {:else if s && (s.type === 'record' || (s.type === 'list' && s.of?.type === 'record'))}
-              {const here = $derived(onRows.filter((r) => r.field === f))}
-              {#snippet buttons(row: Row)}
-                {#each here.filter((r) => offers(r, row)) as r (r.request)}
-                  <Button
-                    variant="secondary"
-                    onclick={() => {
-                      runOnRow(r, row, s);
-                    }}
-                  >
-                    {commandLabel(r.action)}
-                  </Button>
-                {/each}
-              {/snippet}
+              {#snippet buttons(row: Row)}{@render rowButtons(f, row)}{/snippet}
               <RecordTable
                 value={v[f]}
-                shape={s}
+                shape={placed(f, ownSheets(v))}
                 label={label(f)}
                 {names}
-                action={here.length > 0 ? buttons : undefined}
+                action={onRows.some((r) => r.field === f) ? buttons : undefined}
               />
             {:else if s?.type === 'list' && s.of?.type === 'id' && s.of.id && Array.isArray(v[f]) && v[f].length > 0}
               {const of = $derived(s.of)}
@@ -240,15 +294,38 @@
         </div>
       {/each}
     </dl>
+    {#each groups as group, i (i)}
+      {#if ctx.plans && sheeted(group, v)}
+        {const plans = $derived(ctx.plans)}
+        <!-- as much room as the plan takes at first -->
+        {#await loadPlan(i)}
+          <Skeleton height="24rem" />
+        {:then { default: ScreenPlanView }}
+          <ScreenPlanView
+            {group}
+            record={{ aggregate: Agg, id: idOf(v), values: v }}
+            version={view.version}
+            name={heading(v)}
+            {plans}
+            refresh={() => void view.refresh()}
+            {rowButtons}
+            onstands={(s: boolean | undefined) => (stands[i] = s)}
+          />
+        {:catch}
+          <!-- the tables stand there then -->
+        {/await}
+      {/if}
+    {/each}
     <!-- one list may be related twice, by two columns (Tarol Atlas 15) -->
-    {#each related as r (`${r.request}/${r.column}`)}
-      {const own = $derived(typeof v['id'] === 'string' ? v['id'] : (id ?? ''))}
+    {#each related.filter((r) => !onPlan(`${r.request}/${r.column}`, v)) as r (`${r.request}/${r.column}`)}
+      {const own = $derived(idOf(v))}
       <div class="t-related">
         <ScreenList
           {screen}
           read={{ kind: 'list', request: r.request, aggregate: ctx.app.reads[r.request]?.aggregate ?? '', route: '' }}
           fixed={{ [r.column]: own }}
           title={relatedTitle(r)}
+          sheets={ownSheets(v)}
         />
       </div>
     {/each}

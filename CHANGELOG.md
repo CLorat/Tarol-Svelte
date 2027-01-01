@@ -6,10 +6,12 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ### Added
 
-- tarol-components: `@clorat/tarol-components/plans` changes plans too. `PlanPlacing` puts an entry on a sheet, moves it or takes it off: a cross stands in the middle and the sheet moves under it, by mouse, finger, arrow keys or a typed measure, or the entry takes the spot of another one. The application saves (`onplace`); a refusal or a lost connection keeps the spot and says why, who doesn't wait for a slow one leaves and is told later if it wasn't saved (`onclose`), "Undo" brings back what was, and "Next" goes on with what has no place. `PlanView` has "Place" and "Move" where an application gives `onplace` (and `mayPlace`), and loads `PlanPlacing` with the first press.
+- tarol-components: `@clorat/tarol-components/plans` changes plans too. `PlanPlacing` puts an entry on a sheet, moves it or takes it off: a cross stands in the middle and the sheet moves under it, by mouse, finger, arrow keys or a typed measure, or the entry takes the spot of another one. The application saves (`onplace`); a refusal or a lost connection keeps the spot and says why, who doesn't wait for a slow one leaves and is told later if it wasn't saved (`onclose`), "Undo" brings back what was as long as nobody else has put the entry elsewhere since, and "Next" goes on with what has no place. `PlanView` has "Place" and "Move" where an application gives `onplace` (and `mayPlace`), and loads `PlanPlacing` with the first press.
 - tarol-components: `PlanSheetsField`, the sheets of a plan in a change form: pictures become sheets (turned upright, made smaller if the server wouldn't take them, with a small one each), with names, an order, out and back. A new drawing for a sheet is laid over the old one with the question "Do the entries still fit?"; one with other proportions is refused before it is sent. The form isn't sent while such a question is open or a picture has failed. It says that a page of a PDF has to be saved as a picture first. Two people who change one plan get the usual choice.
 - tarol-components: the stored form of Tarol.Plans, `PlanSheets` and `PlaceOnPlan`, with `readPlan`, `readPlace`, `sheetsOf`, `placeOn` and `placeToDo`, which make of it what the views take. `PlanSheet` and `PlanPlace` of the views are unchanged.
 - tarol-components: `CommandForm` and `ScreenDetail` change and show fields of the shapes `plan` and `place`; `plans` on `ScreenApp` gives what the model doesn't say (where files are, how one is stored, on whose plans a place may be).
+- tarol-components: the default screens read what the model says about plans (`ScreenAppModel.plans`, `ReadModel.places` and `.entries`, `plan` of a `related` list). A form offers every plan that a place may be on, and stops at the most sheets; a detail shows one `PlanView` with its lists and records in the place of a table for each, and puts them on it and takes them off with the model's commands; a place in a list says what it is on and leads there. `plans` on `ScreenApp` then needs only `picture` and `upload`, which are told whose sheets they are for. `on` and `items` still come first, and without this in the manifest nothing changes.
+- tarol-components: `mayTakeOff` on `PlanView`, and `sheets` on `ScreenList`: the names of the sheets that the page around the list shows.
 - tarol-codegen: a schema with `x-tarol-import` (`{ name, from }`) becomes a type of that npm package, imported and exported again, instead of one of the client's own. `PlanSheets`, `PlaceOnPlan` and `FormattedText` get the shapes `plan`, `place` and `formatted` by it. Without it, and for every document of an older server, the client is the same as before.
 - tarol-richtext: `cleanText` of `/check`: a text without the characters that nobody would see, as the server wants a name.
 - tarol-design: `closeOnBackdrop` on `Dialog`, for one that only shows something: a click beside it closes it.
@@ -17,12 +19,16 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 ### Changed
 
 - tarol-design: a click beside a `Dialog` no longer closes it, which lost what was typed. An application that wants it gives `closeOnBackdrop`. The overview of keys of the text editor and the camera of `ScanInput` still close by it.
+- tarol-components: a place on a plan, and the sheets of one, are words in a list, a table of records and a change history ("Not placed yet", "Placed on a plan", what it is on, the sheets' names). They were JSON, or each id and number.
+- tarol-components: a list of records on a detail (`RecordTable`) has no column for the records' own id, as a list has none.
 
 ### Fixed
 
 - tarol-design: a text marked with the mouse beyond the edge of a `Dialog` closed it: the browser makes a click beside it of that. With `closeOnBackdrop` the press has to begin there too.
 - tarol-components: a reference's box no longer asks for the last search again when a form is saved right after something was chosen.
 - tarol-design: a `Dialog` that was closed with Escape, its cross or a click beside it, and is opened again at once, stays open, as one that the application closed already did.
+- tarol-components: `PlanView` said "On the plan of {name}" for an entry with `placed` and no `above`. It says "On another plan".
+- tarol-components: `PlanView` on a phone made Svelte warn in the console (`derived_inert`) when something more was read while it appeared. Nothing was shown wrong.
 
 ## [0.8.0]
 

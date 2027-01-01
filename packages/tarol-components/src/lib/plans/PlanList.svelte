@@ -74,7 +74,8 @@
       <details
         {open}
         ontoggle={(e) => {
-          if (e.currentTarget.open !== open) folds = { ...folds, [g.key]: !open };
+          // the browser tells this late: a narrow view has taken the list away by then
+          if (e.currentTarget.isConnected && e.currentTarget.open !== open) folds = { ...folds, [g.key]: !open };
         }}
       >
         <summary>{g.title} <span>{count(g.rows.length)}</span></summary>

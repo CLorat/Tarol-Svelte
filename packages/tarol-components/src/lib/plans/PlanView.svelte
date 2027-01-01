@@ -56,6 +56,8 @@
     onplace?: SavePlace | undefined;
     /** Whether somebody may place this entry. Default: every one. */
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
+    /** Whether somebody may take this entry off again. Default: every one that may be placed. */
+    mayTakeOff?: ((item: PlanItem) => boolean) | undefined;
     /** What the button for such a spot says. Default "New here". */
     spotLabel?: string | undefined;
     /** Draws the symbol of a kind (its `key`) in a pin, instead of its letters. */
@@ -108,6 +110,7 @@
     onspot,
     onplace,
     mayPlace = () => true,
+    mayTakeOff = () => true,
     spotLabel,
     symbol,
     card,
@@ -300,14 +303,16 @@
     r.holder
       ? say('plan.in', { name: r.holder.name })
       : r.group === 'above'
-        ? say('plan.on', { name: r.item.above?.name })
+        ? r.item.above
+          ? say('plan.on', { name: r.item.above.name })
+          : say('plan.above')
         : undefined;
-  /** What an entry is besides its name, for the list, a pin's name and the print. */
+  /** What an entry is besides its name, for the list, a pin's name and the print. The heading says "On another plan" already. */
   const about = (r: PlanRow): string[] =>
     [
       oneOf(r.item),
       stateOf(r.item)?.name,
-      placeOf(r),
+      r.group === 'above' && !r.item.above ? undefined : placeOf(r),
       r.group === 'inside' || r.group === 'above' ? markOf(r) : undefined,
       holds(r.item),
       r.item.note,
@@ -679,6 +684,7 @@
   onfocusout={left}
 >
   {#if Placing && placing !== undefined && onplace}
+    {const what = $derived(byKey.get(placing)?.item)}
     <Placing
       {sheets}
       {items}
@@ -688,6 +694,7 @@
       bind:item={placing}
       {onplace}
       {mayPlace}
+      takeOff={what && mayTakeOff(what)}
       onclose={placed}
     />
   {/if}

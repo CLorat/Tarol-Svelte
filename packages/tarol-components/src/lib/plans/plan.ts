@@ -83,7 +83,8 @@ export interface PlanItem {
 }
 
 /**
- * Saves where an entry stands; without a place it is taken off. It answers with the client's Result, as `run` of an `action` does:
+ * Saves where an entry stands; without a place it is taken off. Give the entry back with the very `place` that it
+ * was given: another one counts as somebody else's, and "Undo" goes. It answers with the client's Result, as `run` of an `action` does:
  * what is refused, no answer, and a promise that fails keep the spot. After `Stream.VersionConflict` read the entry again before
  * you answer (`action` does), or the next try is refused too.
  */

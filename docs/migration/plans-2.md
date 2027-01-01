@@ -49,6 +49,7 @@ is the page's half. Labels as in the [philosophy](../architecture/philosophy.md)
 | Afterwards | "Undo" brings back what was; "Next" goes on with what has no place and may be placed. A click on the sheet says to press that first |
 | Counting | what has no place yet counts as it is now, also the entry that has just been taken off |
 | No "Undo" | where the entry stood on another plan: its place there isn't known here. The bar says before that it leaves that one |
+| Somebody else has put it elsewhere since | "Undo" goes, or it would undo what they did: "Somebody else has changed {name} in the meantime." A conflict that leaves the place as it was keeps it |
 
 ### The sheets
 
@@ -82,8 +83,8 @@ is `StoredPlanSheet`; a client never needs its name, for only `PlanSheets` and `
 | `PlanCutout` | 3.92 | 4.07 | 4 | 4.1 |
 | `CommandForm` | 11.43 | 12.59 | 11.6 | 12.7 |
 | `ScreenApp` | 39.68 | 41.40 | 40 | 41.5 (brotli stays 35) |
-| `PlanPlacing`, loaded by `PlanView` | | 9.29 | | 9.4 |
-| `PlanPlacing` alone | | 13.36 | | 13.5 |
+| `PlanPlacing`, loaded by `PlanView` | | 9.45 | | 9.5 |
+| `PlanPlacing` alone | | 13.52 | | 13.6 |
 | `PlanSheetsField` before it is shown / all of it | | 3.29 / 19.23 | | 3.4 / 19.4 |
 
 Two reviews cost 1.7 kB in `PlanPlacing` and 2.1 kB in the field: waiting, leaving, wrong measures, names, sheets that vanish, and the words for them in two
@@ -140,17 +141,91 @@ section 1 say how it works now. What would have hurt most:
 **A limit [verified by reading]:** the server compares a new drawing with the plan it has. For a sheet that is not in there, because it was put back in the same
 save, only the page can see other proportions, and it does.
 
-## 6. Open: what the model has to say first
+## 6. What the model says
 
-Nothing of this is guessed. Until the language says it, the application does, with `plans` on `ScreenApp`:
+Step 51 left open what the field's types don't say, and asked the application. Tarol-Language says it in the manifest now (`ScreenAppModel`), and the default
+screens read it. **A manifest without it works as before**, with `plans` on `ScreenApp` as it is.
 
-* **on whose plan a place may be** (`of`, `kind`): the field's type doesn't name the aggregate;
-* **whose sheets**: where the sheets belong to a type and not to the thing;
-* **how many sheets** a field may have: the document has no rule for it, so the default screens allow 50 and the server says no;
-* **which list stands on a plan**: a detail could then show a `PlanView` with its entries;
-* **a place in a list**: a cell shows JSON today; "Ground floor" needs the plan it is on;
-* **the routes** that store a file and give it back;
-* **sheets to put back from the history**: `PlanSheetsField` takes `removed`, the default screens have nothing to give it.
+The tests use a manifest written by hand. What the language writes has the same form: its rentals example type checks as `ScreenAppModel`, and ran with these pages on a host
+with PostgreSQL (below) [verified].
+
+### What was built (every public API and behaviour change)
+
+| The model says | In the manifest | What the default screens do with it |
+|---|---|---|
+| on whose plan a place may be | `plans.places['Camera.place']`: the things, the nearest first, each with the steps to it, its `kind` and where its sheets are; `'code'` if only the application knows | the form offers them and the detail shows the piece of the sheet, without `plans.on`. Each step is read through the first view that the roles may read; what the page has already isn't read again |
+| whose sheets | the same, `sheets` with steps of its own (a trailer has the drawings of its model) | `picture(id, sheets)` and `upload(picture, how, sheets)` are told whose they are (`ScreenPlanSheets`), so an address can depend on it |
+| how many sheets | `plans.inputs.drawRoom.plan.max` | the form stops there |
+| which list, or which records, stand on a plan | `plan` of a `related` list; `entries` of a view | the detail shows one `PlanView` in the place of the sheets and of these tables. Lists on the same sheets share it, each is a kind |
+| what puts one there and takes it off | `put`, `takeOff`, `entry` | "Place", "Move" and "Take off" for who may, in the states that the command names |
+| that a member is a place | `places` of a read | a cell says what it is on and leads there |
+
+* `ScreenPlans.on` and `.items` come before the model's answer. `picture` and `upload` stay the application's: the model knows no routes of files.
+* New types: `RelatedModel` (was written out in `ReadModel.related`), `EntriesModel`, `OnPlanModel`, `PlansModel`, `PlanThingModel`, `PlanSheetsModel`, `PlanStepModel`, `PlanInputModel`,
+  `ScreenPlanSheets`; `ScreenAppModel.plans`, `ReadModel.entries` and `.places`, `FieldShape.on` and `.sheets`, `ScreenPlanOf.sheets`. `PlanView` has `mayTakeOff`, `ScreenList` has `sheets`
+  (the names of the sheets on the page around it: a place on one is called so).
+* **A plan in a detail.** Two questions for each list, what belongs here and what has a place here, because a list joins its filters with "and". Each
+  reads at most 1,000 rows; if there are more, the plan says so. What has left the room is "no longer on the plan", what stands on the building's plan is "on another plan" with its name.
+  The tables come back when there is no sheet, when something can't be read or isn't allowed, and when the application gives no `plans`.
+* **A save from the plan.** A row has no version, so a view of it is read first. If its place is another one than the plan shows, nothing is sent: the lists are
+  read again and it says that somebody else has changed it. A record of the view itself goes with the page's version.
+  A place that the server refuses makes the page read the sheets again.
+* **Commands that place a record of a view leave the "Actions" menu**, as those on rows do: a form would ask for an id. What was offered on the rows of such a table is on the entry's card.
+  Who may only take off has the command on the card too.
+
+Changed for every application, also without this in the model:
+
+* a cell with a place or a plan says "Placed on a plan", "Not placed yet" or the sheets' names. It was JSON;
+* a change history says what a place is on, "another spot" if only that changed, and the sheets' names. It wrote each id and number;
+* `PlanView` says "On another plan" for an entry with `placed` and no `above`. It said "On the plan of {name}", with the braces.
+
+* a list of records on a detail has no column for the records' own id (`id`, a uuid), as a list has none. The language offers a command on a row of entities now
+  (`on dents: MendDent { dent <- row.id }`), which fills it in.
+
+The few words for cells and the history are in `place-words.ts`, not in tarol-design: every application would load them there, and its budgets are full. A test compares them with the words of the plans.
+
+Suppressions: `state_referenced_locally` in `ScreenPlanView`, `ScreenPlanField` and `ScreenDetail`, for what never changes while the part lives (the view, the command's field,
+the record's id): the page makes the part anew for another one.
+
+### Sizes **[verified]**
+
+| Bundle | Before | Now | Budget before | Budget now |
+|---|---|---|---|---|
+| `ScreenApp` | 41.40 kB | 43.66 kB | 41.5 | 43.8 (brotli 34.4 → 36.76, 35 → 36.9) |
+| `CommandForm` | 12.59 | 12.98 | 12.7 | 13.1 |
+| `DetailLayout` + `ChangeHistory` | 5.38 | 5.72 | 5.5 | 5.8 |
+| what a detail with something on its plan loads, without placing | | 28.59 | | 28.7 |
+
+`ChangeHistory` (4.68 → 5.00 kB, budget 5) and `PlanView` (22.15 → 22.23, budget 22.3) stay within theirs, and no other bundle grew. `ScreenApp` pays for finding out what stands on
+a plan, for names and links of places in lists and records, and for the words. Reading the steps, the plan and placing are loaded with the first plan. `CommandForm` has no new
+code: what is loaded later now shares more with it, and one file became two, which compress worse. Its parts that only a form with a plan needs were moved out first, which
+took 1.5 of 1.9 kB back. The budgets wait for the owner (SV-72).
+
+### Tests **[verified]**
+
+`test/plan-model.test.ts` (Chromium): rooms in buildings, cameras on the plan of either, and trailers with damages on the drawings of their model, at 360 px, in German, light and dark with axe.
+`test/screens.test.ts` and `test/history.test.ts` for cells, groups and the history. 49 deliberate mistakes, one at a time: each fails a test, three of them only after one was added.
+
+**With a server.** The pages of the language's rentals example over its host, PostgreSQL for events, lists and files, in Chromium: two sheets uploaded, three pumps placed by the
+plan, one moved, one taken off, a drawing replaced by one that fits and refused for one of other proportions, a sheet removed with what stands on it counted before; dents of a
+bike on its model's drawings, one placed in the form that reports it. Two people: both move one pump (the second is told, sees where it stands and tries again), one
+places on a sheet that the other removes, both change the plan. A place on another station's plan: 400 `Place.NotHere`. Axe at 360 px in German, without a finding. By hand, not in CI.
+
+### Limits
+
+* A cell says "North" for a place on a sheet that is gone too: only the plan's own page reads the sheets.
+* A list answers at most 1,000 entries for a plan; beyond that the plan says that there are more, and not which.
+* Sheets that belong to a type are not counted in its form ("3 entries stand on it"): nothing says which records use them.
+* A place whose thing these roles may not read is "Placed on a plan", and can't be moved to that thing in a form.
+* The table's other columns are not on the plan. An entry leads to its page; a record of the view has none.
+* An item whose view nobody may read is saved without a version.
+* A form that creates something offers the plans of what the record is in already, not of what is chosen in the same form.
+
+### Still open
+
+* **the routes** that store a file and give it back: the application's `picture` and `upload`;
+* **sheets to put back from the history**: `PlanSheetsField` takes `removed`, the default screens have nothing to give it;
+* a version in the rows of a list, and one question for "belongs here or has a place here": [BC-38, BC-39](../backend/changes.md).
 
 ## 7. Not done
 
@@ -165,4 +240,5 @@ Areas, layers, drawing on a sheet, reading a PDF, placing several at once.
 | "Let people upload the floor plans" | `PlanSheetsField` in a `ChangeForm` with `busy`, `upload`, `picture`, `stored`, `items` | bytes in the plan; `ChangeForm` without `busy` |
 | "The building was renovated, here is the new drawing" | "New drawing" in the field | removing the sheet and adding a new one: every place is lost |
 | "Show the plan the API gives" | `sheetsOf`, `placeOn` | a conversion by hand; a type of one's own for `PlanSheets` |
-| "The default form says that plan has no input" | `plans` on `ScreenApp` | a screen of one's own |
+| "The default form says that plan has no input" | `plans={{ picture, upload }}` on `ScreenApp`; `on` only where the model says `code` or nothing | a screen of one's own; `on` for what the model says already |
+| "Show the cameras on the room's plan, in the default screens" | the model (`related Cameras on plan`), nothing in the application | an override of the page with `PlanView` |

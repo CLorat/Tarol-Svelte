@@ -26,7 +26,7 @@
   const named = $derived(place?.sheet);
   const stored = $derived(todo ? undefined : on?.plan?.sheets.find((s) => s.id === named));
   /** The sheet with its address, which may be signed anew each time: asked for only when it is another one. */
-  const sheet = new Kept(() => stored && sheetsWith({ sheets: [stored] }, picture).then(([one]) => one));
+  const sheet = new Kept(() => stored && sheetsWith({ sheets: [stored] }, picture, on?.sheets).then(([one]) => one));
 </script>
 
 {#if !place}
