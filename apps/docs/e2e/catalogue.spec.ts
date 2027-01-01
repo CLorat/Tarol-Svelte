@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, expectAccessible, test } from './fixtures.js';
 import { components, others } from './routes.js';
 
@@ -117,4 +118,39 @@ test('PageWindows: a list stays in its window while the app goes on; a link foll
   await expect(page).toHaveURL(/#\/components\/PageWindows\/auctions\/.+/);
   await expect(example.getByRole('button', { name: 'Open this page in its own window' })).toBeVisible();
   await expect(record).toBeVisible();
+});
+
+test('PlanView: a real mouse moves the sheet and then uses the card; the button prints a page per sheet', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.print = () => undefined;
+  });
+  await page.goto('/#/components/PlanView');
+  const example = page.locator('[data-testid=example]');
+  const sheet = example.getByRole('img', { name: 'Ground floor' });
+  const view = example.getByRole('group', { name: 'Ground floor: 7 entries' });
+  await view.scrollIntoViewIfNeeded();
+  await example.getByRole('button', { name: 'Zoom in' }).click();
+  const place = async (of: Locator) => (await of.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+  const from = await place(sheet);
+  const box = await place(view);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.8];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // out of the view: the sheet keeps following
+  await page.mouse.move(x - 40, y - 20, { steps: 4 });
+  await page.mouse.move(x - 60, box.y + box.height + 30, { steps: 4 });
+  await page.mouse.up();
+  const to = await place(sheet);
+  expect(Math.round(to.x - from.x)).toBe(-60);
+  // a drag was no tap
+  await expect(example.getByRole('application')).toHaveCount(0);
+  await example.getByRole('link', { name: 'Door 1, Door, Inspection due soon' }).click();
+  await example.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(example.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
+
+  await example.getByRole('button', { name: 'Print' }).click();
+  await expect(page.locator('.t-paper')).toBeAttached();
+  const pdf = (await page.pdf({ format: 'A4', margin: { top: '15mm', bottom: '15mm', left: '15mm', right: '15mm' } })).toString('latin1');
+  // the two floors, and what has no spot of its own; nothing of the page around it
+  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(3);
 });

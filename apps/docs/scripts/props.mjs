@@ -8,12 +8,13 @@ import ts from 'typescript';
 
 const root = new URL('../../../packages/', import.meta.url).pathname;
 const out = new URL('../src/catalogue/props.json', import.meta.url).pathname;
-const packages = {
-  'tarol-design': 'src/lib',
-  'tarol-components': 'src/lib',
-  'tarol-admin': 'src/lib',
-  'tarol-richtext': 'src/lib/svelte',
-};
+const packages = [
+  ['tarol-design', 'src/lib'],
+  ['tarol-components', 'src/lib'],
+  ['tarol-components', 'src/lib/plans'],
+  ['tarol-admin', 'src/lib'],
+  ['tarol-richtext', 'src/lib/svelte'],
+];
 
 function flatten(type, inUnion) {
   if (ts.isParenthesizedTypeNode(type)) return flatten(type.type, inUnion);
@@ -65,14 +66,14 @@ function component(file) {
 }
 
 const result = {};
-for (const [pkg, folder] of Object.entries(packages)) {
+for (const [pkg, folder] of packages) {
   const dir = join(root, pkg, folder);
   // the package's public components only (its index exports them); internal parts get no page
   const index = readFileSync(join(dir, 'index.ts'), 'utf8');
   const exported = (f) => index.includes(`from './${f}'`);
   for (const f of readdirSync(dir).filter((f) => f.endsWith('.svelte') && exported(f)).sort()) {
     const c = component(join(dir, f));
-    result[c.name] = { package: `@clorat/${pkg}${folder.endsWith('/svelte') ? '/svelte' : ''}`, ...c };
+    result[c.name] = { package: `@clorat/${pkg}${folder.replace('src/lib', '')}`, ...c };
   }
 }
 const text = `${JSON.stringify(result, null, 2)}\n`;

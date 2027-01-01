@@ -65,6 +65,10 @@ import DetailLayout from './examples/DetailLayout.svelte';
 import DetailLayoutSource from './examples/DetailLayout.svelte?raw';
 import ChangeHistory from './examples/ChangeHistory.svelte';
 import ChangeHistorySource from './examples/ChangeHistory.svelte?raw';
+import PlanCutout from './examples/PlanCutout.svelte';
+import PlanCutoutSource from './examples/PlanCutout.svelte?raw';
+import PlanView from './examples/PlanView.svelte';
+import PlanViewSource from './examples/PlanView.svelte?raw';
 import Graph from './examples/Graph.svelte';
 import GraphSource from './examples/Graph.svelte?raw';
 import ListScreen from './examples/ListScreen.svelte';
@@ -289,6 +293,21 @@ export const pages: readonly CataloguePage[] = [
       ['Arrow keys', 'scroll the picture when it has no links or buttons (it is focusable then)'],
     ],
   },
+  {
+    name: 'PlanView',
+    example: PlanView,
+    source: PlanViewSource,
+    keys: [
+      ['Tab', 'the switches, the list, the sheets, the buttons, then the pins: one stop for all of them'],
+      ['an entry of the list', 'marks its pin when it gets the focus; Enter goes to it, also on another sheet'],
+      ['Arrow keys on a pin', 'go to the nearest pin that way; with Shift they move the sheet'],
+      ['Enter, Space on a pin', "Enter opens the entry's page, Space shows its card; a bubble zooms in until its entries part"],
+      ['+, −, 0', 'zoom in, zoom out, whole sheet'],
+      ['"New here"', 'puts a spot in the middle; the arrow keys move it, with Shift in small steps, Enter takes it'],
+      ['Escape', 'leaves the spot, closes the card, leaves the whole window'],
+    ],
+  },
+  { name: 'PlanCutout', example: PlanCutout, source: PlanCutoutSource, keys: [['Enter', 'opens the plan at the thing']] },
   {
     name: 'ChangeHistory',
     example: ChangeHistory,
