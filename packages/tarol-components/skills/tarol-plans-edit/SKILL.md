@@ -1,0 +1,96 @@
+---
+name: tarol-plans-edit
+description: >-
+  Use when people change a plan in a Tarol app: place, move or take off something on a floor plan or drawing, upload the
+  sheets of a plan, give one a new drawing, or when the server's PlanSheets and PlaceOnPlan (Tarol.Plans) come into
+  PlanView. Covers PlanPlacing, PlanView's onplace, PlanSheetsField, sheetsOf, placeOn, ScreenApp's plans. Do not write a
+  drag and drop of pins, an upload for drawings, or a conversion of your own.
+---
+
+# tarol-plans-edit
+
+How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clorat/tarol-components/plans`.
+
+## Rules
+
+1. **The server's form and the view's are two.** A client generated from Tarol.Plans has `PlanSheets` and `PlaceOnPlan` from
+   here, with ids of files. `sheetsOf(plan, (id) => address)` makes the `sheets` of PlanView; `placeOn(place, here, plans)`
+   gives an item its `place`, `placed` or `gone`. `placeToDo(place, plans)` says why a place doesn't count, with the server's code.
+   A value that came from elsewhere as JSON is read with `readPlan` and `readPlace` (`undefined` if it is none).
+2. **Placing:** give PlanView `onplace(item, place)`, and `mayPlace(item)` if not everybody may place everything. It saves and
+   returns the client's `Result`; `place` is `undefined` when the entry is taken off. PlanView then has "Place" and "Move", and
+   loads what does it with the first press. Give the changed item back in `items`.
+3. A refusal and a lost connection keep the spot and say why: return the `Result`, don't throw and don't show it yourself. Words for
+   your own codes come from the app's messages.
+4. Save on the **entry**, with its version: two people who place two things don't meet. Don't save the whole plan.
+5. `PlanPlacing` is the same alone, for the page of one thing: `sheets`, `items` (**all** of the plan, for "Same spot as"),
+   `bind:item` (its key), `onplace`, `onclose`. `takeOff={false}` where a place is required.
+6. **Sheets:** `PlanSheetsField` in a `ChangeForm`, bound by `path`, with `picture(id)`, `upload(blob, { name, signal, progress })`
+   (the same function as for the pictures of a formatted text) and `bind:busy`, which `ChangeForm` takes. Files are sent at once, the plan is
+   saved with the form.
+7. Give it `stored` (the saved plan) and `items` (what stands on the sheets): the first is what a new drawing is compared with, the
+   second is counted before a sheet goes and shown when somebody is asked "Do the entries still fit?".
+8. Never give a sheet an id of your own choosing and never use one again: every place on it names the id. A new drawing with the same
+   proportions keeps the sheet; another building or floor is a new sheet. The field does both.
+9. It takes JPEG, PNG and WebP, at most 50 sheets. A PDF is said to be one: a page has to be saved as a picture first.
+10. In `ScreenApp` a field of the shape `plan` or `place` needs `plans={{ picture, upload, items, on }}`. `on(field)` answers with
+    everything whose plan the place may be on; the model doesn't say that. Without it the form says that the field has no input.
+
+## Example
+
+```svelte
+<script lang="ts">
+  import { PlanView, placeOn, sheetsOf, type PlanItem, type PlanSheets, type PlaceOnPlan, type SavePlace } from '@clorat/tarol-components/plans';
+  import { getTarol } from '@clorat/tarol-svelte';
+
+  interface Camera {
+    id: string;
+    name: string;
+    place: PlaceOnPlan | null;
+  }
+  const { building, cameras, mayPlace }: { building: { id: string; name: string; plan: PlanSheets }; cameras: Camera[]; mayPlace: boolean } =
+    $props();
+  const { client } = getTarol();
+  const here = $derived({ of: building.id, plan: building.plan });
+  const items = $derived(cameras.map((c): PlanItem => ({ key: c.id, name: c.name, ...placeOn(c.place, here, [here]) })));
+
+  const save: SavePlace = (item, place) =>
+    client.change({
+      method: 'PUT',
+      path: `/cameras/${item.key}/place`,
+      body: { place: place ? { of: building.id, ...place } : null },
+    });
+</script>
+
+<PlanView
+  label={building.name}
+  sheets={sheetsOf(building.plan, (id) => `/files/${id}`)}
+  {items}
+  onplace={mayPlace ? save : undefined}
+/>
+```
+
+The sheets, in the building's form:
+
+```svelte
+<ChangeForm {form} submitLabel="Save plan" {busy}>
+  <PlanSheetsField {form} path="plan" label="Plan" stored={() => building.plan} {items} picture={(id) => `/files/${id}`} {upload} bind:busy />
+</ChangeForm>
+```
+
+## Common mistakes
+
+| Mistake | What happens |
+|---|---|
+| `onplace` for everybody | "Place" for people whose change is refused |
+| `onplace` that shows an error and returns nothing | it says "That did not work." as well; return the `Result` |
+| only the placed entries in `items` | "Next" has nothing to go on with |
+| `ChangeForm` without `busy` | the plan is saved without the picture that is still on its way |
+| the picture's bytes in the plan | the plan has ids; `upload` stores the file |
+| `PlanSheets` given to PlanView's `sheets` | a type error: use `sheetsOf` |
+
+## Notes
+
+A camera's picture is turned upright, one that is too large is made smaller, and the small picture is made by the field: the server checks all
+three again. What the server refuses in a plan stands at its sheet (`plan.<id of the sheet>`). In a form made by `ScreenApp` a place is
+saved with the form, in PlanView at once.

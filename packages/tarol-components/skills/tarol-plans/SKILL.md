@@ -104,4 +104,5 @@ On the page of the thing itself, `PlanCutout` shows the piece of the sheet aroun
 
 The height of the view is `--t-plan-height` (default: the form of the sheet, at most 65vh). The wheel scrolls the page; Ctrl
 and wheel, two fingers and the buttons zoom. "Print" gives a page per sheet with numbers and what they are, and the filter on
-each. It doesn't upload a picture and doesn't move a pin.
+each. Who may move an entry gets `onplace`; that, the upload of sheets and the server's stored form are in the skill
+`tarol-plans-edit`.
