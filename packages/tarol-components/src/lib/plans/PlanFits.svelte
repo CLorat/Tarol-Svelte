@@ -1,0 +1,221 @@
+<!-- "Do the entries still fit?": the new drawing half transparent over the old one, with what stands there. -->
+<script lang="ts">
+  import { Button } from '@clorat/tarol-design';
+  import { untrack } from 'svelte';
+  import type { Drawing } from './drawing.js';
+  import { PanZoom } from './pan-zoom.svelte.js';
+  import { depth, letters, mostPins, unit, ways, type PlanItem } from './plan.js';
+  import type { PlanSize } from './stored.js';
+  import type { Say } from './words.js';
+
+  let {
+    name,
+    before,
+    old,
+    drawing,
+    items,
+    say,
+    onanswer,
+  }: {
+    /** The name of the sheet. */
+    name: string;
+    /** Where the old picture is. */
+    before: string | Promise<string>;
+    old: PlanSize;
+    drawing: Drawing;
+    /** What stands on the sheet. */
+    items: readonly PlanItem[];
+    say: Say;
+    onanswer: (answer: 'yes' | 'no' | 'cancel') => void;
+  } = $props();
+  const id = $props.id();
+  const deep = $derived(depth(old));
+  const look = new PanZoom(
+    () => deep,
+    () => drawing.width,
+    () => false,
+  );
+  function keys(e: KeyboardEvent): void {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const way = ways[e.key];
+    if (way) look.pan(-60 * way[0], -60 * way[1]);
+    else if (e.key === '+' || e.key === '=') look.by(1.5);
+    else if (e.key === '-') look.by(1 / 1.5);
+    else if (e.key === '0') look.fit();
+    else return;
+    e.preventDefault();
+  }
+  let question = $state<HTMLElement>();
+  $effect(() => {
+    untrack(() => question)?.focus();
+  });
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div
+  class="t-fits"
+  role="group"
+  aria-labelledby="{id}-q"
+  aria-describedby="{id}-how"
+  onkeydown={(e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onanswer('cancel');
+  }}
+>
+  <strong bind:this={question} id="{id}-q" tabindex="-1">{say('plan.fits')}</strong>
+  <p id="{id}-how">
+    {say('plan.fitsHow', { name })}
+    {items.length > 0 ? say('plan.fitsSeen', { n: items.length }) : say('plan.fitsNone')}
+  </p>
+  <div class="t-fits-stage">
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
+    <div
+      {@attach look.attach}
+      class={['t-fits-view', { 't-fits-moves': look.moves }]}
+      style:aspect-ratio="{unit} / {deep}"
+      role="application"
+      tabindex="0"
+      aria-label={name}
+      onkeydown={keys}
+    >
+      <div
+        class="t-fits-sheet"
+        style:width="{unit * look.scale}px"
+        style:height="{deep * look.scale}px"
+        style:transform="translate({look.left}px, {look.top}px)"
+      >
+        {#await before then src}<img {src} alt="" draggable="false" />{/await}
+        <img class="t-fits-new" src={drawing.url} alt="" draggable="false" />
+        {#each items.slice(0, mostPins) as i (i.key)}
+          <span
+            aria-hidden="true"
+            title={i.name}
+            style:left="{(i.place?.x ?? 0) / 100}%"
+            style:top="{(100 * (i.place?.y ?? 0)) / deep}%"
+            data-drawn={letters(undefined, i.name)}
+          ></span>
+        {/each}
+      </div>
+    </div>
+    <div class="t-fits-zoom">
+      <Button
+        variant="secondary"
+        aria-label={say('plan.zoomIn')}
+        title={say('plan.zoomIn')}
+        onclick={() => {
+          look.by(1.5);
+        }}
+      >
+        +
+      </Button>
+      <Button
+        variant="secondary"
+        aria-label={say('plan.zoomOut')}
+        title={say('plan.zoomOut')}
+        onclick={() => {
+          look.by(1 / 1.5);
+        }}
+      >
+        −
+      </Button>
+    </div>
+  </div>
+  <div class="t-fits-actions">
+    {#each [{ answer: 'yes', says: 'plan.fitsYes' }, { answer: 'no', says: 'plan.fitsNo' }, { answer: 'cancel', says: 'plan.cancel' }] as const as a (a.answer)}
+      <Button
+        variant={a.answer === 'yes' ? 'primary' : 'secondary'}
+        onclick={() => {
+          onanswer(a.answer);
+        }}
+      >
+        {say(a.says)}
+      </Button>
+    {/each}
+  </div>
+</div>
+
+<style>
+  .t-fits {
+    display: flex;
+    flex-direction: column;
+    gap: var(--t-space-2);
+  }
+  strong {
+    outline: none;
+  }
+  p {
+    margin: 0;
+  }
+  .t-fits-stage {
+    position: relative;
+    /* through its proportions the least height would be a least width too, and wider than a phone */
+    contain: inline-size;
+  }
+  .t-fits-view {
+    position: relative;
+    inline-size: 100%;
+    block-size: auto;
+    min-block-size: min(12rem, 50vh);
+    max-block-size: 60vh;
+    overflow: hidden;
+    border: 1px solid var(--t-color-border-strong);
+    border-radius: var(--t-radius-2);
+    background: var(--t-color-bg-subtle);
+    touch-action: pan-x pan-y;
+    user-select: none;
+    isolation: isolate;
+  }
+  .t-fits-moves {
+    cursor: grab;
+    touch-action: none;
+  }
+  .t-fits-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background: #fff;
+  }
+  img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+  }
+  .t-fits-new {
+    opacity: 0.5;
+  }
+  span {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    min-inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border: 2px solid var(--t-color-accent);
+    border-radius: 0.625rem;
+    background: var(--t-color-bg);
+    color: var(--t-color-fg);
+    font-size: var(--t-text-xs);
+    font-weight: var(--t-weight-bold);
+    line-height: 1;
+    translate: -50% -50%;
+  }
+  span::before {
+    content: attr(data-drawn);
+  }
+  .t-fits-zoom {
+    position: absolute;
+    inset-block-start: var(--t-space-2);
+    inset-inline-end: var(--t-space-2);
+    display: flex;
+    flex-direction: column;
+    gap: var(--t-space-2);
+  }
+  .t-fits-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--t-space-2);
+  }
+</style>

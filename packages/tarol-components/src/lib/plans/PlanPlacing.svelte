@@ -19,7 +19,7 @@
     item: string;
     /** The kinds of entries, for their letters. */
     kinds?: readonly PlanKind[] | undefined;
-    /** The sheet to begin with, if the entry stands on none. Default: the first. */
+    /** The sheet to begin with, for an entry without a place. Default: the first. */
     sheet?: string | undefined;
     /** Saves. */
     onplace: SavePlace;
@@ -475,6 +475,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--t-space-3);
+    inline-size: 100%;
     min-inline-size: 0;
     color: var(--t-color-fg);
     overflow-wrap: anywhere;
@@ -528,6 +529,8 @@
   }
   .t-placing-stage {
     position: relative;
+    /* through its proportions the least height would be a least width too, and wider than a phone */
+    contain: inline-size;
   }
   .t-placing-view {
     position: relative;

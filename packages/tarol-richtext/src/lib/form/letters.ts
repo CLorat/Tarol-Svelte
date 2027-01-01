@@ -28,7 +28,10 @@ export function refused(text: string, breaks: boolean): string | undefined {
   return undefined;
 }
 
-/** The text without the characters that nobody would see. */
+/**
+ * The text without the characters that nobody would see, which the server refuses in a text and in a name; `breaks` keeps line breaks
+ * and tabs.
+ */
 export function clean(text: string, breaks = true): string {
   if (refused(text, breaks) === undefined) return text;
   let out = '';

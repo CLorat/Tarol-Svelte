@@ -293,8 +293,11 @@ describe('the bar', () => {
     await userEvent.fill(top(), '120');
     expect(Math.round(under()[1])).toBe(2500);
     await userEvent.fill(top(), '100');
+    // the field is still there while it is being saved
+    server.answer = () => new Promise((done) => setTimeout(done, 50, ok));
     await userEvent.keyboard('{Enter}');
-    await expect.poll(() => server.calls).toEqual([['d1', { sheet: 'ground', x: 2345, y: 5000 }]]);
+    await expect.element(button('Undo')).toBeVisible();
+    expect(server.calls).toEqual([['d1', { sheet: 'ground', x: 2345, y: 5000 }]]);
     expect(sent).not.toHaveBeenCalled();
   });
 
@@ -507,6 +510,19 @@ describe('for everybody', () => {
       expect(wide()).toBeLessThanOrEqual(360);
       await expectAccessible();
     });
+
+  // the least height of the sheet would make it wider than a phone, through its proportions
+  it('stays in a container that does not stretch what is in it', async () => {
+    await page.viewport(360, 740);
+    render('c1');
+    await settled();
+    const section = document.querySelector<HTMLElement>('.t-placing');
+    const around = section?.parentElement;
+    if (!section || !around) throw new Error('nothing is shown');
+    Object.assign(around.style, { display: 'flex', flexDirection: 'column', alignItems: 'flex-start' });
+    expect(section.getBoundingClientRect().width).toBe(around.getBoundingClientRect().width);
+    expect(wide()).toBeLessThanOrEqual(360);
+  });
 
   it('is still there with letters twice as large', async () => {
     await page.viewport(640, 480);
