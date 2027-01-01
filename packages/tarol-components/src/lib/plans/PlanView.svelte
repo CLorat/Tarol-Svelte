@@ -71,6 +71,7 @@
   } from './plan.js';
   import PlanList from './PlanList.svelte';
   import PlanPaper from './PlanPaper.svelte';
+  import PlanPicture from './PlanPicture.svelte';
   import PlanSign from './PlanSign.svelte';
   import { words } from './words.js';
 
@@ -181,16 +182,7 @@
     () => current?.width ?? 0,
     () => large,
   );
-  let zoomedIn = $state(false);
-  /** The pictures that couldn't be had, until somebody turns to the sheet again. */
-  let broken = $state.raw<readonly string[]>([]);
-  /** The sheet whose picture is there, the small or the large one. */
-  let drawnSheet = $state<string>();
-  const noPicture = $derived(
-    current !== undefined &&
-      broken.includes(current.src) &&
-      (current.small === undefined || broken.includes(current.small)),
-  );
+  let shows = $state<'loading' | 'picture' | 'nothing'>('loading');
   /** The spot for something new that somebody is choosing. */
   let spot = $state.raw<{ x: number; y: number }>();
   // another sheet begins whole, whoever turned to it
@@ -198,8 +190,6 @@
   function turn(to: string | undefined): void {
     turned = to;
     look.fit();
-    zoomedIn = false;
-    broken = [];
     spot = undefined;
   }
   $effect.pre(() => {
@@ -210,16 +200,6 @@
         turn(now);
       });
   });
-  // the small picture does until somebody wants more of it than it has
-  $effect(() => {
-    const s = current;
-    if (!s || zoomedIn || look.scale === 0) return;
-    const small = Math.min(s.width, (1600 * s.width) / Math.max(s.width, s.height));
-    zoomedIn =
-      s.small === undefined ||
-      (look.zoom > 1 && look.scale * unit * (view?.ownerDocument.defaultView?.devicePixelRatio ?? 1) > small);
-  });
-
   const atRow = $derived(at === undefined ? undefined : byKey.get(at));
   /** The browser prints the page as it is. */
   let onPaper = $state(false);
@@ -810,31 +790,7 @@
             style:aspect-ratio="{unit} / {deep}"
             style:transform="translate({look.left}px, {look.top}px)"
           >
-            {#key current.id}
-              {#if current.small !== undefined}
-                <img
-                  src={current.small}
-                  alt={current.name}
-                  draggable="false"
-                  decoding="async"
-                  onload={() => (drawnSheet = current.id)}
-                  onerror={() => {
-                    broken = [...broken, current.small ?? ''];
-                    zoomedIn = true;
-                  }}
-                />
-              {/if}
-              {#if zoomedIn && !broken.includes(current.src)}
-                <img
-                  src={current.src}
-                  alt={current.small === undefined ? current.name : ''}
-                  draggable="false"
-                  decoding="async"
-                  onload={() => (drawnSheet = current.id)}
-                  onerror={() => (broken = [...broken, current.src])}
-                />
-              {/if}
-            {/key}
+            {#key current.id}<PlanPicture sheet={current} {look} bind:shows />{/key}
             {#each drawn as p (p.key)}
               {const only = $derived(p.rows.length === 1 ? p.rows[0] : undefined)}
               {const link = $derived(only?.item.href)}
@@ -887,8 +843,8 @@
               ></div>
             {/if}
           </div>
-          {#if noPicture}<p class="t-plan-over">{say('plan.noPicture')}</p>
-          {:else if drawnSheet !== current.id}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
+          {#if shows === 'nothing'}<p class="t-plan-over">{say('plan.noPicture')}</p>
+          {:else if shows === 'loading'}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
           {:else if standing.length === 0}<p class="t-plan-over">{say('plan.nothingHere')}</p>{/if}
 
           <span class="t-plan-hidden" role="status">{said}</span>
@@ -1198,13 +1154,6 @@
     left: 0;
     top: 0;
     background: #fff;
-  }
-  .t-plan-sheet img {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    max-inline-size: none;
   }
   .t-plan-pin {
     --tone: var(--t-color-border-strong);
