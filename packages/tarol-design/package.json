@@ -55,7 +55,7 @@
     {
       "name": "Dialog (compiled, incl. its CSS)",
       "path": ".size/dialog.js",
-      "limit": "2.1 kB",
+      "limit": "2.2 kB",
       "gzip": true
     },
     {
@@ -109,7 +109,7 @@
     {
       "name": "ScanInput (with Field, Button and Dialog)",
       "path": ".size/scaninput.js",
-      "limit": "5.5 kB",
+      "limit": "5.6 kB",
       "gzip": true
     },
     {
@@ -133,7 +133,7 @@
     {
       "name": "everything",
       "path": ".size/all.js",
-      "limit": "23 kB",
+      "limit": "23.2 kB",
       "gzip": true
     }
   ]

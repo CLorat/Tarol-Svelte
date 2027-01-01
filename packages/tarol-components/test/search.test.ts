@@ -172,6 +172,22 @@ describe('a reference to a list that can be searched', () => {
     expect(s.searched()).toEqual(['c-3']);
   });
 
+  it('doesn’t search again for what was chosen from when the form is saved at once', async () => {
+    const { s, save, manager } = await open();
+    await userEvent.fill(manager, 'c-3');
+    await expect.element(option('Cleo')).toBeVisible();
+    const click = (what: Element): void => {
+      (what as HTMLElement).click();
+      flushSync();
+    };
+    click(option('Cleo').element());
+    click(save.element());
+    await expect.poll(() => body(s)?.['manager']).toBe('p3');
+    // what is on the page is read again after a change
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    expect(s.searched()).toEqual(['c-3']);
+  });
+
   it('asks once the typing pauses', async () => {
     const { s, manager } = await open();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

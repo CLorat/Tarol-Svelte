@@ -274,7 +274,7 @@
   "Dialog": {
     "package": "@clorat/tarol-design",
     "name": "Dialog",
-    "doc": "A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with one only further down than the window, the browser says where). Focus returns to the element that opened it. A click on the backdrop closes it unless `dismissible` is false. It is 32rem wide at most, or `--t-dialog-width`.",
+    "doc": "A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with one only further down than the window, the browser says where). Focus returns to the element that opened it. A click beside it does nothing, so that none loses what was typed; `closeOnBackdrop` lets it close, for a dialog that only shows something. It is 32rem wide at most, or `--t-dialog-width`.",
     "extends": "",
     "props": [
       {
@@ -307,7 +307,15 @@
         "optional": true,
         "bindable": false,
         "default": "true",
-        "doc": "Backdrop click and Escape close it. Default `true`."
+        "doc": "Escape and the cross close it. Default `true`; with `false` only the app's own buttons do."
+      },
+      {
+        "name": "closeOnBackdrop",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "A click beside it closes it too. Default `false`: what was typed would be gone. Nothing without `dismissible`."
       },
       {
         "name": "children",

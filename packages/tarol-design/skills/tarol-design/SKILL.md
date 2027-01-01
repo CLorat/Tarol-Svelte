@@ -32,8 +32,9 @@ description: >-
    entry that can be chosen again and sets `null`. Your `onchange` on a `Select` runs after the bound value is set.
 5. Dialogs: `<Dialog bind:open title>` on the native `<dialog>`: it starts at the body's first input, of a `RadioGroup` at
    the chosen button (`autofocus` on another element wins; without an input, or with one below the window, at its first
-   button), Escape and backdrop close it (unless
-   `dismissible={false}`), focus returns to the opener. Put actions in the `footer` snippet. `describedby`: the id
+   button), Escape and its cross close it (unless
+   `dismissible={false}`), focus returns to the opener. A click beside it does nothing, so nobody loses what was typed;
+   `closeOnBackdrop` only for one that just shows something. Put actions in the `footer` snippet. `describedby`: the id
    of the body's text that is read out with the title.
 6. Toasts: `getToasts().show(text, { kind: 'success' | 'info' | 'error' })` inside a ThemeRoot; errors stay until dismissed
    and are announced assertively.
