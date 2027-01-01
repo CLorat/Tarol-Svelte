@@ -4,6 +4,11 @@
   item, Arrow Up on its last; Arrow keys move (wrapping), Home/End, Enter or Space choose, Escape closes and returns focus
   to the button, Tab closes. A click outside closes it (light dismiss). Use it for actions, not for choosing a value; an item
   with `checked` is a box that is on or off. Further attributes (`title`, `aria-label`, `tabindex`) go to the button.
+
+  How it looks, here as comments in a style are sent to every page: it takes the room beside the button, or opens on the other side
+  where that is less than a few items; one of the two always has as much as `max-height` says first. Where it is cut, `::after` fades
+  its last item into its own colour, and isn't seen where nothing scrolls. The sign of a box that is off is `hidden`, not without a
+  colour: a theme of the system gives every border its own.
 -->
 <script module lang="ts">
   /** One action. */
@@ -217,8 +222,6 @@
       flip-block flip-inline;
     min-width: max(10rem, anchor-size(width));
     box-sizing: border-box;
-    /* all the room beside the button. Where that is less than a few items it opens on the other side: one of the two always has
-       this much, wherever the button is */
     max-height: max(min(10rem, 50vh - var(--t-control-height)), 100% - var(--t-space-2));
     overflow-y: auto;
     margin: var(--t-space-1) 0 0;
@@ -229,7 +232,6 @@
     color: var(--t-color-fg);
     box-shadow: var(--t-shadow-3);
   }
-  /* where it is cut, its last item fades into its own colour: more of them follow. It takes no room. */
   .t-menu::after {
     content: '';
     display: block;
@@ -239,7 +241,6 @@
     margin-top: -3rem;
     background: linear-gradient(transparent, var(--t-color-bg));
     pointer-events: none;
-    /* hidden where nothing scrolls */
     opacity: 0;
     animation: t-menu-more linear;
     animation-timeline: scroll(nearest);
@@ -270,7 +271,6 @@
     border: solid currentColor;
     border-width: 0 2px 2px 0;
     rotate: 45deg;
-    /* not a colour that can't be seen: a theme of the system gives every border its own */
     visibility: hidden;
   }
   .t-menu > .t-menuitem[aria-checked='true']::before {
