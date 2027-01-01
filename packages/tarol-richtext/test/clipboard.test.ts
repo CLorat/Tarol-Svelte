@@ -150,6 +150,12 @@ describe('HTML for other programs', () => {
         '<p data-style="note"><a href="https://a.example/?x=1&amp;y=2">a \u00a0b<br>c</a></p>',
     );
   });
+  it('numbers of a deeper level are letters and small roman ones, as in the editor', () => {
+    const step = (id: string, level: number): Part => part(id, 'number', id, { level });
+    expect(htmlOf({ parts: [step('a', 1), step('b', 2), step('c', 3), step('d', 4)], open: [false, false] })).toBe(
+      '<ol><li><p>a</p><ol type="a"><li><p>b</p><ol type="i"><li><p>c</p><ol><li><p>d</p></li></ol></li></ol></li></ol></li></ol>',
+    );
+  });
   it('has no link with an address that is none', () => {
     // eslint-disable-next-line no-script-url -- it must be left out
     const runs = [{ text: 'here', link: 'javascript:alert(1)' }];

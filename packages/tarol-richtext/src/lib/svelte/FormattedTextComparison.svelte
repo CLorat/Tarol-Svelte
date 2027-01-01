@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { FormattedTextComparisonProps } from './props.js';
   import { Button, Checkbox } from '@clorat/tarol-design';
-  import { levelOf, numbers } from '../form/lists.js';
+  import { levelOf, numbers, typeOf } from '../form/lists.js';
   import type { TextPartChange } from '../form/comparison.js';
   import type { Part } from '../form/types.js';
   import { style } from '../view/style.js';
@@ -52,6 +52,35 @@
     const all = numbers(now.map((x) => x.part));
     return new Map(now.map((x, k) => [x.i, all[k] ?? 0]));
   });
+  /** The number of an item as a list writes it on its level: 2., b. or ii. */
+  function signOf(at: number, level: number): string {
+    const n = count.get(at) ?? 0;
+    const type = typeOf(level);
+    if (!type || n < 1) return `${String(n)}.`;
+    let out = '';
+    if (type === 'a')
+      for (let m = n; m > 0; m = Math.floor((m - 1) / 26)) out = String.fromCharCode(97 + ((m - 1) % 26)) + out;
+    else {
+      let m = n;
+      for (const [sign, worth] of roman) for (; m >= worth; m -= worth) out += sign;
+    }
+    return `${out}.`;
+  }
+  const roman = [
+    ['m', 1000],
+    ['cm', 900],
+    ['d', 500],
+    ['cd', 400],
+    ['c', 100],
+    ['xc', 90],
+    ['l', 50],
+    ['xl', 40],
+    ['x', 10],
+    ['ix', 9],
+    ['v', 5],
+    ['iv', 4],
+    ['i', 1],
+  ] as const;
   /** What is shown: a part by its place, or a fold from one place to another. One part before and behind a change stays. */
   const rows = $derived.by(() => {
     const out: (number | { from: number; to: number })[] = [];
@@ -201,10 +230,13 @@
             <p class="t-edge">
               {#each edge as word (word)}<span>{word}</span>{/each}
             </p>
-            <div class="t-part" style:--level={levelOf(part)}>
+            <div
+              class="t-part"
+              style:--level={Math.max(part.kind === 'number' || part.kind === 'bullet' ? 1 : 0, levelOf(part))}
+            >
               {#if part.kind === 'number' || part.kind === 'bullet'}
                 <span class="t-sign" aria-hidden={part.kind === 'number' ? undefined : 'true'}>
-                  {part.kind === 'number' ? (c.op === 'removed' ? '–' : `${String(count.get(row) ?? '')}.`) : '•'}
+                  {part.kind === 'number' ? (c.op === 'removed' ? '–' : signOf(row, levelOf(part))) : '•'}
                 </span>
               {/if}
               <div class="t-content">
@@ -280,7 +312,8 @@
     display: flex;
     gap: 0.5em;
     min-inline-size: 0;
-    padding-inline-start: calc(var(--t-space-3) + max(0, var(--level) - 1) * 1.5em);
+    /* what belongs to an item stands below its words, not below its sign */
+    padding-inline-start: calc(var(--t-space-3) + var(--level) * 1.75em);
     border-inline-start: 3px solid transparent;
   }
   .t-changed > .t-part {
@@ -292,6 +325,7 @@
   }
   .t-sign {
     flex: none;
+    margin-inline-start: -1.75em;
     min-inline-size: 1.25em;
     color: var(--t-color-fg-muted);
     font-variant-numeric: tabular-nums;

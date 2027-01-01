@@ -53,8 +53,15 @@
   .t-rich :global(:is(ol, ul)) {
     padding-inline-start: 1.75em;
   }
+  /* said again, because the reset of an application often takes the signs of all lists away */
   .t-rich :global(ol) {
     list-style: decimal;
+  }
+  .t-rich :global(ol[type='a']) {
+    list-style: lower-alpha;
+  }
+  .t-rich :global(ol[type='i']) {
+    list-style: lower-roman;
   }
   .t-rich :global(li::marker) {
     color: var(--t-color-fg-muted);

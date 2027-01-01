@@ -35,7 +35,7 @@ function lines(list: readonly Line[], names: Names | undefined): string {
       );
       const start = node.items[0]?.number ?? 0;
       return node.list === 'number'
-        ? tag('ol', items.join(''), { start: start === 1 ? undefined : String(start) })
+        ? tag('ol', items.join(''), { type: node.type, start: start === 1 ? undefined : String(start) })
         : tag('ul', items.join(''));
     }
     const p = list[node] as Line & Partial<Part>;

@@ -22,6 +22,6 @@
 
 {#each nodes as node, i (i)}
   {#if typeof node === 'number'}{@render line(node)}
-  {:else if node.list === 'number'}<ol>{@render items(node)}</ol>
+  {:else if node.list === 'number'}<ol type={node.type}>{@render items(node)}</ol>
   {:else}<ul data-kind={isOwn(node.list) ? node.list : undefined}>{@render items(node)}</ul>{/if}
 {/each}
