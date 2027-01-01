@@ -118,3 +118,27 @@ audit` names one advisory, the one in `semver` 7.7.4 below API Extractor; its ex
 **[unverified]**: it runs in `security.yml`.
 
 `eng/tests/osv-scanner.test.mjs` fails from now on when the version an exception is for has left the lockfile.
+
+## 8. Bundle sizes **[verified]**
+
+gzip, measured with `pnpm size`; only the three raised budgets are for the owner to confirm (SV-68).
+
+| Bundle | Before | After | Budget |
+|---|---|---|---|
+| tarol-svelte, the bindings | 5.35 kB | 5.47 kB | 5.35 → 5.47 kB |
+| tarol-svelte, `changeHistory` | 2.99 kB | 3.29 kB | 3.25 → 3.29 kB |
+| tarol-svelte, `all` | 1.63 kB | 1.8 kB | 2 kB |
+| tarol-components, `AppShell` | 3.99 kB | 4.16 kB | 4.25 kB |
+| tarol-components, `ScreenApp` | 39.73 kB | 39.86 kB | 40 kB |
+| tarol-design, `MenuButton` | 2.75 kB | 2.87 kB | 2.8 → 2.88 kB |
+| tarol-design, everything | 22.87 kB | 22.99 kB | 23 kB |
+
+## 9. Checklist for the skills
+
+| Task | Expected | Mistakes to avoid |
+|---|---|---|
+| A change history below a form, opened after saving | `changeHistory(...)` alone; `stale` only for a hint | a timer or a `refresh()` after the save |
+| A picker over `list()` whose Enter must not take an old row | `loading={found.loading}` | a flag of its own that is set in an effect |
+| A button that confirms a record, with `expectedVersion` | `action(...)`, show `violation` | `invalidate` after a 409, or sending again by itself |
+| A navigation beside long pages | `AppShell nav` | `position: sticky` or a height of its own |
+| A menu of names that people gave | `MenuButton items` | cutting the labels, a width, or key handlers |
