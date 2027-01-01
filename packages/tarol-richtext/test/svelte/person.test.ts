@@ -230,6 +230,7 @@ describe('what the application changes later', () => {
 
 it('on paper a field is its text alone', async () => {
   const shown = await field({ value: text(p('a', 'One'), image), image: pictured });
+  shown.editor.focus();
   shown.editor.run('select', { kind: 'part', part: 'i' });
   await frame();
   await commands.media('print');
@@ -238,6 +239,9 @@ it('on paper a field is its text alone', async () => {
     expect(getComputedStyle(document.querySelector('.t-head')!).display).toBe('none');
     expect(getComputedStyle(document.querySelector('.t-over')!).display).toBe('none');
     expect(box(shown.text).height).toBeGreaterThan(50);
+    // it was written in just before
+    expect(document.activeElement).toBe(shown.text);
+    expect(getComputedStyle(shown.text.closest('.t-field')!).outlineStyle).toBe('none');
   } finally {
     await commands.media('screen');
   }

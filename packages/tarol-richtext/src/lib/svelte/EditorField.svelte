@@ -787,9 +787,11 @@
     border-radius: var(--t-radius-2);
     background: var(--t-color-bg);
   }
-  .t-field:has(:global([role='textbox']:focus)) {
-    border-color: var(--t-color-focus);
-    outline: 1px solid var(--t-color-focus);
+  @media screen {
+    .t-field:has(:global([role='textbox']:focus)) {
+      border-color: var(--t-color-focus);
+      outline: 1px solid var(--t-color-focus);
+    }
   }
   .t-invalid {
     border-color: var(--t-color-danger);
