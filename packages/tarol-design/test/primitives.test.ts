@@ -200,18 +200,91 @@ describe('dialog', () => {
     await expect.element(page.getByTestId('closed')).toHaveTextContent('1');
   });
 
-  it('closes from its footer, its close button and the backdrop', async () => {
+  it('closes from its footer and its close button', async () => {
+    render(DialogHost);
+    for (const name of ['Keep', 'Close']) {
+      await page.getByRole('button', { name: 'Open' }).click();
+      await page.getByRole('button', { name }).click();
+      await expect.poll(isOpen).toBe(false);
+    }
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('2');
+  });
+
+  // real presses of the mouse: what is beside a dialog is its ::backdrop, and a press there has the <dialog> as its target
+  const everything = () => page.elementLocator(document.documentElement);
+  const beside = { x: 5, y: 5 };
+  const clickBeside = () => userEvent.click(everything(), { position: beside, force: true });
+  const markText = () =>
+    userEvent.dragAndDrop(page.getByText('The auction is deleted for everyone.'), everything(), {
+      targetPosition: beside,
+      force: true,
+    });
+  const seen = (): string[] => {
+    const all: string[] = [];
+    document.querySelector('dialog')!.addEventListener('click', (e) => all.push((e.target as Element).localName));
+    return all;
+  };
+
+  it('stays open when somebody clicks beside it, so nothing that was typed is lost', async () => {
     render(DialogHost);
     await page.getByRole('button', { name: 'Open' }).click();
-    await page.getByRole('button', { name: 'Keep' }).click();
+    const clicks = seen();
+    await clickBeside();
+    expect(clicks).toEqual(['dialog']);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('with `closeOnBackdrop` a click beside it closes it, but not a text that is marked beyond its edge', async () => {
+    render(DialogHost, { closeOnBackdrop: true });
+    const opener = page.getByRole('button', { name: 'Open' });
+    await opener.click();
+    const clicks = seen();
+    await markText();
+    // the browser makes a click of it, on the dialog
+    expect(clicks).toEqual(['dialog']);
+    expect(isOpen()).toBe(true);
+    await clickBeside();
     await expect.poll(isOpen).toBe(false);
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('1');
+    expect(document.activeElement).toBe(opener.element());
+  });
+
+  it('`closeOnBackdrop` does nothing for one that only its own buttons close', async () => {
+    render(DialogHost, { closeOnBackdrop: true, dismissible: false });
     await page.getByRole('button', { name: 'Open' }).click();
-    await page.getByRole('button', { name: 'Close' }).click();
-    await expect.poll(isOpen).toBe(false);
+    await clickBeside();
+    expect(isOpen()).toBe(true);
+  });
+
+  it('stays open when a file dialog in it is closed: that is a `cancel` too, and it bubbles', async () => {
+    render(DialogHost);
     await page.getByRole('button', { name: 'Open' }).click();
-    // a click on the ::backdrop reaches the <dialog> element itself as the target (the panel fills the dialog's box)
-    document.querySelector('dialog')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await expect.poll(isOpen).toBe(false);
+    document.querySelector('input')!.dispatchEvent(new Event('cancel', { bubbles: true }));
+    flushSync();
+    expect(isOpen()).toBe(true);
+  });
+
+  it.each(['the cross', 'a click beside it', 'Escape'])('opened again at once after %s it stays open', async (how) => {
+    render(DialogHost, { closeOnBackdrop: true });
+    await page.getByRole('button', { name: 'Open' }).click();
+    const dialog = document.querySelector('dialog')!;
+    const told = new Promise((done) => {
+      dialog.addEventListener('close', done, { once: true });
+    });
+    if (how === 'the cross') dialog.querySelector<HTMLElement>('.t-dialog-close')!.click();
+    else if (how === 'Escape') dialog.requestClose();
+    else {
+      dialog.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      dialog.click();
+    }
+    flushSync();
+    expect(isOpen()).toBe(false);
+    document.querySelector<HTMLElement>('main > button')!.click();
+    flushSync();
+    await told;
+    flushSync();
+    expect(isOpen()).toBe(true);
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('0');
   });
 
   it('opened again at once it stays open: the browser says later that it was closed before', async () => {
@@ -239,7 +312,7 @@ describe('dialog', () => {
   it('a non-dismissible dialog ignores Escape and has no close button', async () => {
     render(DialogHost, { dismissible: false });
     await page.getByRole('button', { name: 'Open' }).click();
-    await userEvent.keyboard('{Escape}');
+    for (let i = 0; i < 3; i++) await userEvent.keyboard('{Escape}');
     expect(isOpen()).toBe(true);
     expect(page.getByRole('button', { name: 'Close' }).query()).toBeNull();
   });

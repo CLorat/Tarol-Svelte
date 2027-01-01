@@ -12,6 +12,16 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-components: `CommandForm` and `ScreenDetail` change and show fields of the shapes `plan` and `place`; `plans` on `ScreenApp` gives what the model doesn't say (where files are, how one is stored, on whose plans a place may be).
 - tarol-codegen: a schema with `x-tarol-import` (`{ name, from }`) becomes a type of that npm package, imported and exported again, instead of one of the client's own. `PlanSheets`, `PlaceOnPlan` and `FormattedText` get the shapes `plan`, `place` and `formatted` by it. Without it, and for every document of an older server, the client is the same as before.
 - tarol-richtext: `cleanText` of `/check`: a text without the characters that nobody would see, as the server wants a name.
+- tarol-design: `closeOnBackdrop` on `Dialog`, for one that only shows something: a click beside it closes it.
+
+### Changed
+
+- tarol-design: a click beside a `Dialog` no longer closes it, which lost what was typed. An application that wants it gives `closeOnBackdrop`. The overview of keys of the text editor and the camera of `ScanInput` still close by it.
+
+### Fixed
+
+- tarol-design: a text marked with the mouse beyond the edge of a `Dialog` closed it: the browser makes a click beside it of that. With `closeOnBackdrop` the press has to begin there too.
+- tarol-design: a `Dialog` that was closed with Escape, its cross or a click beside it, and is opened again at once, stays open, as one that the application closed already did.
 
 ## [0.8.0]
 
