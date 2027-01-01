@@ -51,8 +51,8 @@ description: >-
 9. Actions in a menu: `<MenuButton items={[{ id, label, disabled? }]} onselect={(id) => …}>Actions</MenuButton>` (an item with `checked` is one to
    tick, `keepFocus` leaves the focus in a text when a pointer opens it); never a
    `<select>` for actions. Sections: `<Tabs label tabs={[{ id, label }]} bind:selected>{#snippet children(id)}…{/snippet}</Tabs>`.
-   Keyboard (arrows, Home/End, Escape, focus return) is built in; do not add your own key handlers, and
-   no height: a long menu or list fits the window and scrolls. `keep={[ids]}` keeps
+   Keyboard (arrows, Home/End, a first letter in a menu, Escape, focus return) is built in; do not add your own key handlers, and
+   no height or width: a long menu or list fits the window and scrolls, a long word breaks. `keep={[ids]}` keeps
    those panels' state while another tab is selected; `actions(id)` renders buttons beside the tabs.
 10. A second window (a second screen): `<UndockTabs>` is `Tabs` with a button that opens the selected panel in a window of
    its own. Any other part: `<Undock title bind:undocked>{#snippet children(out)}…{/snippet}</Undock>` and set

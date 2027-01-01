@@ -386,7 +386,7 @@
   "MenuButton": {
     "package": "@clorat/tarol-design",
     "name": "MenuButton",
-    "doc": "A menu button (WAI-ARIA APG menu button) on the native `popover`: Enter, Space or Arrow Down open the menu on its first item, Arrow Up on its last; Arrow keys move (wrapping), Home/End, Enter or Space choose, Escape closes and returns focus to the button, Tab closes. A click outside closes it (light dismiss). Use it for actions, not for choosing a value; an item with `checked` is a box that is on or off. Further attributes (`title`, `aria-label`, `tabindex`) go to the button.",
+    "doc": "A menu button (WAI-ARIA APG menu button) on the native `popover`: Enter, Space or Arrow Down open the menu on its first item, Arrow Up on its last; Arrow keys move (wrapping), Home/End, a letter moves to the next item that begins with it, Enter or Space choose, Escape closes and returns focus to the button, Tab closes. A click outside closes it (light dismiss). Use it for actions, not for choosing a value; an item with `checked` is a box that is on or off. Further attributes (`title`, `aria-label`, `tabindex`) go to the button.",
     "extends": "Omit<HTMLButtonAttributes, 'onselect' | 'children' | 'type' | 'onmousedown' | 'onkeydown'>",
     "props": [
       {

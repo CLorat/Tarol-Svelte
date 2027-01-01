@@ -96,3 +96,17 @@ sign-out) was at the page's end.
   animations of the page, as the tests here do before axe, would hang.
 
 Tests: `tarol-components/test/shell.test.ts`, "AppShell beside a long page". `AppShell` is 4.16 kB gzip now (4.25 allowed), `ScreenApp` 39.86 kB (40).
+
+## 6. Long words left the window, and a menu knew no letters **[verified]**
+
+A menu was as wide as its longest entry, so one of 100 letters went out of the window; a label of 60 letters made the page wider than a phone.
+
+* **The menu of `MenuButton`** is at most 30rem wide and never wider than the window; a long word breaks. It still opens beside its button. Where
+  the button stands so that neither side has the room, the menu takes the width of it, over or under the button. Without that rule it left the
+  window below where the button stands at the window's end.
+* **A typed letter** moves to the next entry that begins with it, round the end, without regard to upper and lower case, and passes over an entry
+  that is off. One letter at a time, as the pattern of the W3C's ARIA guide asks; several typed quickly aren't put together. Space still chooses, and
+  a shortcut (Ctrl, Alt, Meta) stays the browser's.
+* **The label of a field** (`Field`, so also `TextField`, `NumberField`, `DateField`, `Combobox`, `ScanInput`) breaks a long word.
+
+Tests: `tarol-design/test/small-window.test.ts`, "a menu with long entries", "a letter in a menu", "a long label".
