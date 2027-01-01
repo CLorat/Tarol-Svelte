@@ -50,6 +50,6 @@ Default Svelte 5 components bound to Tarol data, built from `@clorat/tarol-desig
 | `AppShell` | skip link, header, named navigation beside the page (it stays in view while the page scrolls, and scrolls by itself when it is higher than the window), main landmark; below 40rem a menu button in the header opens the navigation, the header's `actions` and the foot as a full-screen site menu (or `navPosition="bottom"`: a bottom bar); the menu's `navHead` and `navFoot`, and with `navClosed` a toggle that closes it to its icons on wider screens |
 
 Size (gzip, compiled, without Svelte and the other @clorat packages): DataTable 2.26 KB, ChangeForm + FormField 1.35 KB,
-QueryState 1.48 KB, AppShell 4.16 KB, PlanView 20.3 KB.
+QueryState 1.48 KB, AppShell 4.16 KB, PlanView 22.2 KB (and 9.3 KB when somebody places), PlanSheetsField 3.3 KB (19.2 KB once it is shown).
 
 Licence: AGPL-3.0-only, or a commercial licence from the copyright holder.
