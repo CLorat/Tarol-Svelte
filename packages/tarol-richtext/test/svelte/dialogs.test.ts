@@ -35,7 +35,7 @@ describe('a web address', () => {
     // no time to draw anything in between
     editor.run('select', { kind: 'part', part: 'b' });
     press('F2');
-    await expect.element(page.getByRole('dialog', { name: 'Description' })).toBeVisible();
+    await expect.element(page.getByRole('dialog', { name: 'Picture' })).toBeVisible();
   });
 
   it('one that can’t be used is refused, and the dialog stays', async () => {

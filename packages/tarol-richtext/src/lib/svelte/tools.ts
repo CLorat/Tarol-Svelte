@@ -347,7 +347,10 @@ export function toolsOf(tools: Tools): { readonly tools: readonly Tool[]; readon
     ? letters
       ? ['undo look bold italic link number bullet outdent indent ask picture table redo']
       : [
-          `undo look number outdent indent ${table ? 'table' : 'picture'} ask bullet link ${table ? 'picture' : 'table'} redo`,
+          // in a table its rows and columns are what somebody is after, also where there is room for three
+          table
+            ? 'undo look table number outdent indent ask bullet link picture redo'
+            : 'undo look number outdent indent picture ask bullet link table redo',
         ]
     : ['undo redo', 'kind', 'bold italic textStyle', 'number bullet outdent indent', 'link ask picture table'];
   const shown = groups.flatMap((names) =>
@@ -364,7 +367,8 @@ export function toolsOf(tools: Tools): { readonly tools: readonly Tool[]; readon
     run,
   });
   const at = selection.kind === 'text' ? selection.head.part : selection.part;
-  const start = editor.parts().find((p) => p.id === at)?.start;
+  const here = editor.parts().find((p) => p.id === at);
+  const start = here?.start;
   return {
     tools: [...shown, ...own.filter((t) => t.icon)],
     more: [
@@ -393,6 +397,17 @@ export function toolsOf(tools: Tools): { readonly tools: readonly Tool[]; readon
         },
         'Alt+ArrowDown',
       ),
+      ...(selection.kind === 'text' && !table
+        ? [
+            line(
+              here?.kind === 'number' || here?.kind === 'bullet' ? 'removeItem' : 'removePart',
+              !can('removePart'),
+              () => {
+                choose('removePart');
+              },
+            ),
+          ]
+        : []),
       ...(rules.lists
         ? [
             line('startAt', !can('start', { at: start === 2 ? 3 : 2 }), () => {

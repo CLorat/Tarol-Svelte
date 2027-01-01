@@ -1,10 +1,11 @@
-<!-- What can be done with the picture that is selected, above it. -->
+<!-- What can be done with the picture that is selected, within it. -->
 <script lang="ts">
   import { MenuButton } from '@clorat/tarol-design';
   import type { Part } from '../form/types.js';
   import type { Editor } from '../editor.js';
   import Icon from './Icon.svelte';
   import { icons } from './icons.js';
+  import { uses } from './measured.js';
   import type { Say } from './say.js';
 
   interface Props {
@@ -13,13 +14,23 @@
     part: Part;
     /** Whether another picture can be sent. */
     upload: boolean;
+    /** Another state of the text: what can be done is read anew, and a menu that is open stays. */
+    tick: number;
     ondescribe: () => void;
     onreplace: () => void;
     choose: (name: string, arg?: unknown) => void;
   }
 
-  let { say, editor, part, upload, ondescribe, onreplace, choose }: Props = $props();
+  let { say, editor, part, upload, tick, ondescribe, onreplace, choose }: Props = $props();
   const width = $derived(part.width ?? 100);
+  const more = $derived.by(() => {
+    uses(tick);
+    return [
+      { id: '-1', label: say('moveUp'), disabled: !editor.can('move', { by: -1 }) },
+      { id: '1', label: say('moveDown'), disabled: !editor.can('move', { by: 1 }) },
+      { id: 'remove', label: say('remove'), separator: true as const },
+    ];
+  });
   const keep = (e: MouseEvent): void => {
     e.preventDefault();
   };
@@ -45,11 +56,7 @@
     variant="ghost"
     keepFocus
     aria-label={say('more')}
-    items={[
-      { id: '-1', label: say('moveUp'), disabled: !editor.can('move', { by: -1 }) },
-      { id: '1', label: say('moveDown'), disabled: !editor.can('move', { by: 1 }) },
-      { id: 'remove', label: say('remove'), separator: true },
-    ]}
+    items={more}
     onselect={(id) => {
       if (id === 'remove') choose('remove');
       else choose('move', { by: Number(id) });

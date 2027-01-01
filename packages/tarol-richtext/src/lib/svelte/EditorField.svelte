@@ -69,6 +69,8 @@
   let editor = $state.raw<Editor>();
   let width = $state(0);
   let barWidth = $state(0);
+  let barHeight = $state(0);
+  let linkWidth = $state(0);
   /** Counts the changes of the text or of what is selected, once per frame: what is on is read again. */
   let tick = $state(0);
   /** The same for what only stands beside the text: it was scrolled, or drawn. */
@@ -86,6 +88,8 @@
   let lost = $state.raw<ReturnType<typeof sayLost>>();
   let said = $state('');
   let notSent = $state(0);
+  /** Places of pictures that didn't come along with a paste. */
+  let missing = $state(0);
   /** What was chosen here: its name is known before the application gives it. */
   let chosen = $state.raw<Names>({});
   let replacing: string | undefined;
@@ -93,6 +97,8 @@
   const phone = new MediaQuery('(pointer: coarse) and (width < 40rem)');
   const compact = $derived(phone.current || (width > 0 && width < 640));
   const still = $derived(readOnly || disabled);
+  /** Tab stays in the text then. */
+  const indents = $derived(!still && (!!rules.lists || !!rules.tables));
   const asking = new Asking(() => search);
 
   /** The engine. */
@@ -137,6 +143,9 @@
   });
   $effect(() => {
     if (editor && JSON.stringify(editor.rules) !== JSON.stringify(rules)) editor.rules = rules;
+  });
+  $effect(() => {
+    if (editor && JSON.stringify(editor.styles) !== JSON.stringify(styles)) editor.styles = styles;
   });
   $effect(() => {
     const all = Object.fromEntries(
@@ -197,13 +206,26 @@
       names,
       extensions: kinds,
       styles,
-      ...(lang === undefined ? {} : { lang }),
-      ...(scope === undefined ? {} : { scope }),
-      ...(image ? { image } : {}),
-      ...(upload ? { upload } : {}),
-      ...(pictures ? { pictures } : {}),
-      ...(pictureOf ? { pictureOf } : {}),
-      ...(onfollow ? { onFollow: onfollow } : {}),
+      lang,
+      // asked each time: an application may give another one later
+      get scope() {
+        return scope;
+      },
+      get image() {
+        return image;
+      },
+      get upload() {
+        return upload;
+      },
+      get pictures() {
+        return pictures;
+      },
+      get pictureOf() {
+        return pictureOf;
+      },
+      get onFollow() {
+        return onfollow;
+      },
       readOnly: still,
       onChange: changed,
       onSelect: refresh,
@@ -228,13 +250,24 @@
         if (made.uploads.length < onWay && there > images) said = say('sent');
         [images, onWay] = [there, made.uploads.length];
         busy = made.busy;
-        notSent = made.uploads.filter((u) => u.state === 'failed').length;
+        const failed = made.uploads.filter((u) => u.state === 'failed');
+        missing = failed.filter((u) => u.code === 'File.Missing').length;
+        notSent = failed.length - missing;
         refresh();
       },
       drawUpload(target, first) {
         const box: Required<Omit<UploadDrawing, 'destroy'>> = mount(UploadBox, {
           target,
-          props: { first, say, problem },
+          props: {
+            first,
+            say,
+            get problem() {
+              return problem;
+            },
+            onfile: () => {
+              pick(first.id);
+            },
+          },
         });
         return {
           update: box.update,
@@ -348,7 +381,14 @@
       else at.setAttribute(name, to);
     };
     const open = asking.words !== null;
-    set('aria-describedby', [description ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' '));
+    set('aria-label', label);
+    set('lang', lang);
+    set(
+      'aria-describedby',
+      [description ? `${id}-hint` : '', error ? `${id}-error` : '', indents ? `${id}-leave` : '']
+        .filter(Boolean)
+        .join(' '),
+    );
     set('aria-invalid', error || refused.length > 0 ? 'true' : undefined);
     set('aria-required', required ? 'true' : undefined);
     set('aria-autocomplete', search ? 'list' : undefined);
@@ -391,17 +431,24 @@
       table?.inside && end?.row !== undefined && end.column !== undefined
         ? { row: end.row, column: end.column }
         : undefined;
-    const to = editor.on('link') === true ? linkHere(editor.parts(), selection).address : '';
-    return { picture: part?.kind === 'image' ? part : undefined, table: cell && table?.part.id, cell, address: to };
+    const link = editor.on('link') === true ? linkHere(editor.parts(), selection) : undefined;
+    return {
+      picture: part?.kind === 'image' ? part : undefined,
+      table: cell && table?.part.id,
+      cell,
+      address: link?.address ?? '',
+      link: link?.at,
+    };
   });
   /** Where something is in the element with the text. */
   const boxes = $derived.by(() => {
     uses(moved);
     const at = host?.getBoundingClientRect();
     if (!editor || !at || !head) return {};
-    const { picture, table, cell } = here;
+    const { picture, table, cell, link } = here;
     const bar = phone.current ? 0 : head.getBoundingClientRect().bottom - at.top;
     const box = picture && editor.box({ part: picture.id });
+    const words = link && editor.box(link);
     const [whole, row, column] =
       cell && table
         ? [
@@ -411,10 +458,19 @@
           ]
         : [];
     return {
-      // above the picture, but never under the toolbar and never below the picture
+      // within the picture at its top, as its step is to be read while it is described; but never under the toolbar. A low picture
+      // has no room for it
       picture: box && {
-        x: Math.max(0, Math.min(box.left - at.left, at.width - barWidth)),
-        y: Math.min(Math.max(box.top - at.top, bar + 48), box.bottom - at.top),
+        x: Math.max(0, Math.min(box.left - at.left + 4, at.width - barWidth)),
+        y:
+          box.height < 2 * barHeight
+            ? box.bottom - at.top + 4
+            : Math.min(Math.max(box.top - at.top, bar) + 4, box.bottom - at.top - barHeight - 4),
+      },
+      // below the line: what is written isn't covered
+      link: words && {
+        x: Math.max(0, Math.min(words.left - at.left, at.width - linkWidth)),
+        y: words.bottom - at.top + 4,
       },
       row: whole && row && { x: Math.max(18, whole.left - at.left), y: row.top - at.top, size: row.height },
       column:
@@ -448,8 +504,6 @@
   }
   function take({ target, id: to, name }: Found): void {
     chosen = { ...chosen, [target]: { ...chosen[target], [to]: name } };
-    // the name stands in the text at once, not only when the props come back
-    if (editor) editor.names = { ...editor.names, [target]: { ...editor.names[target], [to]: name } };
     choose('insertTarget', { target, id: to });
   }
   function openDialog(which: typeof dialog): void {
@@ -479,12 +533,49 @@
     if (all.length > 0) editor?.upload(all, replacing === undefined ? undefined : { replace: replacing });
     editor?.focus();
   }
+  /** A menu that is open has the first Escape, also when the focus is in the text. A menu with the focus closes itself. */
+  function escape(e: KeyboardEvent): void {
+    if (e.key !== 'Escape') return;
+    const menu = root?.querySelector<HTMLElement>('[role=menu]:popover-open');
+    if (!menu || menu.contains(e.target as Node)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    menu.hidePopover();
+  }
+  /** That the text can't be saved any more, and by how much it is too long. */
+  const over = $derived.by(() => {
+    if (!usage || usage.part <= 1) return undefined;
+    const most = { bytes: limits.bytes / 1000, parts: limits.parts, images: limits.images, max: rules.max ?? 0 };
+    return say(`over.${usage.of}`, { n: Math.max(1, Math.round((usage.part - 1) * most[usage.of])) });
+  });
   const startOf = (): number => {
     const selection = editor?.selection();
     const at = selection?.kind === 'text' ? selection.head.part : selection?.part;
     return editor?.parts().find((p) => p.id === at)?.start ?? 1;
   };
 </script>
+
+<!-- It stays with the toolbar: a long paste ends far below its beginning. -->
+{#snippet told()}
+  {#if over}<p class="t-told t-error">{over}</p>{/if}
+  {#if lost}
+    <div class="t-told t-lost">
+      <div>
+        {#each lost.words as words (words)}<p>{words}</p>{/each}
+      </div>
+      <button
+        type="button"
+        aria-label={say('close')}
+        onclick={() => {
+          lost = undefined;
+          editor?.focus();
+        }}
+      >
+        <Icon path={icons.close} size={18} />
+      </button>
+    </div>
+  {/if}
+{/snippet}
 
 {#snippet linkLine()}
   {#if here.address}
@@ -509,12 +600,14 @@
   bind:this={root}
   {@attach measured((now) => (width = now))}
   class={['t-writing', { 't-phone': phone.current, 't-disabled': disabled }]}
+  onkeydowncapture={escape}
   onfocusout={(e) => {
     if (!(e.relatedTarget instanceof Node && root?.contains(e.relatedTarget))) editor?.closeAsked();
   }}
 >
   <div class={['t-field', { 't-invalid': !!error || refused.length > 0 }]}>
     <div bind:this={head} class="t-head">
+      {#if phone.current}{@render told()}{/if}
       {#if asking.words !== null && phone.current}
         <AskedList id="{id}-asked" {asking} {say} strip at={undefined} onchoose={take} />
       {/if}
@@ -528,24 +621,8 @@
         look={editor?.element?.dataset['richtext']}
         onescape={() => editor?.focus()}
       />
+      {#if !phone.current}{@render told()}{/if}
     </div>
-    {#if lost}
-      <div class="t-lost">
-        <div>
-          {#each lost.words as words (words)}<p>{words}</p>{/each}
-        </div>
-        <button
-          type="button"
-          aria-label={say('close')}
-          onclick={() => {
-            lost = undefined;
-            editor?.focus();
-          }}
-        >
-          <Icon path={icons.close} size={18} />
-        </button>
-      </div>
-    {/if}
     <div class="t-text">
       <TextLook bind:element={host} />
       {#if editor && here.picture && boxes.picture}
@@ -553,24 +630,34 @@
         <div
           class="t-over"
           bind:offsetWidth={barWidth}
+          bind:offsetHeight={barHeight}
           style:left="{boxes.picture.x}px"
           style:top="{boxes.picture.y}px"
         >
-          {#key tick}
-            <PictureBar
-              {say}
-              {editor}
-              part={picture}
-              upload={!!upload}
-              {choose}
-              ondescribe={() => {
-                openDialog('describe');
-              }}
-              onreplace={() => {
-                pick(picture.id);
-              }}
-            />
-          {/key}
+          <PictureBar
+            {say}
+            {editor}
+            part={picture}
+            upload={!!upload}
+            {tick}
+            {choose}
+            ondescribe={() => {
+              openDialog('describe');
+            }}
+            onreplace={() => {
+              pick(picture.id);
+            }}
+          />
+        </div>
+      {/if}
+      {#if here.address && boxes.link && !phone.current}
+        <div
+          class="t-over t-line t-link"
+          bind:offsetWidth={linkWidth}
+          style:left="{boxes.link.x}px"
+          style:top="{boxes.link.y}px"
+        >
+          {@render linkLine()}
         </div>
       {/if}
       {#if editor && here.table && here.cell && boxes.row && boxes.column}
@@ -593,7 +680,6 @@
   <!-- it has its place before there is something to say: what stands below doesn't jump -->
   <div class="t-line">
     {#if description}<span id="{id}-hint" class="t-hint">{description}</span>{/if}
-    {#if !phone.current}{@render linkLine()}{/if}
     {#if toDos.length > 0}
       <button
         type="button"
@@ -606,8 +692,8 @@
         {say(toDos.length >= limits.errors ? 'toDos.many' : 'toDos', { n: toDos.length })}
       </button>
     {/if}
-    {#if usage && usage.part >= 0.8}
-      <span class={{ 't-error': usage.part > 1 }}>
+    {#if usage && usage.part >= 0.8 && !over}
+      <span>
         {say(`usage.${usage.of}`, {
           percent: Math.floor(usage.part * 100),
           n: Math.round(usage.part * limits.images),
@@ -616,6 +702,7 @@
       </span>
     {/if}
     {#if busy}<span>{say('sending')}</span>{/if}
+    {#if missing > 0}<span class="t-error">{say('missing.some', { n: missing })}</span>{/if}
     {#if notSent > 0}<span class="t-error">{say('sending.failed', { n: notSent })}</span>{/if}
   </div>
   {#if listed && toDos.length > 0}
@@ -636,7 +723,10 @@
       {/each}
     </ul>
   {/if}
-  <div role="status"><VisuallyHidden>{said}{lost ? ` ${lost.words.join(' ')}` : ''}</VisuallyHidden></div>
+  {#if indents}<span id="{id}-leave" hidden>{say('leave')}</span>{/if}
+  <div role="status">
+    <VisuallyHidden>{said}{lost ? ` ${lost.words.join(' ')}` : ''}{over ? ` ${over}` : ''}</VisuallyHidden>
+  </div>
   <input bind:this={files} type="file" accept="image/*" hidden onchange={picked} />
 </div>
 
@@ -747,16 +837,35 @@
     z-index: 1;
     inline-size: max-content;
     max-inline-size: 100%;
-    translate: 0 calc(-100% - 4px);
+  }
+  .t-over.t-link {
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: var(--t-space-1) var(--t-space-3);
+    border: 1px solid var(--t-color-border-strong);
+    border-radius: var(--t-radius-2);
+    background: var(--t-color-bg);
+    box-shadow: var(--t-shadow-1);
+    font-size: var(--t-text-sm);
+  }
+  .t-told {
+    margin: 0;
+    padding: var(--t-space-2) var(--t-space-3);
+    border-block-start: 1px solid var(--t-color-border);
+    background: var(--t-color-bg-muted);
+  }
+  .t-phone .t-told {
+    border-block-start: 0;
+    border-block-end: 1px solid var(--t-color-border);
   }
   .t-lost {
     display: flex;
     align-items: start;
     justify-content: space-between;
     gap: var(--t-space-2);
-    padding: var(--t-space-2) var(--t-space-3);
-    border-block-end: 1px solid var(--t-color-border);
-    background: var(--t-color-bg-muted);
+    /* what is written stays in sight */
+    max-block-size: 30dvh;
+    overflow-y: auto;
   }
   .t-lost p {
     margin: 0;
@@ -839,5 +948,27 @@
   .t-error {
     margin: 0;
     color: var(--t-color-danger);
+  }
+  /* the page of a form prints the text, as somebody reads it */
+  @media print {
+    .t-head,
+    .t-over,
+    .t-line,
+    .t-todos,
+    .t-text > :global(.t-grip) {
+      display: none;
+    }
+    .t-field,
+    .t-text,
+    .t-text > :global(.t-rich),
+    .t-writing {
+      display: block;
+    }
+    .t-field {
+      border: 0;
+    }
+    .t-text > :global(.t-rich > [data-richtext]) {
+      padding: 0;
+    }
   }
 </style>

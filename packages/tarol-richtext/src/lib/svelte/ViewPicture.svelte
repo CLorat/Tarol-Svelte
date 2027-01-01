@@ -12,10 +12,14 @@
   const own = $derived(look.names['image']?.[id]);
   const name = $derived(part.alt ?? own ?? say('picture.name'));
 
+  // another name or another style is no other picture: it isn't asked for again, and stays open as large as the window
+  const ask = $derived(look.image);
+  let asked: string | undefined;
   $effect(() => {
     let live = true;
-    picture = undefined;
-    const load = look.image?.(id);
+    if (asked !== id) picture = undefined;
+    asked = id;
+    const load = ask?.(id);
     if (!load) picture = null;
     void load?.then(
       (p) => {

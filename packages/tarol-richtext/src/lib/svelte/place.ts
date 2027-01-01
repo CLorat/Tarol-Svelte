@@ -1,4 +1,4 @@
-import { cellAt, samePlace, type Place, type TextSelection } from '../model/point.js';
+import { cellAt, samePlace, type Place, type Point, type TextSelection } from '../model/point.js';
 import { runAt, sliceRuns, textOfRuns } from '../model/runs.js';
 import type { Line, Part, Run } from '../form/types.js';
 
@@ -6,6 +6,8 @@ import type { Line, Part, Run } from '../form/types.js';
 export interface LinkHere {
   /** The address; empty if there is none yet. */
   readonly address: string;
+  /** Where it begins. */
+  readonly at?: Point;
   /** The words; nothing if the selection goes over more than one line, so they can't be changed. */
   readonly words?: string;
 }
@@ -25,6 +27,6 @@ export function linkHere(parts: readonly Part[], selection: TextSelection): Link
     while (runAt(runs, from - 1)?.link === address) from--;
     while (runAt(runs, to)?.link === address) to++;
   }
-  return { address: address ?? '', words: say(sliceRuns(runs, from, to)) };
+  return { address: address ?? '', at: { ...head, at: from }, words: say(sliceRuns(runs, from, to)) };
 }
 const say = (runs: readonly Run[]): string => textOfRuns(runs).replaceAll('\ufffc', '');

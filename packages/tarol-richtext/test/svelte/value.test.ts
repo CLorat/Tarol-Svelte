@@ -76,7 +76,9 @@ describe('the field', () => {
       .getAttribute('aria-describedby')
       ?.split(' ')
       .map((id) => document.getElementById(id)?.textContent.trim());
-    expect(said).toEqual(['For whoever loads', 'Say what to do.']);
+    const leave =
+      'In a list and in a table Tab indents. Escape and then Tab leave the text. Alt+F10 goes to the buttons.';
+    expect(said).toEqual(['For whoever loads', 'Say what to do.', leave]);
     expect([root.getAttribute('aria-invalid'), root.getAttribute('aria-required')]).toEqual(['true', 'true']);
     await page.getByText(/^Guide/).click();
     inText(shown);
@@ -145,11 +147,11 @@ describe('what is to do, and the limits', () => {
     [79, undefined, false],
     [82, '82% of the length is used', false],
     [100, '100% of the length is used', false],
-    [101, '101% of the length is used', true],
+    [101, '1 letter too many: the text can’t be saved.', true],
   ])('%i of 100 letters', async (n, says, error) => {
     await field({ value: text(long('aaaaaa', n)), rules: { max: 100 } });
     await new Promise((done) => setTimeout(done, 450));
-    const line = document.querySelector('.t-line span');
+    const line = document.querySelector(error ? '.t-head .t-told' : '.t-line span');
     expect(line?.textContent.trim()).toBe(says);
     expect(line?.classList.contains('t-error') ?? false).toBe(error);
   });

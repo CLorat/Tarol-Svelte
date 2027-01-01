@@ -41,6 +41,8 @@ export interface Shown {
   readonly values: FormattedText[];
   readonly set: (now: Partial<FormattedTextEditorProps>) => void;
   readonly isBusy: () => boolean;
+  /** Takes the field out of the page. */
+  readonly end: () => Promise<void>;
 }
 
 interface Held extends Pick<Shown, 'set' | 'isBusy'> {
@@ -70,7 +72,12 @@ export async function field(
   };
   const props = { first, lang, dark, words, onvalue: (value: FormattedText) => values.push(value) };
   const made: Held = mount(Field, { target: document.body, props });
-  ends.push(() => unmount(made));
+  let here = true;
+  const end = async (): Promise<void> => {
+    if (here) await unmount(made);
+    here = false;
+  };
+  ends.push(end);
   flushSync();
   const editor = await vi.waitFor(() => {
     const it = made.engine();
@@ -87,6 +94,7 @@ export async function field(
       flushSync();
     },
     isBusy: () => made.isBusy(),
+    end,
   };
 }
 

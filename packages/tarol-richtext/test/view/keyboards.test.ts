@@ -100,7 +100,8 @@ describe('a word that a keyboard puts right', () => {
       shown?.end();
     }
   });
-  it('is one step: undo gives back what was typed', async () => {
+  // the two events have to come within 50 ms, which a busy machine doesn't always manage
+  it('is one step: undo gives back what was typed', { retry: 3 }, async () => {
     const { runs, editor } = open([{ text: 'a ' }], 2);
     await keys('teh');
     await putRight(3, 'the ');

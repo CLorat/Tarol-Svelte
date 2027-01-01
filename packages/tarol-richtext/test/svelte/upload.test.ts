@@ -22,9 +22,11 @@ describe('a picture on its way', () => {
     ...more,
   });
 
+  const onfile = vi.fn();
+
   it('says how much is sent, and can be cancelled', async () => {
     const first = upload({ progress: 0.42 });
-    show(UploadBox, { first, say });
+    show(UploadBox, { first, say, onfile });
     await expect.element(page.getByRole('progressbar', { name: 'Sending dock.jpg' })).toHaveAttribute('value', '0.42');
     await expect.element(page.getByText('42 %')).toBeVisible();
     await page.getByRole('button', { name: 'Cancel' }).click();
@@ -33,7 +35,12 @@ describe('a picture on its way', () => {
 
   it('that failed says why and can be tried again or removed', async () => {
     const first = upload({ state: 'failed', code: 'Own.Full' });
-    show(UploadBox, { first, say, problem: (code: string) => (code === 'Own.Full' ? 'The hall is full.' : undefined) });
+    show(UploadBox, {
+      first,
+      say,
+      onfile,
+      problem: (code: string) => (code === 'Own.Full' ? 'The hall is full.' : undefined),
+    });
     await expect.element(page.getByText('The hall is full.')).toBeVisible();
     await page.getByRole('button', { name: 'Try again' }).click();
     expect(first.retry).toHaveBeenCalledOnce();
@@ -41,9 +48,20 @@ describe('a picture on its way', () => {
     expect(first.cancel).toHaveBeenCalledOnce();
   });
 
-  it('of a kind that can’t be used is only taken away', async () => {
-    show(UploadBox, { first: upload({ state: 'failed', code: 'File.TypeNotAllowed' }), say });
-    await expect.element(page.getByRole('button', { name: 'Remove' })).toBeVisible();
-    await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  it('whose file is no good takes another file, as the same one would fail again', async () => {
+    for (const [code, words] of [
+      ['File.TypeNotAllowed', 'Not sent: this kind of picture can’t be used.'],
+      ['File.TooLarge', 'Not sent: the picture is too large.'],
+      ['File.Missing', 'Picture missing'],
+    ] as const) {
+      onfile.mockClear();
+      show(UploadBox, { first: upload({ state: 'failed', code }), say, onfile });
+      await expect.element(page.getByText(words)).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Remove' })).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      await page.getByRole('button', { name: 'Choose a file' }).click();
+      expect(onfile).toHaveBeenCalledOnce();
+      document.body.innerHTML = '';
+    }
   });
 });

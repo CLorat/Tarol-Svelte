@@ -188,7 +188,7 @@ describe('what is offered', () => {
     await field({ rules: { bold: true } });
     const { bar, more } = await shownTools();
     expect(bar).toEqual(['Undo', 'Redo', 'Kind of paragraph: Text', 'Bold', 'More']);
-    expect(more).toEqual(['Move up', 'Move down', 'Remove formatting', 'Keys']);
+    expect(more).toEqual(['Move up', 'Move down', 'Remove paragraph', 'Remove formatting', 'Keys']);
   });
 
   it('nothing for targets without a search, nor for pictures without an upload', async () => {
@@ -256,7 +256,7 @@ describe('places', () => {
         'Table',
         'More',
       ],
-      ['Move up', 'Move down', 'Begin the list at…', 'Count on', 'Remove formatting', 'Keys'],
+      ['Move up', 'Move down', 'Remove paragraph', 'Begin the list at…', 'Count on', 'Remove formatting', 'Keys'],
     ],
     [
       768,
@@ -277,7 +277,7 @@ describe('places', () => {
         'Table',
         'More',
       ],
-      ['Move up', 'Move down', 'Begin the list at…', 'Count on', 'Remove formatting', 'Keys'],
+      ['Move up', 'Move down', 'Remove paragraph', 'Begin the list at…', 'Count on', 'Remove formatting', 'Keys'],
     ],
     [
       360,
@@ -298,6 +298,7 @@ describe('places', () => {
         'Redo',
         'Move up',
         'Move down',
+        'Remove paragraph',
         'Begin the list at…',
         'Count on',
         'Remove formatting',
@@ -315,6 +316,7 @@ describe('places', () => {
         'Redo',
         'Move up',
         'Move down',
+        'Remove paragraph',
         'Begin the list at…',
         'Count on',
         'Remove formatting',

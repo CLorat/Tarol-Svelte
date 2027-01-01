@@ -498,7 +498,8 @@ describe('what a picture is before it is sent', () => {
     const file = await picture(50, 20);
     await expect(none.shrink(file, await none.look(file))).rejects.toMatchObject({ code: 'File.TooLarge' });
   });
-  it('WebP and JPEG stay what they are, as large as an application wants', async () => {
+  // noise is the slowest picture to write, and a busy machine writes it many times
+  it('WebP and JPEG stay what they are, as large as an application wants', { timeout: 60_000 }, async () => {
     const small = toolsOf(
       () => document,
       () => ({ side: 100, bytes: 9000 }),

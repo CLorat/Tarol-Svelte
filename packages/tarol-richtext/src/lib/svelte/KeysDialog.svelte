@@ -27,6 +27,7 @@
       [rules.lists, say('bullet'), k('Mod+Shift+8')],
       [!!rules.lists || !!rules.headings?.length, say('keys.signs'), say('keys.signs.key')],
       [!!rules.lists || !!rules.tables, say('keys.under'), k('Tab', 'Shift+Tab')],
+      [!!rules.lists || !!rules.tables, say('keys.leave'), k('Escape', 'Tab')],
       [true, say('keys.break'), k('Shift+Enter')],
       [true, say('keys.move'), k('Alt+ArrowUp', 'Alt+ArrowDown')],
       [!!rules.images || !!rules.tables || !!rules.blocks?.length, say('keys.object'), 'F2'],

@@ -9,6 +9,12 @@ const forcedColors: BrowserCommand<['active' | 'none']> = async (context, value)
   await context.page.emulateMedia({ forcedColors: value });
 };
 
+/** What the page looks like on paper. */
+const media: BrowserCommand<['print' | 'screen']> = async (context, value) => {
+  if (context.provider.name !== 'playwright') throw new Error('media needs the playwright provider');
+  await context.page.emulateMedia({ media: value });
+};
+
 /** Chooses files in the file input of the field. */
 const files: BrowserCommand<[names: string[]]> = async (context, names) => {
   if (context.provider.name !== 'playwright') throw new Error('files needs the playwright provider');
@@ -33,7 +39,7 @@ export default defineConfig({
       provider: playwright(),
       headless: true,
       instances: [{ browser: 'chromium' }],
-      commands: { forcedColors, files },
+      commands: { forcedColors, media, files },
     },
   },
 });

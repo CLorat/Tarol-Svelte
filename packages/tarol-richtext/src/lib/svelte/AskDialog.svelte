@@ -12,6 +12,7 @@
   let props: Props = $props();
   const { say } = $derived(props);
   let open = $state(true);
+  let form = $state<HTMLFormElement>();
   // svelte-ignore state_referenced_locally
   let words = $state(props.ask === 'description' ? props.value : '');
   // svelte-ignore state_referenced_locally
@@ -26,16 +27,23 @@
     else return;
     open = false;
   }
+  /** Long words need more than one line, but what is asked is one sentence. */
+  function key(e: KeyboardEvent): void {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    form?.requestSubmit();
+  }
 </script>
 
-<Dialog bind:open title={say(props.ask === 'start' ? 'startAt' : 'description')} onclose={props.onclose}>
-  <form onsubmit={apply}>
+<Dialog bind:open title={say(props.ask === 'start' ? 'startAt' : 'picture')} onclose={props.onclose}>
+  <form bind:this={form} onsubmit={apply}>
     {#if props.ask === 'description'}
       <TextField
         label={say('description')}
         hint={say('description.hint')}
         multiline
         maxlength={limits.alt}
+        onkeydown={key}
         bind:value={words}
       />
     {:else}

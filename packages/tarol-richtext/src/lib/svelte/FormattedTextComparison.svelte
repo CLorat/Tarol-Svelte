@@ -122,7 +122,7 @@
         return say.has(name) ? say(name, { level: part.level }) : say.own('kind', part.kind);
       }
       case 'level':
-        return part.kind === 'heading' ? say('compare.kind.heading', { level: part.level }) : String(levelOf(part));
+        return part.kind === 'heading' ? say('compare.level', { level: part.level }) : String(levelOf(part));
       case 'start':
         return part.start === undefined ? none : String(part.start);
       case 'style':
@@ -142,7 +142,9 @@
       .filter((what) => what !== 'rows' && what !== 'columns')
       .map((what) => {
         const known = say.has(`compare.what.${what}`) ? what : 'other';
-        const name = say(`compare.what.${known}`);
+        // a heading has no indentation
+        const heading = known === 'level' && c.before?.kind === 'heading' && c.after?.kind === 'heading';
+        const name = say(`compare.what.${heading ? 'heading' : known}`);
         const [before, after] = [valueOf(c.before, known), valueOf(c.after, known)];
         return before === undefined || after === undefined || before === after
           ? name
@@ -160,6 +162,8 @@
     current?.focus({ preventScroll: true });
   }
   let current = $state.raw<HTMLElement>();
+  /** Which of the changes it is, from 1. */
+  const at = $derived(changes.indexOf(Number(current?.dataset['change'] ?? -1)) + 1);
 </script>
 
 <div class="t-compare">
@@ -173,7 +177,9 @@
     {#if changes.length > 0}
       <Checkbox label={say('compare.onlyChanges')} bind:checked={onlyChanges} />
       <div class="t-go">
-        <span>{say('compare.changes', { n: comparison.changed })}</span>
+        <span>
+          {at > 0 ? say('compare.at', { at, n: changes.length }) : say('compare.changes', { n: changes.length })}
+        </span>
         <Button
           variant="secondary"
           aria-label={say('compare.back')}
@@ -373,6 +379,12 @@
   }
   /* on a phone the words stand above their part */
   @container (max-width: 36rem) {
+    .t-top p {
+      flex-basis: 100%;
+    }
+    .t-top {
+      gap: var(--t-space-1) var(--t-space-3);
+    }
     .t-row {
       grid-template-columns: minmax(0, 1fr);
     }

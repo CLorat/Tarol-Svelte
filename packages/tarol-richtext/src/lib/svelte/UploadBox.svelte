@@ -9,9 +9,13 @@
     first: Upload;
     say: Say;
     problem?: ((code: string) => string | undefined) | undefined;
+    /** Lets somebody choose a file for it. */
+    onfile: () => void;
   }
 
-  let { first, say, problem }: Props = $props();
+  let { first, say, problem, onfile }: Props = $props();
+  /** The same file again helps if the way was bad, not if the file is. */
+  const bad = ['File.Missing', 'File.TypeNotAllowed', 'File.TooLarge', 'File.Empty'];
   // svelte-ignore state_referenced_locally
   let upload = $state.raw(first);
   let box = $state<HTMLDivElement>();
@@ -32,18 +36,16 @@
   {#if upload.preview}<img src={upload.preview.url} alt="" />{/if}
   <div class="t-over">
     {#if upload.state === 'failed'}
-      <p>{sayNotSent(say, upload.code, problem)}</p>
-      <!-- the same file is the same kind of picture the next time too -->
-      {#if upload.code !== 'File.TypeNotAllowed'}
-        <Button
-          variant="secondary"
-          onclick={() => {
-            upload.retry();
-          }}
-        >
-          {say('retry')}
-        </Button>
-      {/if}
+      <p>{upload.code === 'File.Missing' ? say('missing') : sayNotSent(say, upload.code, problem)}</p>
+      <Button
+        variant="secondary"
+        onclick={() => {
+          if (bad.includes(upload.code ?? '')) onfile();
+          else upload.retry();
+        }}
+      >
+        {say(bad.includes(upload.code ?? '') ? 'file' : 'retry')}
+      </Button>
       <Button
         variant="secondary"
         onclick={() => {

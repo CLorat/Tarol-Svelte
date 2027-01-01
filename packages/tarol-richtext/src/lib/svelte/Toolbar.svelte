@@ -296,9 +296,7 @@
   }
   /* above the keyboard there is only room upwards, and a finger needs more of it */
   .t-below :global(.t-menu) {
-    inset-block: auto anchor(top);
-    position-try-fallbacks: flip-inline;
-    max-block-size: min(20rem, 45dvh);
+    position-area: block-start span-inline-end;
     margin-block: 0 var(--t-space-2);
   }
   .t-below :global(.t-menuitem) {
@@ -308,6 +306,10 @@
     display: none;
   }
   @media (forced-colors: active) {
+    [data-tool] > :global(button[aria-disabled='true']) {
+      color: GrayText;
+      opacity: 1;
+    }
     [data-tool] > button:is([aria-pressed='true'], [aria-pressed='mixed']) {
       border-width: 2px;
       border-color: Highlight;
