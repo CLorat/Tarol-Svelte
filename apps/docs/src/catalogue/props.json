@@ -1600,7 +1600,7 @@
   "CommandForm": {
     "package": "@clorat/tarol-components",
     "name": "CommandForm",
-    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a field typed or scanned for an input the model scans (`ScanField`), a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a record and a row of them per entry for a list of records (`RecordFields`), the editor for a formatted text (`FormattedField`). An optional field may be left empty. A field the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and offers the row's values as an input's only choice (`choices`, radio buttons; one is chosen already when it is the only one). After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
+    "doc": "The form of one command, built from its request body's shape (tarol-codegen's `shapes`) through `changeForm` and `ChangeForm`: text with the backend's length and pattern checks (`rules`), numbers, dates, date-times and times, enum selects with the model's labels, boxes, a field typed or scanned for an input the model scans (`ScanField`), a reference picker (`Combobox` over the aggregate's picker list), several for a list of references, boxes for a list of enum values, one line per entry for a list of texts, one input per member for a record and a row of them per entry for a list of records (`RecordFields`), the editor for a formatted text (`FormattedField`), a plan's sheets and a place on a plan (with ScreenApp's `plans`). An optional field may be left empty. A field the default can't edit is refused clearly: the app provides it (`inputs` of ScreenApp), else the form says so at it. On a detail it takes the aggregate's id (`ids`) and starts from the view's values where the names match (`from`); a server error lands on its field (a 400's path, or the input a coded refusal belongs to: `errorFields`), the rest above the button. A command on a row of a detail's records takes the inputs the row fills (`fixed`, not shown) and offers the row's values as an input's only choice (`choices`, radio buttons; one is chosen already when it is the only one). After success the reads revalidate before `onsuccess` (read-after-write). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -3052,6 +3052,14 @@
         "doc": "What formatted texts need of the app: the search for `@`, the names of what a text leads to, its pictures and own kinds. The editor and the reading view are loaded only where a text is shown."
       },
       {
+        "name": "plans",
+        "type": "ScreenPlans",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "What the plans of forms and details need of the app: where their files are, how one is stored, and on whose plans a place may be. What shows and changes them is loaded only where a view or a form has one."
+      },
+      {
         "name": "navHead",
         "type": "Snippet<[closed: boolean]>",
         "optional": true,
@@ -3104,7 +3112,7 @@
   "ScreenDetail": {
     "package": "@clorat/tarol-components",
     "name": "ScreenDetail",
-    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`), a formatted text as such (`texts`). The screen's changing actions on the aggregate that the caller's roles and the record's state allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). A photo of the view (`photos`) is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so. A change's photo input named like it shows it in the form, kept unless another is chosen. Below the fields, each related list (`related`) the roles may read: the rows of another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.",
+    "doc": "The default page of a view read: a DetailLayout over the view by its id (none for a per-tenant aggregate's one record), each field by its schema with the model's label, a reference linked to its detail with the referenced record's name, a record or a list of records as a table (`RecordTable`), a formatted text as such (`texts`), a plan's sheets and a place on a plan as pictures. The screen's changing actions on the aggregate that the caller's roles and the record's state allow form a menu; each opens its form in a Dialog, with the id and the view's values, and the version the edit starts from. A command the model puts on the rows of a list of records (`rowActions`) leaves the menu: a button on each row that offers it opens its form with the row's values (filled, or offered as the only choice). A photo of the view (`photos`) is shown below its fields through a signed link to its file view, when the roles may read it; a record without one says so. A change's photo input named like it shows it in the form, kept unless another is chosen. Below the fields, each related list (`related`) the roles may read: the rows of another list whose reference column holds this record (`ScreenList` with that value fixed). Needs a ScreenApp.",
     "extends": "",
     "props": [
       {
@@ -3349,6 +3357,190 @@
       }
     ]
   },
+  "PlanPlacing": {
+    "package": "@clorat/tarol-components/plans",
+    "name": "PlanPlacing",
+    "doc": "Puts an entry on a sheet, moves it or takes it off. A cross stands in the middle and the sheet moves under it: by mouse, finger, the arrows, or by typing how far from the left and the top, or whose spot it is. A click or a tap puts the entry there at once. The application saves (`onplace`); what it refuses, or a lost connection, is said and the spot is kept. After saving there is \"Undo\" and the next entry without a place. PlanView loads it when somebody places; on the page of one thing it stands alone.",
+    "extends": "",
+    "props": [
+      {
+        "name": "sheets",
+        "type": "readonly PlanSheet[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The plan's sheets, in their order."
+      },
+      {
+        "name": "items",
+        "type": "readonly PlanItem[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The plan's entries, with the one that is placed: as in PlanView."
+      },
+      {
+        "name": "item",
+        "type": "string",
+        "optional": false,
+        "bindable": true,
+        "default": "",
+        "doc": "The `key` of the entry that is placed (bindable): \"Next\" changes it."
+      },
+      {
+        "name": "kinds",
+        "type": "readonly PlanKind[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The kinds of entries, for their letters."
+      },
+      {
+        "name": "sheet",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The sheet to begin with, for an entry without a place. Default: the first."
+      },
+      {
+        "name": "onplace",
+        "type": "SavePlace",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Saves."
+      },
+      {
+        "name": "mayPlace",
+        "type": "((item: PlanItem) => boolean)",
+        "optional": true,
+        "bindable": false,
+        "default": "() => true",
+        "doc": "Whether somebody may place an entry: only those come next. Default: all."
+      },
+      {
+        "name": "takeOff",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "true",
+        "doc": "Whether an entry can be taken off. Default `true`."
+      },
+      {
+        "name": "onclose",
+        "type": "() => void",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Somebody is done, or leaves."
+      }
+    ]
+  },
+  "PlanSheetsField": {
+    "package": "@clorat/tarol-components/plans",
+    "name": "PlanSheetsField",
+    "doc": "The sheets of a plan in a form (`changeForm(...)`, CommandForm's or your own), bound by the field's path: upload pictures as sheets, name them, put them in order, take one out and put it back, and give one a new drawing, with the question whether the entries still fit. What does it is loaded only where this is shown. Two people who change one plan at the same time get the usual conflict. Pictures are sent at once, by `upload`; the plan is saved with the form.",
+    "extends": "",
+    "props": [
+      {
+        "name": "form",
+        "type": "Form<object, unknown>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The form from `changeForm(...)`."
+      },
+      {
+        "name": "path",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The path of the field, a `PlanSheets`."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The visible label (the app's own, already translated text)."
+      },
+      {
+        "name": "picture",
+        "type": "(id: string) => string | Promise<string>",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Where a file is, by its id; a promise if the address has to be asked for."
+      },
+      {
+        "name": "upload",
+        "type": "SendPicture",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Stores a picture and gives its id, as for a formatted text: the same function does for both. Called once for each picture and once for its small one, one after the other. `code` of what it throws says why it failed."
+      },
+      {
+        "name": "stored",
+        "type": "(() => PlanSheets | null | undefined)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The plan as it is saved: a new drawing is compared with that."
+      },
+      {
+        "name": "items",
+        "type": "readonly PlanItem[]",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "What stands on the plan, as for PlanView: said before a sheet goes, and shown on a new drawing."
+      },
+      {
+        "name": "removed",
+        "type": "readonly StoredPlanSheet[]",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Sheets that the plan had once, e.g. from its history: they can be put back, and what stood on them is there again."
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The most sheets, if the model allows fewer than 50."
+      },
+      {
+        "name": "nullable",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Whether no sheet is `null`."
+      },
+      {
+        "name": "required",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Marks the field as required."
+      },
+      {
+        "name": "busy",
+        "type": "boolean",
+        "optional": true,
+        "bindable": true,
+        "default": "false",
+        "doc": "Whether a picture is still on its way (bindable): the form waits with sending (ChangeForm's `busy`)."
+      }
+    ]
+  },
   "PlanView": {
     "package": "@clorat/tarol-components/plans",
     "name": "PlanView",
@@ -3458,6 +3650,22 @@
         "bindable": false,
         "default": null,
         "doc": "Somebody chose an empty spot for something new. Give it only to who may do that."
+      },
+      {
+        "name": "onplace",
+        "type": "SavePlace",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Saves where somebody puts an entry (without a place: it is taken off), e.g. `(item, place) => client.change(…)`. With it an entry has \"Place\" or \"Move\". Give it only to who may do that."
+      },
+      {
+        "name": "mayPlace",
+        "type": "((item: PlanItem) => boolean)",
+        "optional": true,
+        "bindable": false,
+        "default": "() => true",
+        "doc": "Whether somebody may place this entry. Default: every one."
       },
       {
         "name": "spotLabel",

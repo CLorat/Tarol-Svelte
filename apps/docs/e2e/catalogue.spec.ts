@@ -201,4 +201,63 @@ test('PlanView: a spot is tapped, seen and tapped again; everything is large eno
   expect(buttons.length).toBeGreaterThan(10);
   expect(buttons.filter(([, height]) => Number(height) < 44)).toEqual([]);
 });
+
+/** What a finger presses or writes in, and how high it is where that is too low. */
+const low = (example: Locator, count: number) =>
+  example
+    .locator('button:visible, input:visible, select:visible')
+    .evaluateAll((all, least) => (all.length < least ? ['too few'] : all.map((b) => [b.getAttribute('aria-label') ?? b.textContent, b.getBoundingClientRect().height] as const).filter(([, h]) => h < 44)), count);
+
+test('PlanPlacing: a finger moves the sheet under the cross and a tap puts the entry there', async ({ page }) => {
+  await page.goto('/#/components/PlanPlacing');
+  const example = page.locator('[data-testid=example]');
+  const sheet = example.getByRole('application');
+  await sheet.scrollIntoViewIfNeeded();
+  expect(await low(example, 8)).toEqual([]);
+  expect(await page.evaluate(() => innerWidth)).toBe(page.viewportSize()?.width);
+  const box = (await sheet.boundingBox()) ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+  const left = example.getByRole('spinbutton', { name: 'From the left, %' });
+  await expect(left).toHaveValue('50');
+  // a finger that moves puts nothing: 60 px to the right, and what was further left is under the cross
+  const cdp = await page.context().newCDPSession(page);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (const by of [20, 40, 60]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + by, y }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  expect(Number(await left.inputValue())).toBeLessThan(40);
+  await expect(example.getByRole('button', { name: 'Put it here' })).toBeVisible();
+  await page.touchscreen.tap(x + 30, y);
+  await expect(example.getByText('Door 4 is placed.')).toBeVisible();
+  await expect(example.getByRole('button', { name: 'Undo' })).toBeVisible();
+  expect(await low(example, 5)).toEqual([]);
+});
+
+test('PlanSheetsField: a drawing is chosen, compared with the old one and sent', async ({ page }) => {
+  await page.goto('/#/components/PlanSheetsField');
+  const example = page.locator('[data-testid=example]');
+  await expect(example.getByRole('textbox')).toHaveCount(2);
+  const field = example.locator('.t-sheets');
+  expect(await low(field, 10)).toEqual([]);
+  const png = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(800, 500);
+    canvas.getContext('2d')?.fillRect(100, 100, 300, 200);
+    return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
+  });
+  const file = { name: 'new_floor.png', mimeType: 'image/png', buffer: Buffer.from(png) };
+  const choose = async (name: string) => {
+    const opens = page.waitForEvent('filechooser');
+    await example.getByRole('button', { name }).tap();
+    await (await opens).setFiles(file);
+  };
+  await choose('New drawing for Ground floor');
+  const question = example.getByRole('group', { name: 'Do the entries still fit?' });
+  await expect(question.getByText('7 entries that you may see stand there.')).toBeVisible();
+  expect(await low(field, 15)).toEqual([]);
+  expect(await page.evaluate(() => innerWidth)).toBe(page.viewportSize()?.width);
+  await question.getByRole('button', { name: 'Yes, they fit' }).tap();
+  await expect(example.getByText('Ground floor has the new drawing.')).toBeAttached();
+  await choose('Add sheets');
+  await expect(example.getByRole('textbox')).toHaveCount(3);
+  await expect(example.getByRole('textbox').last()).toHaveValue('new floor');
+});
 });

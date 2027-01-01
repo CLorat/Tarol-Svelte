@@ -1,4 +1,4 @@
-import type { PlanItem, PlanKind, PlanSheet, PlanState } from '@clorat/tarol-components/plans';
+import type { PlanItem, PlanKind, PlanSheet, PlanSheets, PlanState } from '@clorat/tarol-components/plans';
 
 /** A drawing as a picture. An application gives the address of a JPEG, PNG or WebP. */
 const picture = (width: number, height: number, lines: string, texts: readonly (readonly [number, number, string])[]): string =>
@@ -70,3 +70,16 @@ export const items: PlanItem[] = [
   entry('d4', 'Door 4', 'door', 'ok', {}),
   entry('c9', 'Camera 9', 'camera', 'ok', { place: { sheet: 'cellar', x: 1000, y: 1000 } }),
 ];
+
+/** The same plan as a server keeps it: a file is an id, and a sheet has one that never changes. */
+export const building: PlanSheets = {
+  sheets: [
+    { id: '0193f5a0-0000-7000-8000-000000000001', name: 'Ground floor', picture: { id: '0193f5a0-0000-7000-8000-00000000000a', width: 1600, height: 1000 } },
+    { id: '0193f5a0-0000-7000-8000-000000000002', name: 'First floor', picture: { id: '0193f5a0-0000-7000-8000-00000000000b', width: 1600, height: 1000 } },
+  ],
+};
+/** Where the files are that the demo's server has. */
+export const files: Record<string, string> = {
+  '0193f5a0-0000-7000-8000-00000000000a': ground,
+  '0193f5a0-0000-7000-8000-00000000000b': first,
+};

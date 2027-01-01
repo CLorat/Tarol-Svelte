@@ -83,6 +83,10 @@
   .example > :global(.t-tabs) {
     max-width: 100%;
   }
+  /* a field that is loaded must not widen its form when it comes */
+  .example > :global(form:has(.t-sheets, .t-sheets-wait)) {
+    width: 100%;
+  }
   pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

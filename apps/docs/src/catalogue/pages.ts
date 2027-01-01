@@ -67,6 +67,10 @@ import ChangeHistory from './examples/ChangeHistory.svelte';
 import ChangeHistorySource from './examples/ChangeHistory.svelte?raw';
 import PlanCutout from './examples/PlanCutout.svelte';
 import PlanCutoutSource from './examples/PlanCutout.svelte?raw';
+import PlanPlacing from './examples/PlanPlacing.svelte';
+import PlanPlacingSource from './examples/PlanPlacing.svelte?raw';
+import PlanSheetsField from './examples/PlanSheetsField.svelte';
+import PlanSheetsFieldSource from './examples/PlanSheetsField.svelte?raw';
 import PlanView from './examples/PlanView.svelte';
 import PlanViewSource from './examples/PlanView.svelte?raw';
 import Graph from './examples/Graph.svelte';
@@ -306,6 +310,30 @@ export const pages: readonly CataloguePage[] = [
       ['+, −, 0', 'zoom in, zoom out, whole sheet'],
       ['"New here"', 'puts a spot in the middle; the arrow keys move it, with Shift in small steps, Enter takes it'],
       ['Escape', 'leaves the spot, closes the card, leaves the whole window'],
+    ],
+  },
+  {
+    name: 'PlanPlacing',
+    example: PlanPlacing,
+    source: PlanPlacingSource,
+    keys: [
+      ['Arrow keys on the cross', 'move it over the sheet; with Shift in small steps'],
+      ['+, −, 0', 'zoom in, zoom out, whole sheet'],
+      ['Enter on the cross or in a measure', 'puts the entry there'],
+      ['Tab', 'the sheets, the cross, the zoom buttons, the measures, "Same spot as", the buttons'],
+      ['Escape', 'leaves; nothing has moved'],
+      ['after saving', 'the focus is on "Next", or on "Done" if nothing is left; "Undo" is beside it'],
+    ],
+  },
+  {
+    name: 'PlanSheetsField',
+    example: PlanSheetsField,
+    source: PlanSheetsFieldSource,
+    keys: [
+      ['Tab', "each sheet's name and its buttons, then \"Add sheets\", then what was taken out"],
+      ['Enter on "Up" and "Down"', 'moves the sheet; the button keeps the focus and the new place is said'],
+      ['Escape on "Do the entries still fit?"', 'keeps the old drawing'],
+      ['Arrow keys, +, −, 0 on the two drawings', 'move them, zoom in, zoom out, whole sheet'],
     ],
   },
   { name: 'PlanCutout', example: PlanCutout, source: PlanCutoutSource, keys: [['Enter', 'opens the plan at the thing']] },
