@@ -28,7 +28,8 @@
   const t = getMessages();
   const ctx = getScreenContext();
   const record = $derived((shape.type === 'list' ? shape.of : shape) ?? { type: 'record' });
-  const members = $derived(Object.entries(record.fields ?? {}));
+  // an entity's own id says nothing to a person, as in a list
+  const members = $derived(Object.entries(record.fields ?? {}).filter(([m, s]) => m !== 'id' || s.type !== 'uuid'));
   const rows = $derived(
     (Array.isArray(value) ? value : value === null || value === undefined ? [] : [value]).filter(
       (r): r is Readonly<Record<string, unknown>> => r !== null && typeof r === 'object',

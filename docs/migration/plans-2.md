@@ -145,7 +145,8 @@ save, only the page can see other proportions, and it does.
 Step 51 left open what the field's types don't say, and asked the application. Tarol-Language says it in the manifest now (`ScreenAppModel`), and the default
 screens read it. **A manifest without it works as before**, with `plans` on `ScreenApp` as it is.
 
-The form of the manifest follows the design of the language. The tests use one written by hand after it: no generator has written one yet [unverified].
+The tests use a manifest written by hand. What the language writes has the same form: its rentals example type checks as `ScreenAppModel`, and ran with these pages on a host
+with PostgreSQL (below) [verified].
 
 ### What was built (every public API and behaviour change)
 
@@ -177,6 +178,9 @@ Changed for every application, also without this in the model:
 * a change history says what a place is on, "another spot" if only that changed, and the sheets' names. It wrote each id and number;
 * `PlanView` says "On another plan" for an entry with `placed` and no `above`. It said "On the plan of {name}", with the braces.
 
+* a list of records on a detail has no column for the records' own id (`id`, a uuid), as a list has none. The language offers a command on a row of entities now
+  (`on dents: MendDent { dent <- row.id }`), which fills it in.
+
 The few words for cells and the history are in `place-words.ts`, not in tarol-design: every application would load them there, and its budgets are full. A test compares them with the words of the plans.
 
 Suppressions: `state_referenced_locally` in `ScreenPlanView`, `ScreenPlanField` and `ScreenDetail`, for what never changes while the part lives (the view, the command's field,
@@ -201,8 +205,14 @@ took 1.5 of 1.9 kB back. The budgets wait for the owner (SV-71).
 `test/plan-model.test.ts` (Chromium): rooms in buildings, cameras on the plan of either, and trailers with damages on the drawings of their model, at 360 px, in German, light and dark with axe.
 `test/screens.test.ts` and `test/history.test.ts` for cells, groups and the history. 49 deliberate mistakes, one at a time: each fails a test, three of them only after one was added.
 
+**With a server.** The pages of the language's rentals example over its host, PostgreSQL for events, lists and files, in Chromium: two sheets uploaded, three pumps placed by the
+plan, one moved, one taken off, a drawing replaced by one that fits and refused for one of other proportions, a sheet removed with what stands on it counted before; dents of a
+bike on its model's drawings, one placed in the form that reports it. Two people: both move one pump (the second is told, sees where it stands and tries again), one
+places on a sheet that the other removes, both change the plan. A place on another station's plan: 400 `Place.NotHere`. Axe at 360 px in German, without a finding. By hand, not in CI.
+
 ### Limits
 
+* A cell says "North" for a place on a sheet that is gone too: only the plan's own page reads the sheets.
 * A list answers at most 1,000 entries for a plan; beyond that the plan says that there are more, and not which.
 * Sheets that belong to a type are not counted in its form ("3 entries stand on it"): nothing says which records use them.
 * A place whose thing these roles may not read is "Placed on a plan", and can't be moved to that thing in a form.

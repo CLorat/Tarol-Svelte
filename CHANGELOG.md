@@ -18,6 +18,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 ### Changed
 
 - tarol-components: a place on a plan, and the sheets of one, are words in a list, a table of records and a change history ("Not placed yet", "Placed on a plan", what it is on, the sheets' names). They were JSON, or each id and number.
+- tarol-components: a list of records on a detail (`RecordTable`) has no column for the records' own id, as a list has none.
 
 ### Fixed
 

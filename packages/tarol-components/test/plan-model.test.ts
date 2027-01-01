@@ -348,6 +348,13 @@ describe('records of a view on the sheets of something else', () => {
     render(`trailers/${ids.trailer}`, { roles: ['trailerModelDetails'] });
     await expect.element(page.getByRole('table')).toBeVisible();
     await expect.element(page.getByRole('cell', { name: 'Not placed yet' })).toBeVisible();
+    // the server sends each one's id, which the rows' commands need and nobody reads
+    expect(
+      page
+        .getByRole('columnheader')
+        .elements()
+        .map((h) => h.textContent),
+    ).toEqual(['What', 'Place', 'Actions']);
     await noPlan();
   });
 });
