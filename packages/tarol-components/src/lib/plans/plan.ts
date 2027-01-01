@@ -1,0 +1,273 @@
+/** The colour of a state (a token). A state also has its name and a sign, so it is never said by its colour alone. */
+export type PlanTone = 'accent' | 'danger' | 'warning' | 'success' | 'muted';
+
+/** A kind of entries, e.g. cameras: a switch of the legend, and the symbol of their pins. */
+export interface PlanKind {
+  /** What `kind` of an entry names. */
+  key: string;
+  /** The name of several, e.g. "Cameras". */
+  name: string;
+  /** The name of one, e.g. "Camera": said of an entry. Default: `name`. */
+  one?: string | undefined;
+  /** One or two letters in the pin. Default: the first letter of the name. */
+  symbol?: string | undefined;
+}
+
+/** A state an entry can be in, e.g. "Overdue": a switch of the legend, and the colour of the pins. */
+export interface PlanState {
+  /** What `state` of an entry names. */
+  key: string;
+  /** Its name, e.g. "Overdue". */
+  name: string;
+  /** Its colour and sign. Default `muted`, which has no sign. */
+  tone?: PlanTone | undefined;
+}
+
+/** A sheet: one picture of a plan. */
+export interface PlanSheet {
+  /** Stable and unique: what `sheet` of a place names. */
+  id: string;
+  /** Its name, e.g. "Ground floor". */
+  name: string;
+  /** The address of the picture. */
+  src: string;
+  /** The width of the picture in pixels. Together with `height` it also says how far down a place can be. */
+  width: number;
+  /** The height of the picture in pixels. */
+  height: number;
+  /**
+   * The address of the same picture with 1,600 pixels on its longer side. Only this one is loaded until somebody zooms in,
+   * and it stands on the button of the sheet.
+   */
+  small?: string | undefined;
+}
+
+/** A spot of a sheet, as it is stored: 10,000 is the width of the sheet, in the same unit across and down. */
+export interface PlanPlace {
+  /** The `id` of the sheet. */
+  sheet: string;
+  /** From the left edge, 0 to 10,000. */
+  x: number;
+  /** From the top edge, 0 to 10,000 × height ÷ width. */
+  y: number;
+}
+
+/** An entry of a plan: what stands on it, or belongs to it and doesn't. */
+export interface PlanItem {
+  /** Stable and unique. One thing at four spots is four entries. */
+  key: string;
+  /** Its name, e.g. "Camera 12". */
+  name: string;
+  /** The `key` of its kind. */
+  kind?: string | undefined;
+  /** The `key` of its state. */
+  state?: string | undefined;
+  /** More about it, shown in its card, in the list and on paper. */
+  note?: string | undefined;
+  /** The address of its page. Without it, `onopen` opens it. Check one that people typed: it becomes a link as it is. */
+  href?: string | undefined;
+  /** Where it stands. A sheet that isn't there, or a spot beside the picture, is "no longer on the plan", never drawn. */
+  place?: PlanPlace | undefined;
+  /** The `key` of the entry it stands in, e.g. a camera's room. The pin of that one counts it. */
+  inside?: string | undefined;
+  /** It stands on the plan of something above this, e.g. the building of this room. */
+  above?: { name: string; href?: string | undefined } | undefined;
+  /** It has a place on another plan, e.g. that of the room it stands in. Otherwise an entry without `place` and `above` is "not placed yet". */
+  placed?: boolean | undefined;
+  /** It had a place that doesn't count any more, e.g. on the plan of a room it has left: "no longer on the plan". */
+  gone?: boolean | undefined;
+  /** The address of its own plan, e.g. that of a room. */
+  plan?: string | undefined;
+}
+
+/** What is shown: the switches that are on. None of a row is as good as all of them. */
+export interface PlanFilter {
+  /** The keys of the kinds. */
+  kinds?: readonly string[] | undefined;
+  /** The keys of the states. */
+  states?: readonly string[] | undefined;
+  /** Only what has no place of its own. */
+  unplaced?: boolean | undefined;
+}
+
+/** What the application has left out before, e.g. by a question to the server. */
+export interface PlanNarrowed {
+  /** How many entries there are without it. */
+  total: number;
+  /** What it keeps, e.g. "something to do". */
+  text: string;
+  /** Takes it back ("Show all"). */
+  onclear: () => void;
+}
+
+/** What a pin has for a kind, or for a thing without one: the kind's letters, else the first letter of the name. */
+export const letters = (kind: PlanKind | undefined, name: string): string =>
+  kind?.symbol ?? /./u.exec(kind?.name ?? name)?.[0] ?? '';
+
+/** The width of every sheet in its own unit. */
+export const unit = 10_000;
+/** The most pins drawn on a sheet. */
+export const mostPins = 1000;
+
+/** How far down a sheet goes, in its own unit. */
+export const depth = (s: Pick<PlanSheet, 'width' | 'height'>): number =>
+  s.width > 0 && s.height > 0 ? (unit * s.height) / s.width : unit;
+
+/** Whether a place is on a picture. */
+export const isOn = (place: PlanPlace, s: PlanSheet): boolean =>
+  place.sheet === s.id && place.x >= 0 && place.x <= unit && place.y >= 0 && place.y <= Math.ceil(depth(s));
+
+/** Where an entry is listed. Each has exactly one, so the groups add up to all of them. */
+export type PlanGroup = 'here' | 'inside' | 'above' | 'gone' | 'unplaced';
+
+/** An entry and where it is listed. */
+export interface PlanRow {
+  readonly item: PlanItem;
+  readonly group: PlanGroup;
+  /** Its spot, or that of the entry it stands in. */
+  readonly spot?: PlanPlace | undefined;
+  /** The entry on the plan that it stands in. */
+  readonly holder?: PlanItem | undefined;
+  /** It has no place of its own, whichever group it is in. */
+  readonly mark?: 'gone' | 'unplaced' | undefined;
+}
+
+function once<T>(what: string, all: readonly T[], of: (one: T) => string): void {
+  const seen = new Set<string>();
+  for (const key of all.map(of)) {
+    if (seen.has(key)) throw new Error(`PlanView: duplicate ${what} ${JSON.stringify(key)}`);
+    seen.add(key);
+  }
+}
+
+/** Puts every entry into its group. */
+export function arrange(sheets: readonly PlanSheet[], items: readonly PlanItem[]): PlanRow[] {
+  once('key', items, (i) => i.key);
+  once('sheet', sheets, (s) => s.id);
+  const byKey = new Map(items.map((i) => [i.key, i]));
+  const byId = new Map(sheets.map((s) => [s.id, s]));
+  const spotOf = (i: PlanItem): PlanPlace | undefined => {
+    const sheet = i.place && !i.gone ? byId.get(i.place.sheet) : undefined;
+    return sheet && i.place && isOn(i.place, sheet) ? i.place : undefined;
+  };
+  /** The nearest entry above it that is on the plan; a circle ends where it began. */
+  const holderOf = (item: PlanItem): PlanItem | undefined => {
+    const seen = new Set([item.key]);
+    let next = item.inside === undefined ? undefined : byKey.get(item.inside);
+    while (next && !seen.has(next.key)) {
+      if (spotOf(next)) return next;
+      seen.add(next.key);
+      next = next.inside === undefined ? undefined : byKey.get(next.inside);
+    }
+    return undefined;
+  };
+  return items.map((item) => {
+    const spot = spotOf(item);
+    if (spot) return { item, group: 'here', spot };
+    const elsewhere = item.above !== undefined || item.placed === true;
+    const lost = item.gone === true || item.place !== undefined ? 'gone' : 'unplaced';
+    const mark = elsewhere ? undefined : lost;
+    const holder = holderOf(item);
+    if (holder) return { item, group: 'inside', spot: spotOf(holder), holder, mark };
+    return { item, group: elsewhere ? 'above' : lost, mark };
+  });
+}
+
+/** Whether an entry passes the switches, without those of `except`. */
+export function fits(row: PlanRow, filter: PlanFilter, except?: keyof PlanFilter): boolean {
+  const passes = (key: 'kinds' | 'states', value: string | undefined): boolean => {
+    const on = filter[key] ?? [];
+    return except === key || on.length === 0 || (value !== undefined && on.includes(value));
+  };
+  return (
+    passes('kinds', row.item.kind) &&
+    passes('states', row.item.state) &&
+    (except === 'unplaced' || filter.unplaced !== true || row.mark !== undefined)
+  );
+}
+
+/** The entries that stand in something on the plan, by the key of that. */
+export function holding(rows: readonly PlanRow[]): ReadonlyMap<string, readonly PlanRow[]> {
+  const held = new Map<string, PlanRow[]>();
+  for (const row of rows)
+    if (row.holder) {
+      const inside = held.get(row.holder.key);
+      if (inside) inside.push(row);
+      else held.set(row.holder.key, [row]);
+    }
+  return held;
+}
+
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Joins what would touch: the first of some entries stays where it is and takes the others closer than `distance`. So two
+ * of the results are never closer than that, in any order of the entries. Linear: a grid finds the neighbours.
+ */
+export function bundle<T extends Spot>(spots: readonly T[], distance: number): T[][] {
+  const out: T[][] = [];
+  const grid = new Map<string, T[][]>();
+  const cell = (v: number): number => Math.floor(v / distance);
+  for (const spot of spots) {
+    let near: T[] | undefined;
+    let best = distance;
+    for (let cx = cell(spot.x) - 1; cx <= cell(spot.x) + 1; cx++)
+      for (let cy = cell(spot.y) - 1; cy <= cell(spot.y) + 1; cy++)
+        for (const b of grid.get(`${String(cx)} ${String(cy)}`) ?? []) {
+          const first = b[0];
+          const d = first ? Math.hypot(first.x - spot.x, first.y - spot.y) : distance;
+          if (d < best) [near, best] = [b, d];
+        }
+    if (near) {
+      near.push(spot);
+      continue;
+    }
+    const made = [spot];
+    out.push(made);
+    const at = `${String(cell(spot.x))} ${String(cell(spot.y))}`;
+    grid.set(at, [...(grid.get(at) ?? []), made]);
+  }
+  return out;
+}
+
+/** A way to go with an arrow key. */
+export const ways: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** What is nearest in a direction: the first that a circle meets which grows that way out of where one is. */
+export function nearest<T extends Spot>(
+  all: readonly T[],
+  from: Spot,
+  [dx, dy]: readonly [number, number],
+): T | undefined {
+  let best: T | undefined;
+  let score = Infinity;
+  for (const one of all) {
+    const [vx, vy] = [one.x - from.x, one.y - from.y];
+    const ahead = vx * dx + vy * dy;
+    const s = ahead + (vx * dy - vy * dx) ** 2 / ahead;
+    if (ahead > 0 && s < score) [best, score] = [one, s];
+  }
+  return best;
+}
+
+const ranks: readonly PlanTone[] = ['danger', 'warning', 'accent', 'success'];
+/** The tone that needs somebody most. */
+export function worst(tones: readonly (PlanTone | undefined)[]): PlanTone {
+  return ranks.find((r) => tones.includes(r)) ?? 'muted';
+}
+
+/** Scrolls a box, and nothing around it, until an element in it is in view. */
+export function reveal(box: Element | undefined, e: Element | null | undefined): void {
+  if (!box || !e) return;
+  const [b, r] = [box.getBoundingClientRect(), e.getBoundingClientRect()];
+  box.scrollTop += Math.min(0, r.top - b.top) + Math.max(0, r.bottom - b.bottom);
+  box.scrollLeft += Math.min(0, r.left - b.left) + Math.max(0, r.right - b.right);
+}

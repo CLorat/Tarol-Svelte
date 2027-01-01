@@ -3269,6 +3269,222 @@
       }
     ]
   },
+  "PlanCutout": {
+    "package": "@clorat/tarol-components/plans",
+    "name": "PlanCutout",
+    "doc": "Where one thing stands: a small piece of the sheet around its pin, and below it the words, e.g. \"Building 2, Ground floor\". For the thing's own page; it links to the plan, which opens at it (`at` of PlanView). It loads the small picture where there is one. A place that doesn't count any more is said, not drawn.",
+    "extends": "",
+    "props": [
+      {
+        "name": "name",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The name of the thing, e.g. \"Camera 12\"."
+      },
+      {
+        "name": "sheet",
+        "type": "PlanSheet",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The sheet its place names; `undefined` if the plan has it no more."
+      },
+      {
+        "name": "place",
+        "type": "PlanPlace",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Its place."
+      },
+      {
+        "name": "plan",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The name of the plan, e.g. \"Building 2\"."
+      },
+      {
+        "name": "kind",
+        "type": "PlanKind",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Its kind, for the symbol in the pin."
+      },
+      {
+        "name": "tone",
+        "type": "PlanTone",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The colour and sign of its state."
+      },
+      {
+        "name": "href",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The address of the plan at this entry."
+      },
+      {
+        "name": "onopen",
+        "type": "(() => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Opens the plan at this entry, where there is no address."
+      },
+      {
+        "name": "zoom",
+        "type": "number",
+        "optional": true,
+        "bindable": false,
+        "default": "4",
+        "doc": "How much larger than the whole sheet, if that were as wide as the cutout. Default 4."
+      }
+    ]
+  },
+  "PlanView": {
+    "package": "@clorat/tarol-components/plans",
+    "name": "PlanView",
+    "doc": "A plan: one of several sheets (pictures) with a pin for each entry on it, and beside it the list that says the same. The legend's kinds and states are switches, each with the number of entries it keeps, and the line above always says how many of how many are shown. An entry that stands in something on the plan is counted at that pin; one that is on another plan, not placed yet or no longer on the plan is in the list under that name, so the groups add up. Pins that would touch are one bubble with their number, which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet; \"Large\" fills the window. `at` shows one entry, `onspot` offers a spot for something new, and \"Print\" gives a page per sheet with numbers and what they are. It knows no server: the entries are plain data.",
+    "extends": "",
+    "props": [
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The name of the plan (the app's own text), e.g. \"Building 2\"."
+      },
+      {
+        "name": "sheets",
+        "type": "readonly PlanSheet[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Its sheets, in their order."
+      },
+      {
+        "name": "items",
+        "type": "readonly PlanItem[]",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "What stands on it and what belongs to it, in the order of the list."
+      },
+      {
+        "name": "kinds",
+        "type": "readonly PlanKind[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The kinds of entries: the first row of the legend."
+      },
+      {
+        "name": "states",
+        "type": "readonly PlanState[]",
+        "optional": true,
+        "bindable": false,
+        "default": "[]",
+        "doc": "The states: the second row."
+      },
+      {
+        "name": "filter",
+        "type": "PlanFilter",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The switches that are on (bindable): give it to start with \"open only\", or keep it in the address."
+      },
+      {
+        "name": "sheet",
+        "type": "string",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The sheet that is shown (bindable). Default: the first one with something to show."
+      },
+      {
+        "name": "at",
+        "type": "string",
+        "optional": true,
+        "bindable": true,
+        "default": "",
+        "doc": "The `key` of the entry that is shown with its card (bindable). Set from outside, its sheet opens, zoomed in on it."
+      },
+      {
+        "name": "narrowed",
+        "type": "PlanNarrowed",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "What the application itself has left out before it gave the entries."
+      },
+      {
+        "name": "more",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "false",
+        "doc": "There are more entries than these: the plan then says so, and writes its numbers as \"40+\"."
+      },
+      {
+        "name": "note",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "A sentence that is always shown and printed, e.g. \"Shows what you may see.\""
+      },
+      {
+        "name": "onopen",
+        "type": "((item: PlanItem) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Opens the page of an entry that has no `href`."
+      },
+      {
+        "name": "onspot",
+        "type": "((place: PlanPlace) => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Somebody chose an empty spot for something new. Give it only to who may do that."
+      },
+      {
+        "name": "spotLabel",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "What the button for such a spot says. Default \"New here\"."
+      },
+      {
+        "name": "symbol",
+        "type": "Snippet<[string]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Draws the symbol of a kind (its `key`) in a pin, instead of its letters."
+      },
+      {
+        "name": "card",
+        "type": "Snippet<[PlanItem]>",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "More in the card of an entry, e.g. a photo."
+      }
+    ]
+  },
   "AdminApp": {
     "package": "@clorat/tarol-admin",
     "name": "AdminApp",
