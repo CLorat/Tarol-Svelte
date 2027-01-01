@@ -4,6 +4,7 @@ import type { ChangeRequest, Created } from '@clorat/tarol-client';
 import type { TextRules } from '@clorat/tarol-richtext/check';
 import type { ReadRequest, Rules } from '@clorat/tarol-svelte';
 import { noText } from './formatted.js';
+import { placeWord, type WordsFor } from './place-words.js';
 
 /**
  * One field as tarol-codegen's `shapes` writes it: `text`, `number`, `integer`, `boolean`, `date`, `datetime`, `time`,
@@ -31,6 +32,10 @@ export interface FieldShape {
   readonly fields?: Readonly<Record<string, FieldShape>>;
   /** A `record`'s name in the model (its schema's): its members' labels are `field.<record>.<member>`. */
   readonly record?: string;
+  /** Of a `place`: the things whose plan it may be on. The default screens add it, from `ReadModel.places`. */
+  readonly on?: readonly PlanThingModel[];
+  /** Of a `place`: the names of the sheets that the page shows itself, by their ids. The default screens add it. */
+  readonly sheets?: Readonly<Record<string, string>>;
 }
 
 /** A change in `shapes.changes`: its kind, its path values (the aggregate's id) and its body fields. */
@@ -192,7 +197,11 @@ export interface ReadModel {
   /** A view's commands on the rows of a list of records it shows. */
   readonly rowActions?: readonly RowActionModel[];
   /** A view's lists of the rows that refer to it: the list's request, its reference column, the heading (a message id). */
-  readonly related?: readonly { readonly request: string; readonly column: string; readonly label: string }[];
+  readonly related?: readonly RelatedModel[];
+  /** A view's lists of records that stand on the plan of what it shows (`damages on plan`). */
+  readonly entries?: readonly EntriesModel[];
+  /** The members that are a place on a plan → which one it is, a key of `PlansModel.places`; in a list of records `damages.place`. */
+  readonly places?: Readonly<Record<string, string>>;
   /** The members (a list's columns, a view's fields) whose model type is `User`: shown by the person's name (S-15). */
   readonly users?: readonly string[];
   /** A view's member that names its record (`title` in the model): the detail's heading (S-16). */
@@ -205,6 +214,106 @@ export interface ReadModel {
   /** A view's formatted texts (Tarol-Language `FormattedText` fields, D-95): shown as such. */
   readonly texts?: readonly string[];
 }
+
+/** A view's list of the rows that refer to it (`related Cameras by room`). */
+export interface RelatedModel {
+  /** The list's request name (`cameras`). */
+  readonly request: string;
+  /** Its reference column. */
+  readonly column: string;
+  /** The heading, a message id. */
+  readonly label: string;
+  /** Its rows stand on the plan of what the view shows (`related Cameras on plan by room`). */
+  readonly plan?: OnPlanModel;
+}
+
+/** A view's list of records that stand on the plan of what it shows. */
+export interface EntriesModel {
+  /** The view's field holding them (`damages`). */
+  readonly field: string;
+  /** What they are called, a message id. Without a text for it they are called as the field is. */
+  readonly label: string;
+  /** How they stand there. */
+  readonly plan: OnPlanModel;
+}
+
+/** How the rows of a list, or the records of a view, stand on the plan of what the view shows. */
+export interface OnPlanModel {
+  /** The member that is the place (`place`). A list can be asked by its `placeOf`. */
+  readonly place: string;
+  /** Which thing of `PlansModel.places` the view shows, by its position. */
+  readonly on: number;
+  /** For each of those things the column with its id, for records the view's member; `id` is the view's own. */
+  readonly things: readonly string[];
+  /** The records' member that names one. */
+  readonly name?: string;
+  /** The command that puts one on the plan. */
+  readonly put?: string;
+  /** The command that takes one off. */
+  readonly takeOff?: string;
+  /** The input of both with the record's id. */
+  readonly entry?: string;
+}
+
+/** One step from a record to another that it names. */
+export interface PlanStepModel {
+  /** The member with the id. */
+  readonly field: string;
+  /** The views that show it, in the model's order: the page reads the first that the roles may read. */
+  readonly views: readonly string[];
+}
+
+/** Where sheets are stored. */
+export interface PlanSheetsModel {
+  /** The aggregate that stores them (`TrailerModel`). */
+  readonly aggregate: string;
+  /** Its field (`drawings`). */
+  readonly field: string;
+  /** The steps to it from the thing whose plan they are; none: the thing itself stores them. */
+  readonly at: readonly PlanStepModel[];
+  /** The views that show them. */
+  readonly views: readonly string[];
+}
+
+/** One of the things whose plan a place may be on. */
+export interface PlanThingModel {
+  /** Its aggregate (`Trailer`). */
+  readonly aggregate: string;
+  /** What `kind` of the place says, where the things are of several aggregates. */
+  readonly kind?: string;
+  /** The steps to it from the record that has the place; none: it is that record. */
+  readonly at: readonly PlanStepModel[];
+  /** Its sheets. */
+  readonly sheets: PlanSheetsModel;
+}
+
+/** What the model says about plans and places (Tarol-Language's `PlanSheets` and `PlaceOnPlan`). */
+export interface PlansModel {
+  /**
+   * Per stored place (`Camera.place`, in a record of a list `Trailer.damages.place`) what it may be on, the nearest first; `code`:
+   * the app says it (ScreenApp's `plans.on`).
+   */
+  readonly places: Readonly<Record<string, 'code' | readonly PlanThingModel[]>>;
+  /** Per command and input: which place it is, or whose sheets and how many there may be. */
+  readonly inputs: Readonly<Record<string, Readonly<Record<string, PlanInputModel>>>>;
+}
+
+/** An input that is a place, or the sheets of a plan. */
+export type PlanInputModel =
+  | {
+      /** A key of `PlansModel.places`. */
+      readonly place: string;
+      /** The input with the id of the record that is placed. */
+      readonly entry?: string;
+    }
+  | {
+      /** The aggregate that stores the sheets. */
+      readonly aggregate: string;
+      /** Its field. */
+      readonly field: string;
+      /** The most sheets. */
+      readonly max: number;
+    };
 
 /** A photo of a view: its field and the file view's request (`{ field: 'photo', request: 'rentalDetailsPhoto' }`). */
 export interface PhotoModel {
@@ -260,6 +369,8 @@ export interface ScreenAppModel<S extends ScreenModel = ScreenModel> {
    * the app gives the rules (ScreenApp's `rules`).
    */
   readonly texts?: Readonly<Record<string, Readonly<Record<string, TextRules | 'code'>>>>;
+  /** What a place may be on, whose sheets a form changes and how many there may be. Absent when the model has no plan. */
+  readonly plans?: PlansModel;
   /** Per command: the field a coded refusal belongs to. */
   readonly errorFields: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** The screens the roles may open. */
@@ -600,7 +711,7 @@ function plain(value: unknown): string {
 }
 
 /** Translates a message id with parameters (tarol-design's `Translate`). */
-type T = (id: string, params?: Readonly<Record<string, string | number | undefined>>) => string;
+type T = WordsFor;
 
 /**
  * How an app writes its values (ThermoSphere S-13): `Intl` options for dates and instants, the style of durations. What
@@ -707,8 +818,9 @@ export function formatDuration(
  * A value as text, by its shape: an enum by its label (`enum.<Enum>.<value>`), a boolean as yes or no; numbers, dates,
  * instants and durations in `format`'s locale and notation (by default the browser's locale and its defaults); a
  * reference by the name `name` finds (else the id), a user by the name `format.user` finds (else the id); a list joined
- * with commas, a record as `member: value` pairs with the model's labels (`field.<Record>.<member>`); nothing is `—`. The
- * text of a list cell, its search text and its CSV value.
+ * with commas, a record as `member: value` pairs with the model's labels (`field.<Record>.<member>`); a place on a plan by
+ * its sheet, or by the name of what it is on; the sheets of a plan by their names; nothing is `—`. The text of a list cell, its
+ * search text and its CSV value.
  */
 export function formatValue(
   value: unknown,
@@ -718,7 +830,8 @@ export function formatValue(
   name: (aggregate: string, id: string) => string | undefined = () => undefined,
   format: ValueFormat = {},
 ): string {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '')
+    return shape?.type === 'place' ? placeWord(t, 'plan.unplaced') : '—';
   if (Array.isArray(value)) return value.map((v) => formatValue(v, shape?.of, texts, t, name, format)).join(', ');
   const { locale, notation = {} } = format;
   switch (shape?.type) {
@@ -750,6 +863,16 @@ export function formatValue(
       return format.user?.(plain(value)) ?? plain(value);
     case 'id':
       return (shape.id ? name(shape.id, plain(value)) : undefined) ?? plain(value);
+    case 'place': {
+      const at = targetOf(value, shape);
+      return (
+        shape.sheets?.[plain((value as { sheet?: unknown }).sheet)] ??
+        (at && name(at.aggregate, at.id)) ??
+        placeWord(t, 'plan.somewhere')
+      );
+    }
+    case 'plan':
+      return Object.values(sheetNames(value)).join(', ') || '—';
     case 'record':
       return typeof value === 'object'
         ? Object.entries(value)
@@ -776,6 +899,38 @@ export function withReference(shape: FieldShape | undefined, aggregate: string |
   return { ...shape, type: 'id', id: aggregate };
 }
 
+/** A place's shape with the things it may be on, and the sheets that the page shows itself: `formatValue` names it by them. */
+export function withPlace(
+  shape: FieldShape | undefined,
+  things: 'code' | readonly PlanThingModel[] | undefined,
+  sheets: Readonly<Record<string, string>> = {},
+): FieldShape {
+  return { ...shape, type: 'place', sheets, ...(things && things !== 'code' ? { on: things } : {}) };
+}
+
+/** The names of the sheets in a plan, by their ids. */
+export function sheetNames(plan: unknown): Readonly<Record<string, string>> {
+  const all = (plan as { sheets?: unknown } | null | undefined)?.sheets;
+  return Object.fromEntries(
+    (Array.isArray(all) ? (all as readonly { id: string; name: string }[]) : []).map((s) => [s.id, s.name]),
+  );
+}
+
+/**
+ * What a value leads to: the record a reference names, or the thing whose plan a place is on, unless that is the record with the
+ * place itself.
+ */
+export function targetOf(
+  value: unknown,
+  shape: FieldShape | undefined,
+): { readonly aggregate: string; readonly id: string } | undefined {
+  if (shape?.type === 'id')
+    return shape.id && typeof value === 'string' ? { aggregate: shape.id, id: value } : undefined;
+  const { of, kind } = (value ?? {}) as { readonly of?: unknown; readonly kind?: unknown };
+  const thing = typeof of === 'string' ? shape?.on?.find((o) => (o.kind ?? null) === (kind ?? null)) : undefined;
+  return thing && thing.at.length > 0 ? { aggregate: thing.aggregate, id: of as string } : undefined;
+}
+
 /** A field's shape as a user's (S-15): a member the model types `User` (`ReadModel.users`), or a list of them. */
 export function withUser(shape: FieldShape | undefined): FieldShape {
   if (shape?.type === 'list') return { ...shape, of: { ...(shape.of ?? {}), type: 'user' } };
@@ -799,12 +954,20 @@ export function referencedAggregates(
   const visit = (f: FieldShape | undefined): void => {
     if (!f) return;
     if (f.type === 'id' && f.id) out.add(f.id);
+    // what a place is on; the record itself needs no name on its own page
+    for (const o of f.on ?? []) if (o.at.length > 0) out.add(o.aggregate);
     visit(f.of);
     for (const m of Object.values(f.fields ?? {})) visit(m);
   };
   for (const f of Object.values(fields)) visit(f);
   return [...out].sort();
 }
+
+/** Values as the endpoint of a list reads them: a set filter's as a set. */
+export const asQuery = (shape: ReadShape, values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(values).map(([k, v]) => [k, shape.filters?.[k]?.type === 'list' && !Array.isArray(v) ? [v] : v]),
+  );
 
 /** One finding of Tarol-Net's `GET /findings`: its code, severity, the aggregate and id it is about, and its values. */
 export interface Finding {

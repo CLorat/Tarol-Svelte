@@ -6,6 +6,7 @@ import { shapes } from '../../../apps/screens/src/rentals/api.js';
 import { en } from '../../../apps/screens/src/rentals/messages.js';
 import { app } from '../../../apps/screens/src/rentals/screens.js';
 import {
+  asQuery,
   blankRecord,
   changeActions,
   cleanInput,
@@ -24,9 +25,15 @@ import {
   referencedAggregates,
   routesOf,
   sortOf,
+  targetOf,
+  withPlace,
   type ChangeShape,
   type FieldShape,
 } from '../src/lib/screens.js';
+import { planGroups } from '../src/lib/plan-groups.js';
+import { placeWord, placeWords } from '../src/lib/place-words.js';
+import { placingDe, placingEn, plansDe, plansEn } from '../src/lib/plans/index.js';
+import { app as sites } from './fixtures/plan-model.js';
 
 const change = (name: keyof typeof shapes.changes) => shapes.changes[name];
 const field = (c: keyof typeof shapes.changes, f: string): FieldShape =>
@@ -283,6 +290,95 @@ describe('users (S-15)', () => {
     );
     expect(fieldKind(user)).toBe('text');
     expect(fieldKind({ type: 'duration' })).toBe('text');
+  });
+});
+
+describe('plans and places', () => {
+  const { plans, reads } = sites;
+  const place = (of: string, kind: string, sheet: string) => ({ of, kind, sheet, x: 1, y: 2 });
+  const names = (a: string, id: string) => `${a} ${id}`;
+  const shape = withPlace({ type: 'place', nullable: true }, plans!.places['Camera.place'], { s1: 'Walls' });
+
+  it('calls a place what it is on, by its sheet where the page shows that, and never writes its numbers', () => {
+    const say = (v: unknown, s: FieldShape = shape) => formatValue(v, s, {}, t, names);
+    expect(say(place('r1', 'Room', 's9'))).toBe('Room r1');
+    expect(say(place('b1', 'Building', 's9'))).toBe('Building b1');
+    expect(say(place('r1', 'Room', 's1'))).toBe('Walls');
+    // of a kind that the model doesn't have, or nothing said at all
+    expect(say(place('x', 'Ship', 's9'))).toBe('Placed on a plan');
+    expect(say(place('r1', 'Room', 's9'), { type: 'place' })).toBe('Placed on a plan');
+    expect(say(null)).toBe('Not placed yet');
+    expect(
+      say(
+        {
+          sheets: [
+            { id: 's1', name: 'Walls' },
+            { id: 's2', name: 'Roof' },
+          ],
+        },
+        { type: 'plan' },
+      ),
+    ).toBe('Walls, Roof');
+    expect(say({ sheets: [] }, { type: 'plan' })).toBe('—');
+  });
+
+  it('leads to what a place is on, but not to the record that has the place', () => {
+    expect(targetOf(place('b1', 'Building', 's9'), shape)).toEqual({ aggregate: 'Building', id: 'b1' });
+    const own = withPlace({ type: 'place' }, plans!.places['Trailer.damages.place']);
+    expect(targetOf({ of: 't1', sheet: 's', x: 1, y: 2 }, own)).toBeUndefined();
+    expect(targetOf('r1', { type: 'id', id: 'Room' })).toEqual({ aggregate: 'Room', id: 'r1' });
+    expect(referencedAggregates({ a: shape, b: own })).toEqual(['Building', 'Room']);
+  });
+
+  it('groups what stands on the same sheets, and only what is shown', () => {
+    const everything = () => true;
+    const doors = { ...reads['roomDetails']!.related![0]!, request: 'doors', label: 'Doors' };
+    const app = {
+      ...sites,
+      reads: {
+        ...reads,
+        doors: reads['cameras']!,
+        roomDetails: { ...reads['roomDetails']!, related: [...reads['roomDetails']!.related!, doors] },
+      },
+    };
+    expect(
+      planGroups(app, 'roomDetails', everything).map((g) => [g.sheets.field, g.sources.map((s) => s.key)]),
+    ).toEqual([['plan', ['cameras/room', 'doors/room']]]);
+    expect(planGroups(app, 'roomDetails', ({ list }) => list === doors)[0]?.sources.map((s) => s.key)).toEqual([
+      'doors/room',
+    ]);
+    expect(planGroups(app, 'trailerDetails', everything)[0]).toMatchObject({
+      sheets: { aggregate: 'TrailerModel', field: 'drawings' },
+      sources: [{ key: 'damages', label: ['entries.TrailerDetails.damages', 'field.Trailer.damages'] }],
+    });
+    const { plans: _, ...silent } = app;
+    expect(_).toBeDefined();
+    expect(planGroups(silent, 'roomDetails', everything)).toEqual([]);
+    expect(
+      planGroups({ ...app, plans: { places: { 'Camera.place': 'code' }, inputs: {} } }, 'roomDetails', everything),
+    ).toEqual([]);
+  });
+
+  it('asks a set filter with a set, as the endpoint reads it', () => {
+    const list = { kind: 'list', params: {}, fields: {}, filters: { rooms: { type: 'list' }, room: { type: 'uuid' } } };
+    expect(asQuery(list, { rooms: 'r1', room: 'r1', limit: 5 })).toEqual({ rooms: ['r1'], room: 'r1', limit: 5 });
+    expect(asQuery(list, { rooms: ['r1', 'r2'] })).toEqual({ rooms: ['r1', 'r2'] });
+  });
+
+  it('has the words of the plans themselves', () => {
+    for (const [id, [english, german]] of Object.entries(placeWords)) {
+      if (id === 'plan.otherSpot') continue; // only a change history says it
+      expect([id, english]).toEqual([id, { ...plansEn, ...placingEn }[id]]);
+      expect([id, german]).toEqual([id, { ...plansDe, ...placingDe }[id]]);
+    }
+    const own = Object.assign((id: string) => `own ${id}`, {
+      has: (id: string) => id === 'plan.unplaced',
+      locale: 'de-AT',
+    });
+    expect([placeWord(own, 'plan.unplaced'), placeWord(own, 'plan.somewhere')]).toEqual([
+      'own plan.unplaced',
+      'Auf einem Plan eingezeichnet',
+    ]);
   });
 });
 

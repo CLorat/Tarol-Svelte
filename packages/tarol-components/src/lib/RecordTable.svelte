@@ -9,7 +9,7 @@
   import { getMessages } from '@clorat/tarol-design';
   import type { Snippet } from 'svelte';
   import { getScreenContext } from './screen-context.js';
-  import { formatValue, memberLabel, type FieldShape } from './screens.js';
+  import { formatValue, memberLabel, targetOf, type FieldShape } from './screens.js';
 
   interface Props {
     /** The field's value: a record, or a list of them. */
@@ -53,7 +53,8 @@
           <tr>
             {#each members as [m, s] (m)}
               {const v = $derived(row[m])}
-              {const to = $derived(s.type === 'id' && s.id && typeof v === 'string' ? ctx.href(s.id, v) : undefined)}
+              {const at = $derived(targetOf(v, s))}
+              {const to = $derived(at && ctx.href(at.aggregate, at.id))}
               <td>
                 {#if to}<a href={to}>{formatValue(v, s, ctx.texts, t, names, ctx.format)}</a>{:else}{formatValue(
                     v,
