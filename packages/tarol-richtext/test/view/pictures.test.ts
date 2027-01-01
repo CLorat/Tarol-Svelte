@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EditorOptions } from '../../src/lib/editor.js';
+import { limits } from '../../src/lib/form/check.js';
 import type { Part } from '../../src/lib/form/types.js';
 import type { Picture, Sending, Upload } from '../../src/lib/pictures.js';
 import { sizeOf, toolsOf } from '../../src/lib/pictures/shrink.js';
@@ -340,7 +341,7 @@ describe('pasted pictures', () => {
   });
   it('that are too many are said', async () => {
     const onLost = vi.fn();
-    const many = Array.from({ length: 19 }, (_, i) => image(`iiiii${String.fromCharCode(97 + i)}`));
+    const many = Array.from({ length: limits.images - 1 }, (_, i) => image(`iiii${String(i).padStart(2, '0')}`));
     const { root, editor } = open([p('aaaaaa', 'a'), ...many], { onLost });
     await paste(root, [await picture(9, 9), await picture(9, 9), await picture(9, 9)]);
     expect(editor.uploads).toHaveLength(1);
@@ -459,10 +460,10 @@ describe('pictures that come with the words of another program', () => {
 
 describe('what a picture is before it is sent', () => {
   const tools = toolsOf(() => document);
-  const made = async (file: File, limits = tools): Promise<{ type: string; bytes: number; bitmap: ImageBitmap }> => {
-    const seen: Picture = await limits.look(file);
-    const blob = await limits.shrink(file, seen);
-    limits.forget(seen);
+  const made = async (file: File, by = tools): Promise<{ type: string; bytes: number; bitmap: ImageBitmap }> => {
+    const seen: Picture = await by.look(file);
+    const blob = await by.shrink(file, seen);
+    by.forget(seen);
     const bitmap = await createImageBitmap(blob);
     expect([bitmap.width, bitmap.height]).toEqual([seen.width, seen.height]);
     return { type: blob.type, bytes: blob.size, bitmap };
