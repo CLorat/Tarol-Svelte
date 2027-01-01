@@ -137,6 +137,7 @@ const document = {
         },
       },
       State: { type: 'string', enum: ['Open'] },
+      Plan: { type: 'object', 'x-tarol-import': { name: 'PlanSheets', from: '@clorat/tarol-components/plans' } },
     },
   },
   'x-tarol-types': ['State'],
@@ -202,7 +203,9 @@ function problems(code: string): string[] {
   ).parseDiagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' '));
   for (const s of file.statements)
     if (
-      !ts.isImportDeclaration(s) &&
+      // the types of a package (x-tarol-import) are imported and exported again: never a module that only runs, or another's export
+      !(ts.isImportDeclaration(s) && s.importClause) &&
+      !(ts.isExportDeclaration(s) && !s.moduleSpecifier) &&
       !ts.isInterfaceDeclaration(s) &&
       !ts.isTypeAliasDeclaration(s) &&
       !ts.isFunctionDeclaration(s) &&
@@ -231,6 +234,7 @@ describe('a hostile document', () => {
       'operations: {',
       'files: {',
       'CardsFacets',
+      "import type { PlanSheets as Plan } from '@clorat/tarol-components/plans';",
     ])
       expect(code).toContain(text);
   });

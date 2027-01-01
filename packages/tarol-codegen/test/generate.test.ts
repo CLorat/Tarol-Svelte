@@ -26,6 +26,9 @@ function typecheck(files: Record<string, string>): string[] {
       lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'],
       types: [],
       paths: {
+        '@clorat/tarol-components/plans': [
+          new URL('../../tarol-components/dist/plans/stored.d.ts', import.meta.url).pathname,
+        ],
         '@clorat/tarol-client': [new URL('../../tarol-client/dist/index.d.ts', import.meta.url).pathname],
         '@clorat/tarol-client/push': [new URL('../../tarol-client/dist/push.d.ts', import.meta.url).pathname],
         '@clorat/tarol-richtext': [new URL('../../tarol-richtext/dist/index.d.ts', import.meta.url).pathname],
@@ -1948,5 +1951,127 @@ export const change: TextPartChange = { op: 'added', after: same.parts[0] ?? nul
     );
     expect(other).toContain('export interface Later {');
     expect(other).not.toContain('tarol-richtext');
+  });
+});
+
+describe('a type that an npm package has (x-tarol-import)', () => {
+  const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
+  const from = (type: string, name: string, from: string): Schema => ({
+    type: 'object',
+    'x-tarol-type': type,
+    'x-tarol-import': { name, from },
+  });
+  const plans = '@clorat/tarol-components/plans';
+  const richtext = '@clorat/tarol-richtext';
+  const schemas: Record<string, Schema> = {
+    FormattedText: from('FormattedText', 'FormattedText', richtext),
+    PlaceOnPlan: from('PlaceOnPlan', 'PlaceOnPlan', plans),
+    PlanSheets: from('PlanSheets', 'PlanSheets', plans),
+    TextPart: from('TextPart', 'Part', richtext),
+    DrawBuilding: {
+      type: 'object',
+      required: ['plan', 'camera', 'note', 'part'],
+      properties: {
+        plan: ref('PlanSheets'),
+        camera: { oneOf: [{ type: 'null' }, ref('PlaceOnPlan')] },
+        note: ref('FormattedText'),
+        part: ref('TextPart'),
+      },
+    },
+  };
+  const draw = { '/buildings/draw': post('DrawBuilding', 'DrawBuilding') };
+  const code = generate(doc(schemas, draw));
+
+  it('is imported from there, once for each package, and exported again', () => {
+    expect(code.match(/^import type .* from '@clorat\/tarol-(?!client).*$/gm)).toEqual([
+      "import type { FormattedText, Part as TextPart } from '@clorat/tarol-richtext';",
+      "import type { PlaceOnPlan, PlanSheets } from '@clorat/tarol-components/plans';",
+    ]);
+    expect(code).toContain('export type { FormattedText, TextPart, PlaceOnPlan, PlanSheets };');
+    expect(code).not.toMatch(/(type|interface) (PlanSheets|PlaceOnPlan|TextPart)\b/);
+  });
+
+  it('decides the field of a form, by both of its members together', () => {
+    expect(code).toMatch(/plan: \{\s*type: "plan",\s*\}/);
+    expect(code).toMatch(/camera: \{\s*type: "place",\s*nullable: true,\s*\}/);
+    expect(code).toMatch(/note: \{\s*type: "formatted",\s*\}/);
+    expect(code).toMatch(/part: \{\s*type: "unknown",\s*\}/);
+    // an application's own PlaceOnPlan and FormattedText are not ours
+    const own = generate(
+      doc(
+        {
+          ...schemas,
+          PlaceOnPlan: from('PlaceOnPlan', 'PlaceOnPlan', '@other/plans'),
+          PlanSheets: from('PlanSheets', 'PlanSheet', plans),
+          FormattedText: from('FormattedText', 'FormattedText', '@other/texts'),
+        },
+        draw,
+      ),
+    );
+    expect(own).not.toMatch(/type: "(plan|place|formatted)"/);
+    expect(own).toContain("import type { PlanSheet as PlanSheets } from '@clorat/tarol-components/plans';");
+  });
+
+  it('compiles with the types of the packages', () => {
+    const app = (plan: string) => ({
+      'api.ts': code,
+      'app.ts': `import type { DrawBuilding, PlanSheets } from './api.js';
+import type { PlanSheets as Theirs } from '@clorat/tarol-components/plans';
+export const plan: Theirs = ${plan};
+export const same: PlanSheets = plan;
+export const place: DrawBuilding['camera'] = { of: 'b', sheet: 's', x: 1, y: 2 };`,
+    });
+    expect(typecheck(app("{ sheets: [{ id: 's', name: 'Roof', picture: { id: 'p' } }] }"))).toEqual([]);
+    expect(typecheck(app('{ floors: [] }')).join()).toContain('floors');
+  });
+
+  it('gives the same module as a document that only says x-tarol-type, from an older server', () => {
+    const texts = (marked: boolean): string =>
+      generate(
+        doc(
+          Object.fromEntries(
+            [
+              ['FormattedText', 'FormattedText'],
+              ['TextPart', 'Part'],
+              ['TextRun', 'Run'],
+            ].map(([type = '', name = '']) => [
+              type,
+              marked ? from(type, name, richtext) : { type: 'object', 'x-tarol-type': type },
+            ]),
+          ),
+        ),
+      );
+    expect(texts(true)).toBe(texts(false));
+    expect(texts(false)).toContain('Part as TextPart');
+  });
+
+  it.each([
+    ['name', "x } from 'y'; PWN; //"],
+    ['name', 'a-b'],
+    ['name', 'default'],
+    ['name', ''],
+    ['name', 7],
+    ['from', "a'; PWN; //"],
+    ['from', 'a\n'],
+    ['from', './mine'],
+    ['from', '../mine'],
+    ['from', '@clorat/../mine'],
+    ['from', '/mine'],
+    ['from', 'https://example.org/a.js'],
+    ['from', 'node:fs'],
+    ['from', '@clorat'],
+    ['from', 'a//b'],
+    ['from', ''],
+    ['from', null],
+  ])('refuses what is no %s: %j', (member, value) => {
+    const wrong = { ...schemas['PlanSheets'], 'x-tarol-import': { name: 'A', from: 'b', [member]: value } } as Schema;
+    expect(() => generate(doc({ 'Plan/Sheets': wrong }))).toThrow(
+      `#/components/schemas/Plan~1Sheets/x-tarol-import/${member}: `,
+    );
+  });
+
+  it('refuses a mark that is none', () => {
+    const wrong = { type: 'object', 'x-tarol-import': null } as unknown as Schema;
+    expect(() => generate(doc({ Plan: wrong }))).toThrow('#/components/schemas/Plan/x-tarol-import/name: ');
   });
 });
