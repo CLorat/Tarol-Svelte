@@ -62,6 +62,7 @@ description: >-
    Without `from` neither happens: the version is read at submit, so it is for values that are not the record's (a bid).
 6c. A button without a form (choose, delete): `const main = action(requests.chooseMain)` at init, then
    `main.run({ location }, { expectedVersion })`; show `main.pending` and `t(main.code)` (the refusal's or first field's code).
+   After a 409 `Stream.VersionConflict` it reads the page's data again by itself before the run ends; the person presses again.
 7. Codes are not messages: map `form.error(path)` and `violation.code` to text through the message catalogue
    (`@clorat/tarol-design`), never hard-code user text.
 

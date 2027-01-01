@@ -30,7 +30,8 @@ export interface Action<I, T> {
   readonly requestId: string | undefined;
   /**
    * Sends the change. A run while one is pending does nothing and returns `undefined`. A retry of the same input after a
-   * failure reuses the idempotency key.
+   * failure reuses the idempotency key. After a 409 `Stream.VersionConflict` the client's queries read again before the run
+   * ends, as after an own change: the page then shows what changed, and the next run sends the version of that.
    */
   run(input: I, options?: RunOptions): Promise<Result<T> | undefined>;
   /** Clears the violation (e.g. when the user closes the message). */
@@ -90,6 +91,9 @@ export function action<I, T = undefined>(
         } else {
           violation = r.violation;
           requestId = r.requestId;
+          // else every further press would send the old version again
+          if (r.violation.kind === 'error' && r.violation.code === 'Stream.VersionConflict')
+            await revalidated(client, true);
         }
         return r;
       } finally {

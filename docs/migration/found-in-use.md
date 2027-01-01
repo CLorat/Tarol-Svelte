@@ -63,3 +63,16 @@ read got it as unchanged (304), and with the other pages unchanged too, `all` to
 * `list` was never affected: it takes every answer.
 
 Test: `tarol-svelte/test/all.svelte.test.ts`, "shows what a read that was given up had begun to fetch" (with the real client and its cache).
+
+## 4. A button refused for an old version stayed refused **[verified]**
+
+`action(…)` with `expectedVersion` is refused with 409 `Stream.VersionConflict` when somebody else changed the record. A form with `from` then reads
+the page's data again (SV-62); a button didn't, so it sent the same old version with every press.
+
+* After that refusal every query of the client reads again before the run ends, as after an own change. `pending` stays `true` until then, so a
+  quick second press can't send the old version. The refusal stays in `violation` and `code`: the person decides whether the change is still
+  wanted. Nothing is sent again by itself.
+* It doesn't depend on `expectedVersion`: the server can refuse a change so without it too, and what is shown is then just as old.
+* Any other refusal reads nothing, as before.
+
+Tests: `tarol-svelte/test/action.svelte.test.ts`, "reads the data of the page again …" and "reads nothing after another refusal".

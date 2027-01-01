@@ -27,6 +27,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 - tarol-svelte: a `changeHistory` that was opened right after a change shows it without being opened again. While the server's change log is behind (`stale`), the history asks again by itself, five times within about half a minute. It keeps waiting for a pushed message also when the page gets the focus meanwhile, and what is shown stays as it is while it asks.
 - tarol-svelte: `loading` of `list`, `query`, `all` and `changeHistory` is true from the moment their question changes, not from the effect that sends it, and until the new answer also when a next page of the question before ends first. A `Combobox` over a list, in which Enter had been pressed for the new text, took the only row found for the text before. The function that gives the request may read `$state` and must not write it.
 - tarol-svelte: `all` of a list with several pages shows what changed on the first page also when a read was given up after that page. The next read got the page as unchanged and kept the old rows until something changed again.
+- tarol-svelte: an `action` that is refused because the data is older than the server's (409 `Stream.VersionConflict`) reads the page's data again before its run ends, as a form with `from` does. Every further press was refused too, until something else read again.
 
 ### Fixed
 
