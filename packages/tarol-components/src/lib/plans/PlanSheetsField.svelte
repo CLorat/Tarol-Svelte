@@ -6,6 +6,7 @@
   the usual conflict. Pictures are sent at once, by `upload`; the plan is saved with the form.
 -->
 <script lang="ts">
+  import { Button, getMessages } from '@clorat/tarol-design';
   import { at } from '@clorat/tarol-svelte';
   import type { PlanSheetsFieldProps } from './props.js';
   import type { PlanSheets } from './stored.js';
@@ -14,7 +15,9 @@
   let { busy = $bindable(false), ...given }: PlanSheetsFieldProps = $props();
   const say = words();
   const sheets = $derived((at(given.form.values, given.path) as PlanSheets | null | undefined)?.sheets ?? []);
-  const loading = import('./PlanSheetsEditor.svelte');
+  const t = getMessages();
+  const load = () => import('./PlanSheetsEditor.svelte');
+  let loading = $state.raw(load());
 </script>
 
 {#await loading}
@@ -30,6 +33,7 @@
   <Editor {...given} bind:busy />
 {:catch}
   <p role="alert">{given.label}: {say('plan.failed')}</p>
+  <Button variant="secondary" onclick={() => (loading = load())}>{t('ui.retry')}</Button>
 {/await}
 
 <style>

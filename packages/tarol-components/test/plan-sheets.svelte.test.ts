@@ -296,7 +296,12 @@ describe('new sheets', () => {
     await expect.poll(alerts).toEqual(['Roof: The file is too large (at most 10 MB).']);
     // one that failed is no reason to wait
     await expect.element(button('Save')).not.toHaveAttribute('aria-disabled', 'true');
+    // the same file is as large the next time
+    expect(button('Try again').query()).toBeNull();
+    await userEvent.click(button('Leave it out'));
     server.fail = () => new TypeError('Failed to fetch');
+    await choose('Add sheets', await drawn('Roof.png', 30, 20));
+    await expect.poll(alerts).toEqual([`Roof: ${String(en['Network'])}`]);
     await userEvent.click(button('Try again'));
     await expect.poll(alerts).toEqual([`Roof: ${String(en['Network'])}`]);
     server.fail = undefined;
@@ -422,7 +427,7 @@ describe('a new drawing', () => {
     await expect
       .element(question)
       .toHaveAccessibleDescription(
-        'The new drawing of Ground floor lies half transparent over the old one. 1 entry that you may see stands there.',
+        'The new drawing of Ground floor lies half transparent over the old one. 1 entry that you may see stands there. Click or tap it for its name.',
       );
     await expect.element(page.getByText('Do the entries still fit?')).toHaveFocus();
     expect(asked).toContain(ground.picture.id);
@@ -449,6 +454,7 @@ describe('a new drawing', () => {
     await expect.element(page.getByText('Do the entries still fit?')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await expect.element(page.getByText('Do the entries still fit?')).not.toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 200));
     expect(server.files).toEqual([]);
     expect(held()).toEqual({ sheets: [ground, upper] });
     await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
@@ -542,6 +548,371 @@ describe('a new drawing', () => {
     expect(sheet.style.transform).not.toBe(at);
     await userEvent.keyboard('0');
     expect(sheet.style.width).toBe(before);
+  });
+});
+
+describe('found by who tried it', () => {
+  const items = [on('Camera 1', ground.id), on('Door', ground.id)];
+  const tall = () => drawn('tall.png', 200, 900);
+  const later = () => {
+    let go: () => void = () => undefined;
+    return [
+      new Promise<void>((done) => (go = done)),
+      () => {
+        go();
+      },
+    ] as const;
+  };
+  const question = () => page.getByRole('group', { name: 'Do the entries still fit?' });
+  /** Presses the form's button although it looks as if it did nothing. */
+  const save = async () => {
+    (button('Save').element() as HTMLElement).click();
+    await tick();
+  };
+
+  it('compares a new drawing for a sheet that was put back: what stood there comes back with it', async () => {
+    const { server } = await render({
+      plan: [ground],
+      removed: [roof, { ...ground, picture: { id: uuid(99), width: 7, height: 9 } }],
+    });
+    await userEvent.click(button('Put Roof back'));
+    await choose('New drawing for Roof', await tall());
+    await expect.poll(() => alerts().join()).toContain('(200 × 900) than the old one (300 × 200)');
+    // and what the plan has now counts more than its history
+    await choose('New drawing for Ground floor', await tall());
+    await expect.poll(() => alerts().join()).toContain('than the old one (4,000 × 2,000)');
+    expect(server.files).toEqual([]);
+  });
+
+  it('compares it also when the plan was saved without the sheet before', async () => {
+    const { server } = await render({ plan: [ground, roof] });
+    await userEvent.click(button('Remove Roof'));
+    server.v = { plan: { sheets: [ground] } };
+    server.version = 2;
+    flushSync();
+    await userEvent.click(button('Put Roof back'));
+    await choose('New drawing for Roof', await tall());
+    await expect.poll(() => alerts().join()).toContain('than the old one (300 × 200)');
+    await choose('New drawing for Roof', await drawn('same.png', 600, 400));
+    await expect.element(question()).toBeVisible();
+    expect(server.files).toEqual([]);
+  });
+
+  it('sends a picture as what it is, whatever its name says', async () => {
+    const { server } = await render({ plan: [] });
+    const png = await drawn('a.png', 30, 20);
+    await choose('Add sheets', new File([png], 'photo.jpg', { type: 'image/jpeg' }));
+    await expect.poll(names).toEqual(['photo']);
+    expect(server.files[0]?.blob.type).toBe('image/png');
+    expect(server.files[0]?.blob.size).toBe(png.size);
+  });
+
+  it('draws one anew that moves, or whose turn can’t be read', async () => {
+    const { server } = await render({ plan: [] });
+    const png = new Uint8Array(await (await drawn('a.png', 30, 20)).arrayBuffer());
+    // after the head: a chunk that says how many pictures there are
+    const chunk = (name: string, ...data: number[]) => {
+      const all = [...Array.from(name, (c) => c.charCodeAt(0)), ...data];
+      let crc = -1;
+      for (const b of all) {
+        crc ^= b;
+        for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+      }
+      return [0, 0, 0, data.length, ...all, ...[24, 16, 8, 0].map((by) => (~crc >>> by) & 255)];
+    };
+    const int = (n: number) => [0, 0, 0, n];
+    const moves = [
+      ...chunk('acTL', ...int(1), ...int(0)),
+      ...chunk('fcTL', ...int(0), ...int(30), ...int(20), ...int(0), ...int(0), 0, 1, 0, 1, 0, 0),
+    ];
+    const jpeg = await turned(await drawn('b.jpg', 30, 20, 'image/jpeg'), 1);
+    const cut = new Uint8Array(await jpeg.arrayBuffer());
+    // where its list begins is beyond its end
+    cut.set([0x7f, 0xff, 0xff, 0xff], 2 + 4 + 6 + 4);
+    await choose(
+      'Add sheets',
+      new File([png.slice(0, 33), new Uint8Array(moves), png.slice(33)], 'moves.png', { type: 'image/png' }),
+      new File([cut], 'cut.jpg', { type: 'image/jpeg' }),
+    );
+    await expect.poll(() => [names(), alerts()]).toEqual([['moves', 'cut'], []]);
+    const texts = await Promise.all(
+      server.files.map(async ({ blob }) => new TextDecoder('latin1').decode(await blob.arrayBuffer())),
+    );
+    expect(texts.map((t) => t.includes('acTL') || t.includes('Exif'))).toEqual([false, false]);
+  });
+
+  it('makes no small picture that is longer than the server takes', async () => {
+    const { server } = await render({ plan: [] });
+    await choose('Add sheets', await drawn('line.png', 1, 3000), await drawn('pole.png', 2, 5000));
+    await expect.poll(names).toEqual(['line', 'pole']);
+    const small = await Promise.all([1, 3].map(async (i) => pixels(server.files[i]!.blob)));
+    expect(small.map((p) => [p.width, p.height])).toEqual([
+      [1, 1600],
+      [1, 1600],
+    ]);
+  });
+
+  it('doesn’t let the form go while a question is open, or a picture is missing', async () => {
+    const { server } = await render({ items });
+    await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
+    await expect.element(question()).toBeVisible();
+    button('Save').element().focus();
+    await save();
+    expect(alerts()).toEqual(['Not saved: say first what happens with the new drawing.']);
+    await expect.element(page.getByText('Do the entries still fit?')).toHaveFocus();
+    await userEvent.click(button('Cancel'));
+    expect(alerts()).toEqual([]);
+    await choose('New drawing for Ground floor', await tall());
+    await expect.element(button('Add it as a new sheet')).toBeVisible();
+    await save();
+    expect(alerts()).toContain('Not saved: say first what happens with the new drawing.');
+    await expect.element(button('Add it as a new sheet')).toHaveFocus();
+    server.fail = () => new Error();
+    await userEvent.click(button('Add it as a new sheet'));
+    await expect.poll(alerts).toHaveLength(1);
+    await save();
+    expect(alerts()).toContain('Not saved: a picture is missing. Try it again or leave it out first.');
+    await userEvent.click(button('Leave it out'));
+    expect([alerts(), server.saves]).toEqual([[], []]);
+    await save();
+    await expect.poll(() => server.saves.length).toBe(1);
+  });
+
+  it('the form waits no longer when the field goes away while a picture is on its way', async () => {
+    const { server, given } = await render({ plan: [] });
+    server.hold = new Promise(() => undefined);
+    await choose('Add sheets', await drawn('Roof.png', 30, 20));
+    await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
+    given.shown = false;
+    flushSync();
+    await expect.element(button('Save')).not.toHaveAttribute('aria-disabled', 'true');
+    await expect.element(button('Save')).not.toHaveAttribute('aria-busy');
+  });
+
+  it('says that a picture can’t be had, without an error nobody catches, and asks for each once', async () => {
+    const errors: unknown[] = [];
+    const caught = (e: PromiseRejectionEvent) => {
+      errors.push(e.reason);
+      e.preventDefault();
+    };
+    addEventListener('unhandledrejection', caught);
+    const { given } = await render({ items });
+    const asked: string[] = [];
+    given.picture = ((id: string) => (
+      asked.push(id),
+      Promise.reject(new Error('offline'))
+    )) as unknown as typeof given.picture;
+    await userEvent.click(button('Remove Ground floor'));
+    await userEvent.click(button('Put Ground floor back'));
+    await expect.poll(() => document.querySelectorAll('.t-sheets-picture small').length).toBe(0);
+    await unmount(app!);
+    const client = fakeClient(0).client;
+    const server = new Server();
+    server.v = { plan: { sheets: [ground, upper] } };
+    const props = { client, server, upload: server.upload, picture: given.picture, locale: 'en', words: en, items };
+    app = mount(Sheets, { target: document.body, props });
+    await expect.poll(() => document.querySelectorAll('.t-sheets-picture small').length).toBe(2);
+    expect(document.querySelector('.t-sheets-picture')?.textContent).toBe('The picture of this sheet can’t be shown.');
+    await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
+    await expect.poll(() => question().element().textContent).toContain('The picture of this sheet can’t be shown.');
+    await new Promise((r) => setTimeout(r, 50));
+    removeEventListener('unhandledrejection', caught);
+    expect(errors).toEqual([]);
+    expect(asked).toEqual([ground.picture.small, upper.picture.id, ground.picture.id]);
+  });
+
+  it('asks for an address once, also when the sheet is taken out and put back', async () => {
+    const { asked } = await render({ plan: [ground, upper] });
+    await userEvent.click(button('Move Ground floor down'));
+    await userEvent.click(button('Remove First floor'));
+    await userEvent.click(button('Put First floor back'));
+    await expect.poll(() => document.querySelectorAll('.t-sheets-picture img').length).toBe(2);
+    expect(asked).toEqual([ground.picture.small, upper.picture.id]);
+  });
+
+  it('sends no small picture for one that was cancelled, nor anything for a sheet that was taken out', async () => {
+    const { server } = await render({ plan: [ground, upper] });
+    let [hold, go] = later();
+    server.hold = hold;
+    await choose('Add sheets', await drawn('big.png', 2000, 1000));
+    await expect.element(page.getByRole('progressbar')).toBeVisible();
+    await userEvent.click(button('Cancel'));
+    go();
+    await expect.poll(() => server.files.length).toBe(1);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(server.files.length).toBe(1);
+    [hold, go] = later();
+    server.hold = hold;
+    await choose('New drawing for First floor', await drawn('new.png', 300, 200));
+    await userEvent.click(button('Yes, they fit'));
+    await expect.element(page.getByRole('progressbar')).toBeVisible();
+    await userEvent.click(button('Remove First floor'));
+    go();
+    await expect.poll(() => server.files.length).toBe(2);
+    expect(server.files[1]?.signal.aborted).toBe(true);
+    await userEvent.click(button('Put First floor back'));
+    expect(held()?.sheets[1]).toEqual(upper);
+  });
+
+  it('keeps no file that it doesn’t show, whatever becomes of it', async () => {
+    const live = new Set<string>();
+    const [make, free] = [URL.createObjectURL.bind(URL), URL.revokeObjectURL.bind(URL)];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      const url = make(b);
+      live.add(url);
+      return url;
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url) => {
+      live.delete(url);
+      free(url);
+    });
+    const { given } = await render({ items });
+    const broken = new File([(await drawn('a.png', 30, 20)).slice(0, 40)], 'broken.png');
+    await choose('Add sheets', broken);
+    await expect.poll(alerts).toHaveLength(1);
+    await userEvent.click(button('Leave it out'));
+    expect(live.size).toBe(0);
+    for (const n of [1, 2]) {
+      await choose('New drawing for Ground floor', await drawn('new.png', 2000 * n, 1000 * n));
+      await expect.element(question()).toBeVisible();
+      await expect.poll(() => live.size).toBe(1);
+    }
+    await userEvent.click(button('Cancel'));
+    expect(live.size).toBe(0);
+    // of one that was sent only what is shown is left
+    await choose('Add sheets', await drawn('Roof.png', 30, 20));
+    await expect.poll(names).toEqual(['Ground floor', 'First floor', 'Roof']);
+    await expect.poll(() => live.size).toBe(1);
+    await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
+    await expect.element(question()).toBeVisible();
+    // the field goes while a question is open
+    given.shown = false;
+    flushSync();
+    expect(live.size).toBe(0);
+    // and while a drawing is being looked at
+    given.shown = true;
+    await expect.element(button('Add sheets')).toBeVisible();
+    await choose('New drawing for Ground floor', await drawn('large.png', 6000, 3000));
+    given.shown = false;
+    flushSync();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(live.size).toBe(0);
+  });
+
+  it('asks about two sheets at once, and shows that it is looking at a large one', async () => {
+    await render({ items });
+    const large = await drawn('large.png', 4000, 2000);
+    const little = await drawn('little.png', 300, 200);
+    const [hold, go] = later();
+    const bytes = new Response(large.slice(0, 1024)).arrayBuffer();
+    vi.spyOn(Blob.prototype, 'arrayBuffer').mockImplementationOnce(() => hold.then(() => bytes));
+    await choose('New drawing for Ground floor', large);
+    await expect.element(page.getByText('Being prepared')).toBeVisible();
+    await expect.element(button('Save')).toHaveAttribute('aria-disabled', 'true');
+    await choose('New drawing for First floor', little);
+    await expect.poll(() => document.querySelectorAll('.t-fits').length).toBe(1);
+    go();
+    await expect.poll(() => document.querySelectorAll('.t-fits').length).toBe(2);
+  });
+
+  it('keeps the new drawing of a sheet that somebody else has taken out meanwhile', async () => {
+    const { server } = await render({ plan: [ground, upper], items });
+    const [hold, go] = later();
+    server.hold = hold;
+    await choose('New drawing for First floor', await drawn('new.png', 600, 400));
+    await userEvent.click(button('Yes, they fit'));
+    await expect.element(page.getByRole('progressbar')).toBeVisible();
+    await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
+    await expect.element(question()).toBeVisible();
+    server.v = { plan: { sheets: [roof] } };
+    server.version = 2;
+    flushSync();
+    // it is still said what is on its way, and what has nowhere to go
+    await expect
+      .poll(alerts)
+      .toEqual(['Ground floor: This sheet is no longer in the plan, so it can’t get a new drawing.']);
+    await expect.element(page.getByText('First floor: Being sent')).toBeVisible();
+    go();
+    await expect
+      .poll(() => alerts().join())
+      .toContain('First floor is no longer in the plan. It is below, with the new drawing, and you can put it back.');
+    await userEvent.click(button('Put First floor back'));
+    expect(held()).toEqual({
+      sheets: [roof, { ...upper, picture: { id: uuid(100), width: 600, height: 400 } }],
+    });
+  });
+
+  it('offers the sheets that were added here again after the other one’s plan was taken', async () => {
+    const { server } = await render({ plan: [ground] });
+    await choose('Add sheets', await drawn('Attic.png', 30, 20));
+    await expect.poll(names).toEqual(['Ground floor', 'Attic']);
+    const mine = held()?.sheets[1];
+    server.v = { plan: { sheets: [{ ...ground, name: 'Hall' }] } };
+    server.version = 2;
+    flushSync();
+    await userEvent.click(button('Use the new value'));
+    expect(names()).toEqual(['Hall']);
+    await userEvent.click(button('Put Attic back'));
+    expect(held()?.sheets).toEqual([{ ...ground, name: 'Hall' }, mine]);
+  });
+
+  it('keeps the focus after “Try again”, and when the picture is there', async () => {
+    const { server } = await render({ plan: [] });
+    server.fail = () => new Error();
+    await choose('Add sheets', await drawn('Roof.png', 30, 20));
+    await expect.element(button('Try again')).toBeVisible();
+    server.fail = undefined;
+    const [hold, go] = later();
+    server.hold = hold;
+    await userEvent.click(button('Try again'));
+    await expect.element(button('Cancel')).toHaveFocus();
+    go();
+    await expect.poll(names).toEqual(['Roof']);
+    await expect.element(button('Add sheets')).toHaveFocus();
+  });
+
+  it('shows the old or the new drawing alone, and the name of an entry by a tap or by keys', async () => {
+    await render({
+      items: [on('Camera 1', ground.id), { ...on('Door', ground.id), place: { sheet: ground.id, x: 7500, y: 4000 } }],
+    });
+    await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
+    await expect.element(question()).toBeVisible();
+    const both = () =>
+      [...question().element().querySelectorAll('img')].map((i) => {
+        const s = getComputedStyle(i);
+        return s.visibility === 'hidden' ? 0 : Number(s.opacity);
+      });
+    await expect.poll(both).toEqual([1, 0.5]);
+    await expect.element(button('Both')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(button('Old'));
+    expect(both()).toEqual([1, 0]);
+    await userEvent.click(button('New'));
+    expect(both()).toEqual([0, 1]);
+    await expect.element(button('New')).toHaveAttribute('aria-pressed', 'true');
+    const named = () => question().element().querySelector('[role=status]')?.textContent;
+    expect(named()).toBeUndefined();
+    await userEvent.click(question().element().querySelectorAll('[data-drawn]')[1]!);
+    expect(named()).toBe('Door');
+    expect(question().element().querySelector('.t-fits-near')?.getAttribute('title')).toBe('Door');
+    // closer, and to the left and up until the other one is in the middle
+    question().element().querySelector<HTMLElement>('[role=application]')!.focus();
+    await userEvent.keyboard('{+}{+}{+}{ArrowLeft>12/}{ArrowUp>6/}');
+    await expect.poll(named).toBe('Camera 1');
+  });
+
+  it('does nothing while the form is on its way', async () => {
+    const { given } = await render({ plan: [ground, upper] });
+    given.client.change = () => new Promise(() => undefined);
+    await userEvent.fill(page.getByRole('textbox', { name: 'Name of the sheet' }).first(), 'Hall');
+    await save();
+    const press = (name: string) => {
+      (button(name).element() as HTMLElement).click();
+      flushSync();
+    };
+    press('Remove Hall');
+    press('Move Hall down');
+    expect(names()).toEqual(['Hall', 'First floor']);
+    await expect.element(button('Remove Hall')).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

@@ -25,12 +25,15 @@ export interface Drawing extends PlanSize {
   readonly type: 'image/jpeg' | 'image/png' | 'image/webp';
   /** Where it can be seen, until `forget`. */
   readonly url: string;
-  /** Whether a camera wrote into it that it has to be turned. */
-  readonly turned: boolean;
+  /** Whether it has to be drawn anew: a camera wrote into it that it is turned, or it is several pictures that follow each other. */
+  readonly anew: boolean;
 }
 
 const starts = (bytes: Uint8Array, text: string, from = 0): boolean =>
   Array.from(text, (c) => c.charCodeAt(0)).every((c, i) => bytes[from + i] === c);
+
+/** Whether these letters stand somewhere in it. */
+const has = (bytes: Uint8Array, text: string): boolean => new TextDecoder('latin1').decode(bytes).includes(text);
 
 /** What the file is, whatever its name says. */
 function typeOf(bytes: Uint8Array): Drawing['type'] | undefined {
@@ -75,7 +78,10 @@ export async function look(file: File, doc: Document): Promise<Drawing> {
       img.src = url;
     });
     const { naturalWidth: width, naturalHeight: height } = img;
-    return { file, type, url, width, height, turned: type !== 'image/webp' && isTurned(bytes) };
+    // a server counts the pixels of all the pictures in a moving one, and a plan stands still
+    const anew =
+      type === 'image/webp' ? has(bytes, 'ANIM') : isTurned(bytes) || (type === 'image/png' && has(bytes, 'acTL'));
+    return { file, type, url, width, height, anew };
   } catch {
     URL.revokeObjectURL(url);
     throw new Refused('plan.broken');
@@ -102,13 +108,16 @@ async function draw(
   pixels: number,
   ways: readonly Way[],
   most: number,
+  side = Infinity,
 ): Promise<PlanSize & { blob: Blob }> {
   const less = Math.min(1, Math.sqrt(pixels / (from.width * from.height)));
   let width = Math.max(1, Math.floor(from.width * less));
   for (; ; width = Math.floor(width * 0.8)) {
     // the other side follows from this one: the proportions stay as near as whole pixels come
-    const height = Math.max(1, Math.round((from.height * width) / from.width));
-    if (width < 1 || (width < 200 && height < 200)) throw new Refused('Plan.PictureTooLarge');
+    // one that is hardly wider than a pixel can't get narrower
+    const height = Math.min(side, Math.max(1, Math.round((from.height * width) / from.width)));
+    // a small one is drawn as it is, but none is made that small
+    if (width < 1 || (width < from.width && width < 200 && height < 200)) throw new Refused('Plan.PictureTooLarge');
     // the browser makes it smaller while it reads it, beside the page
     const drawn = await createImageBitmap(from.file, {
       resizeWidth: width,
@@ -146,9 +155,10 @@ export interface Prepared extends PlanSize {
  */
 export async function prepare(from: Drawing): Promise<Prepared> {
   const { file, width, height, type } = from;
-  const fine = !from.turned && width * height <= limits.pixels && file.size <= limits.bytes;
+  const fine = !from.anew && width * height <= limits.pixels && file.size <= limits.bytes;
   const { blob: picture, ...size } = fine
-    ? { blob: file, width, height }
+    ? // what it is, whatever its name says: a server compares the two
+      { blob: file.type === type ? file : file.slice(0, file.size, type), width, height }
     : await draw(
         from,
         fewer,
@@ -159,7 +169,7 @@ export async function prepare(from: Drawing): Promise<Prepared> {
   if (side <= limits.small.side) return { picture, ...size, small: undefined };
   // as many pixels as there are when the longer side has 1,600; rounded down, so that it never has one more
   const pixels = width * height * (limits.small.side / side) ** 2;
-  return { picture, ...size, small: (await draw(from, pixels, lossy, limits.small.bytes)).blob };
+  return { picture, ...size, small: (await draw(from, pixels, lossy, limits.small.bytes, limits.small.side)).blob };
 }
 
 /** A name for a sheet from that of its file: "ground_floor.png" is "ground floor". */

@@ -4,7 +4,8 @@
   import { untrack } from 'svelte';
   import type { Drawing } from './drawing.js';
   import { PanZoom } from './pan-zoom.svelte.js';
-  import { depth, letters, mostPins, unit, ways, type PlanItem } from './plan.js';
+  import { depth, letters, mostPins, nearTo, unit, ways, type PlanItem, type Spot } from './plan.js';
+  import PlanZoom from './PlanZoom.svelte';
   import type { PlanSize } from './stored.js';
   import type { Say } from './words.js';
 
@@ -35,6 +36,19 @@
     () => drawing.width,
     () => false,
   );
+  /** Which of the two is seen: where a wall moved, both of its lines are the same grey. */
+  let shown = $state<'both' | 'onlyOld' | 'onlyNew'>('both');
+  /** Where somebody has tapped, or with the keys what is in the middle: the entry there says its name. */
+  let asks = $state.raw<Spot>();
+  const rows = $derived(items.map((item) => ({ item, group: 'here' as const, spot: item.place })));
+  const near = $derived(asks && nearTo(rows, asks)?.item);
+  let view = $state<HTMLElement>();
+  function tap(e: MouseEvent): void {
+    const box = view?.getBoundingClientRect();
+    if (!box || e.detail === 0) return;
+    const [x, y] = look.at(e.clientX - box.left, e.clientY - box.top);
+    asks = { x, y };
+  }
   function keys(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const way = ways[e.key];
@@ -43,6 +57,7 @@
     else if (e.key === '-') look.by(1 / 1.5);
     else if (e.key === '0') look.fit();
     else return;
+    asks = look.zoom > 1 ? { x: look.x, y: look.y } : undefined;
     e.preventDefault();
   }
   let question = $state<HTMLElement>();
@@ -69,15 +84,24 @@
     {say('plan.fitsHow', { name })}
     {items.length > 0 ? say('plan.fitsSeen', { n: items.length }) : say('plan.fitsNone')}
   </p>
+  <div class="t-fits-actions" role="group" aria-label={name}>
+    {#each ['both', 'onlyOld', 'onlyNew'] as const as one (one)}
+      <Button variant="secondary" aria-pressed={shown === one} onclick={() => (shown = one)}>
+        {say(`plan.${one}`)}
+      </Button>
+    {/each}
+  </div>
   <div class="t-fits-stage">
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
     <div
+      bind:this={view}
       {@attach look.attach}
       class={['t-fits-view', { 't-fits-moves': look.moves }]}
       style:aspect-ratio="{unit} / {deep}"
       role="application"
       tabindex="0"
       aria-label={name}
+      onclick={tap}
       onkeydown={keys}
     >
       <div
@@ -86,41 +110,34 @@
         style:height="{deep * look.scale}px"
         style:transform="translate({look.left}px, {look.top}px)"
       >
-        {#await before then src}<img {src} alt="" draggable="false" />{/await}
-        <img class="t-fits-new" src={drawing.url} alt="" draggable="false" />
+        {#await before then src}<img
+            class={{ 't-fits-off': shown === 'onlyNew' }}
+            {src}
+            alt=""
+            draggable="false"
+          />{:catch}
+          <p class="t-fits-over">{say('plan.noPicture')}</p>
+        {/await}
+        <img
+          class={{ 't-fits-new': shown === 'both', 't-fits-off': shown === 'onlyOld' }}
+          src={drawing.url}
+          alt=""
+          draggable="false"
+        />
         {#each items.slice(0, mostPins) as i (i.key)}
           <span
             aria-hidden="true"
             title={i.name}
+            class={{ 't-fits-near': i === near }}
             style:left="{(i.place?.x ?? 0) / 100}%"
             style:top="{(100 * (i.place?.y ?? 0)) / deep}%"
             data-drawn={letters(undefined, i.name)}
           ></span>
         {/each}
       </div>
+      {#if near}<p class="t-fits-over" role="status">{near.name}</p>{/if}
     </div>
-    <div class="t-fits-zoom">
-      <Button
-        variant="secondary"
-        aria-label={say('plan.zoomIn')}
-        title={say('plan.zoomIn')}
-        onclick={() => {
-          look.by(1.5);
-        }}
-      >
-        +
-      </Button>
-      <Button
-        variant="secondary"
-        aria-label={say('plan.zoomOut')}
-        title={say('plan.zoomOut')}
-        onclick={() => {
-          look.by(1 / 1.5);
-        }}
-      >
-        −
-      </Button>
-    </div>
+    <PlanZoom {look} {say} />
   </div>
   <div class="t-fits-actions">
     {#each [{ answer: 'yes', says: 'plan.fitsYes' }, { answer: 'no', says: 'plan.fitsNo' }, { answer: 'cancel', says: 'plan.cancel' }] as const as a (a.answer)}
@@ -187,6 +204,20 @@
   .t-fits-new {
     opacity: 0.5;
   }
+  .t-fits-off {
+    visibility: hidden;
+  }
+  .t-fits-over {
+    position: absolute;
+    inset-block-end: var(--t-space-2);
+    inset-inline-start: var(--t-space-2);
+    max-inline-size: calc(100% - 4.5rem);
+    padding: var(--t-space-1) var(--t-space-3);
+    border: 1px solid var(--t-color-border-strong);
+    border-radius: var(--t-radius-2);
+    background: var(--t-color-bg);
+    pointer-events: none;
+  }
   span {
     position: absolute;
     display: grid;
@@ -202,16 +233,18 @@
     line-height: 1;
     translate: -50% -50%;
   }
+  .t-fits-near {
+    z-index: 1;
+    background: var(--t-color-accent);
+    color: var(--t-color-accent-fg);
+  }
+  .t-fits-actions :global([aria-pressed='true']) {
+    border-color: var(--t-color-accent);
+    background: color-mix(in srgb, var(--t-color-accent) 12%, var(--t-color-bg));
+    box-shadow: inset 0 0 0 1px var(--t-color-accent);
+  }
   span::before {
     content: attr(data-drawn);
-  }
-  .t-fits-zoom {
-    position: absolute;
-    inset-block-start: var(--t-space-2);
-    inset-inline-end: var(--t-space-2);
-    display: flex;
-    flex-direction: column;
-    gap: var(--t-space-2);
   }
   .t-fits-actions {
     display: flex;

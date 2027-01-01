@@ -8,6 +8,7 @@
   import { setAt } from '../paths.js';
   import { forget, freeName, limits, look, nameOf, prepare, Refused, sameName, type Drawing } from './drawing.js';
   import PlanFits from './PlanFits.svelte';
+  import { holds } from './holds.js';
   import type { PlanSheetsFieldProps } from './props.js';
   import {
     readPlan,
@@ -120,7 +121,6 @@
   async function remove(s: StoredPlanSheet): Promise<void> {
     const next = plan.sheets[plan.sheets.indexOf(s) + 1] ?? plan.sheets[plan.sheets.indexOf(s) - 1];
     out = [...out.filter((o) => o.id !== s.id), s];
-    if (asked?.sheet.id === s.id) answer('cancel');
     drop(s.id);
     put(plan.sheets.filter((o) => o !== s));
     said = say('plan.isRemoved', { name: s.name });
@@ -141,26 +141,65 @@
   }
 
   // ---- pictures on their way ----
+  /** What somebody is asked about a new drawing for a sheet. */
+  interface Question {
+    /** The picture that what stands on the sheet stands on. */
+    readonly was: StoredPlanPicture;
+    readonly old: PlanSize;
+    readonly drawing: Drawing;
+    /** Its proportions are others: there is nothing to ask. */
+    readonly other: boolean;
+  }
   interface Coming {
     readonly key: string;
     readonly name: string;
     readonly file: File;
     /** The sheet whose drawing it will be; without it, it will be a new one. */
-    readonly to?: string | undefined;
-    readonly state: 'waiting' | 'preparing' | 'sending' | 'failed';
+    readonly to?: StoredPlanSheet | undefined;
+    readonly state: 'asked' | 'waiting' | 'preparing' | 'sending' | 'failed';
+    readonly question?: Question | undefined;
     readonly progress?: number | undefined;
     readonly code?: string | undefined;
     readonly abort: AbortController;
   }
   let coming = $state.raw<readonly Coming[]>([]);
+  const isIn = (s: StoredPlanSheet | undefined): boolean => plan.sheets.some((o) => o.id === s?.id);
   /** Why something can't be done: the code, and what it needs in words. */
   let notice = $state.raw<string>();
+  const isOpen = (c: Coming): boolean => c.state === 'asked' || c.state === 'failed';
   $effect.pre(() => {
-    busy = coming.some((c) => c.state !== 'failed');
+    busy = coming.some((c) => !isOpen(c));
   });
+  /** Somebody wanted to save while a question was open or a picture was missing: it would be gone without a word. */
+  let tried = $state(false);
+  const unsettled = $derived(
+    !tried || !coming.some(isOpen)
+      ? undefined
+      : say(coming.some((c) => c.state === 'asked') ? 'plan.askedFirst' : 'plan.failedFirst'),
+  );
+  function isUnsettled(): boolean {
+    const open = coming.find(isOpen);
+    tried = open !== undefined;
+    if (open)
+      (
+        rowOf(open.key)?.querySelector<HTMLElement>('[tabindex="-1"]') ?? rowOf(open.key)?.querySelector('button')
+      )?.focus();
+    return tried;
+  }
+  const rowOf = (key: string): HTMLElement | null | undefined =>
+    root?.querySelector<HTMLElement>(`[data-coming="${key}"]`);
   const set = (key: string, to: Partial<Coming>): void => {
     coming = coming.map((c) => (c.key === key ? { ...c, ...to } : c));
   };
+  const isWanted = ({ key, abort }: Coming): boolean => !abort.signal.aborted && coming.some((c) => c.key === key);
+  function fails(c: Coming, e: unknown): void {
+    const code = (e as { code?: unknown } | undefined)?.code;
+    if (isWanted(c))
+      set(c.key, { state: 'failed', code: typeof code === 'string' ? code : 'Network', progress: undefined });
+  }
+  /** Whether the same file can work at the next try. What it is stays the same. */
+  const canPass = (code: string | undefined): boolean => !/^(File|Plan|plan)\./.test(code ?? '');
+
   /** Where pictures are that were chosen here. They needn't be asked for. */
   const here: Record<string, string> = {};
   const addresses: Record<string, string | Promise<string>> = {};
@@ -171,6 +210,12 @@
     if (known !== undefined) return known;
     const made = picture(file);
     addresses[file] = made;
+    // one that couldn't be had is asked for again the next time
+    if (typeof made !== 'string')
+      made.catch(() => {
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- a plain record of addresses by the ids of files
+        delete addresses[file];
+      });
     return made;
   }
   function full(): boolean {
@@ -179,30 +224,47 @@
     return n >= most;
   }
 
+  // what was made here and goes without being taken out: somebody took the other one's plan
+  let last: readonly StoredPlanSheet[] = [];
+  $effect.pre(() => {
+    const now = plan.sheets;
+    untrack(() => {
+      const lost = last.filter((s) => here[s.picture.id] !== undefined && !isIn(s) && !out.some((o) => o.id === s.id));
+      if (lost.length > 0) out = [...out, ...lost];
+      last = now;
+      // and a drawing for a sheet that is gone has nowhere to go
+      for (const c of coming)
+        if (c.to && isOpen(c) && !isIn(c.to)) {
+          if (c.question) forget(c.question.drawing);
+          const code = 'plan.sheetOut';
+          set(c.key, { state: 'failed', code, question: undefined });
+        }
+    });
+  });
+
   let line = Promise.resolve();
-  function send(file: File, to?: string): void {
-    if (to === undefined && full()) return;
+  function start(file: File, to?: StoredPlanSheet): Coming {
     const c: Coming = {
       key: crypto.randomUUID(),
       name: nameOf(file.name),
       file,
       to,
-      state: 'waiting',
+      state: to ? 'preparing' : 'waiting',
       abort: new AbortController(),
     };
     // a drawing that was still on its way for this sheet isn't wanted any more
-    if (to !== undefined) drop(to);
+    if (to) drop(to.id);
     coming = [...coming, c];
-    queue(c);
+    return c;
   }
   /** One after the other: a phone has room for one unpacked drawing, and a small server for one that is sent. */
   function queue(c: Coming): void {
+    tried = false;
     line = line.then(() => bring(c));
   }
-  async function bring({ key, file, to, abort, name }: Coming): Promise<void> {
-    const { signal } = abort;
-    const isWanted = (): boolean => !signal.aborted && coming.some((c) => c.key === key);
-    if (!isWanted()) return;
+  async function bring(c: Coming): Promise<void> {
+    const { key, file, to, abort, name } = c;
+    if (!isWanted(c)) return;
     let drawing: Drawing | undefined;
     try {
       set(key, { state: 'preparing' });
@@ -210,33 +272,37 @@
         drawing = await look(file, root?.ownerDocument ?? document);
         return prepare(drawing);
       });
-      if (!isWanted()) return;
+      if (!isWanted(c)) return;
       set(key, { state: 'sending' });
       const share = ready.small ? 0.9 : 1;
       const sent = async (blob: Blob, from: number, part: number): Promise<string> =>
         upload(blob, {
           name: file.name,
-          signal,
+          signal: abort.signal,
           progress: (p) => {
             set(key, { progress: from + p * part });
           },
         });
       const main = await sent(ready.picture, 0, share);
-      const small = ready.small && isWanted() ? await sent(ready.small, share, 1 - share) : undefined;
-      if (!isWanted()) return;
+      const small = ready.small && isWanted(c) ? await sent(ready.small, share, 1 - share) : undefined;
+      if (!isWanted(c)) return;
       here[main] = URL.createObjectURL(ready.small ?? ready.picture);
-      coming = coming.filter((c) => c.key !== key);
+      const focused = rowOf(key)?.contains(root?.ownerDocument.activeElement ?? null);
+      coming = coming.filter((o) => o.key !== key);
       const own = {
         id: main,
         width: ready.width,
         height: ready.height,
         ...(small === undefined ? {} : { small }),
       };
-      const sheet = plan.sheets.find((s) => s.id === to);
-      if (sheet) {
-        change(sheet.id, { picture: own });
-        said = say('plan.isReplaced', { name: sheet.name });
-      } else if (to === undefined) {
+      if (to && isIn(to)) {
+        change(to.id, { picture: own });
+        said = say('plan.isReplaced', { name: nameNow(to) });
+      } else if (to) {
+        // somebody else took the sheet out meanwhile
+        out = [...out.filter((o) => o.id !== to.id), { ...to, picture: own }];
+        notice = say('plan.isOut', { name: to.name });
+      } else {
         const free = freeName(
           cleanText(name, false).trim() || label,
           plan.sheets.map((s) => s.name),
@@ -245,14 +311,15 @@
         put([...plan.sheets, { id: crypto.randomUUID(), name: free, picture: own }]);
         said = say('plan.isAdded', { name: free });
       }
+      await tick();
+      if (focused) ((to && button(to.id, 'new')) ?? adds())?.focus();
     } catch (e) {
-      const code = (e as { code?: unknown } | undefined)?.code;
-      if (isWanted())
-        set(key, { state: 'failed', code: typeof code === 'string' ? code : 'Network', progress: undefined });
+      fails(c, e);
     } finally {
       if (drawing) forget(drawing);
     }
   }
+  const nameNow = (s: StoredPlanSheet): string => plan.sheets.find((o) => o.id === s.id)?.name ?? s.name;
   /** What the browser does itself: if that fails without a reason, it can't read the picture. */
   async function made<T>(make: () => Promise<T>): Promise<T> {
     try {
@@ -263,72 +330,74 @@
   }
   /** Gives up what is on its way for a sheet, or by its own key. */
   function drop(key: string): void {
-    for (const c of coming) if (c.key === key || c.to === key) c.abort.abort();
-    coming = coming.filter((c) => c.key !== key && c.to !== key);
+    const isIt = (c: Coming): boolean => c.key === key || c.to?.id === key;
+    for (const c of coming.filter(isIt)) {
+      c.abort.abort();
+      if (c.question) forget(c.question.drawing);
+    }
+    coming = coming.filter((c) => !isIt(c));
   }
-  function again(c: Coming): void {
+  async function again(c: Coming): Promise<void> {
     const next: Coming = { ...c, state: 'waiting', code: undefined, abort: new AbortController() };
     coming = coming.map((o) => (o.key === c.key ? next : o));
     queue(next);
+    await tick();
+    // the button that was pressed is gone
+    rowOf(c.key)?.querySelector('button')?.focus();
   }
   $effect(() => () => {
-    for (const c of untrack(() => coming)) c.abort.abort();
-    const open = untrack(() => asked);
-    if (open) forget(open.drawing);
+    for (const c of untrack(() => coming)) drop(c.key);
+    // the form doesn't wait for what nobody sees any more
+    busy = false;
     for (const url of Object.values(here)) URL.revokeObjectURL(url);
   });
 
   // ---- a new drawing for a sheet ----
-  interface Asked {
-    readonly sheet: StoredPlanSheet;
-    /** The picture as it is saved. */
-    readonly was: StoredPlanPicture;
-    readonly old: PlanSize;
-    readonly drawing: Drawing;
-    /** Its proportions are others: there is nothing to ask. */
-    readonly other: boolean;
-  }
-  let asked = $state.raw<Asked>();
+  /** The picture that each sheet had when it was last saved, also of those that are taken out: what stands there stands on that. */
+  const drawn: Record<string, StoredPlanPicture | undefined> = {};
+  $effect.pre(() => {
+    for (const s of saved.sheets) drawn[s.id] = s.picture;
+  });
   let target: string | undefined;
-  /** The saved pictures, where the application doesn't give them. */
-  const first: Record<string, StoredPlanPicture | undefined> = {};
-  /** What can't be the drawing of a sheet, by the sheet. */
-  let wrong = $state.raw<Readonly<Record<string, string | undefined>>>({});
   async function replace(key: string, file: File): Promise<void> {
-    if (asked) answer('cancel');
-    const now = plan.sheets.find((s) => s.id === key)?.picture;
+    const to = plan.sheets.find((s) => s.id === key);
+    if (!to) return;
     // without `stored`, what wasn't sent from here is saved
-    if (now && here[now.id] === undefined) first[key] = now;
-    const was = stored ? saved.sheets.find((s) => s.id === key)?.picture : first[key];
-    wrong = { ...wrong, [key]: undefined };
+    if (here[to.picture.id] === undefined) drawn[key] ??= to.picture;
+    const was = drawn[key];
+    const c = start(file, to);
     // nothing can stand on a sheet that was never saved
     if (!was) {
-      send(file, key);
+      queue(c);
       return;
     }
-    let drawing: Drawing;
     try {
-      drawing = await made(() => look(file, root?.ownerDocument ?? document));
+      const drawing = await made(() => look(file, root?.ownerDocument ?? document));
+      if (!isWanted(c)) {
+        forget(drawing);
+        return;
+      }
+      if (!isIn(to)) {
+        forget(drawing);
+        throw new Refused('plan.sheetOut');
+      }
+      const { width = 0, height = 0 } = was;
+      const old = width > 0 ? { width, height } : drawing;
+      set(c.key, { state: 'asked', question: { was, old, drawing, other: !sameProportions(drawing, old) } });
     } catch (e) {
-      wrong = { ...wrong, [key]: (e as Refused).code };
-      return;
+      fails(c, e);
     }
-    const sheet = plan.sheets.find((s) => s.id === key);
-    const { width = 0, height = 0 } = was;
-    if (!sheet || asked) {
-      forget(drawing);
-      return;
-    }
-    const old = width > 0 ? { width, height } : drawing;
-    asked = { sheet, was, old, drawing, other: !sameProportions(drawing, old) };
   }
-  function answer(a: 'yes' | 'no' | 'cancel'): void {
-    if (!asked) return;
-    const { sheet, drawing } = asked;
-    asked = undefined;
-    forget(drawing);
-    if (a !== 'cancel') send(drawing.file, a === 'yes' ? sheet.id : undefined);
-    void tick().then(() => button(sheet.id, 'new')?.focus());
+  function answer(c: Coming, a: 'yes' | 'no' | 'cancel'): void {
+    if (a === 'no' && full()) return;
+    if (c.question) forget(c.question.drawing);
+    if (a === 'cancel') drop(c.key);
+    else {
+      const next: Coming = { ...c, to: a === 'yes' ? c.to : undefined, state: 'waiting', question: undefined };
+      coming = coming.map((o) => (o.key === c.key ? next : o));
+      queue(next);
+    }
+    void tick().then(() => c.to && button(c.to.id, 'new')?.focus());
   }
   const size = (s: PlanSize): string => `${say.number(s.width)} × ${say.number(s.height)}`;
 
@@ -340,9 +409,13 @@
   }
   function chosen(files: readonly File[]): void {
     notice = undefined;
+    tried = false;
     const [first] = files;
-    if (target === undefined) for (const f of files) send(f);
-    else if (first) void replace(target, first);
+    if (target !== undefined) {
+      if (first) void replace(target, first);
+      return;
+    }
+    for (const f of files) if (!full()) queue(start(f));
   }
   const inWords = (theirs: PlanSheets | null): string =>
     (readPlan(theirs) ?? { sheets: [] }).sheets
@@ -355,22 +428,17 @@
 </script>
 
 {#snippet way(c: Coming)}
-  <div class="t-sheets-coming">
+  <div class="t-sheets-coming" data-coming={c.key}>
     <span role={c.state === 'failed' ? 'alert' : undefined}>
-      {c.to === undefined ? `${c.name}: ` : ''}{c.state === 'failed'
+      {c.to && isIn(c.to) ? '' : `${c.to ? c.to.name : c.name}: `}{c.state === 'failed'
         ? say.code(c.code, { max: '10 MB' })
         : say(`plan.${c.state}`)}
     </span>
     {#if c.state === 'sending'}
       <progress value={c.progress} max="1" aria-label={c.name}></progress>
     {/if}
-    {#if c.state === 'failed'}
-      <Button
-        variant="secondary"
-        onclick={() => {
-          again(c);
-        }}
-      >
+    {#if c.state === 'failed' && canPass(c.code)}
+      <Button variant="secondary" onclick={() => again(c)}>
         {say('plan.again')}
       </Button>
     {/if}
@@ -378,7 +446,7 @@
       variant="secondary"
       onclick={() => {
         drop(c.key);
-        (c.to === undefined ? adds() : button(c.to, 'new'))?.focus();
+        ((c.to && button(c.to.id, 'new')) ?? adds())?.focus();
       }}
     >
       {say(c.state === 'failed' ? 'plan.leave' : 'plan.cancel')}
@@ -415,7 +483,7 @@
   }}
 />
 <div>
-  <fieldset bind:this={root} class="t-sheets" aria-describedby="{id}-hint">
+  <fieldset bind:this={root} {@attach holds(isUnsettled)} class="t-sheets" aria-describedby="{id}-hint">
     <legend>
       {label}{#if required}<span class="t-sheets-hint">&nbsp;({say('ui.required')})</span>{/if}
     </legend>
@@ -429,7 +497,7 @@
                     {src}
                     alt=""
                     decoding="async"
-                  />{/await}{/key}
+                  />{:catch}<small>{say('plan.noPicture')}</small>{/await}{/key}
             </span>
             <div class="t-sheets-name">
               <TextField
@@ -460,50 +528,52 @@
               )}
               {@render act(s, 'remove', 'plan.remove', 'plan.removeNamed', () => void remove(s))}
             </div>
-            {#if wrong[s.id] !== undefined}<p class="t-sheets-error" role="alert">{say.code(wrong[s.id])}</p>{/if}
-            {#each coming.filter((c) => c.to === s.id) as c (c.key)}{@render way(c)}{/each}
-            {#if asked?.sheet.id === s.id}
-              {const { was, old, drawing, other } = $derived(asked)}
-              <div class="t-sheets-asked">
-                {#if other}
-                  <p class="t-sheets-error" role="alert">
-                    {say('plan.otherForm', { now: size(drawing), before: size(old) })}
-                  </p>
-                  <div class="t-sheets-actions">
-                    <Button
-                      onclick={() => {
-                        answer('no');
+            {#each coming.filter((c) => c.to?.id === s.id) as c (c.key)}
+              {#if c.question}
+                {const { was, old, drawing, other } = $derived(c.question)}
+                <div class="t-sheets-asked" data-coming={c.key}>
+                  {#if other}
+                    <p class="t-sheets-error" role="alert">
+                      {say('plan.otherForm', { now: size(drawing), before: size(old) })}
+                    </p>
+                    <div class="t-sheets-actions">
+                      <Button
+                        onclick={() => {
+                          answer(c, 'no');
+                        }}
+                      >
+                        {say('plan.asNew')}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onclick={() => {
+                          answer(c, 'cancel');
+                        }}
+                      >
+                        {say('plan.cancel')}
+                      </Button>
+                    </div>
+                  {:else}
+                    <PlanFits
+                      name={s.name}
+                      before={picture(was.id)}
+                      {old}
+                      {drawing}
+                      items={onSheet(s.id)}
+                      {say}
+                      onanswer={(a: 'yes' | 'no' | 'cancel') => {
+                        answer(c, a);
                       }}
-                    >
-                      {say('plan.asNew')}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onclick={() => {
-                        answer('cancel');
-                      }}
-                    >
-                      {say('plan.cancel')}
-                    </Button>
-                  </div>
-                {:else}
-                  <PlanFits
-                    name={s.name}
-                    before={picture(was.id)}
-                    {old}
-                    {drawing}
-                    items={onSheet(s.id)}
-                    {say}
-                    onanswer={answer}
-                  />
-                {/if}
-              </div>
-            {/if}
+                    />
+                  {/if}
+                </div>
+              {:else}{@render way(c)}{/if}
+            {/each}
           </li>
         {/each}
       </ol>
     {:else if coming.length === 0}<p class="t-sheets-hint">{say('plan.noSheets')}</p>{/if}
-    {#each coming.filter((c) => c.to === undefined) as c (c.key)}{@render way(c)}{/each}
+    {#each coming.filter((c) => !isIn(c.to)) as c (c.key)}{@render way(c)}{/each}
 
     <div class="t-sheets-add">
       <Button
@@ -517,7 +587,9 @@
       </Button>
       <span id="{id}-hint" class="t-sheets-hint">{say('plan.addHint')}</span>
     </div>
-    {#if notice !== undefined}<p class="t-sheets-error" role="alert">{notice}</p>{/if}
+    {#each [notice, unsettled].filter((n) => n !== undefined) as n (n)}<p class="t-sheets-error" role="alert">
+        {n}
+      </p>{/each}
     {#each errors as code, i (i)}<p class="t-sheets-error" role="alert">{say.code(code, { max: most })}</p>{/each}
 
     {#if gone.length > 0}
@@ -610,8 +682,7 @@
     align-items: center;
   }
   .t-sheets-coming,
-  .t-sheets-asked,
-  li > .t-sheets-error {
+  .t-sheets-asked {
     flex: 1 1 100%;
     min-inline-size: 0;
   }
