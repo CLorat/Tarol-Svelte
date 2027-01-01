@@ -584,8 +584,6 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
   let violation = $state<Violation | undefined>();
   let requestId = $state<string | undefined>();
   let stale = $state(false);
-  let shown: ReadRequest | null = null;
-  let last: ReadRequest | null = null;
 
   const read = track<Rows<T>>(
     tarol,
@@ -594,25 +592,23 @@ export function all<T>(request: () => ReadRequest | null, options: AllOptions = 
       return r
         ? {
             subject: r.subject,
-            load: async (signal, readAfter) => {
-              const rows = await readAll<T>(tarol.client, r.path, {
+            load: (signal, readAfter) =>
+              readAll<T>(tarol.client, r.path, {
                 ...(r.query ? { query: r.query } : {}),
                 ...(options.max === undefined ? {} : { max: options.max }),
                 signal,
                 readAfter,
-              });
-              last = r;
-              return rows;
-            },
+              }),
           }
         : null;
     },
     options,
     (r) => {
       if (r.ok) {
-        // every page a 304 of the request shown: the same rows, keep the array so nothing derived from it runs again
-        if (!(r.notModified && shown === last)) items = r.value.items;
-        shown = last;
+        // every page a 304, with the very rows shown: keep the array so nothing derived from it runs again. A 304 alone says
+        // less: the client may know the page from another request, or from a read that was given up before its last page
+        const rows = r.value.items;
+        if (!r.notModified || rows.length !== items.length || rows.some((x, i) => x !== items[i])) items = rows;
         total = r.value.total;
         complete = r.value.complete;
         ready = true;

@@ -50,3 +50,16 @@ of the page around it: it took the only row found for the text before.
 
 Tests: `tarol-svelte/test/asking.svelte.test.ts`; `tarol-components/test/search.test.ts`, "waits with Enter for the answer to what is typed" (a
 box of an app over `list`, asked a moment after the last letter).
+
+## 3. `all` kept old rows after a read that was given up **[verified]**
+
+A new reason to read gives up the read that is running. When that one had its first page already, the client's cache knew the page: the next
+read got it as unchanged (304), and with the other pages unchanged too, `all` took the whole list for the one shown.
+
+* The array is kept now only when every page was a 304 **and** the rows are the very ones shown (the client gives the same objects for a 304). That
+  also covers what the comparison of the request was for, so it is gone.
+* A list of 5000 rows is compared once per read, by reference. A table that is derived from `items` still doesn't run again after a read
+  that brought nothing new.
+* `list` was never affected: it takes every answer.
+
+Test: `tarol-svelte/test/all.svelte.test.ts`, "shows what a read that was given up had begun to fetch" (with the real client and its cache).
