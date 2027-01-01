@@ -4,38 +4,6 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
-### Added
-
-- `@clorat/tarol-richtext` (new package): formatted text. `.` reads and writes the stored form of `Tarol.RichText` and gives its words, `/check` is the server's check in the page, `/editor` is an editor without a library: headings, lists up to four levels deep, bold, italic, styles, web addresses, links to things of the application, undo, and blocks of the application's own. What a field forbids, an address that would run something, and a piece on the clipboard that no editor wrote never get into the text. Supported are current Chrome and Edge, on desktop and Android; others are not tested yet (docs/migration/richtext.md).
-- tarol-richtext: `/svelte` with `FormattedTextEditor` (the editor with its toolbar, "@", dialogs for links and pictures, and what is still to do), `FormattedTextView` for reading and `FormattedTextComparison` for two versions; `fromSvelte` draws a block of the application's own with a Svelte component. In English and German.
-- tarol-richtext: tables are written and changed (rows, columns, selected cells, Tab and arrows, lists in cells); pictures come from a file, the clipboard or a camera, are made smaller before they are sent and get a description; words, parts and pictures are dragged; an address that is typed becomes a link. A text has at most 50 pictures instead of 20, as on the server.
-- tarol-richtext: paste with formatting from Word, Excel, Google Docs, LibreOffice, Outlook and web pages, and words with tabs as a table. What can't come along is said. Nothing pasted gets into the page as HTML, and a picture on a server is never loaded.
-- tarol-components: `ScreenApp`, `CommandForm` and `ScreenDetail` write and show the formatted texts of a model; `richtext` on `ScreenApp` gives what only the app knows. `FormattedField` is the field for a form of your own, and `ChangeForm` takes `busy`.
-- tarol-components: `@clorat/tarol-components/plans` (new entry): `PlanView` shows where things are on a picture: several sheets with a pin for each thing, pan, zoom and pinch, kinds and states as switches that are also the legend, and beside it a list that says the same, with what isn't placed and why. Pins that would touch are one bubble; `at` goes to one thing, `onspot` offers a spot for something new, and "Print" gives a page per sheet with numbers. `PlanCutout` is the small piece of a sheet around one thing. Plain data, no library, in English and German; the other entry is unchanged.
-- tarol-design: `MenuButton` has items to tick (`checked`), `hint`, `separator`, a snippet `item` and `keepFocus` for a toolbar over a text; the width of a `Dialog` is `--t-dialog-width`.
-- tarol-svelte: `form.register('text.*')`: a field shows the server's errors for all paths below its own.
-
-### Changed
-
-- tarol-components: the menu of `AppShell` (and `ScreenApp`) beside the page stays in view while a long page is scrolled, and scrolls by itself when it is higher than the window; it ends at the window's end, no longer at the page's. On a phone nothing changes. What an app shows over the edge of the menu has to be a `popover` now: the menu cuts it off otherwise.
-- tarol-components: `QueryState` says "Updating…" also over an empty list that is behind this client's own change, and `ChangeHistory` then leaves out "No changes yet.".
-- **Breaking**, tarol-codegen: a formatted text of the server (`x-tarol-type` `FormattedText`, `TextPart`, `TextRun`) is the type of `@clorat/tarol-richtext`, no longer one of the client's own: the application needs that package.
-
-### Fixed
-
-- tarol-design: a `MenuButton` takes the room beside it instead of half the window, opens within the window wherever its button is, and its last entry fades while more follow. In forced colours an entry that is off no longer looks ticked.
-- tarol-design: `Field` gets as narrow as the form it stands in: with large letters a dialog on a phone cut it off.
-- tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
-- tarol-design: the menu of a `MenuButton` stays in the window with a long entry (30rem wide at most) and breaks a long word, and a typed letter moves to the next entry that begins with it. The label of a field breaks a long word too, which made the page wider than a phone.
-- tarol-svelte: a `changeHistory` that was opened right after a change shows it without being opened again. While the server's change log is behind (`stale`), the history asks again by itself, five times within about half a minute. It keeps waiting for a pushed message also when the page gets the focus meanwhile, and what is shown stays as it is while it asks.
-- tarol-svelte: `loading` of `list`, `query`, `all` and `changeHistory` is true from the moment their question changes, not from the effect that sends it, and until the new answer also when a next page of the question before ends first. A `Combobox` over a list, in which Enter had been pressed for the new text, took the only row found for the text before. The function that gives the request may read `$state` and must not write it.
-- tarol-svelte: `all` of a list with several pages shows what changed on the first page also when a read was given up after that page. The next read got the page as unchanged and kept the old rows until something changed again.
-- tarol-svelte: an `action` that is refused because the data is older than the server's (409 `Stream.VersionConflict`) reads the page's data again before its run ends, as a form with `from` does. Every further press was refused too, until something else read again.
-
-### Fixed
-
-- `Dialog` stays open when it is opened again right after it closed. The browser says a moment late that it was closed, and that closed the new one. `onclose` is not called for the time before then.
-
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,
@@ -75,6 +43,38 @@ built against Tarol-Net `0.8.0-beta.13` (read its changelog: users not seen for 
 lists easier to use with the keyboard; built against Tarol-Net `0.8.0-beta.15` and in lockstep with `@clorat/tarol` `0.8.0-beta.15`.
 `0.8.0-beta.16` searches a list and a reference on the server, names the item of a list in the change history, and offers a command only where it
 can be called; built against Tarol-Net `0.8.0-beta.16` and in lockstep with `@clorat/tarol` `0.8.0-beta.16`.
+`0.8.0-beta.17` has an editor for formatted text (the new package `@clorat/tarol-richtext`) and the view of a plan, and mends faults of histories, lists and
+menus that applications found; built against Tarol-Net `0.8.0-beta.17` and in lockstep with `@clorat/tarol` `0.8.0-beta.17`. To upgrade: an application whose
+server has a formatted text adds `@clorat/tarol-richtext`; a request function that writes `$state` is refused by Svelte.
+
+### Added in 0.8.0-beta.17
+
+- `@clorat/tarol-richtext` (new package): formatted text. `.` reads and writes the stored form of `Tarol.RichText` and gives its words, `/check` is the server's check in the page, `/editor` is an editor without a library: headings, lists up to four levels deep, bold, italic, styles, web addresses, links to things of the application, undo, and blocks of the application's own. What a field forbids, an address that would run something, and a piece on the clipboard that no editor wrote never get into the text. Supported are current Chrome and Edge, on desktop and Android; others are not tested yet (docs/migration/richtext.md).
+- tarol-richtext: `/svelte` with `FormattedTextEditor` (the editor with its toolbar, "@", dialogs for links and pictures, and what is still to do), `FormattedTextView` for reading and `FormattedTextComparison` for two versions; `fromSvelte` draws a block of the application's own with a Svelte component. In English and German.
+- tarol-richtext: tables are written and changed (rows, columns, selected cells, Tab and arrows, lists in cells); pictures come from a file, the clipboard or a camera, are made smaller before they are sent and get a description; words, parts and pictures are dragged; an address that is typed becomes a link. A text has at most 50 pictures instead of 20, as on the server.
+- tarol-richtext: paste with formatting from Word, Excel, Google Docs, LibreOffice, Outlook and web pages, and words with tabs as a table. What can't come along is said. Nothing pasted gets into the page as HTML, and a picture on a server is never loaded.
+- tarol-components: `ScreenApp`, `CommandForm` and `ScreenDetail` write and show the formatted texts of a model; `richtext` on `ScreenApp` gives what only the app knows. `FormattedField` is the field for a form of your own, and `ChangeForm` takes `busy`.
+- tarol-components: `@clorat/tarol-components/plans` (new entry): `PlanView` shows where things are on a picture: several sheets with a pin for each thing, pan, zoom and pinch, kinds and states as switches that are also the legend, and beside it a list that says the same, with what isn't placed and why. Pins that would touch are one bubble; `at` goes to one thing, `onspot` offers a spot for something new, and "Print" gives a page per sheet with numbers. `PlanCutout` is the small piece of a sheet around one thing. Plain data, no library, in English and German; the other entry is unchanged.
+- tarol-design: `MenuButton` has items to tick (`checked`), `hint`, `separator`, a snippet `item` and `keepFocus` for a toolbar over a text; the width of a `Dialog` is `--t-dialog-width`.
+- tarol-svelte: `form.register('text.*')`: a field shows the server's errors for all paths below its own.
+
+### Changed in 0.8.0-beta.17
+
+- tarol-components: the menu of `AppShell` (and `ScreenApp`) beside the page stays in view while a long page is scrolled, and scrolls by itself when it is higher than the window; it ends at the window's end, no longer at the page's. On a phone nothing changes. What an app shows over the edge of the menu has to be a `popover` now: the menu cuts it off otherwise.
+- tarol-components: `QueryState` says "Updating…" also over an empty list that is behind this client's own change, and `ChangeHistory` then leaves out "No changes yet.".
+- **Breaking**, tarol-codegen: a formatted text of the server (`x-tarol-type` `FormattedText`, `TextPart`, `TextRun`) is the type of `@clorat/tarol-richtext`, no longer one of the client's own: the application needs that package.
+
+### Fixed in 0.8.0-beta.17
+
+- tarol-design: a `MenuButton` takes the room beside it instead of half the window, opens within the window wherever its button is, and its last entry fades while more follow. In forced colours an entry that is off no longer looks ticked.
+- tarol-design: `Field` gets as narrow as the form it stands in: with large letters a dialog on a phone cut it off.
+- tarol-design: a key pressed right after a `MenuButton` was opened goes into its menu. It went to the button, and Escape left the menu open.
+- tarol-design: the menu of a `MenuButton` stays in the window with a long entry (30rem wide at most) and breaks a long word, and a typed letter moves to the next entry that begins with it. The label of a field breaks a long word too, which made the page wider than a phone.
+- tarol-svelte: a `changeHistory` that was opened right after a change shows it without being opened again. While the server's change log is behind (`stale`), the history asks again by itself, five times within about half a minute. It keeps waiting for a pushed message also when the page gets the focus meanwhile, and what is shown stays as it is while it asks.
+- tarol-svelte: `loading` of `list`, `query`, `all` and `changeHistory` is true from the moment their question changes, not from the effect that sends it, and until the new answer also when a next page of the question before ends first. A `Combobox` over a list, in which Enter had been pressed for the new text, took the only row found for the text before. The function that gives the request may read `$state` and must not write it.
+- tarol-svelte: `all` of a list with several pages shows what changed on the first page also when a read was given up after that page. The next read got the page as unchanged and kept the old rows until something changed again.
+- tarol-svelte: an `action` that is refused because the data is older than the server's (409 `Stream.VersionConflict`) reads the page's data again before its run ends, as a form with `from` does. Every further press was refused too, until something else read again.
+- `Dialog` stays open when it is opened again right after it closed. The browser says a moment late that it was closed, and that closed the new one. `onclose` is not called for the time before then.
 
 ### Added in 0.8.0-beta.16 (docs/migration/meridian-requests-3.md)
 

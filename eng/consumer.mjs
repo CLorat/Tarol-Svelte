@@ -3,7 +3,7 @@
 //   node eng/consumer.mjs <version>              from GitHub Packages (NODE_AUTH_TOKEN: a token with read:packages)
 //   node eng/consumer.mjs <version> --from <dir> from the .tgz files in <dir> (a rehearsal before a tag)
 //
-// In an empty directory outside the repository: an .npmrc with the @clorat registry and no install scripts, the 7
+// In an empty directory outside the repository: an .npmrc with the @clorat registry and no install scripts, all
 // packages at <version> with Svelte, Vite and the Svelte plugin at the repository's versions; then every package must
 // have that version and its skill, the installed `tarol-codegen` bin must generate the sample's client, and a page with
 // createClient, setTarol, ThemeRoot, QueryState and DataTable must build and render its rows in Chromium.
