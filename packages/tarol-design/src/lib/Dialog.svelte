@@ -4,7 +4,8 @@
   the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with
   one only further down than the window, the browser says where). Focus returns to the element that opened it. A click
   beside it does nothing, so that none loses what was typed; `closeOnBackdrop` lets it close, for a dialog that only shows
-  something. It is 32rem wide at most, or `--t-dialog-width`.
+  something. Before Escape, the cross or a click beside it closes it, it asks what is in it by a `t-leave` event: a form of
+  tarol-components with something unsaved asks the person first. It is 32rem wide at most, or `--t-dialog-width`.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -68,8 +69,25 @@
     open = false;
     dialog?.close();
   }
+  /**
+   * Somebody wants to close it. What is in it may keep it (`preventDefault`), to ask whether what was typed may go; then that
+   * calls `detail`, which closes it.
+   */
+  function leave(): void {
+    if (dialog?.dispatchEvent(new CustomEvent('t-leave', { bubbles: true, cancelable: true, detail: shut }))) shut();
+  }
+  /** What had the focus when the browser closed it without letting anybody keep it. */
+  let forced: HTMLElement | undefined;
   function closed(): void {
     if (dialog?.open) return; // the browser says it a moment late: opened again meanwhile, this is about the time before
+    const at = forced;
+    forced = undefined;
+    if (dialog && at && open) {
+      dialog.showModal();
+      at.focus();
+      if (dismissible) leave();
+      return;
+    }
     open = false;
     opener?.focus();
     onclose?.();
@@ -84,21 +102,23 @@
   onclose={closed}
   oncancel={(e) => {
     if (e.target !== dialog) return; // a file dialog that was closed says it too
-    if (dismissible) open = false;
-    else e.preventDefault();
+    // a second Escape without a click or a key between can't be stopped: it is opened again, and then asks
+    if (!e.cancelable) forced = (dialog.ownerDocument.activeElement ?? undefined) as HTMLElement | undefined;
+    e.preventDefault();
+    if (e.cancelable && dismissible) leave();
   }}
   onpointerdown={(e) => {
     beside = e.target === dialog;
   }}
   onclick={(e) => {
-    if (closeOnBackdrop && dismissible && beside && e.target === dialog) shut();
+    if (closeOnBackdrop && dismissible && beside && e.target === dialog) leave();
   }}
 >
   <div class="t-dialog-panel">
     <header>
       <h2 id="{id}-title">{title}</h2>
       {#if dismissible}
-        <button type="button" class="t-dialog-close" aria-label={t('ui.close')} onclick={shut}>
+        <button type="button" class="t-dialog-close" aria-label={t('ui.close')} onclick={leave}>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.75" />
           </svg>

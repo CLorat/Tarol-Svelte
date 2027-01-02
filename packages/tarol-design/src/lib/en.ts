@@ -16,6 +16,11 @@ export const en: Catalogue = {
   'ui.entries': ', entries: {count}',
   'ui.noEntries': 'No entries.',
   'ui.confirm': 'Confirm',
+  // the question before something unsaved is left (tarol-components ChangeForm, AskBeforeLeaving), here for the same reason
+  'ui.leaveTitle': 'Leave without saving?',
+  'ui.leaveWhy': 'Something here isn’t saved yet. If you leave, it is lost.',
+  'ui.leave': 'Leave and lose it',
+  'ui.stay': 'Stay',
   'ui.signInAgain': 'Sign in again',
   'ui.sendCode': 'Send a code by e-mail',
   'ui.sendCodeAgain': 'Send a new code',

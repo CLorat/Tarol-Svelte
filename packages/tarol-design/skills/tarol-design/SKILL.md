@@ -35,7 +35,8 @@ description: >-
    button), Escape and its cross close it (unless
    `dismissible={false}`), focus returns to the opener. A click beside it does nothing, so nobody loses what was typed;
    `closeOnBackdrop` only for one that just shows something. Put actions in the `footer` snippet. `describedby`: the id
-   of the body's text that is read out with the title.
+   of the body's text that is read out with the title. Before somebody closes it a `t-leave` event goes up from it: a form of tarol-components
+   asks there if something is unsaved. Closing it by `open = false` asks nobody.
 6. Toasts: `getToasts().show(text, { kind: 'success' | 'info' | 'error' })` inside a ThemeRoot; errors stay until dismissed
    and are announced assertively.
 7. Buttons are `type="button"` unless you say `type="submit"`; `loading` sets `aria-busy` and
