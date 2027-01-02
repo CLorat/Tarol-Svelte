@@ -4,7 +4,18 @@
   import { untrack } from 'svelte';
   import type { Drawing } from './drawing.js';
   import { PanZoom } from './pan-zoom.svelte.js';
-  import { depth, letters, mostPins, nearTo, unit, ways, type PlanItem, type PlanSheet, type Spot } from './plan.js';
+  import {
+    depth,
+    letters,
+    mostPins,
+    nearTo,
+    things,
+    unit,
+    ways,
+    type PlanItem,
+    type PlanSheet,
+    type Spot,
+  } from './plan.js';
   import type { Shows } from './pictures.js';
   import PlanMissing from './PlanMissing.svelte';
   import PlanPicture from './PlanPicture.svelte';
@@ -87,7 +98,7 @@
   <strong bind:this={question} id="{id}-q" tabindex="-1">{say('plan.fits')}</strong>
   <p id="{id}-how">
     {say('plan.fitsHow', { name })}
-    {items.length > 0 ? say('plan.fitsSeen', { n: items.length }) : say('plan.fitsNone')}
+    {items.length > 0 ? say('plan.fitsSeen', { n: things(rows) }) : say('plan.fitsNone')}
   </p>
   <div class="t-fits-actions" role="group" aria-label={name}>
     {#each ['both', 'onlyOld', 'onlyNew'] as const as one (one)}

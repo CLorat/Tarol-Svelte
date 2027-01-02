@@ -209,9 +209,9 @@ export function picturesHere(): Pictures {
 }
 
 /**
- * Lets every plan and cutout below the component that calls it, while it is made, share its pictures: in a list of cameras with a
- * piece of the sheet each, a picture that a function fetches is fetched once, and not once for each of them. An address needs no
- * such thing: the browser shares it. What is kept is given back when that component goes.
+ * Lets every plan, cutout and thumbnail below the component that calls it, while it is made, share its pictures: in a list of
+ * cameras with a piece of the sheet each, a picture that a function fetches is fetched once, and not once for each of them. An
+ * address needs no such thing: the browser shares it. What is kept is given back when that component goes.
  */
 export function sharePlanPictures(): void {
   picturesHere();

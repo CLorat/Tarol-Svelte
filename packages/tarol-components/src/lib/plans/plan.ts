@@ -68,8 +68,13 @@ export interface PlanPlace {
 
 /** An entry of a plan: what stands on it, or belongs to it and doesn't. */
 export interface PlanItem {
-  /** Stable and unique. One thing at four spots is four entries. */
+  /** Stable and unique. One thing at four spots is four entries, each with a key of its own and the same `thing`. */
   key: string;
+  /**
+   * What tells the thing, where it has several entries: those with the same are one. The line above, the switches, the states and
+   * "in here" count things; a sheet, a heading of the list and a bubble count pins. Default: its `key`.
+   */
+  thing?: string | undefined;
   /** Its name, e.g. "Camera 12". */
   name: string;
   /** The `key` of its kind. */
@@ -82,7 +87,7 @@ export interface PlanItem {
   href?: string | undefined;
   /** Where it stands. A sheet that isn't there, or a spot beside the picture, is "no longer on the plan", never drawn. */
   place?: PlanPlace | undefined;
-  /** The `key` of the entry it stands in, e.g. a camera's room. The pin of that one counts it. */
+  /** What it stands in, e.g. a camera's room: a `thing`, each of whose pins counts it then, or the `key` of one entry. */
   inside?: string | undefined;
   /** It stands on the plan of something above this, e.g. the building of this room. */
   above?: { name: string; href?: string | undefined } | undefined;
@@ -107,6 +112,12 @@ export interface PlanItem {
  */
 export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown> | undefined>;
 
+/** What an entry is one of: one thing at several spots is several entries. */
+export const thingOf = (item: PlanItem): string => item.thing ?? item.key;
+/** How many things some entries are. */
+export const things = (rows: readonly Pick<PlanRow, 'item'>[]): number =>
+  new Set(rows.map((r) => thingOf(r.item))).size;
+
 /** What is shown: the switches that are on. None of a row is as good as all of them. */
 export interface PlanFilter {
   /** The keys of the kinds. */
@@ -129,10 +140,11 @@ export interface PlanNarrowed {
 
 /**
  * How many there are, from who knows all of them, where not all are given to PlanView. What is missing, and what is less than is
- * shown, PlanView counts itself, as at least that many ("40+").
+ * shown, PlanView counts itself, as at least that many ("40+"). One thing with several pins is one, except on sheets and in
+ * `groups`: those are the headings of the list, where every entry is a row.
  */
 export interface PlanNumbers {
-  /** All entries that belong here, whatever the switches say. */
+  /** All things that belong here, whatever the switches say. */
   total: number;
   /** The switches that the numbers below were counted with. They count only while those are on. Default: none. */
   filter?: PlanFilter | undefined;
@@ -142,11 +154,11 @@ export interface PlanNumbers {
   states?: Readonly<Record<string, number>> | undefined;
   /** The same for "Without a place": everything that has no place of its own, whatever it stands in. */
   without?: number | undefined;
-  /** By the `id` of a sheet: how many stand on it. */
+  /** By the `id` of a sheet: how many pins it has. */
   sheets?: Readonly<Record<string, number>> | undefined;
   /** How many stand in something on the plan, on another plan, were never placed, are no longer on it. */
   groups?: Readonly<Partial<Record<'inside' | 'above' | 'unplaced' | 'gone', number>>> | undefined;
-  /** By the `key` of an entry on the plan: how many stand in it, as its pin says. */
+  /** By the `key` of an entry on the plan, or its `thing`: how many stand in it, as its pin says. */
   holds?: Readonly<Record<string, number>> | undefined;
 }
 
@@ -156,6 +168,8 @@ export const letters = (kind: PlanKind | undefined, name: string): string =>
 
 /** The width of every sheet in its own unit. */
 export const unit = 10_000;
+/** How far pins are apart at least, in pixels: a pin is that wide. Closer ones are one bubble. */
+export const apart = 34;
 /** The most pins drawn on a sheet. */
 export const mostPins = 1000;
 
@@ -176,10 +190,14 @@ export interface PlanRow {
   readonly group: PlanGroup;
   /** Its spot, or that of the entry it stands in. */
   readonly spot?: PlanPlace | undefined;
-  /** The entry on the plan that it stands in. */
-  readonly holder?: PlanItem | undefined;
+  /** What it stands in on the plan: one entry for each pin of that. */
+  readonly holders?: readonly PlanItem[] | undefined;
   /** It has no place of its own, whichever group it is in. */
   readonly mark?: 'gone' | 'unplaced' | undefined;
+  /** And neither has any other entry of its thing. */
+  readonly without?: boolean | undefined;
+  /** Which of the pins that its thing has on this plan it is, if there are several. */
+  readonly pin?: { readonly n: number; readonly total: number } | undefined;
 }
 
 function once<T>(what: string, all: readonly T[], of: (one: T) => string): void {
@@ -195,32 +213,70 @@ export function arrange(sheets: readonly PlanSheet[], items: readonly PlanItem[]
   once('key', items, (i) => i.key);
   once('sheet', sheets, (s) => s.id);
   const byKey = new Map(items.map((i) => [i.key, i]));
+  const byThing = new Map<string, PlanItem[]>();
+  for (const i of items) {
+    const same = byThing.get(thingOf(i));
+    if (same) same.push(i);
+    else byThing.set(thingOf(i), [i]);
+  }
   const byId = new Map(sheets.map((s) => [s.id, s]));
   const spotOf = (i: PlanItem): PlanPlace | undefined => {
     const sheet = i.place && !i.gone ? byId.get(i.place.sheet) : undefined;
     return sheet && i.place && isOn(i.place, sheet) ? i.place : undefined;
   };
-  /** The nearest entry above it that is on the plan; a circle ends where it began. */
-  const holderOf = (item: PlanItem): PlanItem | undefined => {
-    const seen = new Set([item.key]);
-    let next = item.inside === undefined ? undefined : byKey.get(item.inside);
-    while (next && !seen.has(next.key)) {
-      if (spotOf(next)) return next;
-      seen.add(next.key);
-      next = next.inside === undefined ? undefined : byKey.get(next.inside);
+  const isElsewhere = (i: PlanItem): boolean => i.above !== undefined || i.placed === true;
+  /** The pins of the nearest thing above it that is on the plan; a circle ends where it began. */
+  const holdersOf = (item: PlanItem): PlanItem[] => {
+    const seen = new Set([item]);
+    for (const next of seen) {
+      const { inside } = next;
+      if (inside === undefined) continue;
+      const named = byThing.get(inside) ?? [byKey.get(inside)].filter((i) => i !== undefined);
+      const pins = named.filter((i) => !seen.has(i) && spotOf(i));
+      if (pins.length > 0) return pins;
+      for (const i of named) seen.add(i);
     }
-    return undefined;
+    return [];
   };
   return items.map((item) => {
+    const same = byThing.get(thingOf(item)) ?? [];
     const spot = spotOf(item);
-    if (spot) return { item, group: 'here', spot };
-    const elsewhere = item.above !== undefined || item.placed === true;
+    if (spot) {
+      const pins = same.length > 1 ? same.filter(spotOf) : [];
+      const pin = pins.length > 1 ? { n: pins.indexOf(item) + 1, total: pins.length } : undefined;
+      return { item, group: 'here', spot, pin };
+    }
+    const elsewhere = isElsewhere(item);
     const lost = item.gone === true || item.place !== undefined ? 'gone' : 'unplaced';
     const mark = elsewhere ? undefined : lost;
-    const holder = holderOf(item);
-    if (holder) return { item, group: 'inside', spot: spotOf(holder), holder, mark };
-    return { item, group: elsewhere ? 'above' : lost, mark };
+    const without = mark && !same.some((i) => spotOf(i) ?? isElsewhere(i));
+    const holders = holdersOf(item);
+    const [holder] = holders;
+    if (holder) return { item, group: 'inside', spot: spotOf(holder), holders, mark, without };
+    return { item, group: elsewhere ? 'above' : lost, mark, without };
   });
+}
+
+/**
+ * What stands in each thing that some pins are of: once, whichever of its pins one looks at. `all` is how many that are, if who
+ * knows has said it (`holds`); of pins that hold different things nobody has said how many those are together.
+ */
+export function roomsOf(
+  pins: readonly PlanRow[],
+  held: ReadonlyMap<string, readonly PlanRow[]>,
+  holds: Readonly<Record<string, number>> = {},
+): readonly { readonly rows: readonly PlanRow[]; readonly all: number | undefined }[] {
+  const rooms = new Map<string, { rows: readonly PlanRow[]; all: number | undefined }>();
+  for (const { item } of pins) {
+    const thing = thingOf(item);
+    const rows = held.get(item.key) ?? [];
+    const all = holds[item.key] ?? holds[thing];
+    const room = rooms.get(thing);
+    const both = [...new Set([...(room?.rows ?? []), ...rows])];
+    const same = !room || (both.length === rows.length && both.length === room.rows.length);
+    rooms.set(thing, { rows: both, all: same && all !== undefined ? Math.max(all, room?.all ?? 0) : undefined });
+  }
+  return [...rooms.values()];
 }
 
 /** Whether an entry passes the switches, without those of `except`. What only holds others is none. */
@@ -233,7 +289,7 @@ export function fits(row: PlanRow, filter: PlanFilter, except?: keyof PlanFilter
     !row.item.holder &&
     passes('kinds', row.item.kind) &&
     passes('states', row.item.state) &&
-    (except === 'unplaced' || filter.unplaced !== true || row.mark !== undefined)
+    (except === 'unplaced' || filter.unplaced !== true || row.without === true)
   );
 }
 
@@ -248,10 +304,10 @@ export function sameFilter(one: PlanFilter = {}, other: PlanFilter = {}): boolea
 export function holding(rows: readonly PlanRow[]): ReadonlyMap<string, readonly PlanRow[]> {
   const held = new Map<string, PlanRow[]>();
   for (const row of rows)
-    if (row.holder) {
-      const inside = held.get(row.holder.key);
+    for (const { key } of row.holders ?? []) {
+      const inside = held.get(key);
       if (inside) inside.push(row);
-      else held.set(row.holder.key, [row]);
+      else held.set(key, [row]);
     }
   return held;
 }

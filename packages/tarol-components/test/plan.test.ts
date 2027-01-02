@@ -80,9 +80,9 @@ describe('the groups of a plan', () => {
     const inside = (key: string, holder: string) => ({
       item: { key, name: '' },
       group: 'inside' as const,
-      get holder() {
+      get holders() {
         read++;
-        return { key: holder, name: '' };
+        return [{ key: holder, name: '' }];
       },
     });
     const all = Array.from({ length: 900 }, (_, i) => inside(String(i), `h${String(i % 300)}`));

@@ -534,10 +534,12 @@ describe('what goes wrong', () => {
     await expect.element(page.getByText(/^Camera 1 is back/)).toBeVisible();
   });
 
-  it('says that an entry is gone, or that there is no sheet', async () => {
+  it('says that there is no such entry, and keeps one that goes', async () => {
     const onclose = vi.fn();
     const server = render('d1', { onclose });
     server.items = first.filter((i) => i.key !== 'd1');
+    await expect.element(page.getByText('Place Door 1')).toBeVisible();
+    placing.item = 'nobody';
     await expect.element(page.getByText('The entry you were looking for is not among these.')).toBeVisible();
     await userEvent.click(button('Close'));
     expect(onclose).toHaveBeenCalledOnce();

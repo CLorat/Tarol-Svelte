@@ -1015,7 +1015,7 @@ export interface ScreenPlans {
     readonly on?: ((field: ScreenPlanField) => Promise<readonly ScreenPlanOf[]>) | undefined;
     // Warning: (ae-forgotten-export) The symbol "FetchPicture" needs to be exported by the entry point index.d.ts
     readonly picture: (id: string, sheets?: ScreenPlanSheets) => string | FetchPicture | Promise<string>;
-    readonly upload?: ((picture: Blob, how: Sending, sheets?: ScreenPlanSheets) => Promise<string>) | undefined;
+    readonly upload?: ((picture: Blob, how: SendingSheet, sheets?: ScreenPlanSheets) => Promise<string>) | undefined;
 }
 
 // @public
@@ -1075,6 +1075,11 @@ export interface SearchHit {
 export interface Segment {
     readonly mark: boolean;
     readonly text: string;
+}
+
+// @public
+export interface SendingSheet extends Sending {
+    readonly small: boolean;
 }
 
 // @public

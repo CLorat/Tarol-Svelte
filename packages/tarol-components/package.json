@@ -37,7 +37,7 @@
   "scripts": {
     "build": "svelte-package -i src/lib -o dist && node ../../eng/doc-svelte-dts.mjs dist && node ../../eng/doc-svelte-dts.mjs dist/plans",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --output machine",
-    "size": "rm -rf .size && node ../../eng/bundle-svelte.mjs dist/index.js .size/datatable.js DataTable && node ../../eng/bundle-svelte.mjs dist/index.js .size/form.js \"ChangeForm, FormField\" && node ../../eng/bundle-svelte.mjs dist/index.js .size/querystate.js QueryState && node ../../eng/bundle-svelte.mjs dist/index.js .size/appshell.js AppShell && node ../../eng/bundle-svelte.mjs dist/index.js .size/detail.js DetailLayout && node ../../eng/bundle-svelte.mjs dist/index.js .size/search.js SearchBox && node ../../eng/bundle-svelte.mjs dist/index.js .size/calendar.js Calendar && node ../../eng/bundle-svelte.mjs dist/index.js .size/list.js ListScreen && node ../../eng/bundle-svelte.mjs dist/index.js .size/graph.js Graph && node ../../eng/bundle-svelte.mjs dist/index.js .size/history.js ChangeHistory && node ../../eng/bundle-svelte.mjs dist/index.js .size/detail-history.js \"DetailLayout, ChangeHistory\" && node ../../eng/bundle-svelte.mjs dist/index.js .size/screenapp/screenapp.js ScreenApp && node ../../eng/bundle-svelte.mjs dist/index.js .size/pagewindows.js PageWindows && node ../../eng/bundle-svelte.mjs dist/index.js .size/commandform/commandform.js CommandForm && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/planview/planview.js PlanView && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/plancutout.js PlanCutout && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/planplacing.js PlanPlacing && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/plansheets/plansheets.js PlanSheetsField && size-limit",
+    "size": "rm -rf .size && node ../../eng/bundle-svelte.mjs dist/index.js .size/datatable.js DataTable && node ../../eng/bundle-svelte.mjs dist/index.js .size/form.js \"ChangeForm, FormField\" && node ../../eng/bundle-svelte.mjs dist/index.js .size/querystate.js QueryState && node ../../eng/bundle-svelte.mjs dist/index.js .size/appshell.js AppShell && node ../../eng/bundle-svelte.mjs dist/index.js .size/detail.js DetailLayout && node ../../eng/bundle-svelte.mjs dist/index.js .size/search.js SearchBox && node ../../eng/bundle-svelte.mjs dist/index.js .size/calendar.js Calendar && node ../../eng/bundle-svelte.mjs dist/index.js .size/list.js ListScreen && node ../../eng/bundle-svelte.mjs dist/index.js .size/graph.js Graph && node ../../eng/bundle-svelte.mjs dist/index.js .size/history.js ChangeHistory && node ../../eng/bundle-svelte.mjs dist/index.js .size/detail-history.js \"DetailLayout, ChangeHistory\" && node ../../eng/bundle-svelte.mjs dist/index.js .size/screenapp/screenapp.js ScreenApp && node ../../eng/bundle-svelte.mjs dist/index.js .size/pagewindows.js PageWindows && node ../../eng/bundle-svelte.mjs dist/index.js .size/commandform/commandform.js CommandForm && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/planview/planview.js PlanView && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/plancutout.js PlanCutout && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/planthumbnail.js PlanThumbnail && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/planplacing.js PlanPlacing && node ../../eng/bundle-svelte.mjs dist/plans/index.js .size/plansheets/plansheets.js PlanSheetsField && size-limit",
     "check:package": "publint --strict",
     "api:update": "api-extractor run --local && api-extractor run --local -c api-extractor.plans.json",
     "api:check": "api-extractor run && api-extractor run -c api-extractor.plans.json"
@@ -189,7 +189,7 @@
         ".size/screenapp/PlanPicture-*.js",
         ".size/screenapp/screen-plans-*.js"
       ],
-      "limit": "32 kB",
+      "limit": "33.6 kB",
       "gzip": true
     },
     {
@@ -199,7 +199,7 @@
         "!.size/planview/*.probe.js",
         "!.size/planview/PlanPlacing-*.js"
       ],
-      "limit": "25.7 kB",
+      "limit": "27.3 kB",
       "gzip": true
     },
     {
@@ -209,25 +209,31 @@
         "!.size/planview/*.probe.js",
         "!.size/planview/PlanPlacing-*.js"
       ],
-      "limit": "22.7 kB",
+      "limit": "24.1 kB",
       "brotli": true
     },
     {
       "name": "PlanCutout, /plans (with the words of both views)",
       "path": ".size/plancutout.js",
-      "limit": "6.5 kB",
+      "limit": "6.7 kB",
+      "gzip": true
+    },
+    {
+      "name": "PlanThumbnail, /plans (with the words of both views)",
+      "path": ".size/planthumbnail.js",
+      "limit": "5.9 kB",
       "gzip": true
     },
     {
       "name": "PlanPlacing, loaded by PlanView when somebody places",
       "path": ".size/planview/PlanPlacing-*.js",
-      "limit": "9.6 kB",
+      "limit": "10.5 kB",
       "gzip": true
     },
     {
       "name": "PlanPlacing alone, /plans (for the page of one thing)",
       "path": ".size/planplacing.js",
-      "limit": "15.7 kB",
+      "limit": "17 kB",
       "gzip": true
     },
     {
@@ -236,7 +242,7 @@
         ".size/plansheets/*.js",
         "!.size/plansheets/*.probe.js"
       ],
-      "limit": "22.2 kB",
+      "limit": "22.8 kB",
       "gzip": true
     },
     {
@@ -246,7 +252,7 @@
         "!.size/plansheets/*.probe.js",
         "!.size/plansheets/PlanSheetsEditor-*.js"
       ],
-      "limit": "3.6 kB",
+      "limit": "3.8 kB",
       "gzip": true
     },
     {

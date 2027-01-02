@@ -2,8 +2,8 @@
 name: tarol-plans
 description: >-
   Use when showing where things are on a picture in a Tarol app: a floor plan, a drawing of a vehicle, a site, a diagram
-  with pins. Covers PlanView and PlanCutout from @clorat/tarol-components/plans: sheets, pins, filter, list, "where is
-  it?", a spot for something new, print. Do not add a map or canvas library, place pins over an image by hand, or show
+  with pins, or a drawing to look at. Covers PlanView, PlanCutout and PlanThumbnail from @clorat/tarol-components/plans:
+  sheets, pins, filter, list, "where is it?", a spot for something new, print. Do not add a map or canvas library, place pins over an image by hand, or show
   pins without the list.
 ---
 
@@ -11,7 +11,7 @@ description: >-
 
 ## Rules
 
-1. Import from `@clorat/tarol-components/plans`; the main entry doesn't have it. Both need a `ThemeRoot` above for the
+1. Import from `@clorat/tarol-components/plans`; the main entry doesn't have it. All need a `ThemeRoot` above for the
    colours and the language; their words (English, German) come along. To change one, put `plan.<id>` into the app's messages.
 2. `sheets`: the pictures of one plan, in order: `{ id, name, src, width, height, small? }`. `width` and `height` are those
    of the picture: they say how far down a spot can be, so a wrong one moves every pin. `small` is the same picture with 1,600
@@ -19,16 +19,17 @@ description: >-
    signed in**, `src` and `small` are functions `(signal) => Promise<Blob | string>`, each called once somebody sees that
    picture. Throw what went wrong: the view says it, with "Try again". It makes the object URL, keeps it and gives it back: fetch
    nothing before, make no URL of your own. `file` is the picture's id, or it is fetched again whenever you make new functions.
-   Several `PlanCutout`s of one sheet fetch it once if the component around them calls `sharePlanPictures()` while it is made (not the
-   app's outermost one: what is kept is given back when that component goes).
+   Several views of one sheet fetch it once if the component around them calls `sharePlanPictures()` while it is made (not the
+   app's outermost one: what is kept goes with that component).
 3. `items`: **everything that belongs to the plan, also what isn't on it**:
-   `{ key, name, kind?, state?, note?, href?, place?, inside?, above?, placed?, gone?, plan?, holder? }`. One thing at two spots is two
-   items with two keys.
+   `{ key, thing?, name, kind?, state?, note?, href?, place?, inside?, above?, placed?, gone?, plan?, holder? }`. **One thing at two
+   spots is two items with two keys and the same `thing`**, with the same kind and state: it is counted once ("40 entries, 3 further pins"),
+   and each says "pin 1 of 2". Without items at all the plan is a drawing to look at: leave `items` out, don't give `[]`.
 4. `place` is `{ sheet, x, y }`: 10,000 is the width of the sheet, across and down, whole numbers. Store it like that; never
    pixels or percent. A spot on a sheet that isn't there, or beside the picture, is listed as "No longer on the plan" and
    never drawn.
-5. Say why something has no spot, and it gets the right group: `inside: '<key>'` (it stands in another item, whose pin then
-   counts it), `above: { name, href }` (it is on the plan of something above this one), `placed: true` (it has a place on
+5. Say why something has no spot, and it gets the right group: `inside` (the `thing` it stands in, whose pins then all
+   count it, or the `key` of one item), `above: { name, href }` (it is on the plan of something above this one), `placed: true` (it has a place on
    another plan), `gone: true` (its place doesn't count any more). Without any of them: "Not placed yet". If your own filter
    leaves out a room whose things are still shown, give the room with `holder: true`: its pin says what is in it, and it isn't counted.
 6. `kinds` (`{ key, name, one?, symbol? }`, the pin's letters) and `states` (`{ key, name, tone? }`) are the two rows of the
@@ -94,12 +95,15 @@ description: >-
 
 On the page of the thing itself, `PlanCutout` shows the piece of the sheet around it:
 `<PlanCutout name={c.name} plan="Building 2" sheet={sheets.find((s) => s.id === c.place.sheet)} place={c.place} href="#/plan?at=…" />`.
+A row of drawings, each opening its plan: `<PlanThumbnail {sheet} href="#/plan?sheet={sheet.id}" />`, or `onopen`.
 
 ## Common mistakes
 
 | Mistake | What happens |
 |---|---|
 | only what has a place is given in `items` | nobody sees what isn't placed yet |
+| two items for one thing without `thing` | "3 cameras" where there is one |
+| `items={[]}` for a drawing nothing belongs on | "0 entries", "Nothing to show on this sheet", and no sheet is printed |
 | `place` in pixels | the pins are at a wrong spot, or "No longer on the plan" |
 | `width` and `height` of the small picture with other proportions | the picture is pulled, the pins are beside what they mean |
 | the same `key` twice | `Error: PlanView: duplicate key "…"` |

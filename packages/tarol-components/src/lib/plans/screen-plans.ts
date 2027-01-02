@@ -1,7 +1,7 @@
 // What a screen app gives for the plans of its forms and details (ScreenApp's `plans`). Only types for who loads no plan.
-import type { Sending } from '@clorat/tarol-richtext/editor';
 import { whenSeen } from './pictures.js';
 import type { FetchPicture, PlanItem, PlanSheet } from './plan.js';
+import type { SendingSheet } from './props.js';
 import { sheetsOf, type PlanOf, type PlanSheets } from './stored.js';
 
 /** Which field is meant: one of a form, or one of a detail. */
@@ -50,10 +50,11 @@ export interface ScreenPlans {
    */
   readonly picture: (id: string, sheets?: ScreenPlanSheets) => string | FetchPicture | Promise<string>;
   /**
-   * Stores a picture of a plan and gives its id, as for a formatted text. `sheets` says whose plan it is for, if the model does.
+   * Stores a picture of a plan and gives its id, as for a formatted text; `how.small` is `true` for the small one of a sheet, as
+   * PlanSheetsField says. `sheets` says whose plan it is for, if the model does.
    * Without this function the sheets of a plan can't be changed in a form.
    */
-  readonly upload?: ((picture: Blob, how: Sending, sheets?: ScreenPlanSheets) => Promise<string>) | undefined;
+  readonly upload?: ((picture: Blob, how: SendingSheet, sheets?: ScreenPlanSheets) => Promise<string>) | undefined;
   /**
    * What stands on the plan that a form changes: said before a sheet goes, and shown on a new drawing. Default: the lists and
    * records that the model puts on that plan.

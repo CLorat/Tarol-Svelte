@@ -65,26 +65,26 @@ const on = (key: string, sheet: string): PlanItem => ({ key, name: key, place: {
 class Server {
   v = $state.raw<{ plan: PlanSheets | null }>({ plan: null });
   version = $state(1);
-  readonly files: { id: string; blob: Blob; name: string; signal: AbortSignal }[] = [];
+  readonly files: { id: string; blob: Blob; name: string; small: boolean; signal: AbortSignal }[] = [];
   /** How many were sent at the same time. */
   together = 0;
   #now = 0;
   hold: Promise<void> = Promise.resolve();
-  fail: (() => Error | undefined) | undefined;
+  fail: ((small: boolean) => Error | undefined) | undefined;
   readonly saves: PlanSheets[] = [];
   answer: Result<unknown> | undefined;
   upload = async (
     blob: Blob,
-    how: { name: string; signal: AbortSignal; progress: (n: number) => void },
+    how: { name: string; small: boolean; signal: AbortSignal; progress: (n: number) => void },
   ): Promise<string> => {
     this.together = Math.max(this.together, ++this.#now);
     how.progress(0.5);
     try {
       await this.hold;
-      const error = this.fail?.();
+      const error = this.fail?.(how.small);
       if (error) throw error;
       const id = uuid(100 + this.files.length);
-      this.files.push({ id, blob, name: how.name, signal: how.signal });
+      this.files.push({ id, blob, name: how.name, small: how.small, signal: how.signal });
       return id;
     } finally {
       this.#now--;
@@ -149,6 +149,8 @@ const names = (): string[] => (held()?.sheets ?? []).map((s) => s.name);
 const said = (): string => document.querySelector('.t-sheets [role=status]')?.textContent ?? '';
 const alerts = (): string[] =>
   [...document.querySelectorAll('.t-sheets [role=alert]')].map((a) => a.textContent.replace(/\s+/g, ' ').trim());
+const shownPictures = (): number =>
+  [...document.querySelectorAll<HTMLImageElement>('.t-sheets-picture img')].filter((i) => i.naturalWidth > 0).length;
 /** Presses the button and chooses files in what it opens. */
 async function choose(name: string, ...files: File[]): Promise<HTMLInputElement> {
   const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
@@ -316,6 +318,50 @@ describe('new sheets', () => {
     expect(names()).toEqual(['Roof']);
   });
 
+  it('offers the next try when the server is busy, and says what it is', async () => {
+    const { server } = await render({ plan: [] });
+    const busy = 'Roof: The server is receiving many files just now. Try again in a few seconds.';
+    // the server's code, and an answer without one
+    for (const error of [{ code: 'File.Busy' }, { status: 503 }]) {
+      server.fail = () => Object.assign(new Error(), error);
+      await choose('Add sheets', await drawn('Roof.png', 30, 20));
+      await expect.poll(alerts).toEqual([busy]);
+      await expect.element(button('Try again')).toBeVisible();
+      await expectAccessible();
+      await userEvent.click(button('Leave it out'));
+    }
+    await choose('Add sheets', await drawn('Roof.png', 30, 20));
+    await expect.poll(alerts).toEqual([busy]);
+    server.fail = undefined;
+    await userEvent.click(button('Try again'));
+    await expect.poll(names).toEqual(['Roof']);
+  });
+
+  it('is told which picture is the small one, and sends only that again when only that was refused', async () => {
+    const { server } = await render({ plan: [] });
+    server.fail = (small) => (small ? Object.assign(new Error(), { code: 'File.Busy' }) : undefined);
+    await choose('Add sheets', await drawn('Roof.png', 4000, 2000));
+    await expect.element(button('Try again')).toBeVisible();
+    expect(server.files.map((f) => f.small)).toEqual([false]);
+    server.fail = undefined;
+    await userEvent.click(button('Try again'));
+    await expect.poll(names).toEqual(['Roof']);
+    expect(server.files.map((f) => f.small)).toEqual([false, true]);
+    expect(held()?.sheets[0]?.picture).toMatchObject({
+      id: server.files[0]?.id,
+      small: server.files[1]?.id,
+      width: 4000,
+    });
+  });
+
+  it('says of a small picture that is too large that it is that one, which no next try makes smaller', async () => {
+    const { server } = await render({ plan: [] });
+    server.fail = (small) => (small ? Object.assign(new Error(), { code: 'File.TooLarge' }) : undefined);
+    await choose('Add sheets', await drawn('Roof.png', 4000, 2000));
+    await expect.poll(alerts).toEqual(['Roof: The small picture is too large. Choose the drawing again.']);
+    expect(button('Try again').query()).toBeNull();
+  });
+
   it('gives up what is on its way when somebody cancels or leaves, and adds nothing afterwards', async () => {
     const { server, given } = await render({ plan: [] });
     let go: () => void = () => undefined;
@@ -387,7 +433,14 @@ describe('names, order, out and back', () => {
   });
 
   it('takes one out, says what stands there, and puts it back where it was, as it was', async () => {
-    const items = [on('Camera 1', ground.id), on('Camera 2', ground.id), on('Door', upper.id)];
+    // a camera with two pins there is one entry
+    const camera = on('Camera 1', ground.id);
+    const items = [
+      { ...camera, thing: 'c1' },
+      { ...camera, key: 'c1:b', thing: 'c1' },
+      on('Camera 2', ground.id),
+      on('Door', upper.id),
+    ];
     await render({ plan: [ground, upper, roof], items });
     await userEvent.click(button('Remove Ground floor'));
     expect(names()).toEqual(['First floor', 'Roof']);
@@ -421,7 +474,12 @@ describe('a new drawing', () => {
   const items = [on('Camera 1', ground.id), on('Door', upper.id), { ...on('Lamp', ground.id), gone: true }];
 
   it('asks whether the entries still fit, over the old one, and sends nothing before the answer', async () => {
-    const { server, asked } = await render({ items });
+    // a thing with two pins is one entry, and both are shown
+    const two = [
+      ...items.map((i) => (i.key === 'Camera 1' ? { ...i, thing: 'c1' } : i)),
+      { key: 'c1:b', thing: 'c1', name: 'Camera 1', place: { sheet: ground.id, x: 7500, y: 1000 } },
+    ];
+    const { server, asked } = await render({ items: two });
     const input = await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
     expect(input.multiple).toBe(false);
     const question = page.getByRole('group', { name: 'Do the entries still fit?' });
@@ -435,7 +493,10 @@ describe('a new drawing', () => {
     await expect.poll(() => question.element().querySelectorAll('.t-fits-old img').length).toBe(1);
     await expect.poll(() => [...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
     const pins = [...question.element().querySelectorAll<HTMLElement>('[data-drawn]')];
-    expect(pins.map((p) => [p.title, p.style.left, p.style.top])).toEqual([['Camera 1', '25%', '20%']]);
+    expect(pins.map((p) => [p.title, p.style.left, p.style.top])).toEqual([
+      ['Camera 1', '25%', '20%'],
+      ['Camera 1', '75%', '20%'],
+    ]);
     const over = question.element().querySelector('.t-fits-new')!;
     expect(getComputedStyle(over).opacity).toBe('0.5');
     await new Promise((r) => setTimeout(r, 100));
@@ -700,6 +761,8 @@ describe('found by who tried it', () => {
     };
     addEventListener('unhandledrejection', caught);
     const { given } = await render({ items });
+    // a picture that is still on its way would be asked for from the one that fails
+    await expect.poll(() => shownPictures()).toBe(2);
     const asked: string[] = [];
     given.picture = (id: string) => (asked.push(id), Promise.reject(new Error('offline')));
     await userEvent.click(button('Remove Ground floor'));

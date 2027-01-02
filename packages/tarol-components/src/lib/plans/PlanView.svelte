@@ -1,12 +1,14 @@
 <!--
   @component
   A plan: one of several sheets (pictures) with a pin for each entry on it, and beside it the list that says the same. The
-  legend's kinds and states are switches, each with the number of entries it keeps, and the line above always says how many
-  of how many are shown. An entry that stands in something on the plan is counted at that pin; one that is on another plan,
-  not placed yet or no longer on the plan is in the list under that name, so the groups add up. Pins that would touch are one
-  bubble with their number, which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet;
-  "Large" fills the window. `at` shows one entry, `onspot` offers a spot for something new, and "Print" gives a page per
-  sheet with numbers and what they are. It knows no server: the entries are plain data.
+  legend's kinds and states are switches, each with the number of things it keeps, and the line above always says how many
+  of how many are shown. One thing with several pins is counted once there, and the line says how many pins are further ones.
+  An entry that stands in something on the plan is counted at that pin; one that is on another plan, not placed yet or no longer
+  on the plan is in the list under that name, so the groups add up. Pins that would touch are one bubble with their number,
+  which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet; "Large" fills the window. `at`
+  shows one entry, `onspot` offers a spot for something new, and "Print" gives a page per sheet with numbers and what they are.
+  Without `items` it is a drawing to look at: the sheets alone, on the screen and on paper. It knows no server: the entries are
+  plain data.
 -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
@@ -28,8 +30,12 @@
     label: string;
     /** Its sheets, in their order. */
     sheets: readonly PlanSheet[];
-    /** What stands on it and what belongs to it, in the order of the list. */
-    items: readonly PlanItem[];
+    /**
+     * What stands on it and what belongs to it, in the order of the list. Leave it out for a drawing on which nothing is meant to
+     * stand: then there is no list, no switch and no number, nothing is missed on an empty sheet, and every sheet is printed.
+     * Give those from before while they are read again: an empty list says that all of them have gone.
+     */
+    items?: readonly PlanItem[] | undefined;
     /** The kinds of entries: the first row of the legend. */
     kinds?: readonly PlanKind[] | undefined;
     /** The states: the second row. */
@@ -61,6 +67,14 @@
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
     /** Whether somebody may take this entry off again. Default: every one that may be placed. */
     mayTakeOff?: ((item: PlanItem) => boolean) | undefined;
+    /**
+     * The entry for a further place of the thing that this one is, with a `key` of its own and the same `thing`; or `undefined` if
+     * it can have no more. With it and `onplace`, an entry that has a place has "Another place" too. It is asked again when
+     * somebody presses that, and its entry is given to `onplace`, whether or not it is among `items` by then. The `key` is the one
+     * that the place has in `items` once it is saved: if the server makes the ids, keep which of them is which. One that an entry
+     * with a place has already is an error, for that place would be moved.
+     */
+    further?: ((item: PlanItem) => PlanItem | undefined) | undefined;
     /** What the button for such a spot says. Default "New here". */
     spotLabel?: string | undefined;
     /** Draws the symbol of a kind (its `key`) in a pin, instead of its letters. */
@@ -77,6 +91,7 @@
   import { PanZoom } from './pan-zoom.svelte.js';
   import Paper from './Paper.svelte';
   import {
+    apart as near,
     arrange,
     bundle,
     depth,
@@ -86,7 +101,10 @@
     mostPins,
     nearest,
     reveal,
+    roomsOf,
     sameFilter,
+    thingOf,
+    things,
     unit,
     ways,
     worst,
@@ -103,7 +121,7 @@
   let {
     label,
     sheets,
-    items,
+    items: entries,
     kinds = [],
     states = [],
     filter: given = $bindable(),
@@ -118,6 +136,7 @@
     onplace,
     mayPlace = () => true,
     mayTakeOff = () => true,
+    further,
     spotLabel,
     symbol,
     card,
@@ -125,6 +144,7 @@
   const say = words();
   const pictures = picturesHere();
   const filter = $derived(given ?? {});
+  const items = $derived(entries ?? []);
   const id = $props.id();
   let root = $state<HTMLElement>();
   let view = $state<HTMLDivElement>();
@@ -134,40 +154,59 @@
   const rows = $derived(arrange(sheets, items));
   const byKey = $derived(new Map(rows.map((r) => [r.item.key, r])));
   const shown = $derived(rows.filter((r) => fits(r, filter)));
-  /** The entries that are given. */
-  const mine = $derived(items.filter((i) => !i.holder).length);
+  /** The things that are given. */
+  const mine = $derived(things(rows.filter((r) => !r.item.holder)));
+  /** One of them has several pins here: then a pin is no entry, and isn't called one. */
+  const several = $derived(rows.some((r) => r.pin));
   /** All there are, from outside. Fewer than are given can't be all. */
   const total = $derived(numbers && numbers.total >= mine ? numbers.total : undefined);
   const partly = $derived(total === undefined ? more : total > mine);
   /** Numbers that count: as long as something is missing, and for the switches that are on. */
   const told = $derived(numbers && partly && sameFilter(numbers.filter, filter) ? numbers : undefined);
   const isTold = (n: number, all: number | undefined): all is number => all !== undefined && all >= n;
-  /** A number of entries: how many there are, or, where nobody says it, at least as many as are given. */
+  /** A number of things: how many there are, or, where nobody says it, at least as many as are given. */
   const count = (n: number, all?: number, open = partly): string =>
     isTold(n, all) ? say.number(all) : say.number(n) + (open ? '+' : '');
-  /** How many the switches keep of all there are, if it is known: the numbers of a row's own switches add up to it. */
+  /**
+   * How many the switches keep of all there are, if it is known: the numbers of a row's own switches add up to it. A thing whose
+   * entries have several of them is in each: of those that are here it is known.
+   */
   const kept = $derived.by(() => {
-    for (const row of ['kinds', 'states'] as const)
-      if (filter[row]?.length) return filter[row].reduce((sum, key) => sum + (told?.[row]?.[key] ?? NaN), 0);
+    for (const [row, of] of [
+      ['kinds', 'kind'],
+      ['states', 'state'],
+    ] as const)
+      if (filter[row]?.length)
+        return filter[row].reduce(
+          (sum, key) => sum + (told?.[row]?.[key] ?? NaN) - things(shown.filter((r) => r.item[of] === key)),
+          things(shown),
+        );
     return filter.unplaced ? told?.without : total;
   });
   /** Something that the switches keep isn't here. What they leave out can be missing without anybody seeing less. */
-  const less = $derived(partly && kept !== shown.length);
+  const less = $derived(partly && kept !== things(shown));
   /** The same where they stand below it, or are drawn: "40 of 200". */
   const share = (n: number, all: number | undefined): string =>
     isTold(n, all) && all > n ? say('plan.part', { n, total: all }) : count(n, all, less);
   const sheetText = ({ id: key, name }: PlanSheet): string => {
+    if (!entries) return name;
     const [n, all] = [onSheet.get(key)?.length ?? 0, told?.sheets?.[key]];
-    if (!isTold(n, all)) return say('plan.sheetOf', { name, n: less ? count(n) : n });
-    return all > n ? say('plan.sheetPart', { name, n, total: all }) : say('plan.sheetOf', { name, n });
+    if (isTold(n, all) && all > n) return say(several ? 'plan.pinsPart' : 'plan.sheetPart', { name, n, total: all });
+    return say(several ? 'plan.pinsOf' : 'plan.sheetOf', { name, n: less && !isTold(n, all) ? count(n) : n });
   };
   /** What stands in some entries of the plan. */
   const within = (of: readonly PlanRow[]): { n: number; text: string; rows: PlanRow[]; exact: boolean } => {
-    const each = of.map(({ item: { key } }) => ({ rows: held.get(key) ?? [], all: told?.holds?.[key] }));
-    const n = each.reduce((sum, { rows: r, all }) => sum + (isTold(r.length, all) ? all : r.length), 0);
-    const given = each.flatMap((e) => e.rows);
-    const exact = !less || each.every((e) => isTold(e.rows.length, e.all));
-    return { n, text: say.number(n) + (exact ? '' : '+'), rows: given, exact: exact && given.length === n };
+    const rooms = roomsOf(of, held, told?.holds);
+    const given = [...new Set(rooms.flatMap((r) => r.rows))];
+    let n = things(given);
+    const here = n;
+    let exact = true;
+    for (const { rows: inside, all } of rooms) {
+      const some = things(inside);
+      if (isTold(some, all)) n += all - some;
+      else exact = !less;
+    }
+    return { n, text: say.number(n) + (exact ? '' : '+'), rows: given, exact: exact && here === n };
   };
 
   // ---- what is shown ----
@@ -175,7 +214,7 @@
   const held = $derived(holding(shown));
   /** What has a pin: an entry that fits, or that holds one. */
   const pinned = $derived(rows.filter((r) => r.group === 'here' && (fits(r, filter) || within([r]).n > 0)));
-  /** The entries of each sheet that fit. */
+  /** The pins of each sheet that fit. */
   const onSheet = $derived(
     new Map(sheets.map((s) => [s.id, shown.filter((r) => r.group === 'here' && r.spot?.sheet === s.id)])),
   );
@@ -218,10 +257,10 @@
   }
   const keeps = (row: 'kinds' | 'states', key: string): string =>
     count(
-      rows.filter((r) => r.item[row === 'kinds' ? 'kind' : 'state'] === key && fits(r, filter, row)).length,
+      things(rows.filter((r) => r.item[row === 'kinds' ? 'kind' : 'state'] === key && fits(r, filter, row))),
       told?.[row]?.[key],
     );
-  const unplaced = $derived(rows.filter((r) => r.mark && fits(r, filter, 'unplaced')).length);
+  const unplaced = $derived(things(rows.filter((r) => r.without && fits(r, filter, 'unplaced'))));
   /** The names of what is on. One that nobody knows, e.g. from an old link, still hides the rest: it goes by its key. */
   const names = (list: readonly PlanKind[], on: readonly string[] = []): string[] => [
     ...list.filter((k) => on.includes(k.key)).map((k) => k.name),
@@ -233,15 +272,22 @@
     ...names(allStates, filter.states),
     ...(filter.unplaced ? [say('plan.without')] : []),
   ]);
+  /** What the sheets and the headings of the list count besides: "3 further pins", so that it adds up. */
+  const furtherPins = $derived.by(() => {
+    const n = shown.length - things(shown);
+    const pins = shown.filter((r) => r.group === 'here');
+    // the same thing can also be listed without a pin, e.g. with a place that was lost
+    return n === 0 ? '' : `, ${say(pins.length - things(pins) === n ? 'plan.further' : 'plan.furtherRows', { n })}`;
+  });
   /** "9 of 200 shown: Overdue", or how many there are. */
   const line = $derived.by(() => {
     const all = narrowed?.total ?? total ?? mine;
-    if (chosen.length === 0 && !partly) return say('plan.all', { n: all });
+    if (chosen.length === 0 && !partly) return say('plan.all', { n: all }) + furtherPins;
     const of = say('plan.shown', {
-      n: shown.length,
+      n: things(shown),
       total: partly && total === undefined ? say('plan.many', { n: all }) : all,
     });
-    return chosen.length > 0 ? `${of}: ${chosen.join(', ')}` : of;
+    return of + furtherPins + (chosen.length > 0 ? `: ${chosen.join(', ')}` : '');
   });
   function showAll(): void {
     given = undefined;
@@ -281,12 +327,12 @@
   let onPaper = $state(false);
   /** An entry that is pointed at in the list. */
   let pointed = $state<string>();
-  /** The pin that stands for an entry: its own, or of what it stands in. */
-  const pinOf = (key: string | undefined): string | undefined => {
+  /** The pins that stand for an entry: its own, or those of what it stands in. */
+  const pinsOf = (key: string | undefined): readonly string[] => {
     const r = key === undefined ? undefined : byKey.get(key);
-    return r?.group === 'here' ? r.item.key : r?.holder?.key;
+    return r?.group === 'here' ? [r.item.key] : (r?.holders ?? []).map((h) => h.key);
   };
-  const marked = $derived(new Set([pinOf(at), pinOf(pointed)]));
+  const marked = $derived(new Set([...pinsOf(at), ...pinsOf(pointed)]));
 
   interface Pin {
     readonly key: string;
@@ -304,7 +350,7 @@
   // the steps are coarse: while somebody zooms, the bubbles don't change with every frame
   const step = $derived(look.whole * (onPaper ? 0.6 : 2 ** (Math.floor(Math.log2(look.zoom) * 4) / 4)));
   const coarse = $derived(view?.ownerDocument.defaultView?.matchMedia('(pointer: coarse)').matches === true);
-  const apart = $derived(coarse ? 46 : 34);
+  const apart = $derived(coarse ? 46 : near);
   const pins = $derived.by((): Pin[] => {
     if (step <= 0) return [];
     const spots = standing.map((row) => ({ row, x: row.spot?.x ?? 0, y: row.spot?.y ?? 0 }));
@@ -345,7 +391,7 @@
   const sums = (of: readonly PlanRow[], exact: boolean): string =>
     allStates
       .flatMap((s) => {
-        const n = of.filter((r) => r.item.state === s.key).length;
+        const n = things(of.filter((r) => r.item.state === s.key));
         return n > 0 ? [say('plan.holdsWith', { n: exact ? n : `${say.number(n)}+`, state: s.name })] : [];
       })
       .join(', ');
@@ -356,8 +402,8 @@
   };
   const markOf = (r: PlanRow): string | undefined => r.mark && say(`plan.${r.mark}`);
   const placeOf = (r: PlanRow): string | undefined =>
-    r.holder
-      ? say('plan.in', { name: r.holder.name })
+    r.holders?.[0]
+      ? say('plan.in', { name: r.holders[0].name })
       : r.group === 'above'
         ? r.item.above
           ? say('plan.on', { name: r.item.above.name })
@@ -366,6 +412,7 @@
   /** What an entry is besides its name, for the list, a pin's name and the print. The heading says "On another plan" already. */
   const about = (r: PlanRow): string[] =>
     [
+      r.pin && say('plan.pinOf', r.pin),
       oneOf(r.item),
       stateOf(r.item)?.name,
       r.group === 'above' && !r.item.above ? undefined : placeOf(r),
@@ -377,10 +424,11 @@
   const nameOf = (p: Pin): string => {
     const first = p.rows[0];
     if (p.rows.length === 1 && first) return [first.item.name, ...about(first)].join(', ');
-    const [own, inside] = [ownOf(p).length, within(p.rows)];
+    const [all, inside] = [ownOf(p), within(p.rows)];
+    const own = things(all);
     return [
-      // what only holds others has a pin in the bubble, but is none of the entries
-      say(own === p.rows.length ? 'plan.bundle' : 'plan.pins', { n: p.rows.length }),
+      // what only holds others has a pin in the bubble, but is none of the entries; and one entry can have several
+      say(own === p.rows.length ? 'plan.bundle' : 'plan.pins', { n: own < all.length ? all.length : p.rows.length }),
       own > 0 && own < p.rows.length ? say('plan.all', { n: own }) : '',
       inside.n > 0 ? say(own > 0 ? 'plan.bundleHolds' : 'plan.holds', { n: inside.text }) : '',
       sums(allOf(p), inside.exact),
@@ -416,7 +464,9 @@
   });
   /** Goes to an entry: its sheet, zoomed in, its pin in the middle. */
   function show(key: string): void {
-    const where = byKey.get(key)?.spot;
+    const r = byKey.get(key);
+    // what it stands in may have a pin on the sheet that is shown
+    const where = r?.holders?.find((h) => h.place?.sheet === current?.id)?.place ?? r?.spot;
     if (!where) return;
     if (where.sheet !== current?.id) {
       sheet = where.sheet;
@@ -431,7 +481,7 @@
     at = key;
   }
   function away(): void {
-    const key = pinOf(at) ?? stuck?.key;
+    const key = pinsOf(at)[0] ?? stuck?.key;
     const inCard = root?.querySelector('.t-plan-card')?.contains(root.ownerDocument.activeElement) === true;
     at = seen = listed = undefined;
     if (inCard) void focusPin(key);
@@ -445,6 +495,24 @@
       if (key === seen) return;
       seen = there ? key : undefined;
       if (there) show(key);
+    });
+  });
+
+  // an entry that is shown and then isn't among these any more, e.g. a place that was taken off: another one of its thing is,
+  // in the card only. Somebody is looking at the sheet, so that stays as it is, and the one on it goes before the others
+  let calm = false;
+  let shownThing: string | undefined;
+  $effect(() => {
+    const [key, r, now] = [at, atRow, rows];
+    untrack(() => {
+      if (r) shownThing = thingOf(r.item);
+      else if (key !== undefined && key === seen) {
+        const rest = now.filter((x) => thingOf(x.item) === shownThing);
+        const other = rest.find((x) => x.group === 'here' && x.spot?.sheet === current?.id) ?? rest[0];
+        if (!other) return;
+        calm = true;
+        at = seen = other.item.key;
+      }
     });
   });
 
@@ -588,7 +656,7 @@
   const beside = $derived.by(() => {
     if (look.width === 0) return undefined;
     if (look.width < 700) return 'below';
-    const p = spot ?? stuck ?? pins.find((x) => x.key === pinOf(at));
+    const p = spot ?? stuck ?? pins.find((x) => pinsOf(at).includes(x.key));
     const off = p ? look.left + p.x * look.scale - look.width / 2 : 0;
     // it changes sides only when the spot comes under it
     if (side === 'left' ? off < -20 : off > 20) side = side === 'left' ? 'right' : 'left';
@@ -597,6 +665,10 @@
   // below a narrow view the card can be out of the window, and so can the plan that a link leads to
   $effect(() => {
     if (carded === undefined || beside !== 'below') return;
+    if (calm) {
+      calm = false;
+      return;
+    }
     void tick().then(() => {
       view?.scrollIntoView({ block: 'nearest' });
       root?.querySelector('.t-plan-card')?.scrollIntoView({ block: 'nearest' });
@@ -676,33 +748,67 @@
   /** The entry that is being placed: what does it is loaded then, and stands here instead of the view. */
   let placing = $state<string>();
   let Placing = $state.raw<typeof PlanPlacing>();
-  /** The entry whose button was pressed, while what places it is loaded. */
+  /** The entry for a further place that somebody began, whose button it was, and where they were looking. */
+  let another = $state.raw<{ readonly item: PlanItem; readonly of: string; readonly start: PlanPlace }>();
+  const toPlace = $derived(
+    another && another.item.key === placing && !byKey.has(placing)
+      ? items.flatMap((i) => (i.key === another?.of ? [i, another.item] : [i]))
+      : items,
+  );
+  /** The button that was pressed, while what places it is loaded. */
   let waits = $state<string>();
   /** What didn't work, in words. */
   let failed = $state<string>();
   const canPlace = (i: PlanItem): boolean => onplace !== undefined && sheets.length > 0 && mayPlace(i);
-  async function place(i: PlanItem): Promise<void> {
+  /** The entry for a further place of a thing. Under the key of one that has a place, that one would be moved. */
+  const furtherOf = ({ item }: PlanRow): PlanItem | undefined => {
+    const one = further?.(item);
+    const there = one && byKey.get(one.key);
+    if (there && !there.mark)
+      throw new Error(`PlanView: further gave a key that has a place ${JSON.stringify(one.key)}`);
+    return one;
+  };
+  /** Whether the thing of an entry can have another place. One that has none gets its first. */
+  const canAdd = (r: PlanRow): boolean =>
+    onplace !== undefined && sheets.length > 0 && !r.mark && furtherOf(r) !== undefined;
+  const addOf = (key: string): string => `add ${key}`;
+  async function place(r: PlanRow, add = false): Promise<void> {
+    const { item } = r;
+    const { key } = item;
+    const button = add ? addOf(key) : key;
     failed = undefined;
-    waits = i.key;
+    waits = button;
     try {
       Placing ??= (await import('./PlanPlacing.svelte')).default;
       // the last one that was pressed
-      if (waits === i.key) placing = i.key;
+      if (waits === button) {
+        const one = add ? furtherOf(r) : item;
+        const [x, y] = look.at(look.width / 2, look.height / 2);
+        another =
+          add && one && current ? { item: one, of: key, start: { sheet: current.id, ...whole(x, y) } } : undefined;
+        placing = one?.key;
+      }
     } catch {
       failed = say('plan.failed');
     }
-    if (waits === i.key) waits = undefined;
+    if (waits === button) waits = undefined;
   }
   async function placed(unsaved?: Promise<string | undefined>): Promise<void> {
     // who didn't wait is told here if it wasn't saved
     void unsaved?.then((why) => (failed = why));
     const key = placing;
-    placing = undefined;
-    if (key === undefined || !byKey.has(key)) return;
-    choose(key);
-    show(key);
+    const from = another?.item.key === key ? another : undefined;
+    placing = another = undefined;
+    // a further place that wasn't taken, or was taken off again: back to the one it was for
+    const back = [key, from?.of].find((k) => k !== undefined && byKey.has(k));
+    if (back !== undefined) {
+      choose(back);
+      show(back);
+    }
     await tick();
-    root?.querySelector<HTMLElement>('.t-plan-card .t-plan-place')?.focus();
+    const card = root?.querySelector('.t-plan-card');
+    const button = card?.querySelector<HTMLElement>(back === key ? '.t-plan-place' : '.t-plan-add');
+    (button ?? root?.querySelector<HTMLElement>('.t-plan-line strong'))?.focus();
   }
 </script>
 
@@ -732,9 +838,21 @@
     class="t-plan-link t-plan-place"
     aria-label={name}
     aria-busy={waits === r.item.key || undefined}
-    onclick={() => place(r.item)}
+    onclick={() => place(r)}
   >
     {say(r.group === 'here' ? 'plan.move' : 'plan.place')}
+  </button>
+{/snippet}
+
+{#snippet adder(r: PlanRow, name?: string)}
+  <button
+    type="button"
+    class="t-plan-link t-plan-add"
+    aria-label={name}
+    aria-busy={waits === addOf(r.item.key) || undefined}
+    onclick={() => place(r, true)}
+  >
+    {say('plan.anotherPlace')}
   </button>
 {/snippet}
 
@@ -743,101 +861,106 @@
 <section
   bind:this={root}
   {@attach measure}
-  class={['t-plan', { 't-plan-wide': wide, 't-plan-placing': placing !== undefined }]}
+  class={['t-plan', { 't-plan-wide': wide, 't-plan-only': !entries, 't-plan-placing': placing !== undefined }]}
   popover={large ? 'manual' : undefined}
   aria-label={label}
   onkeydown={escape}
   onfocusout={left}
 >
   {#if Placing && placing !== undefined && onplace}
-    {const what = $derived(byKey.get(placing)?.item)}
     <Placing
       {sheets}
-      {items}
+      items={toPlace}
       {kinds}
       sheet={current?.id}
+      start={another?.start}
       zoom={look.zoom}
       bind:item={placing}
       {onplace}
       {mayPlace}
-      takeOff={what && mayTakeOff(what)}
+      takeOff={mayTakeOff}
       more={partly}
       onclose={placed}
     />
   {/if}
-  <div class="t-plan-top">
-    <p class="t-plan-line">
-      <strong role="status" tabindex="-1">{line}</strong>
-      {#if chosen.length > 0}
-        <button type="button" class="t-plan-link" onclick={showAll}>{say('plan.showAll')}</button>
-      {/if}
-      {#if note}<span>{note}</span>{/if}
-    </p>
-    {#each [{ row: 'kinds', list: allKinds }, { row: 'states', list: allStates }] as const as { row, list } (row)}
-      {#if list.length > 0}
-        <div class="t-plan-legend" role="group" aria-label={say(`plan.${row}`)}>
-          {#each list as one (one.key)}
-            <button
-              type="button"
-              aria-pressed={filter[row]?.includes(one.key) === true}
-              onclick={() => {
-                press(row, one.key);
-              }}
-            >
-              {#if row === 'kinds'}
-                <span class="t-plan-symbol" aria-hidden="true">
-                  {#if symbol}{@render symbol(one.key)}{:else}{letters(one, one.name)}{/if}
-                </span>
-              {:else}<PlanSign tone={(one as PlanState).tone} />{/if}
-              {one.name}
-              <span class="t-plan-count">{keeps(row, one.key)}</span>
-            </button>
-          {/each}
-          {#if row === 'states'}{@render without()}{/if}
-        </div>
-      {/if}
-    {/each}
-    {#if allStates.length === 0}{@render without()}{/if}
-    {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
-    {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
-    {#if tooMany || (partly && total === undefined)}
-      <p class="t-plan-warn">{say('plan.tooMany', { n: tooMany ? mostPins : mine })}</p>
-    {:else if less}<p class="t-plan-warn">{say('plan.notAll', { n: mine, total })}</p>{/if}
-  </div>
+  {#if entries}
+    <div class="t-plan-top">
+      <p class="t-plan-line">
+        <strong role="status" tabindex="-1">{line}</strong>
+        {#if chosen.length > 0}
+          <button type="button" class="t-plan-link" onclick={showAll}>{say('plan.showAll')}</button>
+        {/if}
+        {#if note}<span>{note}</span>{/if}
+      </p>
+      {#each [{ row: 'kinds', list: allKinds }, { row: 'states', list: allStates }] as const as { row, list } (row)}
+        {#if list.length > 0}
+          <div class="t-plan-legend" role="group" aria-label={say(`plan.${row}`)}>
+            {#each list as one (one.key)}
+              <button
+                type="button"
+                aria-pressed={filter[row]?.includes(one.key) === true}
+                onclick={() => {
+                  press(row, one.key);
+                }}
+              >
+                {#if row === 'kinds'}
+                  <span class="t-plan-symbol" aria-hidden="true">
+                    {#if symbol}{@render symbol(one.key)}{:else}{letters(one, one.name)}{/if}
+                  </span>
+                {:else}<PlanSign tone={(one as PlanState).tone} />{/if}
+                {one.name}
+                <span class="t-plan-count">{keeps(row, one.key)}</span>
+              </button>
+            {/each}
+            {#if row === 'states'}{@render without()}{/if}
+          </div>
+        {/if}
+      {/each}
+      {#if allStates.length === 0}{@render without()}{/if}
+      {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
+      {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
+      {#if tooMany || (partly && total === undefined)}
+        <p class="t-plan-warn">
+          {say(tooMany && several ? 'plan.tooManyPins' : 'plan.tooMany', { n: tooMany ? mostPins : mine })}
+        </p>
+      {:else if less}<p class="t-plan-warn">{say('plan.notAll', { n: mine, total })}</p>{/if}
+    </div>
 
-  <div class="t-plan-beside">
-    {#if !wide}
-      <Button variant="secondary" aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}>
-        {say('plan.list')}
-      </Button>
-    {/if}
-    {#if wide || listOpen}
-      <button
-        type="button"
-        class="t-plan-skip"
-        onclick={() => root?.querySelector<HTMLElement>('.t-plan-side button')?.focus()}
-      >
-        {say('plan.skipList')}
-      </button>
-      <PlanList
-        {groups}
-        sheet={current?.id}
-        {at}
-        {say}
-        {share}
-        {about}
-        tone={(i: PlanItem) => stateOf(i)?.tone}
-        onpick={pick}
-        onpoint={point}
-      >
-        {#snippet opens(i: PlanItem)}
-          {const r = $derived(byKey.get(i.key))}
-          {@render way(i, say('plan.openNamed', { name: i.name }))}
-          {#if r?.mark && canPlace(i)}{@render mover(r, say('plan.placeNamed', { name: i.name }))}{/if}
-        {/snippet}
-      </PlanList>
-    {/if}
-  </div>
+    <div class="t-plan-beside">
+      {#if !wide}
+        <Button variant="secondary" aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}>
+          {say('plan.list')}
+        </Button>
+      {/if}
+      {#if wide || listOpen}
+        <button
+          type="button"
+          class="t-plan-skip"
+          onclick={() => root?.querySelector<HTMLElement>('.t-plan-side button')?.focus()}
+        >
+          {say('plan.skipList')}
+        </button>
+        <PlanList
+          {groups}
+          sheet={current?.id}
+          {at}
+          {say}
+          {share}
+          {about}
+          tone={(i: PlanItem) => stateOf(i)?.tone}
+          onpick={pick}
+          onpoint={point}
+        >
+          {#snippet opens(i: PlanItem)}
+            {const r = $derived(byKey.get(i.key))}
+            {@render way(i, say('plan.openNamed', { name: i.name }))}
+            {#if r?.mark && canPlace(i)}{@render mover(r, say('plan.placeNamed', { name: i.name }))}{/if}
+            {#if r && canAdd(r)}{@render adder(r, say('plan.anotherPlaceNamed', { name: i.name }))}{/if}
+          {/snippet}
+        </PlanList>
+      {/if}
+    </div>
+  {:else if note}<p class="t-plan-top t-plan-hint">{note}</p>{/if}
 
   <div class="t-plan-side">
     {#if sheets.length > 1}
@@ -860,7 +983,9 @@
                 decoding="async"
               />{/if}
             <span>{s.name}</span>
-            <span class="t-plan-count">{share(onSheet.get(s.id)?.length ?? 0, told?.sheets?.[s.id])}</span>
+            {#if entries}<span class="t-plan-count">
+                {share(onSheet.get(s.id)?.length ?? 0, told?.sheets?.[s.id])}
+              </span>{/if}
           </button>
         {/each}
       </div>
@@ -966,7 +1091,7 @@
                 tabindex={p.key === stop ? 0 : -1}
                 draggable="false"
                 aria-label={nameOf(p)}
-                aria-expanded={p.key === pinOf(at) || p.key === stuck?.key}
+                aria-expanded={pinsOf(at).includes(p.key) || p.key === stuck?.key}
                 onfocus={() => (active = p.key)}
                 onclick={(e: MouseEvent) => {
                   press1(e, p);
@@ -994,7 +1119,7 @@
             {/if}
           </div>
           {#if shows === 'loading'}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
-          {:else if shows === 'picture' && standing.length === 0}<p class="t-plan-over">
+          {:else if entries && shows === 'picture' && standing.length === 0}<p class="t-plan-over">
               {(told?.sheets?.[current.id] ?? 0) > 0 ? sheetText(current) : say('plan.nothingHere')}
             </p>{/if}
 
@@ -1020,7 +1145,9 @@
               {const state = $derived(stateOf(atRow.item))}
               {const place = $derived(placeOf(atRow))}
               {const on = $derived(sheets.length > 1 && sheets.find((s) => s.id === atRow.spot?.sheet)?.name)}
-              {const what = $derived([oneOf(atRow.item), on].filter(Boolean).join(' · '))}
+              {const what = $derived(
+                [oneOf(atRow.item), on, atRow.pin && say('plan.pinOf', atRow.pin)].filter(Boolean).join(' · '),
+              )}
               <strong>{atRow.item.name}</strong>
               {#if what}<span>{what}</span>{/if}
               {#if state}<span class="t-plan-state"><PlanSign tone={state.tone} />{state.name}</span>{/if}
@@ -1039,6 +1166,7 @@
               <div class="t-plan-actions">
                 {@render way(atRow.item)}
                 {#if canPlace(atRow.item)}{@render mover(atRow)}{/if}
+                {#if canAdd(atRow)}{@render adder(atRow)}{/if}
                 {#if atRow.item.plan !== undefined}<a class="t-plan-link" href={atRow.item.plan}>
                     {say('plan.openPlan')}
                   </a>{/if}
@@ -1096,13 +1224,14 @@
 {#if printing && root}
   <Paper
     title={label}
-    line={[say('plan.printed', { date: say.day(new Date()) }), line, ...(note ? [note] : [])].join(' · ')}
+    line={[say('plan.printed', { date: say.day(new Date()) }), entries && line, note].filter(Boolean).join(' · ')}
     near={root}
     ready={() => pictures.idle()}
     ondone={() => (printing = false)}
   >
     <PlanPaper
       {sheets}
+      every={!entries}
       rows={pinned}
       {say}
       fits={(r: PlanRow) => fits(r, filter)}
@@ -1126,6 +1255,12 @@
   }
   .t-plan-wide {
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.5fr);
+  }
+  .t-plan-only {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .t-plan-only[popover] > .t-plan-side {
+    grid-row: 2;
   }
   .t-plan-wide > .t-plan-top,
   .t-plan-placing > :global(.t-placing) {
@@ -1241,7 +1376,7 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  .t-plan-place[aria-busy]::after {
+  .t-plan-link[aria-busy]::after {
     content: ' …';
   }
 

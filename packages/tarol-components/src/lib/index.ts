@@ -51,6 +51,7 @@ export { default as CommandForm } from './CommandForm.svelte';
 export { default as ReferenceField } from './ReferenceField.svelte';
 export { default as FormattedField } from './FormattedField.svelte';
 export type { ScreenRichText, TextTarget } from './formatted.js';
+export type { SendingSheet } from './plans/props.js';
 export type { ScreenPlanField, ScreenPlanOf, ScreenPlans, ScreenPlanSheets } from './plans/screen-plans.js';
 export { getScreenContext, setScreenContext } from './screen-context.js';
 export type { CellSnippet, InputSnippet, ScreenContext, ScreenOverrides, ValueSnippet } from './screen-context.js';

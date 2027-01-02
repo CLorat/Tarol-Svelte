@@ -13,7 +13,11 @@
   export interface PlanPlacingProps {
     /** The plan's sheets, in their order. */
     sheets: readonly PlanSheet[];
-    /** The plan's entries, with the one that is placed: as in PlanView. */
+    /**
+     * The plan's entries, with the one that is placed: as in PlanView. One that is no longer here while it is placed is kept as one
+     * without a place, e.g. a further place of a thing that was taken off; if nobody did that here, it is said. So give those from
+     * before while they are read again: an empty list says that all of them have gone.
+     */
     items: readonly PlanItem[];
     /** The `key` of the entry that is placed (bindable): "Next" changes it. */
     item: string;
@@ -21,15 +25,20 @@
     kinds?: readonly PlanKind[] | undefined;
     /** The sheet to begin with, for an entry without a place. Default: the first. */
     sheet?: string | undefined;
+    /**
+     * Where the cross begins for an entry without a place, as close as `zoom` says. Default: the middle of the whole `sheet`. If a
+     * pin of the same thing is there, nothing is put before somebody has chosen another spot.
+     */
+    start?: PlanPlace | undefined;
     /** Saves. */
     onplace: SavePlace;
     /** Whether somebody may place an entry: only those come next. Default: all. */
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
-    /** Whether an entry can be taken off. Default `true`. */
-    takeOff?: boolean | undefined;
+    /** Whether an entry can be taken off: all, none, or as is said of each. Default `true`. */
+    takeOff?: boolean | ((item: PlanItem) => boolean) | undefined;
     /** There are more entries than these: what has no place yet is then at least as many ("40+"). */
     more?: boolean | undefined;
-    /** How much larger than the whole sheet an entry that has a place is shown at first, from 1. PlanView passes its own. */
+    /** How much larger than the whole sheet an entry with a place, or `start`, is shown at first, from 1. PlanView passes its own. */
     zoom?: number | undefined;
     /**
      * Somebody is done, or leaves. Who doesn't wait until it is saved leaves too: then `unsaved` comes, a promise of the words why
@@ -43,13 +52,13 @@
   import { Button, Combobox, NumberField } from '@clorat/tarol-design';
   import { tick, untrack } from 'svelte';
   import { PanZoom } from './pan-zoom.svelte.js';
-  import { arrange, depth, letters, mostPins, nearTo, unit, ways, type Spot } from './plan.js';
+  import { apart, arrange, depth, letters, mostPins, nearTo, thingOf, things, unit, ways, type Spot } from './plan.js';
   import { addressOf, picturesHere, type Shows } from './pictures.js';
   import PlanMissing from './PlanMissing.svelte';
   import PlanPicture from './PlanPicture.svelte';
   import PlanZoom from './PlanZoom.svelte';
   import { placingDe, placingEn } from './words-placing.js';
-  import { spotText, words } from './words.js';
+  import { pinName, spotText, words } from './words.js';
 
   let {
     sheets,
@@ -57,6 +66,7 @@
     item = $bindable(),
     kinds = [],
     sheet,
+    start,
     onplace,
     mayPlace = () => true,
     takeOff = true,
@@ -72,17 +82,47 @@
 
   // ---- what stands where ----
   const json = (i: PlanItem): string => JSON.stringify(i.place ?? null);
+  /** The entry that is placed, as it was given last, and where among the others. */
+  let kept = $state.raw<{ readonly item: PlanItem; readonly at: number }>();
+  const bare = (i: PlanItem): PlanItem => ({
+    ...i,
+    place: undefined,
+    placed: undefined,
+    above: undefined,
+    gone: undefined,
+  });
+  /** It had a place, which went without anything that was done here: who puts it there again should know that. */
+  let theirs = $state(false);
+  $effect.pre(() => {
+    const key = item;
+    const at = items.findIndex((i) => i.key === key);
+    const given = items[at];
+    untrack(() => {
+      const before = kept?.item.key === key ? kept : undefined;
+      const now = given ?? (before && bare(before.item));
+      if (!now) return;
+      if (now.place ?? now.above ?? now.placed) theirs = false;
+      else if (before?.item.place) {
+        const mine = saving ?? (saved[key]?.before === json(before.item) ? saved[key] : undefined);
+        theirs = !mine || mine.place !== undefined;
+      }
+      kept = { item: now, at: given || !before ? at : before.at };
+    });
+  });
+  /** The one that is placed isn't among the entries any more: until this is closed it is here, without a place. */
+  const vanished = $derived(kept?.item.key === item && !items.some((i) => i.key === item));
+  const all = $derived(kept && vanished ? items.toSpliced(kept.at, 0, bare(kept.item)) : items);
   /** What was saved here, until the application gives the entry anew. */
   let saved = $state.raw<Readonly<Record<string, { before: string; place: PlanPlace | undefined }>>>({});
   $effect.pre(() => {
     // once the application has given another place, only that counts, also when it is the one from before again
-    const old = items.filter((i) => saved[i.key] && saved[i.key]?.before !== json(i)).map((i) => i.key);
+    const old = all.filter((i) => saved[i.key] && saved[i.key]?.before !== json(i)).map((i) => i.key);
     if (old.length > 0) saved = Object.fromEntries(Object.entries(saved).filter(([key]) => !old.includes(key)));
   });
   const rows = $derived(
     arrange(
       sheets,
-      items.map((i) => {
+      all.map((i) => {
         const now = saved[i.key];
         return now?.before === json(i)
           ? { ...i, place: now.place, placed: undefined, above: undefined, gone: undefined }
@@ -91,8 +131,11 @@
     ),
   );
   const row = $derived(rows.find((r) => r.item.key === item));
+  const takes = $derived(typeof takeOff === 'boolean' ? takeOff : row !== undefined && takeOff(row.item));
   /** Where it stands on this plan now. */
   const stands = $derived(row?.group === 'here' ? row.spot : undefined);
+  /** Its thing has a place already, and this is a further one. */
+  const isFurther = $derived(row?.mark === 'unplaced' && !row.without);
   let chosen = $state<string>();
   const current = $derived(sheets.find((s) => s.id === chosen) ?? sheets[0]);
   const deep = $derived(current ? depth(current) : unit);
@@ -149,14 +192,14 @@
     if (slow) return say('plan.saving');
     if (!aims) return '';
     return [
-      ...(near ? [say('plan.spotNear', { name: near.item.name })] : []),
+      ...(near ? [say('plan.spotNear', { name: pinName(say, near) })] : []),
       ...(others.length >= mostPins ? [say('plan.shown', { n: mostPins, total: others.length + 1 })] : []),
     ].join(' · ');
   });
   const pins = $derived.by(() => {
     const own = saving?.place ?? stands;
     return [
-      ...(row && own?.sheet === current?.id ? [{ item: row.item, spot: own }] : []),
+      ...(row && own?.sheet === current?.id ? [{ ...row, spot: own }] : []),
       // the one it is about is never the one that is left out
       ...others.slice(0, mostPins - 1),
     ];
@@ -169,14 +212,19 @@
   }
   /** The entry is taken up: the cross is where it stands, or stays where it is, near the one before. */
   let begun: string | undefined;
+  /** A spot that nobody has chosen: where the cross began, or was left when its sheet was taken out of the plan. */
+  let left = $state.raw<Spot & { readonly sheet: string; readonly why: 'start' | 'sheet' }>();
+  const unchosen = $derived(left?.sheet === current?.id && left?.x === look.x && left.y === look.y);
   function begin(key: string): void {
     const first = begun === undefined;
     begun = item = key;
     done = problem = undefined;
-    nudged = false;
-    const from = stands?.sheet ?? (first ? (sheets.find((s) => s.id === sheet) ?? sheets[0])?.id : undefined);
+    nudged = theirs = false;
+    const there = stands ?? (first && sheets.some((s) => s.id === start?.sheet) ? start : undefined);
+    const from = there?.sheet ?? (first ? (sheets.find((s) => s.id === sheet) ?? sheets[0])?.id : undefined);
     if (from !== undefined && from !== chosen) turn(from);
-    if (stands) look.show(stands.x, stands.y, first ? zoom : 1);
+    if (there) look.show(there.x, there.y, first ? zoom : 1);
+    if (there && !stands) left = { sheet: there.sheet, x: look.x, y: look.y, why: 'start' };
     void tick().then(() => {
       view?.focus({ preventScroll: true });
       root?.scrollIntoView({ block: 'nearest' });
@@ -189,15 +237,26 @@
         begin(key);
       });
   });
-  /** Where the cross was left when its sheet was taken out of the plan: that is a spot that nobody has chosen. */
-  let left = $state.raw<Spot & { readonly sheet: string }>();
-  const lost = $derived(left?.sheet === current?.id && left?.x === look.x && left.y === look.y);
+  const lost = $derived(unchosen && left?.why === 'sheet');
+  /** It began where its thing stands already: a second pin there would never part from that one. */
+  const onItself = $derived(
+    unchosen &&
+      left?.why === 'start' &&
+      isFurther &&
+      others.some(
+        (r) =>
+          row &&
+          r.spot &&
+          thingOf(r.item) === thingOf(row.item) &&
+          Math.hypot(r.spot.x - look.x, r.spot.y - look.y) * look.scale < apart,
+      ),
+  );
   $effect.pre(() => {
     const [to] = sheets;
     if (chosen === undefined || !to || sheets.some((s) => s.id === chosen)) return;
     untrack(() => {
       turn(to.id);
-      left = { sheet: to.id, x: look.x, y: look.y };
+      left = { sheet: to.id, x: look.x, y: look.y, why: 'sheet' };
     });
   });
   function moveTo({ x, y }: Spot): void {
@@ -223,7 +282,7 @@
     place: PlanPlace | undefined,
     was?: Done['was'],
   ): Promise<boolean> {
-    const given = items.find((i) => i.key === key);
+    const given = all.find((i) => i.key === key);
     if (saving || !given) return false;
     problem = undefined;
     const before = json(given);
@@ -235,8 +294,8 @@
         return reasonOf(undefined, given.name);
       }
     })();
-    const named = (reason: string): string => say('plan.notSavedNamed', { name: given.name, reason });
-    saving = { place, unsaved: sent.then((no) => no && named(no.says)) };
+    const says = (reason: string): string => say('plan.notSavedNamed', { name: given.name, reason });
+    saving = { place, unsaved: sent.then((no) => no && says(no.says)) };
     const timer = setTimeout(() => (slow = true), 500);
     const no = await sent;
     clearTimeout(timer);
@@ -247,7 +306,7 @@
       problem =
         item === key
           ? [say('plan.notSaved', { reason: no.says }), ...(aims && no.again ? [no.again] : [])].join(' ')
-          : named(no.says);
+          : says(no.says);
       return false;
     }
     saved = { ...saved, [key]: { before, place } };
@@ -262,7 +321,7 @@
   }
   /** Puts it at a spot: the one that was tapped, or else the one under the cross, if somebody has chosen that. */
   async function put(tapped?: Spot): Promise<void> {
-    if (!aims || saving || !current || !row || (lost && !tapped)) return;
+    if (!aims || saving || !current || !row || ((lost || onItself) && !tapped)) return;
     if (wrong.length > 0 && !tapped) {
       empty = true;
       await tick();
@@ -272,7 +331,7 @@
     const { x, y } = tapped ?? spot;
     const place = { sheet: current.id, x, y };
     // what stood on another plan can't be put back from here, and where there is no taking off, the first place has no way back
-    const was = stands ? { place: stands } : row.mark === 'unplaced' && takeOff ? { place: undefined } : undefined;
+    const was = stands ? { place: stands } : row.mark === 'unplaced' && takes ? { place: undefined } : undefined;
     const key = item;
     if (await save(key, 'isPlaced', place, was)) return;
     if (item !== key || !sheets.some((s) => s.id === place.sheet)) return;
@@ -286,14 +345,22 @@
     if (item === key && !holds) await focusFirst();
   }
 
-  /** What has no place yet. */
+  /** What has no place yet: nothing that has one by another of its entries, and not what is only kept here. */
   const todo = $derived(
-    rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && !r.item.holder && mayPlace(r.item)),
+    rows.filter(
+      (r) =>
+        (r.group === 'unplaced' || r.group === 'gone') &&
+        r.without &&
+        !r.item.holder &&
+        !(vanished && r === row) &&
+        mayPlace(r.item),
+    ),
   );
+  const toGo = $derived(things(todo));
   /** The first of them after this one, or else the first of all. */
   const next = $derived.by(() => {
     const at = rows.findIndex((r) => r.item.key === item);
-    const rest = todo.filter((r) => r.item.key !== item);
+    const rest = todo.filter((r) => r.item.key !== item && !(row && thingOf(r.item) === thingOf(row.item)));
     return rest.find((r) => rows.indexOf(r) > at) ?? rest[0];
   });
 
@@ -361,7 +428,7 @@
   }
   const spots = $derived(
     rows.flatMap((r) =>
-      r.group === 'here' && r.item.key !== item ? [{ key: r.item.key, name: r.item.name, spot: r.spot }] : [],
+      r.group === 'here' && r.item.key !== item ? [{ key: r.item.key, name: pinName(say, r), spot: r.spot }] : [],
     ),
   );
   let like = $state<string | null>(null);
@@ -396,7 +463,12 @@
       clearTimeout(timer);
     };
   });
-  const title = $derived(row && say(stands ? 'plan.moveNamed' : 'plan.placeNamed', { name: row.item.name }));
+  const title = $derived(
+    row &&
+      say(stands ? 'plan.moveNamed' : isFurther ? 'plan.anotherPlaceNamed' : 'plan.placeNamed', {
+        name: pinName(say, row),
+      }),
+  );
 </script>
 
 <!-- the keys are for the whole of it, whatever has the focus -->
@@ -447,7 +519,7 @@
         role="application"
         tabindex="0"
         aria-label={say('plan.cross', { name: row.item.name })}
-        aria-describedby="{id}-keys"
+        aria-describedby="{id}-keys{onItself ? ` ${id}-itself` : ''}"
         onclick={tap}
         onkeydown={keys}
       >
@@ -462,7 +534,7 @@
             <!-- who can't see them hears what is near -->
             <span
               aria-hidden="true"
-              title={r.item.name}
+              title={pinName(say, r)}
               class={['t-placing-pin', { 't-placing-own': r.item.key === item, 't-placing-near': aims && r === near }]}
               style:left="{(r.spot?.x ?? 0) / 100}%"
               style:top="{(100 * (r.spot?.y ?? 0)) / deep}%"
@@ -491,11 +563,14 @@
       </p>
     {/if}
     {#if aims && lost}<p class="t-placing-problem" role="alert">{say('plan.sheetLost')}</p>{/if}
+    {#if aims && theirs && !stands}
+      <p class="t-placing-problem" role="alert">{say('plan.isGone', { name: row.item.name })}</p>
+    {/if}
     <p role="status">
       {#if done}
         {#if holds}{say(`plan.${done.what}`, { name: done.name })}
         {:else if problem === undefined}{say('plan.isOther', { name: done.name })}{/if}
-        {#if todo.length > 0}{say('plan.toGo', { n: more ? `${say.number(todo.length)}+` : todo.length })}{/if}
+        {#if toGo > 0}{say('plan.toGo', { n: more ? `${say.number(toGo)}+` : toGo })}{/if}
         {#if nudged && next}{say('plan.nextFirst', { next: say('plan.next', { name: next.item.name }) })}{/if}
       {/if}
     </p>
@@ -575,10 +650,20 @@
           </div>
         {/if}
       </div>
+      {#if onItself}
+        <p id="{id}-itself" class="t-placing-hint">{say('plan.onItself', { name: row.item.name })}</p>
+      {/if}
       <div class="t-placing-actions">
-        <Button loading={saving !== undefined} aria-disabled={lost} onclick={() => put()}>{say('plan.put')}</Button>
+        <Button
+          loading={saving !== undefined}
+          aria-disabled={lost || onItself}
+          aria-describedby={onItself ? `${id}-itself` : undefined}
+          onclick={() => put()}
+        >
+          {say('plan.put')}
+        </Button>
         <Button variant="secondary" onclick={leave}>{say(slow ? 'plan.leaveIt' : 'plan.cancel')}</Button>
-        {#if stands && takeOff}
+        {#if stands && takes}
           {const was = $derived(stands)}
           <Button
             variant="secondary"
@@ -627,6 +712,11 @@
   .t-placing-problem {
     padding-inline-start: var(--t-space-2);
     border-inline-start: 3px solid var(--t-color-danger);
+  }
+  /* as the design dims what can't be pressed: this keeps its focus, and the words above it say why */
+  .t-placing-actions > :global([aria-disabled='true']) {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
   .t-placing-sheets {
     display: flex;

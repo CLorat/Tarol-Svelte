@@ -71,6 +71,8 @@ import PlanPlacing from './examples/PlanPlacing.svelte';
 import PlanPlacingSource from './examples/PlanPlacing.svelte?raw';
 import PlanSheetsField from './examples/PlanSheetsField.svelte';
 import PlanSheetsFieldSource from './examples/PlanSheetsField.svelte?raw';
+import PlanThumbnail from './examples/PlanThumbnail.svelte';
+import PlanThumbnailSource from './examples/PlanThumbnail.svelte?raw';
 import PlanView from './examples/PlanView.svelte';
 import PlanViewSource from './examples/PlanView.svelte?raw';
 import Graph from './examples/Graph.svelte';
@@ -337,6 +339,12 @@ export const pages: readonly CataloguePage[] = [
     ],
   },
   { name: 'PlanCutout', example: PlanCutout, source: PlanCutoutSource, keys: [['Enter', 'opens the plan at the thing']] },
+  {
+    name: 'PlanThumbnail',
+    example: PlanThumbnail,
+    source: PlanThumbnailSource,
+    keys: [['Enter', 'opens the plan at the sheet; Space too, where it is a button']],
+  },
   {
     name: 'ChangeHistory',
     example: ChangeHistory,

@@ -154,10 +154,11 @@ export interface PlaceToDo {
 
 /**
  * Why a place doesn't count any more, as the server says it (`PlaceCheck.ToDo`): it is on none of these plans, its sheet was
- * taken out, or it is beside the picture. `undefined`: it counts.
+ * taken out, or it is beside the picture. `undefined`: it counts. Something with several plans is in `plans` once for each, and
+ * has the place if one of them has it.
  */
 export function placeToDo(place: PlaceOnPlan, plans: readonly PlanOf[]): PlaceToDo | undefined {
-  let other: PlaceToDo | undefined;
+  let [off, gone, other]: (PlaceToDo | undefined)[] = [];
   for (const on of plans) {
     if (on.of !== place.of || !on.plan) continue;
     if ((on.kind ?? undefined) !== (place.kind ?? undefined)) {
@@ -165,26 +166,34 @@ export function placeToDo(place: PlaceOnPlan, plans: readonly PlanOf[]): PlaceTo
       continue;
     }
     const picture = on.plan.sheets.find((s) => s.id === place.sheet)?.picture;
-    if (!picture) return { code: 'Place.SheetGone' };
+    if (!picture) {
+      // a thing can have several plans, and the sheet may be in the next one
+      gone = { code: 'Place.SheetGone' };
+      continue;
+    }
     const deep = Math.ceil(depth({ width: picture.width ?? 0, height: picture.height ?? 0 }));
-    return place.x >= 0 && place.x <= 10_000 && place.y >= 0 && place.y <= deep
-      ? undefined
-      : { code: 'Place.OffSheet', detail: `10000x${String(deep)}` };
+    if (place.x >= 0 && place.x <= 10_000 && place.y >= 0 && place.y <= deep) return undefined;
+    off ??= { code: 'Place.OffSheet', detail: `10000x${String(deep)}` };
   }
-  return other ?? { code: 'Place.NotHere' };
+  return off ?? gone ?? other ?? { code: 'Place.NotHere' };
 }
 
 /**
  * Where something stands, for an entry of the plan of `here`: on it, on another one of `plans` (everything that it may be on
- * the plan of), or on none any more. `{ key, name, ...placeOn(camera.place, building, [room, building]) }`
+ * the plan of), or on none any more. `{ key, name, ...placeOn(camera.place, building, [room, building]) }`. If the thing has
+ * several plans, `plan` of `here` says which one is shown: a place on another one of them is "on another plan".
  */
 export function placeOn(
   place: PlaceOnPlan | null | undefined,
-  here: Pick<PlanOf, 'of' | 'kind'>,
+  here: PlanOf,
   plans: readonly PlanOf[],
 ): Pick<PlanItem, 'place' | 'placed' | 'gone'> {
   if (!place) return {};
-  if (place.of === here.of && (place.kind ?? undefined) === (here.kind ?? undefined))
+  if (
+    place.of === here.of &&
+    (place.kind ?? undefined) === (here.kind ?? undefined) &&
+    !(here.plan && placeToDo(place, [here]) && !placeToDo(place, plans))
+  )
     // a sheet that is gone and a spot beside the picture are what PlanView finds itself
     return { place: { sheet: place.sheet, x: place.x, y: place.y } };
   return placeToDo(place, plans) ? { gone: true } : { placed: true };

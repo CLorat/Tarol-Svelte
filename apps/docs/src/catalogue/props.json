@@ -3393,7 +3393,7 @@
         "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "The plan's entries, with the one that is placed: as in PlanView."
+        "doc": "The plan's entries, with the one that is placed: as in PlanView. One that is no longer here while it is placed is kept as one without a place, e.g. a further place of a thing that was taken off; if nobody did that here, it is said. So give those from before while they are read again: an empty list says that all of them have gone."
       },
       {
         "name": "item",
@@ -3420,6 +3420,14 @@
         "doc": "The sheet to begin with, for an entry without a place. Default: the first."
       },
       {
+        "name": "start",
+        "type": "PlanPlace",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Where the cross begins for an entry without a place, as close as `zoom` says. Default: the middle of the whole `sheet`. If a pin of the same thing is there, nothing is put before somebody has chosen another spot."
+      },
+      {
         "name": "onplace",
         "type": "SavePlace",
         "optional": false,
@@ -3437,11 +3445,11 @@
       },
       {
         "name": "takeOff",
-        "type": "boolean",
+        "type": "boolean | ((item: PlanItem) => boolean)",
         "optional": true,
         "bindable": false,
         "default": "true",
-        "doc": "Whether an entry can be taken off. Default `true`."
+        "doc": "Whether an entry can be taken off: all, none, or as is said of each. Default `true`."
       },
       {
         "name": "more",
@@ -3457,7 +3465,7 @@
         "optional": true,
         "bindable": false,
         "default": "1",
-        "doc": "How much larger than the whole sheet an entry that has a place is shown at first, from 1. PlanView passes its own."
+        "doc": "How much larger than the whole sheet an entry with a place, or `start`, is shown at first, from 1. PlanView passes its own."
       },
       {
         "name": "onclose",
@@ -3509,11 +3517,11 @@
       },
       {
         "name": "upload",
-        "type": "SendPicture",
+        "type": "SendSheetPicture",
         "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "Stores a picture and gives its id, as for a formatted text: the same function does for both. Called once for each picture and once for its small one, one after the other. `code` of what it throws says why it failed."
+        "doc": "Stores a picture and gives its id, as for a formatted text: the same function does for both. Called once for each picture and once for its small one (`how.small`), one after the other. `code` of what it throws says why it failed, e.g. that of the server's answer; without one, its `status` tells a server that is busy (503) from a lost connection. Both can be tried again, and then only what isn't there yet is sent."
       },
       {
         "name": "stored",
@@ -3573,10 +3581,50 @@
       }
     ]
   },
+  "PlanThumbnail": {
+    "package": "@clorat/tarol-components/plans",
+    "name": "PlanThumbnail",
+    "doc": "The small picture of a whole sheet, and below it its name: for a row of a thing's drawings, each of which opens its plan at that sheet (`sheet` of PlanView). It loads the small picture where there is one, and where a function fetches it, that is called once the picture is in view; several that show the same sheet share it below a component that calls `sharePlanPictures()`. It fills the element around it, up to 20rem.",
+    "extends": "",
+    "props": [
+      {
+        "name": "sheet",
+        "type": "PlanSheet",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "The sheet."
+      },
+      {
+        "name": "plan",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The name of the plan, e.g. \"Building 2\": it stands before that of the sheet."
+      },
+      {
+        "name": "href",
+        "type": "string",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The address of the plan at this sheet."
+      },
+      {
+        "name": "onopen",
+        "type": "(() => void)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Opens the plan at this sheet, where there is no address."
+      }
+    ]
+  },
   "PlanView": {
     "package": "@clorat/tarol-components/plans",
     "name": "PlanView",
-    "doc": "A plan: one of several sheets (pictures) with a pin for each entry on it, and beside it the list that says the same. The legend's kinds and states are switches, each with the number of entries it keeps, and the line above always says how many of how many are shown. An entry that stands in something on the plan is counted at that pin; one that is on another plan, not placed yet or no longer on the plan is in the list under that name, so the groups add up. Pins that would touch are one bubble with their number, which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet; \"Large\" fills the window. `at` shows one entry, `onspot` offers a spot for something new, and \"Print\" gives a page per sheet with numbers and what they are. It knows no server: the entries are plain data.",
+    "doc": "A plan: one of several sheets (pictures) with a pin for each entry on it, and beside it the list that says the same. The legend's kinds and states are switches, each with the number of things it keeps, and the line above always says how many of how many are shown. One thing with several pins is counted once there, and the line says how many pins are further ones. An entry that stands in something on the plan is counted at that pin; one that is on another plan, not placed yet or no longer on the plan is in the list under that name, so the groups add up. Pins that would touch are one bubble with their number, which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet; \"Large\" fills the window. `at` shows one entry, `onspot` offers a spot for something new, and \"Print\" gives a page per sheet with numbers and what they are. Without `items` it is a drawing to look at: the sheets alone, on the screen and on paper. It knows no server: the entries are plain data.",
     "extends": "",
     "props": [
       {
@@ -3598,10 +3646,10 @@
       {
         "name": "items",
         "type": "readonly PlanItem[]",
-        "optional": false,
+        "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "What stands on it and what belongs to it, in the order of the list."
+        "doc": "What stands on it and what belongs to it, in the order of the list. Leave it out for a drawing on which nothing is meant to stand: then there is no list, no switch and no number, nothing is missed on an empty sheet, and every sheet is printed. Give those from before while they are read again: an empty list says that all of them have gone."
       },
       {
         "name": "kinds",
@@ -3714,6 +3762,14 @@
         "bindable": false,
         "default": "() => true",
         "doc": "Whether somebody may take this entry off again. Default: every one that may be placed."
+      },
+      {
+        "name": "further",
+        "type": "((item: PlanItem) => PlanItem | undefined)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "The entry for a further place of the thing that this one is, with a `key` of its own and the same `thing`; or `undefined` if it can have no more. With it and `onplace`, an entry that has a place has \"Another place\" too. It is asked again when somebody presses that, and its entry is given to `onplace`, whether or not it is among `items` by then. The `key` is the one that the place has in `items` once it is saved: if the server makes the ids, keep which of them is which. One that an entry with a place has already is an error, for that place would be moved."
       },
       {
         "name": "spotLabel",
