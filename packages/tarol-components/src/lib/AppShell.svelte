@@ -101,7 +101,7 @@
   class="t-skip"
   href="#t-main"
   onclick={(e) => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     main?.focus();
   }}

@@ -50,7 +50,8 @@ description: >-
 4a. Who leaves the page or closes the dialog with something unsaved in a `ChangeForm` is asked first, at a link, back, Escape, the cross and
    a closed tab, whatever the router: write no `beforeunload` and no guard. `ask={false}` for a form nobody minds losing. For anything
    else that would be lost put `<AskBeforeLeaving when={() => note !== saved} />` beside it. Before a way that is no link
-   (`goto()`, signing out): `if (await mayLeave()) signOut()`.
+   (`goto()`, signing out): `if (await mayLeave()) signOut()`. Another tab of `Tabs` asks as well, unless `keep` names the one that is left.
+   A link is asked about before its own `onclick`: what opens something is a button.
 5. `AppShell title nav actions` gives the skip link and the landmarks; pages go in its children. Beside the page the menu stays in view and
    scrolls by itself when it is higher than the window: write no `position: sticky` for it. Below 40rem a
    menu button opens `nav`, `actions` and `navFoot` as a full-screen menu that closes on a link or a hash change; do not
@@ -111,6 +112,7 @@ description: >-
 | `getByRole('cell')` in tests of a DataTable | the cells are `gridcell`s (the table is a grid) |
 | ESLint `no-unsafe-*` on `row` in a `cell` snippet (or `e` in a Calendar `entry`) | typescript-eslint cannot infer a generic component's snippet types: write `{#snippet cell(row: AuctionRow, c: Column)}`, `rowKey={(r: AuctionRow) => r.id}`, `{#snippet entry(e: E)}` (svelte-check infers them) |
 | `<AskBeforeLeaving when={dirty} />` | svelte-check: a boolean is no function; `when={() => dirty}`, which is called when somebody leaves |
+| a form asks although nobody typed | code filled `form.values`: give what is saved with `from` or `form.reset(values)` |
 | `changeForm` for a search or a filter | it asks before somebody leaves: bind `chosen` and `search`, or `ask={false}` |
 | content below a `QueryState` jumps when the data arrives (CLS) | pass `rows` close to the page size, or reserve a `min-height` |
 | a search snippet in `{@html}` | never: it is plain text; use `highlight()` and text nodes |

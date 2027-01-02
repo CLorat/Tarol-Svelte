@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import type { TarolClient } from '@clorat/tarol-client';
-  import { Button, de, Dialog, en, TextField, ThemeRoot } from '@clorat/tarol-design';
+  import { Button, de, Dialog, en, Tabs, TextField, ThemeRoot } from '@clorat/tarol-design';
   import { changeForm, setTarol, type Form } from '@clorat/tarol-svelte';
   import { untrack } from 'svelte';
   import { AppShell, AskBeforeLeaving, ChangeForm, FormField, mayLeave } from '../../src/lib/index.js';
@@ -23,6 +23,8 @@
     /** The form of the dialog is there while it is closed too. */
     kept?: boolean;
     german?: boolean;
+    /** Tabs, with a form in the first one: `kept` while another one is selected, or not. */
+    tabs?: 'one' | 'kept';
     /** Gets the first form. */
     onform?: (form: Form<{ title: string }, undefined>) => void;
   }
@@ -36,6 +38,7 @@
     closeOnBackdrop,
     kept = false,
     german = false,
+    tabs,
     onform,
   }: Props = $props();
   setTarol(untrack(() => client));
@@ -44,6 +47,7 @@
   const form = make();
   const other = make();
   const inDialog = make();
+  const inTab = make();
   untrack(() => onform?.(form));
   let sending = $state(false);
   let open = $state(false);
@@ -97,6 +101,21 @@
       {#if upload}
         <AskBeforeLeaving when={() => sending} />
         <Button onclick={() => (sending = !sending)}>Send a file</Button>
+      {/if}
+      {#if tabs}
+        <Tabs
+          label="Parts"
+          tabs={['Form', 'Words'].map((id) => ({ id, label: id }))}
+          keep={tabs === 'kept' ? ['Form'] : undefined}
+        >
+          {#snippet children(id)}
+            {#if id === 'Form'}
+              <ChangeForm form={inTab} submitLabel="Write">
+                <FormField form={inTab} path="title" label="Note" />
+              </ChangeForm>
+            {:else}<p>Words</p>{/if}
+          {/snippet}
+        </Tabs>
       {/if}
       <Button onclick={() => (open = true)}>Add a shelf</Button>
       <Dialog bind:open title="Shelf" {closeOnBackdrop}>

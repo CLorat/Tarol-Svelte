@@ -29,6 +29,8 @@
     own?: boolean | undefined;
     /** Pages can go into windows of their own. */
     windows?: boolean | undefined;
+    /** The address says too whether there is light: a box in a record. */
+    lit?: boolean | undefined;
     /** ScreenApp's `ask`. */
     ask?: ((command: string) => boolean) | undefined;
   } = $props();
@@ -56,6 +58,7 @@
         street: { type: 'text' },
         city: { type: 'text' },
         floor: { type: 'integer', nullable: true },
+        ...untrack(() => (props.lit ? { lit: { type: 'boolean' } } : {})),
         // no input for these two: a form says so
         gates: { type: 'list', of: { type: 'text' } },
         position: { type: 'record', record: 'Position', fields: { x: { type: 'number' }, since: { type: 'date' } } },

@@ -4,8 +4,8 @@
   on a second screen: a button in the page's corner opens it (tarol-design's `Undock`), and it stays there while the app goes
   on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in
   instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does
-  too. The page is created anew in its window and when it comes back, so what was typed on it and not sent is lost: who has
-  something there is asked first. The button is hidden on touch
+  too. The page is created anew in its window and when it comes back, so what was typed on it and not sent is lost, as it is
+  with a link that changes the window's page: who has something there is asked first. The button is hidden on touch
   screens, which show one window at a time, and in a narrow window. A page with a part in a window (`Undock`, `UndockTabs`)
   is kept, hidden, when the app goes on, so the part's window stays too.
 -->
@@ -117,8 +117,11 @@
       const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-t-stay]');
       if (!link || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      w.path = hashPath(link.hash, ctx.link('').slice(1));
-      w.tab = hashQuery(link.hash).get('tab') ?? undefined;
+      const { hash } = link;
+      unlessUnsaved(node, () => {
+        w.path = hashPath(hash, ctx.link('').slice(1));
+        w.tab = hashQuery(hash).get('tab') ?? undefined;
+      });
     };
     node.addEventListener('click', click);
     return () => {

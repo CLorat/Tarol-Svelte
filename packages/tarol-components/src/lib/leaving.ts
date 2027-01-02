@@ -14,7 +14,17 @@ interface Holder {
 }
 const holders = new Set<Holder>();
 /** The question that is asked. There is only ever one. */
-let asked: { go: () => void; stay: () => void; readonly look: () => void } | undefined;
+let asked:
+  | {
+      go: () => void;
+      stay: () => void;
+      /** What it stands in. */
+      readonly target: Element;
+      readonly look: () => void;
+      /** The answer: it is given by the question, or by what took the question away. */
+      readonly end: (leaves: boolean) => void;
+    }
+  | undefined;
 /** Where somebody was when they last did something: for a browser that can't keep them there. */
 let at = { href: '', state: undefined as unknown };
 const here = (): typeof at => ({ href: location.href, state: history.state as unknown });
@@ -28,32 +38,43 @@ const ofPage = (node: Element): boolean =>
   node.ownerDocument === document || !document.querySelector('.t-page, .t-page-away');
 
 function ask(doc: Document, lost: () => Holder[], go: () => void, stay = (): void => undefined): void {
-  if (asked) {
+  if (asked?.target.isConnected) {
     // somebody tries again while the question stands: the last way counts
     asked.stay();
     Object.assign(asked, { go, stay });
     return;
   }
+  // it went with what was around it
+  asked?.end(false);
   const first = lost().find((h) => h.node.ownerDocument === doc) ?? lost()[0];
+  const end = (leaves: boolean): void => {
+    if (asked !== one) return;
+    asked = undefined;
+    doc.defaultView?.removeEventListener('pagehide', gone);
+    void unmount(question);
+    if (!leaves) {
+      one.stay();
+      return;
+    }
+    for (const h of lost()) h.given = true;
+    one.go();
+  };
+  // a window that is closed says nothing any more of a dialog in it
+  const gone = (): void => {
+    end(false);
+  };
+  doc.defaultView?.addEventListener('pagehide', gone);
+  const target = first?.node.ownerDocument === doc ? (first.node.closest('.t-root') ?? doc.body) : doc.body;
   const question = mount(LeaveQuestion, {
-    target: first?.node.ownerDocument === doc ? (first.node.closest('.t-root') ?? doc.body) : doc.body,
+    target,
     context: first?.context ?? new Map(),
     props: {
       isNeeded: () => lost().length > 0,
-      onanswer: (leaves: boolean) => {
-        const now = asked;
-        asked = undefined;
-        void unmount(question);
-        if (!leaves) {
-          now?.stay();
-          return;
-        }
-        for (const h of lost()) h.given = true;
-        now?.go();
-      },
+      onanswer: end,
     },
   });
-  asked = { go, stay, look: (question as { look: () => void }).look };
+  const one = { go, stay, target, look: (question as { look: () => void }).look, end };
+  asked = one;
 }
 
 /** An address on this page: what has the id, or the top. A hash that a router reads (`#/rentals`) is none. */
@@ -83,8 +104,16 @@ function followed(e: MouseEvent): void {
   if (link.hasAttribute('download') || !['', '_self', null].includes(link.getAttribute('target'))) return;
   const to = new URL(link.getAttribute('href') ?? '', document.baseURI);
   if (!to.protocol.startsWith('http') || !isOther(to, new URL(location.href))) return;
+  const place = link.parentElement;
   // before the application's router hears of it
-  hold(e, () => link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true })));
+  hold(e, () => {
+    // one that was taken away meanwhile (Undock's copy of a link in a part's window, a live list) is put back for the click:
+    // on its own no router would hear of it, and the browser would load the page anew
+    const isGone = !link.isConnected;
+    if (isGone) (place?.isConnected ? place : (document.querySelector('.t-root') ?? document.body)).append(link);
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }));
+    if (isGone) link.remove();
+  });
 }
 function hold(e: Event, go: () => void): boolean {
   const lost = (): Holder[] => unsaved(ofPage);

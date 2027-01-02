@@ -8,6 +8,7 @@ import Depots from './fixtures/Depots.svelte';
 import { depotsClient } from './fixtures/depots.js';
 import Guides from './fixtures/Guides.svelte';
 import { guideClient, guides } from './fixtures/guides.js';
+import { mayLeave } from '../src/lib/index.js';
 
 let app: ReturnType<typeof mount> | undefined;
 beforeEach(() => page.viewport(1100, 900));
@@ -28,8 +29,9 @@ async function asksNot(): Promise<void> {
   expect(question.query()).toBeNull();
 }
 type Props = Omit<ComponentProps<typeof Depots>, 'client'>;
-function render(props: Props = {}, hash = '#/depots/d1') {
+function render(props: Props = {}, hash = '#/depots/d1', stored: Record<string, unknown> = {}) {
   const server = depotsClient();
+  server.save(stored);
   location.hash = hash;
   app = mount(Depots, { target: document.body, props: { client: server.client, ...props } });
   flushSync();
@@ -37,8 +39,8 @@ function render(props: Props = {}, hash = '#/depots/d1') {
 }
 const dialog = page.getByRole('dialog', { name: 'Change' });
 const name = dialog.getByRole('textbox', { name: 'Name', exact: true });
-async function open(props: Props = {}) {
-  const server = render(props);
+async function open(props: Props = {}, stored: Record<string, unknown> = {}) {
+  const server = render(props, undefined, stored);
   await page.getByRole('button', { name: 'Actions' }).click();
   await page.getByRole('menuitem', { name: 'Change' }).click();
   await expect.element(name).toHaveValue('North');
@@ -98,6 +100,43 @@ describe('a form in a dialog', () => {
     await asks();
     await stay();
     await back(dialog);
+    await closes();
+  });
+
+  it.each([null, { street: null, city: null, floor: null, lit: null }])(
+    'a record that holds nothing (%o) and has a box: nothing was typed, until something is',
+    async (address) => {
+      await open({ lit: true }, { address });
+      const lit = dialog.getByRole('checkbox', { name: 'Lit' });
+      await expect.element(lit).not.toBeChecked();
+      await lit.click();
+      await userEvent.keyboard('{Escape}');
+      await asks();
+      await stay();
+      await lit.click();
+      await closes();
+    },
+  );
+
+  it('a box that had no answer yet, ticked and unticked, is as it was', async () => {
+    await open({}, { heated: null });
+    for (const isOn of [true, false]) {
+      await dialog.getByRole('checkbox', { name: 'Heated' }).click();
+      const unload = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(isOn);
+    }
+    await closes();
+  });
+
+  it('a box of several, unticked and ticked again, is where it was', async () => {
+    await open({}, { days: ['Monday', 'Tuesday'] });
+    const monday = dialog.getByRole('checkbox', { name: 'Mondays' });
+    await monday.click();
+    await userEvent.keyboard('{Escape}');
+    await asks();
+    await stay();
+    await monday.click();
     await closes();
   });
 
@@ -220,6 +259,80 @@ describe('a form on a page', () => {
     [...(asked()?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('Leave'))?.click();
     await expect.poll(() => w.closed).toBe(true);
     await expect.element(inline()).toHaveValue('North');
+  });
+});
+
+describe('a page in its own window', () => {
+  const inline = () => page.getByRole('complementary').getByRole('textbox', { name: 'Name', exact: true });
+  const input = (d: Document): HTMLInputElement =>
+    d.getElementById(
+      [...d.querySelectorAll('aside label')]
+        .find((l) => l.textContent.trim().startsWith('Name'))
+        ?.getAttribute('for') ?? '',
+    ) as HTMLInputElement;
+  const asked = (w: Window): HTMLElement | null => w.document.querySelector<HTMLElement>('dialog[open]');
+  const press = (w: Window, name: string): void => {
+    [...(asked(w)?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes(name))?.click();
+  };
+  /** The depot's page in its window, with something typed in the form there. */
+  async function typed(): Promise<Window> {
+    const opens = vi.spyOn(window, 'open');
+    render({ own: true, windows: true });
+    await expect.element(inline()).toHaveValue('North');
+    await page.getByRole('button', { name: 'Open this page in its own window' }).click();
+    await vi.waitFor(() => {
+      expect(input((opens.mock.results[0]?.value as Window).document).value).toBe('North');
+    });
+    const w = opens.mock.results[0]?.value as Window;
+    input(w.document).value = 'South';
+    input(w.document).dispatchEvent(new InputEvent('input', { bubbles: true }));
+    flushSync();
+    return w;
+  }
+
+  it('closed while its question stands: that is an answer, and the next way asks anew', async () => {
+    const w = await typed();
+    const out = vi.fn();
+    void mayLeave(w.document.querySelector('main')!).then(out);
+    await vi.waitFor(() => {
+      expect(asked(w)?.textContent ?? '').toContain('Leave without saving?');
+    });
+    w.close();
+    await vi.waitFor(() => {
+      expect(out).toHaveBeenCalledWith(false);
+    });
+    await expect.element(inline()).toHaveValue('North');
+    await inline().fill('West');
+    location.hash = '#/depots';
+    await asks();
+    await leave();
+    await expect.element(page.getByRole('heading', { level: 1, name: 'Depots' })).toBeInTheDocument();
+  });
+
+  it('a link that changes the page of its window asks there', async () => {
+    const w = await typed();
+    const link = w.document.createElement('a');
+    link.href = '#/depots';
+    link.dataset['tStay'] = '';
+    w.document.querySelector('main')!.append(link);
+    link.click();
+    await vi.waitFor(() => {
+      expect(asked(w)?.textContent ?? '').toContain('Leave without saving?');
+    });
+    press(w, 'Stay');
+    await vi.waitFor(() => {
+      expect(asked(w)).toBeNull();
+    });
+    expect(input(w.document).value).toBe('South');
+    link.click();
+    await vi.waitFor(() => {
+      expect(asked(w)).not.toBeNull();
+    });
+    press(w, 'Leave');
+    await vi.waitFor(() => {
+      expect(w.document.querySelector('h1')?.textContent).toBe('Depots');
+    });
+    w.close();
   });
 });
 

@@ -77,7 +77,7 @@
       : t(code, { min: bounds ? bounds[1] : rule?.min, max: bounds ? bounds[2] : rule?.max }),
   );
   // this field shows `path`: a client error on it is not the form's (TS-12)
-  $effect(() => form.register(path));
+  $effect(() => form.register(path, type === 'checkbox' ? false : undefined));
   // `datetime`: the instant as the browser's local `YYYY-MM-DDTHH:mm`, and back to ISO 8601 (UTC) for the backend
   const local = (iso: unknown): string => {
     const d = new Date(typeof iso === 'string' ? iso : NaN);
