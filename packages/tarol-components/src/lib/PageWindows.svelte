@@ -4,7 +4,8 @@
   on a second screen: a button in the page's corner opens it (tarol-design's `Undock`), and it stays there while the app goes
   on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in
   instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does
-  too. The page is created anew in its window, so what was typed on it and not sent is lost. The button is hidden on touch
+  too. The page is created anew in its window and when it comes back, so what was typed on it and not sent is lost: who has
+  something there is asked first. The button is hidden on touch
   screens, which show one window at a time, and in a narrow window. A page with a part in a window (`Undock`, `UndockTabs`)
   is kept, hidden, when the app goes on, so the part's window stays too.
 -->
@@ -52,10 +53,30 @@
   let corner = $state<HTMLButtonElement>();
   // the page shown here is in a window: a text stands in its place
   const away = $derived(windows.find((w) => (w.from === route || w.path === route) && (w.tab ?? '') === (tab ?? '')));
+  /** Goes on at once, or once somebody has said that what isn't saved on this page may be lost (leaving.ts). */
+  function unlessUnsaved(page: Element | null | undefined, go: () => void): boolean {
+    const goes =
+      page?.dispatchEvent(new CustomEvent('t-leave', { bubbles: true, cancelable: true, detail: go })) ?? true;
+    if (goes) go();
+    return goes;
+  }
   function toWindow(e: MouseEvent & { currentTarget: HTMLElement }): void {
-    const heading = e.currentTarget.closest('main')?.querySelector('h1:not(:empty)')?.textContent.trim();
-    blocked = undefined;
-    windows.push({ id: nextWindow++, title: heading ?? document.title, from: route, path: route, tab });
+    const main = e.currentTarget.closest('main');
+    unlessUnsaved(main?.querySelector('.t-page:not([hidden])'), () => {
+      const heading = main?.querySelector('h1:not(:empty)')?.textContent.trim();
+      blocked = undefined;
+      windows.push({ id: nextWindow++, title: heading ?? document.title, from: route, path: route, tab });
+    });
+  }
+  /** What is drawn in each window. */
+  const drawn: Record<number, HTMLElement> = {};
+  function bringBack({ id }: PageWindow): void {
+    const goes = unlessUnsaved(drawn[id], () => {
+      closed(id);
+      void back();
+    });
+    // the question stands where the form is
+    if (!goes) parts[id]?.show();
   }
   /** Undock says it a second time as it goes away, while the list is redrawn: a write then would go unseen. */
   const closed = (id: number): void => {
@@ -91,6 +112,7 @@
   };
   /** A link with `data-t-stay` changes the window's own page; any other one is Undock's, which leads the app's window. */
   const stays = (w: PageWindow) => (node: HTMLElement) => {
+    drawn[w.id] = node;
     const click = (e: MouseEvent): void => {
       const link = (e.target as Element).closest<HTMLAnchorElement>('a[data-t-stay]');
       if (!link || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -136,8 +158,7 @@
     <Button
       variant="secondary"
       onclick={() => {
-        closed(away.id);
-        void back();
+        bringBack(away);
       }}
     >
       {t('ui.dock')}

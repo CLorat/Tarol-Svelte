@@ -67,6 +67,7 @@
   const phone = $derived(nav !== undefined && navPosition === 'side' && narrow.current);
   const closed = $derived(!phone && navClosed === true);
   let menu = $state<HTMLDialogElement>();
+  let main = $state<HTMLElement>();
   let menuOpen = $state(false);
   let headHeight = $state(0);
   const headShown = $derived(Math.max(0, headHeight - (scrollY.current ?? 0)));
@@ -95,7 +96,18 @@
   </svg>
 {/snippet}
 
-<a class="t-skip" href="#t-main">{t('ui.skip')}</a>
+<!-- the address stays: where the hash is the route, another one is another page, and what was typed on this one is gone -->
+<a
+  class="t-skip"
+  href="#t-main"
+  onclick={(e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    main?.focus();
+  }}
+>
+  {t('ui.skip')}
+</a>
 <div
   class="t-shell"
   data-nav={phone ? 'menu' : nav ? navPosition : undefined}
@@ -164,7 +176,9 @@
   {/if}
   <!-- with the bottom bar the page is its own scroll area, so it is a tab stop: the arrow keys scroll it (WCAG 2.1.1) -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll area must be focusable, axe scrollable-region-focusable; tatalu-feedback-2.md TS-19) -->
-  <main id="t-main" class="t-shell-main" tabindex={nav && navPosition === 'bottom' ? 0 : -1}>{@render children()}</main>
+  <main bind:this={main} id="t-main" class="t-shell-main" tabindex={nav && navPosition === 'bottom' ? 0 : -1}>
+    {@render children()}
+  </main>
 </div>
 
 <style>

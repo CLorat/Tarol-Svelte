@@ -54,9 +54,22 @@
      * of the same name): shown until another is chosen, and kept when the input is optional and none is.
      */
     photos?: Readonly<Record<string, string | (() => Promise<Result<FileLink>>) | undefined>> | undefined;
+    /** Ask before somebody leaves with something unsaved (ChangeForm's `ask`). Default: what ScreenApp's `ask` says, else `true`. */
+    ask?: boolean | undefined;
   }
 
-  let { command, ids = {}, from, version, onsuccess, actions, fixed = {}, choices = {}, photos = {} }: Props = $props();
+  let {
+    command,
+    ids = {},
+    from,
+    version,
+    onsuccess,
+    actions,
+    fixed = {},
+    choices = {},
+    photos = {},
+    ask,
+  }: Props = $props();
   const t = getMessages();
   const ctx = getScreenContext();
   const Name = $derived(command.charAt(0).toUpperCase() + command.slice(1));
@@ -147,6 +160,7 @@
   form={anyForm}
   submitLabel={text(ctx.texts, [`command.${Name}`], humanize(Name))}
   {actions}
+  ask={ask ?? ctx.ask?.(command)}
   busy={Object.values(busy).some(Boolean)}
 >
   {#each fields as [name, s] (name)}

@@ -1,6 +1,8 @@
 export { default as Calendar } from './Calendar.svelte';
 export type { CalendarProps, CalendarTone, CalendarView } from './Calendar.svelte';
 export { default as AppShell } from './AppShell.svelte';
+export { default as AskBeforeLeaving } from './AskBeforeLeaving.svelte';
+export { mayLeave } from './leaving.js';
 export { default as ChangeHistory } from './ChangeHistory.svelte';
 export type { ChangeHistoryProps, ChangeTexts, ChangeValue } from './ChangeHistory.svelte';
 export { batchLabels, changeEventId, changeFieldId, changeOwner, readableEvent, readableName } from './history-text.js';

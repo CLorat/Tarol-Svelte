@@ -113,7 +113,7 @@
     {
       "name": "ChangeForm + FormField",
       "path": ".size/form.js",
-      "limit": "3.6 kB",
+      "limit": "5.6 kB",
       "gzip": true
     },
     {
@@ -164,7 +164,7 @@
         "!.size/screenapp/screen-plans-*.js",
         "!.size/screenapp/words-placing-*.js"
       ],
-      "limit": "44.1 kB",
+      "limit": "46.1 kB",
       "gzip": true
     },
     {
@@ -179,7 +179,7 @@
         "!.size/screenapp/screen-plans-*.js",
         "!.size/screenapp/words-placing-*.js"
       ],
-      "limit": "37.2 kB",
+      "limit": "38.8 kB",
       "brotli": true
     },
     {
@@ -269,7 +269,7 @@
         "!.size/commandform/ScreenPlanField-*.js",
         "!.size/commandform/PlanSheetsEditor-*.js"
       ],
-      "limit": "13.1 kB",
+      "limit": "15.1 kB",
       "gzip": true
     }
   ]

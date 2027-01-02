@@ -10,6 +10,7 @@
   import {
     CommandForm,
     FormField,
+    PageWindows,
     ScreenApp,
     ScreenList,
     type FieldShape,
@@ -26,6 +27,10 @@
     users?: UserResolver | undefined;
     /** An app's own inputs: the kind as radio buttons, and beside the depot a form that offers the first and the last person only. */
     own?: boolean | undefined;
+    /** Pages can go into windows of their own. */
+    windows?: boolean | undefined;
+    /** ScreenApp's `ask`. */
+    ask?: ((command: string) => boolean) | undefined;
   } = $props();
   setTarol(untrack(() => props.client));
 
@@ -197,6 +202,8 @@
     inputs={props.own ? { 'changeDepot.kind': kind } : undefined}
     asides={props.own ? { depotDetails: beside } : undefined}
     routes={{ '/inside': inside }}
+    windows={props.windows ? PageWindows : undefined}
+    ask={props.ask}
     title="Fleet"
     navLabel="Screens"
   />

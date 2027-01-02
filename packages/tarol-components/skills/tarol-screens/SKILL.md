@@ -124,7 +124,8 @@ Overrides: `screens` (a whole screen: `(screen) => …`), `pages` (a read's page
 `values` (a detail field: `(value, field, view)`), `asides` (beside a detail: `(view)`), `inputs` (a form field:
 `(form, path, label)`; set `form.values[path]`, call `form.touch(path)`, and put a `FieldConflict` beside the control), `routes` (`(params)`), `nav` (extra `<li>`
 entries before the screens), `navGroups` (`{ Landscape: snippet }`: `<li>` entries after a group's screens), `actions` (header), `home` (the route of `#/`), `base` (the hash path the app lives below when the page has a
-hash router of its own: `base="/admin"` gives `#/admin/rentals/1`).
+hash router of its own: `base="/admin"` gives `#/admin/rentals/1`), `ask` (`(command) => command !== 'note'`: every form asks before somebody
+leaves it with something unsaved, but for the commands it says `false` of).
 
 A page of one's own (`pages`, `routes`) offers the commands: `<ScreenActions read="systems" />` (create buttons),
 `<ScreenActions read="systemDetails" {id} view={detail} />` (the menu; `detail` is its `query`). Labels:

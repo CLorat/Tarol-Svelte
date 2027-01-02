@@ -4,12 +4,13 @@
   belongs to no field (403, 409, malformed body) is shown and announced above the button, with the request's reference
   (`Tarol-Request-Id`) for a user to quote; the reasons of a refusal (`reasons`) are listed under its message, and a warning to confirm (Tarol-Net TN-37) gets a
   Confirm button that sends the same input again with `Tarol-Confirm`. A change that needs a fresh sign-in (`FreshSignIn`) gets a
-  button that signs in again.
+  button that signs in again. Who leaves the page or closes the dialog while something typed isn't saved is asked first.
 -->
 <script lang="ts">
   import { Button, getMessages, TextField } from '@clorat/tarol-design';
   import type { Form } from '@clorat/tarol-svelte';
   import type { Snippet } from 'svelte';
+  import { asksFirst } from './leaving.js';
 
   interface Props {
     /** The form from `changeForm(...)`. */
@@ -22,9 +23,15 @@
     actions?: Snippet | undefined;
     /** Something of the input is still on its way (a picture): the form can't be sent yet. */
     busy?: boolean | undefined;
+    /**
+     * Ask before somebody leaves the page, or closes the dialog the form is in, while something typed isn't saved
+     * (`form.unsaved`) or is on its way (`busy`). Default `true`; `false` for a form that nobody minds losing.
+     */
+    ask?: boolean | undefined;
   }
 
-  let { form, submitLabel, children, actions, busy = false }: Props = $props();
+  let { form, submitLabel, children, actions, busy = false, ask = true }: Props = $props();
+  const asks = asksFirst(() => ask && (form.unsaved || busy));
   const t = getMessages();
   const message = $derived.by(() => {
     const v = form.formError;
@@ -41,6 +48,7 @@
 <form
   class="t-change-form"
   novalidate
+  {@attach asks}
   onsubmit={(e) => {
     e.preventDefault();
     if (busy) return;
