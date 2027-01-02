@@ -1,10 +1,10 @@
 <!-- The sheets of a plan, or a place on one, in a command's form. CommandForm loads it where a command takes one. -->
 <script lang="ts">
   import { getMessages } from '@clorat/tarol-design';
-  import type { Sending } from '@clorat/tarol-richtext/editor';
   import { at, getTarol, type Form } from '@clorat/tarol-svelte';
   import { getScreenContext } from '../screen-context.js';
   import { plansOf, standingOn, type Known, type Plans, type Row } from './model.js';
+  import type { SendingSheet } from './props.js';
   import type { PlanItem } from './plan.js';
   import PlanSheetsField from './PlanSheetsField.svelte';
   import type { ScreenPlanField, ScreenPlans } from './screen-plans.js';
@@ -123,7 +123,7 @@
     {nullable}
     {required}
     picture={(id: string) => plans.picture(id, whose)}
-    upload={(picture: Blob, how: Sending) => send(picture, how, whose)}
+    upload={(picture: Blob, how: SendingSheet) => send(picture, how, whose)}
     max={model && 'field' in model ? model.max : undefined}
     stored={record && (() => record()?.[path] as PlanSheets | null | undefined)}
     bind:busy

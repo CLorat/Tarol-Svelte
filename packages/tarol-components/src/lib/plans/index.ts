@@ -3,7 +3,7 @@ export type { PlanCutoutProps } from './PlanCutout.svelte';
 export { default as PlanPlacing } from './PlanPlacing.svelte';
 export type { PlanPlacingProps } from './PlanPlacing.svelte';
 export { default as PlanSheetsField } from './PlanSheetsField.svelte';
-export type { PlanSheetsFieldProps } from './props.js';
+export type { PlanSheetsFieldProps, SendingSheet, SendSheetPicture } from './props.js';
 export { sharePlanPictures } from './pictures.js';
 export { default as PlanThumbnail } from './PlanThumbnail.svelte';
 export type { PlanThumbnailProps } from './PlanThumbnail.svelte';

@@ -65,26 +65,26 @@ const on = (key: string, sheet: string): PlanItem => ({ key, name: key, place: {
 class Server {
   v = $state.raw<{ plan: PlanSheets | null }>({ plan: null });
   version = $state(1);
-  readonly files: { id: string; blob: Blob; name: string; signal: AbortSignal }[] = [];
+  readonly files: { id: string; blob: Blob; name: string; small: boolean; signal: AbortSignal }[] = [];
   /** How many were sent at the same time. */
   together = 0;
   #now = 0;
   hold: Promise<void> = Promise.resolve();
-  fail: (() => Error | undefined) | undefined;
+  fail: ((small: boolean) => Error | undefined) | undefined;
   readonly saves: PlanSheets[] = [];
   answer: Result<unknown> | undefined;
   upload = async (
     blob: Blob,
-    how: { name: string; signal: AbortSignal; progress: (n: number) => void },
+    how: { name: string; small: boolean; signal: AbortSignal; progress: (n: number) => void },
   ): Promise<string> => {
     this.together = Math.max(this.together, ++this.#now);
     how.progress(0.5);
     try {
       await this.hold;
-      const error = this.fail?.();
+      const error = this.fail?.(how.small);
       if (error) throw error;
       const id = uuid(100 + this.files.length);
-      this.files.push({ id, blob, name: how.name, signal: how.signal });
+      this.files.push({ id, blob, name: how.name, small: how.small, signal: how.signal });
       return id;
     } finally {
       this.#now--;
@@ -314,6 +314,50 @@ describe('new sheets', () => {
     await userEvent.click(button('Leave it out'));
     expect(alerts()).toEqual([]);
     expect(names()).toEqual(['Roof']);
+  });
+
+  it('offers the next try when the server is busy, and says what it is', async () => {
+    const { server } = await render({ plan: [] });
+    const busy = 'Roof: The server is receiving many files just now. Try again in a few seconds.';
+    // the server's code, and an answer without one
+    for (const error of [{ code: 'File.Busy' }, { status: 503 }]) {
+      server.fail = () => Object.assign(new Error(), error);
+      await choose('Add sheets', await drawn('Roof.png', 30, 20));
+      await expect.poll(alerts).toEqual([busy]);
+      await expect.element(button('Try again')).toBeVisible();
+      await expectAccessible();
+      await userEvent.click(button('Leave it out'));
+    }
+    await choose('Add sheets', await drawn('Roof.png', 30, 20));
+    await expect.poll(alerts).toEqual([busy]);
+    server.fail = undefined;
+    await userEvent.click(button('Try again'));
+    await expect.poll(names).toEqual(['Roof']);
+  });
+
+  it('is told which picture is the small one, and sends only that again when only that was refused', async () => {
+    const { server } = await render({ plan: [] });
+    server.fail = (small) => (small ? Object.assign(new Error(), { code: 'File.Busy' }) : undefined);
+    await choose('Add sheets', await drawn('Roof.png', 4000, 2000));
+    await expect.element(button('Try again')).toBeVisible();
+    expect(server.files.map((f) => f.small)).toEqual([false]);
+    server.fail = undefined;
+    await userEvent.click(button('Try again'));
+    await expect.poll(names).toEqual(['Roof']);
+    expect(server.files.map((f) => f.small)).toEqual([false, true]);
+    expect(held()?.sheets[0]?.picture).toMatchObject({
+      id: server.files[0]?.id,
+      small: server.files[1]?.id,
+      width: 4000,
+    });
+  });
+
+  it('says of a small picture that is too large that it is that one, which no next try makes smaller', async () => {
+    const { server } = await render({ plan: [] });
+    server.fail = (small) => (small ? Object.assign(new Error(), { code: 'File.TooLarge' }) : undefined);
+    await choose('Add sheets', await drawn('Roof.png', 4000, 2000));
+    await expect.poll(alerts).toEqual(['Roof: The small picture is too large. Choose the drawing again.']);
+    expect(button('Try again').query()).toBeNull();
   });
 
   it('gives up what is on its way when somebody cancels or leaves, and adds nothing afterwards', async () => {

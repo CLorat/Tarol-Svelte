@@ -163,6 +163,8 @@
     readonly question?: Question | undefined;
     readonly progress?: number | undefined;
     readonly code?: string | undefined;
+    /** The id of the drawing that is there already, while its small picture isn't. */
+    readonly main?: string | undefined;
     readonly abort: AbortController;
   }
   let coming = $state.raw<readonly Coming[]>([]);
@@ -196,12 +198,15 @@
   };
   const isWanted = ({ key, abort }: Coming): boolean => !abort.signal.aborted && coming.some((c) => c.key === key);
   function fails(c: Coming, e: unknown): void {
-    const code = (e as { code?: unknown } | undefined)?.code;
-    if (isWanted(c))
-      set(c.key, { state: 'failed', code: typeof code === 'string' ? code : 'Network', progress: undefined });
+    const { code, status } = (e ?? {}) as { code?: unknown; status?: unknown };
+    const why = typeof code === 'string' ? code : status === 503 ? 'File.Busy' : 'Network';
+    // the drawing is there: this is about the small one, which nobody chose
+    const small = why === 'File.TooLarge' && coming.some((o) => o.key === c.key && o.main !== undefined);
+    if (isWanted(c)) set(c.key, { state: 'failed', code: small ? 'Plan.SmallTooLarge' : why, progress: undefined });
   }
   /** Whether the same file can work at the next try. What it is stays the same. */
-  const canPass = (code: string | undefined): boolean => !/^(File|Plan|plan)\./.test(code ?? '');
+  const canPass = (code: string | undefined): boolean =>
+    code === 'File.Busy' || !/^(File|Plan|plan)\./.test(code ?? '');
 
   /** Where pictures are that were chosen here. They needn't be asked for. */
   const here: Record<string, string> = {};
@@ -270,16 +275,18 @@
       if (!isWanted(c)) return;
       set(key, { state: 'sending' });
       const share = ready.small ? 0.9 : 1;
-      const sent = async (blob: Blob, from: number, part: number): Promise<string> =>
+      const sent = async (blob: Blob, small: boolean, from: number, part: number): Promise<string> =>
         upload(blob, {
           name: file.name,
+          small,
           signal: abort.signal,
           progress: (p) => {
             set(key, { progress: from + p * part });
           },
         });
-      const main = await sent(ready.picture, 0, share);
-      const small = ready.small && isWanted(c) ? await sent(ready.small, share, 1 - share) : undefined;
+      const main = c.main ?? (await sent(ready.picture, false, 0, share));
+      set(key, { main });
+      const small = ready.small && isWanted(c) ? await sent(ready.small, true, share, 1 - share) : undefined;
       if (!isWanted(c)) return;
       here[main] = URL.createObjectURL(ready.small ?? ready.picture);
       const focused = rowOf(key)?.contains(root?.ownerDocument.activeElement ?? null);
