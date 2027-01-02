@@ -190,6 +190,23 @@ describe('a form', () => {
     expect(changes[0]?.body).toEqual({ place: { of: ids.annex, sheet: ids.barn, x: 5000, y: 5000 } });
   });
 
+  it('goes through the plans with the arrow keys: the focus stays at the choice', async () => {
+    render('cameras', { place: there });
+    await start('Place camera');
+    await button('Move').click();
+    const spot = page.getByRole('application', { name: 'Spot for Camera 1' });
+    await expect.element(spot).toHaveFocus();
+    const whose = page.getByRole('combobox', { name: 'On the plan of' });
+    whose.element().focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect.element(whose).toHaveDisplayValue('Annex');
+    await expect.element(page.getByText('It then no longer stands on the plan of Building 2.')).toBeVisible();
+    await expect.element(whose).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect.element(whose).toHaveDisplayValue('Building 2');
+    await expect.element(whose).toHaveFocus();
+  });
+
   it('shows the picture that the place has already, and doesn’t fetch it again', async () => {
     const asked: string[] = [];
     const picture = (id: string) => async () => {

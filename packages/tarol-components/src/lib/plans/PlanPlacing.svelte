@@ -212,6 +212,7 @@
   }
   /** The entry is taken up: the cross is where it stands, or stays where it is, near the one before. */
   let begun: string | undefined;
+  const choices = 'select, input, textarea, [role=combobox], [role=radio], [role=option], [role=tab], [aria-pressed]';
   /** A spot that nobody has chosen: where the cross began, or was left when its sheet was taken out of the plan. */
   let left = $state.raw<Spot & { readonly sheet: string; readonly why: 'start' | 'sheet' }>();
   const unchosen = $derived(left?.sheet === current?.id && left?.x === look.x && left.y === look.y);
@@ -226,6 +227,9 @@
     if (there) look.show(there.x, there.y, first ? zoom : 1);
     if (there && !stands) left = { sheet: there.sheet, x: look.x, y: look.y, why: 'start' };
     void tick().then(() => {
+      // who chooses the plan above it goes through the choices with the arrow keys: the focus stays there
+      const now = root?.ownerDocument.activeElement;
+      if (now?.matches(choices) && !root?.contains(now)) return;
       view?.focus({ preventScroll: true });
       root?.scrollIntoView({ block: 'nearest' });
     });
