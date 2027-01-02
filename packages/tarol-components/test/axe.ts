@@ -11,7 +11,8 @@ export async function violations(root: Element = document.body, enable: readonly
   }
   const result = await run(root, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
-    rules: Object.fromEntries(enable.map((id) => [id, { enabled: true }])),
+    // experimental in axe, and no less a criterion (2.5.3): who speaks the words that are shown reaches what has them
+    rules: Object.fromEntries(['label-content-name-mismatch', ...enable].map((id) => [id, { enabled: true }])),
   });
   return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 }
