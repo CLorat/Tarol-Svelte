@@ -49,6 +49,8 @@ description: >-
    `(await form.submit())?.value.id` is typed (`ChangeRequest<Created>`), no `changeForm<I, Created>`.
    A required enum or number with nothing chosen yet: `changeForm(allowNull(requests.x), { state: null }, { rules })`.
    `draft: 'child-new'` keeps an unfinished creation form in `localStorage` (restored on return, cleared on success/reset).
+   `form.unsaved`: something was typed that isn't saved (not when it was changed back, nor with a `draft`); `ChangeForm` asks by it before
+   somebody leaves. A field that holds what isn't in the values says so: `$effect(() => form.hold(() => uploading, () => upload.abort()))`.
 6a. Optimistic changes are opt-in per form: `changeForm(bid, initial, { expectedVersion: () => view.version,
    optimistic: (input) => view.patch((a) => ({ ...a, highest: input.amount })) })`. The patch shows at once; any failure
    (409 `Stream.VersionConflict`, 400, 403, a throw) rolls it back and reads again; success keeps it until the own-change

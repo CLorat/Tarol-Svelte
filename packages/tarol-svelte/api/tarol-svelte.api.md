@@ -167,6 +167,7 @@ export interface Form<I, T> {
     error(path: string): string | undefined;
     readonly errors: Readonly<Record<string, readonly string[]>>;
     readonly formError: Violation | undefined;
+    hold(open: () => boolean, discard?: () => void): () => void;
     readonly pending: boolean;
     register(path: string): () => void;
     requestCode(): Promise<void>;
@@ -181,6 +182,7 @@ export interface Form<I, T> {
     submit(): Promise<Result<T> | undefined>;
     submitCode(code: string): Promise<Result<T> | undefined>;
     touch(path: string): void;
+    readonly unsaved: boolean;
     validate(): boolean;
     readonly values: I;
 }
