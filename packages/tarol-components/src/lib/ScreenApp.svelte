@@ -125,6 +125,11 @@
      * place may be. What shows and changes them is loaded only where a view or a form has one.
      */
     plans?: ScreenPlans | undefined;
+    /**
+     * Whether the form of a command (`startRental`) asks before somebody leaves it with something that isn't saved. Default:
+     * each does.
+     */
+    ask?: ((command: string) => boolean) | undefined;
     /** The menu's head, above its entries (the app's badge); `closed` is the menu's state. */
     navHead?: Snippet<[closed: boolean]> | undefined;
     /** The menu's foot, below its entries (the user, sign-out); `closed` is the menu's state. */
@@ -201,6 +206,7 @@
     users,
     richtext,
     plans,
+    ask,
     navHead,
     navFoot,
     navClosed = $bindable(),
@@ -253,6 +259,9 @@
     },
     get plans() {
       return plans;
+    },
+    get ask() {
+      return ask;
     },
     href(aggregate, id) {
       const r = detailRoute(app, open, aggregate, id);

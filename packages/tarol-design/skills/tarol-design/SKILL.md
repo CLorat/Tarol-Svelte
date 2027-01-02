@@ -35,7 +35,8 @@ description: >-
    button), Escape and its cross close it (unless
    `dismissible={false}`), focus returns to the opener. A click beside it does nothing, so nobody loses what was typed;
    `closeOnBackdrop` only for one that just shows something. Put actions in the `footer` snippet. `describedby`: the id
-   of the body's text that is read out with the title.
+   of the body's text that is read out with the title. Before somebody closes it a `t-leave` event goes up from it: a form of tarol-components
+   asks there if something is unsaved. Closing it by `open = false` asks nobody.
 6. Toasts: `getToasts().show(text, { kind: 'success' | 'info' | 'error' })` inside a ThemeRoot; errors stay until dismissed
    and are announced assertively.
 7. Buttons are `type="button"` unless you say `type="submit"`; `loading` sets `aria-busy` and
@@ -52,6 +53,7 @@ description: >-
 9. Actions in a menu: `<MenuButton items={[{ id, label, disabled? }]} onselect={(id) => …}>Actions</MenuButton>` (an item with `checked` is one to
    tick, `keepFocus` leaves the focus in a text when a pointer opens it); never a
    `<select>` for actions. Sections: `<Tabs label tabs={[{ id, label }]} bind:selected>{#snippet children(id)}…{/snippet}</Tabs>`.
+   Another tab takes the panel away with what is typed in it (a form of tarol-components asks first); `keep={['id']}` keeps that one.
    Keyboard (arrows, Home/End, a first letter in a menu, Escape, focus return) is built in; do not add your own key handlers, and
    no height or width: a long menu or list fits the window and scrolls, a long word breaks. `keep={[ids]}` keeps
    those panels' state while another tab is selected; `actions(id)` renders buttons beside the tabs.

@@ -80,6 +80,7 @@
     blank = !now || (blank && JSON.stringify(now) === JSON.stringify(none));
     if (blank) form.resolve(path, 'theirs');
   });
+  $effect(() => (multiple ? undefined : form.register(path, blankRecord(record))));
 </script>
 
 <div>

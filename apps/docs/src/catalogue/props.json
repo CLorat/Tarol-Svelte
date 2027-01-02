@@ -274,7 +274,7 @@
   "Dialog": {
     "package": "@clorat/tarol-design",
     "name": "Dialog",
-    "doc": "A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with one only further down than the window, the browser says where). Focus returns to the element that opened it. A click beside it does nothing, so that none loses what was typed; `closeOnBackdrop` lets it close, for a dialog that only shows something. It is 32rem wide at most, or `--t-dialog-width`.",
+    "doc": "A modal dialog on the native `<dialog>`: the browser traps focus, makes the page inert and closes it on Escape. It starts at the body's first input, of radio buttons at the chosen one (`autofocus` on another element wins; without an input, or with one only further down than the window, the browser says where). Focus returns to the element that opened it. A click beside it does nothing, so that none loses what was typed; `closeOnBackdrop` lets it close, for a dialog that only shows something. Before Escape, the cross or a click beside it closes it, it asks what is in it by a `t-leave` event: a form of tarol-components with something unsaved asks the person first. It is 32rem wide at most, or `--t-dialog-width`.",
     "extends": "",
     "props": [
       {
@@ -946,7 +946,7 @@
   "Tabs": {
     "package": "@clorat/tarol-design",
     "name": "Tabs",
-    "doc": "Tabs (WAI-ARIA APG tabs, automatic activation): one tab stop for the tab list; Arrow Left/Right move and select (wrapping), Home/End go to the first and last tab. Only the selected panel is rendered; it is focusable so its content can be reached with Tab. More tabs than fit scroll inside the tab list; the focused tab scrolls into view. Panels named in `keep` stay alive (hidden) while another tab is selected. For panels in windows of their own see UndockTabs.",
+    "doc": "Tabs (WAI-ARIA APG tabs, automatic activation): one tab stop for the tab list; Arrow Left/Right move and select (wrapping), Home/End go to the first and last tab. Only the selected panel is rendered; it is focusable so its content can be reached with Tab. A panel that goes is asked first, by a `t-leave` event: a form of tarol-components in it with something unsaved asks the person. More tabs than fit scroll inside the tab list; the focused tab scrolls into view. Panels named in `keep` stay alive (hidden) while another tab is selected. For panels in windows of their own see UndockTabs.",
     "extends": "",
     "props": [
       {
@@ -1357,6 +1357,22 @@
       }
     ]
   },
+  "AskBeforeLeaving": {
+    "package": "@clorat/tarol-components",
+    "name": "AskBeforeLeaving",
+    "doc": "Asks before somebody leaves the page, or closes the dialog it stands in, while something there isn't saved: stay, or leave and lose it. ChangeForm has it already; put it beside anything else that would be lost, such as a form of your own, an upload on its way or a question nobody has answered. It asks at a link, at the browser's back and forward, at Escape and the cross of a Dialog, and lets the browser ask when the tab is closed or the page is left for another site. Several that have something are one question. It shows nothing itself.",
+    "extends": "",
+    "props": [
+      {
+        "name": "when",
+        "type": "() => boolean",
+        "optional": false,
+        "bindable": false,
+        "default": null,
+        "doc": "Whether something would be lost now. It is called when somebody leaves."
+      }
+    ]
+  },
   "Calendar": {
     "package": "@clorat/tarol-components",
     "name": "Calendar",
@@ -1472,7 +1488,7 @@
   "ChangeForm": {
     "package": "@clorat/tarol-components",
     "name": "ChangeForm",
-    "doc": "A `<form>` around a `changeForm(...)`: Enter submits, the submit button shows the pending state, and a violation that belongs to no field (403, 409, malformed body) is shown and announced above the button, with the request's reference (`Tarol-Request-Id`) for a user to quote; the reasons of a refusal (`reasons`) are listed under its message, and a warning to confirm (Tarol-Net TN-37) gets a Confirm button that sends the same input again with `Tarol-Confirm`. A change that needs a fresh sign-in (`FreshSignIn`) gets a button that signs in again.",
+    "doc": "A `<form>` around a `changeForm(...)`: Enter submits, the submit button shows the pending state, and a violation that belongs to no field (403, 409, malformed body) is shown and announced above the button, with the request's reference (`Tarol-Request-Id`) for a user to quote; the reasons of a refusal (`reasons`) are listed under its message, and a warning to confirm (Tarol-Net TN-37) gets a Confirm button that sends the same input again with `Tarol-Confirm`. A change that needs a fresh sign-in (`FreshSignIn`) gets a button that signs in again. Who leaves the page or closes the dialog while something typed isn't saved is asked first.",
     "extends": "",
     "props": [
       {
@@ -1514,6 +1530,14 @@
         "bindable": false,
         "default": "false",
         "doc": "Something of the input is still on its way (a picture): the form can't be sent yet."
+      },
+      {
+        "name": "ask",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": "true",
+        "doc": "Ask before somebody leaves the page, or closes the dialog the form is in, while something typed isn't saved (`form.unsaved`) or is on its way (`busy`). Default `true`; `false` for a form that nobody minds losing."
       }
     ]
   },
@@ -1682,6 +1706,14 @@
         "bindable": false,
         "default": "{}",
         "doc": "The photos stored already, by the name of the photo input that edits them (a change on a detail: the view's photo of the same name): shown until another is chosen, and kept when the input is optional and none is."
+      },
+      {
+        "name": "ask",
+        "type": "boolean",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Ask before somebody leaves with something unsaved (ChangeForm's `ask`). Default: what ScreenApp's `ask` says, else `true`."
       }
     ]
   },
@@ -2448,7 +2480,7 @@
   "PageWindows": {
     "package": "@clorat/tarol-components",
     "name": "PageWindows",
-    "doc": "Any page of a ScreenApp in a browser window of its own (`<ScreenApp windows={PageWindows} … />`), e.g. a list or a diagram on a second screen: a button in the page's corner opens it (tarol-design's `Undock`), and it stays there while the app goes on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does too. The page is created anew in its window, so what was typed on it and not sent is lost. The button is hidden on touch screens, which show one window at a time, and in a narrow window. A page with a part in a window (`Undock`, `UndockTabs`) is kept, hidden, when the app goes on, so the part's window stays too.",
+    "doc": "Any page of a ScreenApp in a browser window of its own (`<ScreenApp windows={PageWindows} … />`), e.g. a list or a diagram on a second screen: a button in the page's corner opens it (tarol-design's `Undock`), and it stays there while the app goes on. A link followed in it opens in the app's window; a link with `data-t-stay` changes the page of the window it is in instead (the other sites of a diagram). Where the page stood, a text says so and brings it back; closing the window does too. The page is created anew in its window and when it comes back, so what was typed on it and not sent is lost, as it is with a link that changes the window's page: who has something there is asked first. The button is hidden on touch screens, which show one window at a time, and in a narrow window. A page with a part in a window (`Undock`, `UndockTabs`) is kept, hidden, when the app goes on, so the part's window stays too.",
     "extends": "",
     "props": [
       {
@@ -3066,6 +3098,14 @@
         "bindable": false,
         "default": null,
         "doc": "What the plans of forms and details need of the app: where their files are, how one is stored, and on whose plans a place may be. What shows and changes them is loaded only where a view or a form has one."
+      },
+      {
+        "name": "ask",
+        "type": "((command: string) => boolean)",
+        "optional": true,
+        "bindable": false,
+        "default": null,
+        "doc": "Whether the form of a command (`startRental`) asks before somebody leaves it with something that isn't saved. Default: each does."
       },
       {
         "name": "navHead",

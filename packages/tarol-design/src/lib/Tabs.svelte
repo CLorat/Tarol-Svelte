@@ -2,7 +2,8 @@
   @component
   Tabs (WAI-ARIA APG tabs, automatic activation): one tab stop for the tab list; Arrow Left/Right move and select (wrapping),
   Home/End go to the first and last tab. Only the selected panel is rendered; it is focusable so its content can be reached
-  with Tab. More tabs than fit scroll inside the tab list; the focused tab scrolls into view. Panels named in `keep` stay
+  with Tab. A panel that goes is asked first, by a `t-leave` event: a form of tarol-components in it with something unsaved
+  asks the person. More tabs than fit scroll inside the tab list; the focused tab scrolls into view. Panels named in `keep` stay
   alive (hidden) while another tab is selected. For panels in windows of their own see UndockTabs.
 -->
 <script lang="ts">
@@ -37,9 +38,18 @@
   function select(index: number): void {
     const tab = tabs[index];
     if (!tab) return;
-    selected = tab.id;
-    buttons[index]?.focus();
-    onchange?.(tab.id);
+    const button = buttons[index];
+    const go = (): void => {
+      selected = tab.id;
+      button?.focus();
+      onchange?.(tab.id);
+    };
+    // the panel's content goes, unless it is kept: what is in it may prevent that, to ask first, and calls `detail` then
+    const goes =
+      tab.id === current || keep?.includes(current ?? '')
+        ? undefined
+        : button?.closest('.t-tabs')?.querySelector(':scope > .t-tabpanel:not([hidden])');
+    if (goes?.dispatchEvent(new CustomEvent('t-leave', { bubbles: true, cancelable: true, detail: go })) ?? true) go();
   }
 
   function keydown(e: KeyboardEvent, index: number): void {

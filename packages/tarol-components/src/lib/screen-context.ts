@@ -56,6 +56,8 @@ export interface ScreenContext {
   readonly richtext?: ScreenRichText | undefined;
   /** What the app gives for plans. */
   readonly plans?: ScreenPlans | undefined;
+  /** Whether the form of a command asks before somebody leaves it with something unsaved. Default: each does. */
+  readonly ask?: ((command: string) => boolean) | undefined;
   /** The screens the caller may open (`navigation(roles)` with the hidden ones too, for detail links). */
   readonly open: readonly ScreenModel[];
   /** The hash link to an aggregate's record, or `undefined` when no screen shows it. */

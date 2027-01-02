@@ -1,5 +1,5 @@
 import { flushSync, mount, unmount, type Component } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../dist/tokens.css';
 import { expectAccessible } from './axe.js';
@@ -210,6 +210,74 @@ describe('dialog', () => {
     await expect.element(page.getByTestId('closed')).toHaveTextContent('2');
   });
 
+  it('asks what is in it before somebody closes it, as often as that keeps it, and never for its footer', async () => {
+    render(DialogHost);
+    await page.getByRole('button', { name: 'Open' }).click();
+    const text = page.getByText('The auction is deleted for everyone.');
+    const heard: (() => void)[] = [];
+    // the event goes up from the dialog
+    const end = new AbortController();
+    onTestFinished(() => {
+      end.abort();
+    });
+    document.body.addEventListener(
+      't-leave',
+      (e) => {
+        heard.push((e as CustomEvent<() => void>).detail);
+        e.preventDefault();
+      },
+      { signal: end.signal },
+    );
+    const keep = page.getByRole('button', { name: 'Keep' });
+    keep.element().focus();
+    for (const n of [1, 2, 3]) {
+      await userEvent.keyboard('{Escape}');
+      await expect.poll(() => heard.length).toBe(n);
+      await expect.element(text).toBeVisible();
+      await expect.element(keep).toHaveFocus();
+    }
+    // a browser may let nobody stop the second Escape in a row: the dialog is opened again, with the focus where it was
+    const dialog = document.querySelector('dialog')!;
+    dialog.dispatchEvent(new Event('cancel', { cancelable: false }));
+    dialog.close();
+    await expect.poll(() => heard.length).toBe(4);
+    await expect.element(text).toBeVisible();
+    await expect.element(keep).toHaveFocus();
+    await page.getByRole('button', { name: 'Close' }).click();
+    expect([heard.length, isOpen()]).toEqual([5, true]);
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('0');
+    heard[0]?.();
+    await expect.poll(isOpen).toBe(false);
+    await page.getByRole('button', { name: 'Open' }).click();
+    await keep.click();
+    await expect.poll(isOpen).toBe(false);
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('2');
+    expect(heard.length).toBe(5);
+  });
+
+  it('one that isn’t dismissible stays at any number of Escapes', async () => {
+    render(DialogHost, { dismissible: false });
+    await page.getByRole('button', { name: 'Open' }).click();
+    for (let n = 0; n < 3; n++) {
+      await userEvent.keyboard('{Escape}');
+      await new Promise((done) => setTimeout(done, 50));
+      expect(isOpen()).toBe(true);
+    }
+    // where the browser closes it all the same, it is opened again, and nobody is asked
+    const heard = vi.fn();
+    document.body.addEventListener('t-leave', heard);
+    const dialog = document.querySelector('dialog')!;
+    for (let n = 0; n < 2; n++) {
+      dialog.dispatchEvent(new Event('cancel', { cancelable: false }));
+      dialog.close();
+      await new Promise((done) => setTimeout(done, 50));
+      expect(isOpen()).toBe(true);
+    }
+    document.body.removeEventListener('t-leave', heard);
+    expect(heard).not.toHaveBeenCalled();
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('0');
+  });
+
   // real presses of the mouse: what is beside a dialog is its ::backdrop, and a press there has the <dialog> as its target
   const everything = () => page.elementLocator(document.documentElement);
   const beside = { x: 5, y: 5 };
@@ -262,6 +330,23 @@ describe('dialog', () => {
     document.querySelector('input')!.dispatchEvent(new Event('cancel', { bubbles: true }));
     flushSync();
     expect(isOpen()).toBe(true);
+  });
+
+  it('gives the focus back once: whoever has gone on by then is not taken back', async () => {
+    render(DialogHost, {});
+    const open = page.getByRole('button', { name: 'Open' });
+    await open.click();
+    const dialog = document.querySelector('dialog')!;
+    const next = document.body.appendChild(document.createElement('button'));
+    const told = new Promise((done) => {
+      dialog.addEventListener('close', done, { once: true });
+    });
+    dialog.close();
+    expect(document.activeElement).toBe(open.element());
+    next.focus(); // before the browser says that it is closed, which it does a moment late
+    await told;
+    expect(document.activeElement).toBe(next);
+    next.remove();
   });
 
   it.each(['the cross', 'a click beside it', 'Escape'])('opened again at once after %s it stays open', async (how) => {

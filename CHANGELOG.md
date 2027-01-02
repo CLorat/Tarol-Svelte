@@ -12,17 +12,36 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   The `key` that `further` gives is the one that the place has in `items` once it is saved; one that has a place already is an error. Nothing is put on the thing's own pin before somebody has chosen a spot.
 * `/plans`: **a plan to look at**: `PlanView` without `items` has no list, switch or number, and prints every sheet. `PlanThumbnail` is the small picture of a whole sheet, a link or a button that opens it, fetched once it is seen.
 * `/plans`: `upload` is told which picture is the small one (`how.small`; `SendingSheet`, `SendSheetPicture`), in `ScreenApp`'s `plans` too.
+* **Nothing typed is lost without a word.** Who leaves a page or closes a dialog while a form there has something unsaved is asked first: stay, or leave and lose it. At a link, the browser's back and forward, Escape and the cross; when the tab is closed
+  the browser asks. By itself in `ChangeForm`, `CommandForm` and `ScreenApp`, with a router by paths or by the hash; never when nothing was changed or after a save ([leaving.md](docs/migration/leaving.md)).
+* `<AskBeforeLeaving when={() => …} />` for anything else that would be lost, and `mayLeave()` for a way of the application's own, such as signing out.
+* `changeForm`: `form.unsaved`, and `form.hold(open, discard?)` for a field that holds something which isn't in the values. `PlanSheetsField` does so for a question nobody has answered, an upload that failed and one on its way.
+* `Dialog`, `Tabs`: a `t-leave` event before somebody closes the dialog, or another tab takes the panel away; who prevents it keeps it.
+* `form.register(path, blank?)`: what a field writes where nobody entered anything (`false` of a box) isn't unsaved.
 
 ### Changed
 
 * `PlanPlacing` keeps the entry that is being placed when `items` no longer has it, as one without a place: "Undo", "Next" and what is said stay right. It said that the entry isn't among these. If somebody else took it off, that is said, and the spot is kept. Upgrade: an application that relied on that closes it itself; give the
   `items` from before while they are read again, not an empty list.
 * `PlanViewProps.items` may be `undefined`. Upgrade: nothing, unless code reads it from the type.
+* Forms ask before somebody leaves them (above). Upgrade: nothing; take out a question of your own, or switch this one off with `ChangeForm`'s `ask={false}` or `ScreenApp`'s `ask={(command) => …}`. A double of `Form` needs `unsaved` and `hold`, and a language
+  of your own the messages `ui.leaveTitle`, `ui.leaveWhy`, `ui.leave` and `ui.stay`. An end-to-end test that types and then goes elsewhere has to answer.
+  **Values that your code sets in `form.values` count as typed:** give what is saved with `from` or `form.reset(values)`, or the form asks although nobody typed. A link whose own `onclick` does something else than leave is asked about too: make it a button.
+* Another tab of `Tabs` asks too, if a form in the panel that goes has something unsaved. Upgrade: name the tab in `keep` if its form should stay, or if its `changeForm` is made outside of the tabs: that keeps its values, and the question
+  would say that they are lost.
+* `AdminApp`: the settings ask before what was typed there is lost. Upgrade: nothing.
+* `CommandForm`: the ticked values of a list of choices are sent in the order of the boxes, no longer in the order somebody ticked them. Upgrade: nothing, unless the backend reads something from that order.
+* `form.reset()` also drops what fields hold, and its values count as saved.
+* "Skip to content" of `AppShell` moves the focus and no longer writes `#t-main` into the address: where the hash is the route that was another page, and what was typed was gone. Upgrade: nothing, unless something reads that hash.
+* `PlanPlacing` leaves the focus where it is when it opens below a choice (a select, an input, radio buttons, tabs) that has it: who goes through several plans with the arrow keys stays there. Opened by a button it takes the focus as before.
+* The button that puts a sheet back is called "Put back Roof" for a screen reader, as it reads, and no longer "Put Roof back". Upgrade: a test that looks for the old name.
+* Bundle budgets raised (SV-75): `ChangeForm` + `FormField` 5.7 kB, `CommandForm` 15.2, `ScreenApp` 46.2, svelte bindings 5.9, `Dialog` 2.3, `ScanInput` 5.7, `ThemeRoot` 4.35, tarol-design 23.5.
 * Bundle budgets of `/plans` raised (SV-74): `PlanView` 27.3 kB, `PlanPlacing` 10.5 (17 alone), `PlanSheetsField` 22.8, `PlanCutout` 6.7.
 
 ### Fixed
 
 * `placeToDo` looks at all the plans of a thing that is in the list for each of them: a place on a sheet of the second was `Place.SheetGone`. `placeOn` says "on another plan" for it. `PlaceCheck.ToDo` of Tarol.Plans does the same.
+* `Dialog` gives the focus back once. The browser says a moment late that a dialog was closed, and the dialog then took the focus again from whoever had gone on by keyboard in the meantime: Enter opened it a second time.
 * `PlanSheetsField` offers "Try again" for an upload that a busy server refused (`File.Busy`, 503), and then sends only what isn't there yet; it had only "Leave it out".
 
 ## [0.8.0]

@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, expectAccessible, test } from './fixtures.js';
 import { components, others } from './routes.js';
 
@@ -118,6 +118,90 @@ test('PageWindows: a list stays in its window while the app goes on; a link foll
   await expect(page).toHaveURL(/#\/components\/PageWindows\/auctions\/.+/);
   await expect(example.getByRole('button', { name: 'Open this page in its own window' })).toBeVisible();
   await expect(record).toBeVisible();
+});
+
+// the tests of the package run in a frame, where no browser lets anybody stop its back button
+test.describe('leaving with something unsaved', () => {
+  const question = (page: Page): Locator => page.getByRole('dialog', { name: 'Leave without saving?' });
+  const note = (page: Page): Locator => page.getByRole('textbox', { name: 'Note' });
+  const open = async (page: Page): Promise<void> => {
+    await page.goto('/#/components/Button');
+    await page.getByRole('navigation').getByRole('link', { name: 'AskBeforeLeaving' }).click();
+    await expect(note(page)).toBeVisible();
+  };
+
+  test('a router by the hash: the browser’s back and a link, as often as somebody stays', async ({ page }) => {
+    await open(page);
+    await note(page).fill('half a sentence');
+    const at = page.url();
+    for (const again of [1, 2]) {
+      await page.evaluate(() => {
+        history.back();
+      });
+      await expect(question(page), String(again)).toBeVisible();
+      await expect(question(page).getByRole('button', { name: 'Stay' })).toBeFocused();
+      await expectAccessible(page);
+      // the second back in a row, with nothing but Escape between, is one that no browser lets a page stop
+      await page.keyboard.press('Escape');
+      await expect(question(page)).toBeHidden();
+      await expect(note(page)).toHaveValue('half a sentence');
+      await expect(note(page)).toBeFocused();
+      expect(page.url()).toBe(at);
+    }
+    await page.getByRole('navigation').getByRole('link', { name: 'Dialog' }).click();
+    await question(page).getByRole('button', { name: 'Leave and lose it' }).click();
+    await expect(page).toHaveURL(/#\/components\/Dialog$/);
+    await expect(question(page)).toBeHidden();
+    await page.goBack();
+    await expect(note(page)).toHaveValue('');
+  });
+
+  test('a router by the path: nobody hears of the way back before the answer', async ({ page }) => {
+    await open(page);
+    await page.evaluate(() => {
+      history.pushState({}, '', '/notes/new');
+      addEventListener('popstate', () => (document.title = `routed to ${location.pathname}`));
+    });
+    await note(page).fill('half a sentence');
+    const back = (): Promise<void> =>
+      page.evaluate(() => {
+        history.back();
+      });
+    await back();
+    await question(page).getByRole('button', { name: 'Stay' }).click();
+    expect(new URL(page.url()).pathname).toBe('/notes/new');
+    expect(await page.title()).not.toContain('routed');
+    // twice in a row with nothing but Escape between: the browser doesn't let a page stop the second one
+    for (const again of [1, 2]) {
+      await back();
+      await expect(question(page), String(again)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(question(page)).toBeHidden();
+      expect(new URL(page.url()).pathname).toBe('/notes/new');
+      expect(await page.title()).not.toContain('routed');
+    }
+    await back();
+    await question(page).getByRole('button', { name: 'Leave and lose it' }).click();
+    await expect(page).toHaveTitle('routed to /');
+    await expect(question(page)).toBeHidden();
+  });
+
+  test('closing the tab: the browser asks, and only if something is unsaved', async ({ page }) => {
+    await open(page);
+    const asked: string[] = [];
+    page.on('dialog', (d) => {
+      asked.push(d.type());
+      void d.dismiss();
+    });
+    await note(page).fill('half a sentence');
+    await page.close({ runBeforeUnload: true });
+    await expect.poll(() => asked).toEqual(['beforeunload']);
+    await page.getByRole('button', { name: 'Save note' }).click();
+    const closed = page.waitForEvent('close');
+    await page.close({ runBeforeUnload: true });
+    await closed;
+    expect(asked).toHaveLength(1);
+  });
 });
 
 test('PlanView: a real mouse moves the sheet and then uses the card; the button prints a page per sheet', async ({ page }) => {

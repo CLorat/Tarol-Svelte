@@ -33,11 +33,12 @@ Showing a plan: skill `tarol-plans`. All of this comes from `@clorat/tarol-compo
 5. Taking off is a request of its own, without a place. One route with `{ place: null }` is refused by a server that wants a place there.
 6. `PlanPlacing` is the same alone, for the page of one thing: `sheets`, `items` (**all** of the plan, for "Same spot as"),
    `bind:item` (its key), `onplace`, `onclose(unsaved)`. Who doesn't wait for a slow connection leaves before it is saved: then `unsaved` is a promise of
-   the words why it wasn't, or of nothing. Show them; PlanView does. `takeOff={false}` where a place is required, or a function of the item.
+   the words why it wasn't, or of nothing. Show them; PlanView does. `takeOff={false}` where a place is required, or a function of the item. It takes the focus when it opens,
+   but not from a choice above it (a select, radio buttons, tabs): an application can offer several plans there.
 7. **Sheets:** `PlanSheetsField` in a `ChangeForm`, bound by `path`, with `picture(id)`, `bind:busy`, which `ChangeForm` takes, and
    `upload(blob, { name, small, signal, progress })`, the same function as for the pictures of a formatted text; `small` is the one of at
    most 1 MB. Throw the server's `code` (`File.Busy` offers "Try again"). Files are sent at once, the plan with the form, which isn't
-   sent while a question about a new drawing is open or a picture has failed.
+   sent while a question about a new drawing is open or a picture has failed; who leaves then is asked first, and `form.reset()` drops both.
 8. Give it `stored` (the saved plan) and `items` (what stands on the sheets): the first is what a new drawing is compared with, the
    second is counted before a sheet goes and shown when somebody is asked "Do the entries still fit?".
 9. Never give a sheet an id of your own choosing and never use one again: every place on it names the id. A new drawing with the same

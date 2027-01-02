@@ -168,6 +168,16 @@
     readonly abort: AbortController;
   }
   let coming = $state.raw<readonly Coming[]>([]);
+  // a question that nobody has answered and an upload that failed are in no value of the form, nor is one on its way
+  $effect(() =>
+    form.hold(
+      () => coming.length > 0,
+      () => {
+        for (const c of coming) drop(c.key);
+        tried = false;
+      },
+    ),
+  );
   const isIn = (s: StoredPlanSheet | undefined): boolean => plan.sheets.some((o) => o.id === s?.id);
   /** Why something can't be done: the code, and what it needs in words. */
   let notice = $state.raw<string>();

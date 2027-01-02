@@ -205,6 +205,49 @@ describe('placing from the plan', () => {
   });
 });
 
+describe('the focus', () => {
+  it.each([
+    ['select', ''],
+    ['input', ''],
+    ['input', 'radio'],
+    ['button', 'tab'],
+  ])('stays at the choice of a plan above it (%s %s), each time it shows another one', async (tag, type) => {
+    const choice = document.createElement(tag);
+    if (type) choice.setAttribute(type === 'radio' ? 'type' : 'role', type);
+    document.body.append(choice);
+    choice.focus();
+    for (const item of ['c1', 'd1']) {
+      // an application makes it anew for each plan
+      if (app) await unmount(app);
+      render(item);
+      await settled();
+      expect(document.activeElement).toBe(choice);
+    }
+    // and for another entry of the same plan
+    placing.item = 'd4';
+    await settled();
+    expect(document.activeElement).toBe(choice);
+    // its own inputs are no such choice
+    left().element().focus();
+    placing.item = 'd5';
+    await settled();
+    expect(document.activeElement).toBe(surface());
+  });
+
+  it('goes to the sheet when it opens, whatever opened it, and on to the next one', async () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    render('d1');
+    await settled();
+    expect(document.activeElement).toBe(surface());
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(button('Next: Door 4'));
+    await settled();
+    expect(document.activeElement).toBe(surface());
+  });
+});
+
 describe('the cross', () => {
   it('stays in the middle while the sheet moves under it, into every corner of the whole sheet', async () => {
     const server = render('d1');

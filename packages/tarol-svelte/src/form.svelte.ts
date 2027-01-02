@@ -7,6 +7,7 @@ import type {
   TarolClient,
   Violation,
 } from '@clorat/tarol-client';
+import { untrack } from 'svelte';
 import { getTarol } from './context.js';
 import { revalidated } from './query.svelte.js';
 import { check, rulePath, type Rules } from './rules.js';
@@ -88,6 +89,17 @@ export interface Form<I, T> {
   readonly formError: Violation | undefined;
   /** `true` while the change is being sent. */
   readonly pending: boolean;
+  /**
+   * Something was typed or chosen that isn't saved, or is held here ({@link Form.hold}). What was changed and changed back isn't,
+   * an input somebody emptied that was empty isn't, and nothing is after a save. With a `draft` only what that can't keep counts:
+   * a file, or all of it where the storage fails.
+   */
+  readonly unsaved: boolean;
+  /**
+   * Says that the form holds something that isn't in its values: an upload on its way, a question nobody has answered. While
+   * `open` says so, {@link Form.unsaved} is `true`. `discard` is called by {@link Form.reset}, to drop it. Returns the undo.
+   */
+  hold(open: () => boolean, discard?: () => void): () => void;
   /** The first error code of a field, or `undefined`. */
   error(path: string): string | undefined;
   /** The server's detail of the field's first error (`errorDetails`, e.g. the bounds `3..60`), or `undefined`. */
@@ -98,8 +110,10 @@ export interface Form<I, T> {
    * Declares that a field shows this path (`FormField` calls it); returns the undo. A client rule's error on a path no
    * field shows and the input has no value for (an id the change builder adds) goes to {@link Form.formError} on submit.
    * With `.*` at its end the field shows all that is below the path too: a formatted text's `text.<part>` from the server.
+   * `blank` is what the field writes where nobody entered anything, if that isn't empty: `false` of a box, a record with a box
+   * in it. Where nothing is saved it isn't {@link Form.unsaved}; where somebody can say no, leave it out.
    */
-  register(path: string): () => void;
+  register(path: string, blank?: unknown): () => void;
   /** Marks a field as touched and checks it against its rules (call it on blur). */
   touch(path: string): void;
   /** Checks every field with rules; `true` when none fails. */
@@ -139,7 +153,7 @@ export interface Form<I, T> {
   conflict(path: string): { readonly theirs: unknown } | undefined;
   /** Ends a conflict: keep the user's input (`mine`) or take the server's value (`theirs`). */
   resolve(path: string, choice: 'mine' | 'theirs'): void;
-  /** Puts the values back and clears errors. */
+  /** Puts the values back, clears errors and drops what is held ({@link Form.hold}). `values` count as saved. */
   reset(values?: I): void;
 }
 
@@ -164,6 +178,22 @@ export function at(root: unknown, path: string): unknown {
   }
   return v;
 }
+
+/** What an input holds, without the ways in which one holds nothing (`null`, `''`, no entry, a record of such members). */
+function content(v: unknown): unknown {
+  if (v === null || (typeof v === 'string' && v.trim() === '')) return undefined;
+  if (typeof v !== 'object' || v instanceof Blob) return v;
+  if (Array.isArray(v)) return v.length > 0 ? v.map(content) : undefined;
+  const members = Object.entries(v)
+    .map(([k, x]) => [k, content(x)] as const)
+    .filter(([, x]) => x !== undefined);
+  return members.length > 0 ? Object.fromEntries(members) : undefined;
+}
+/** The {@link content} of each member as text, to compare two inputs. */
+const contents = (values: object): Record<string, string> =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, inputText([content(v)])]));
+/** That of a member that holds nothing, or isn't there. */
+const nothing = '[null]';
 
 function without<V>(record: Readonly<Record<string, V>>, key: string): Record<string, V> {
   const copy = { ...record };
@@ -215,7 +245,15 @@ export function changeForm<I extends object, T = undefined>(
   const rules = options.rules ?? {};
   // structuredClone refuses a reactive value (a list out of a query's value)
   const copy = (v: object): I => $state.snapshot(v) as I;
-  let values = $state(copy(initial));
+  const begun = copy(initial);
+  let values = $state(begun);
+  // what is saved, by member: the input the form began with, then what was sent or what the server has (`from`)
+  let saved = $state.raw(contents(begun));
+  let held = $state.raw<readonly { readonly open: () => boolean; readonly discard: (() => void) | undefined }[]>([]);
+  // what fields write where nobody entered anything, by path, as text
+  let blanks = $state.raw<Readonly<Record<string, string>>>({});
+  /** Whether the draft holds the input: then it isn't lost. */
+  let kept = $state(false);
   // option `draft` (TS-20): restore, keep while the user types, drop on success and reset
   const draft = typeof options.draft === 'string' ? { key: options.draft } : options.draft;
   const store = draft ? (draft.storage ?? (globalThis as { localStorage?: DraftStorage }).localStorage) : undefined;
@@ -228,14 +266,16 @@ export function changeForm<I extends object, T = undefined>(
     }
   };
   if (store) {
-    const saved = attempt((s) => s.getItem(draftKey));
-    if (saved) Object.assign(values, JSON.parse(saved) as Partial<I>);
+    const stored = attempt((s) => s.getItem(draftKey));
+    if (stored) Object.assign(values, JSON.parse(stored) as Partial<I>);
     $effect(() => {
       const text = JSON.stringify(values, withoutFiles); // a chosen photo is not kept in a draft
-      attempt((s) => {
-        if (text === JSON.stringify(initial)) s.removeItem(draftKey);
-        else s.setItem(draftKey, text);
-      });
+      kept =
+        attempt((s) => {
+          if (text === JSON.stringify(initial)) s.removeItem(draftKey);
+          else s.setItem(draftKey, text);
+          return true;
+        }) ?? false;
     });
   }
   let clientErrors = $state<Record<string, readonly string[]>>({});
@@ -267,9 +307,12 @@ export function changeForm<I extends object, T = undefined>(
       const old = base;
       const input = values as Record<string, unknown>;
       let found = conflicts;
+      const server: Record<string, unknown> = {};
       for (const k of Object.keys(input)) {
         if (!(k in next)) continue;
         const theirs = $state.snapshot(at(next, k));
+        // what the server has anew is what is saved; after a save that is what was sent, also where the server wrote it otherwise
+        if (own === undefined && (old === undefined || !same(theirs, at(old, k)))) server[k] = theirs;
         if (same(input[k], theirs)) {
           if (k in found) found = without(found, k); // the server has the user's value now (e.g. after the save)
         } else if (old === undefined || same(input[k], at(old, k)))
@@ -277,6 +320,7 @@ export function changeForm<I extends object, T = undefined>(
         else if (!same(theirs, at(old, k)) && !same(theirs, at(own, k))) found = { ...found, [k]: { theirs } };
       }
       own = undefined;
+      untrack(() => (saved = { ...saved, ...contents(server) }));
       conflicts = found;
       base = $state.snapshot(next);
       // nothing waits for a decision: the input holds what the others changed, so it is based on their version
@@ -323,6 +367,23 @@ export function changeForm<I extends object, T = undefined>(
     get pending() {
       return pending;
     },
+    get unsaved() {
+      if (held.some((h) => h.open())) return true;
+      const now = contents(values);
+      return Object.keys({ ...saved, ...now }).some(
+        (k) =>
+          (now[k] ?? nothing) !== (saved[k] ?? nothing) &&
+          !(now[k] === blanks[k] && (saved[k] ?? nothing) === nothing) &&
+          !(kept && !((values as Record<string, unknown>)[k] instanceof Blob)),
+      );
+    },
+    hold(open, discard) {
+      const one = { open, discard };
+      held = [...untrack(() => held), one];
+      return () => {
+        held = untrack(() => held).filter((h) => h !== one);
+      };
+    },
     error: (path) => errors[path]?.[0],
     detail(path) {
       // only for the code the field shows: a client rule's error has no server detail
@@ -332,7 +393,8 @@ export function changeForm<I extends object, T = undefined>(
     get requestId() {
       return requestId;
     },
-    register(path) {
+    register(path, blank) {
+      if (blank !== undefined) blanks = { ...untrack(() => blanks), ...contents({ [path]: blank }) };
       shown[path] = (shown[path] ?? 0) + 1;
       return () => {
         shown[path] = (shown[path] ?? 1) - 1;
@@ -381,6 +443,7 @@ export function changeForm<I extends object, T = undefined>(
         if (r.ok) {
           forget();
           own = input;
+          saved = contents(input);
           if (options.awaitRevalidation === true) await revalidated(client);
           options.onSuccess?.(r);
         } else if (r.violation.kind === 'invalid') {
@@ -470,7 +533,10 @@ export function changeForm<I extends object, T = undefined>(
     },
     reset(next) {
       forget();
-      values = copy(next ?? initial);
+      for (const h of untrack(() => held)) h.discard?.();
+      const start = copy(next ?? initial);
+      saved = contents(start);
+      values = start;
       conflicts = {};
       base = undefined; // the next `from` value is taken as it is
       clientErrors = {};

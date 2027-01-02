@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
 import {
+  placingDe,
   placingEn,
+  plansDe,
   plansEn,
   sheetsDe,
   sheetsEn,
@@ -393,7 +395,7 @@ describe('new sheets', () => {
     expect(alerts()).toEqual(['A plan has at most 3 sheets.']);
     expect(server.files.length).toBe(1);
     await userEvent.click(button('Remove A'));
-    await userEvent.click(button('Put A back'));
+    await userEvent.click(button('Put back A'));
     expect(names().length).toBe(3);
   });
 });
@@ -448,8 +450,8 @@ describe('names, order, out and back', () => {
     await expect.element(page.getByText('2 entries stand on it.', { exact: false })).toBeVisible();
     await userEvent.click(button('Remove First floor'));
     await expect.element(page.getByText('1 entry stands on it.', { exact: false })).toBeVisible();
-    await userEvent.click(button('Put First floor back'));
-    await userEvent.click(button('Put Ground floor back'));
+    await userEvent.click(button('Put back First floor'));
+    await userEvent.click(button('Put back Ground floor'));
     await expect.element(button('Remove Ground floor')).toHaveFocus();
     expect(held()).toEqual({ sheets: [ground, upper, roof] });
     await expect.element(page.getByText('Taken out')).not.toBeInTheDocument();
@@ -457,7 +459,7 @@ describe('names, order, out and back', () => {
 
   it('puts back what the plan had once, with its id', async () => {
     await render({ plan: [ground], removed: [roof, ground] });
-    await userEvent.click(button('Put Roof back'));
+    await userEvent.click(button('Put back Roof'));
     expect(held()).toEqual({ sheets: [ground, roof] });
   });
 
@@ -465,7 +467,7 @@ describe('names, order, out and back', () => {
     await render({ plan: [ground], nullable: true });
     await userEvent.click(button('Remove Ground floor'));
     expect(held()).toBeNull();
-    await userEvent.click(button('Put Ground floor back'));
+    await userEvent.click(button('Put back Ground floor'));
     expect(held()).toEqual({ sheets: [ground] });
   });
 });
@@ -639,7 +641,7 @@ describe('found by who tried it', () => {
       plan: [ground],
       removed: [roof, { ...ground, picture: { id: uuid(99), width: 7, height: 9 } }],
     });
-    await userEvent.click(button('Put Roof back'));
+    await userEvent.click(button('Put back Roof'));
     await choose('New drawing for Roof', await tall());
     await expect.poll(() => alerts().join()).toContain('(200 × 900) than the old one (300 × 200)');
     // and what the plan has now counts more than its history
@@ -654,7 +656,7 @@ describe('found by who tried it', () => {
     server.v = { plan: { sheets: [ground] } };
     server.version = 2;
     flushSync();
-    await userEvent.click(button('Put Roof back'));
+    await userEvent.click(button('Put back Roof'));
     await choose('New drawing for Roof', await tall());
     await expect.poll(() => alerts().join()).toContain('than the old one (300 × 200)');
     await choose('New drawing for Roof', await drawn('same.png', 600, 400));
@@ -766,7 +768,7 @@ describe('found by who tried it', () => {
     const asked: string[] = [];
     given.picture = (id: string) => (asked.push(id), Promise.reject(new Error('offline')));
     await userEvent.click(button('Remove Ground floor'));
-    await userEvent.click(button('Put Ground floor back'));
+    await userEvent.click(button('Put back Ground floor'));
     await expect.poll(() => document.querySelectorAll('.t-sheets-picture small').length).toBe(0);
     await unmount(app!);
     const client = fakeClient(0).client;
@@ -806,7 +808,7 @@ describe('found by who tried it', () => {
     const { asked } = await render({ plan: [ground, upper] });
     await userEvent.click(button('Move Ground floor down'));
     await userEvent.click(button('Remove First floor'));
-    await userEvent.click(button('Put First floor back'));
+    await userEvent.click(button('Put back First floor'));
     await expect.poll(() => document.querySelectorAll('.t-sheets-picture img').length).toBe(2);
     await expect.poll(() => [...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
   });
@@ -831,7 +833,7 @@ describe('found by who tried it', () => {
     go();
     await expect.poll(() => server.files.length).toBe(2);
     expect(server.files[1]?.signal.aborted).toBe(true);
-    await userEvent.click(button('Put First floor back'));
+    await userEvent.click(button('Put back First floor'));
     expect(held()?.sheets[1]).toEqual(upper);
   });
 
@@ -917,7 +919,7 @@ describe('found by who tried it', () => {
     await expect
       .poll(() => alerts().join())
       .toContain('First floor is no longer in the plan. It is below, with the new drawing, and you can put it back.');
-    await userEvent.click(button('Put First floor back'));
+    await userEvent.click(button('Put back First floor'));
     expect(held()).toEqual({
       sheets: [roof, { ...upper, picture: { id: uuid(100), width: 600, height: 400 } }],
     });
@@ -933,7 +935,7 @@ describe('found by who tried it', () => {
     flushSync();
     await userEvent.click(button('Use the new value'));
     expect(names()).toEqual(['Hall']);
-    await userEvent.click(button('Put Attic back'));
+    await userEvent.click(button('Put back Attic'));
     expect(held()?.sheets).toEqual([{ ...ground, name: 'Hall' }, mine]);
   });
 
@@ -994,6 +996,61 @@ describe('found by who tried it', () => {
     press('Move Hall down');
     expect(names()).toEqual(['Hall', 'First floor']);
     await expect.element(button('Remove Hall')).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('what is lost when somebody leaves', () => {
+  const asked = page.getByRole('dialog', { name: 'Leave without saving?' });
+  const isHeld = (): boolean => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const unsaved = (): boolean => (app as unknown as { theForm: () => { unsaved: boolean } }).theForm().unsaved;
+  const reset = (): void => {
+    (app as unknown as { theForm: () => { reset: () => void } }).theForm().reset();
+    flushSync();
+  };
+
+  it('a question that nobody has answered, until it is', async () => {
+    await render({ items: [on('Camera 1', ground.id)] });
+    expect([unsaved(), isHeld()]).toEqual([false, false]);
+    await choose('New drawing for Ground floor', await drawn('new.png', 400, 200));
+    await expect.element(button('Yes, they fit')).toBeVisible();
+    expect([unsaved(), isHeld()]).toEqual([true, true]);
+    // the form as it is has nothing to send for it
+    expect(names()).toEqual(['Ground floor', 'First floor']);
+    await userEvent.click(button('Cancel'));
+    expect([unsaved(), isHeld()]).toEqual([false, false]);
+  });
+
+  it('an upload on its way, and one that failed, until it is left out', async () => {
+    const { server } = await render();
+    let go!: () => void;
+    server.hold = new Promise((done) => (go = done));
+    server.fail = () => Object.assign(new Error('no'), { code: 'Network' });
+    await choose('Add sheets', await drawn('Attic.png', 30, 20));
+    await expect.element(page.getByRole('progressbar', { name: 'Attic' })).toBeVisible();
+    expect([unsaved(), isHeld()]).toEqual([true, true]);
+    go();
+    await expect.element(button('Leave it out')).toBeVisible();
+    expect([unsaved(), isHeld()]).toEqual([true, true]);
+    await userEvent.click(button('Leave it out'));
+    expect([unsaved(), isHeld()]).toEqual([false, false]);
+    expect(asked.query()).toBeNull();
+  });
+
+  it('“Discard changes” of an application drops what is asked, failed and on its way', async () => {
+    const { server } = await render({ items: [on('Camera 1', ground.id)] });
+    await choose('New drawing for Ground floor', await drawn('new.png', 400, 200));
+    await expect.element(button('Yes, they fit')).toBeVisible();
+    let go!: () => void;
+    server.hold = new Promise((done) => (go = done));
+    await choose('Add sheets', await drawn('Attic.png', 30, 20));
+    await expect.element(page.getByRole('progressbar', { name: 'Attic' })).toBeVisible();
+    reset();
+    expect([unsaved(), names()]).toEqual([false, ['Ground floor', 'First floor']]);
+    expect(document.querySelector('[data-coming]')).toBeNull();
+    go();
+    await new Promise((done) => setTimeout(done, 200));
+    // what arrives afterwards isn't added
+    expect([unsaved(), names()]).toEqual([false, ['Ground floor', 'First floor']]);
   });
 });
 
@@ -1114,6 +1171,21 @@ describe('for everybody', () => {
     expect(document.querySelector('.t-sheets-wait')).not.toBeNull();
     await expect.element(page.getByRole('group', { name: 'Plan' })).toBeVisible();
     expect(Math.abs(save() - before), `${String(before)} → ${String(save())}`).toBeLessThanOrEqual(1);
+  });
+
+  it.each(['en', 'de'])('a button is called for a screen reader what it shows (%s)', async (locale) => {
+    const all = locale === 'de' ? { ...plansDe, ...placingDe, ...sheetsDe } : { ...plansEn, ...placingEn, ...sheetsEn };
+    const named = Object.keys(all).filter((key) => /Named$|For$/.test(key) && key.replace(/Named$|For$/, '') in all);
+    expect(named.length).toBeGreaterThan(8);
+    for (const key of named) {
+      const shown = (all[key.replace(/Named$|For$/, '')] ?? '').toLowerCase();
+      if (!key.includes('otSaved')) expect(all[key]?.toLowerCase(), key).toContain(shown);
+    }
+    const out = locale === 'de' ? 'First floor entfernen' : 'Remove First floor';
+    await render({ locale, own: true });
+    await userEvent.click(button(out));
+    await expect.element(page.getByText(locale === 'de' ? 'Herausgenommen' : 'Taken out')).toBeVisible();
+    await expectAccessible();
   });
 
   it('has the same words in both languages, and none that the views have', () => {

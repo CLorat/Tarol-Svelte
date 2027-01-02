@@ -18,7 +18,7 @@ export const sheetsEn: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.removeNamed': 'Remove {name}',
   'plan.removed': 'Taken out',
   'plan.putBack': 'Put back',
-  'plan.putBackNamed': 'Put {name} back',
+  'plan.putBackNamed': 'Put back {name}',
   'plan.stood': '{n} entries stand on it. They will be listed as no longer on the plan, until it is put back.',
   'plan.stood.one': '1 entry stands on it. It will be listed as no longer on the plan, until it is put back.',
   'plan.waiting': 'Waiting',
