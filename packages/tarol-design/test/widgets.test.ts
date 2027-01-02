@@ -1,5 +1,5 @@
 import { flushSync, mount, unmount, type Component } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../dist/tokens.css';
 import { expectAccessible } from './axe.js';
@@ -282,6 +282,34 @@ describe('tabs', () => {
     } finally {
       await page.viewport(1024, 768);
     }
+  });
+
+  it('asks what is in the panel that would go, and not what is kept', async () => {
+    render(Widgets);
+    const tab = (name: string) => page.getByRole('tab', { name });
+    const heard: { readonly panel: string; readonly go: () => void }[] = [];
+    const end = new AbortController();
+    onTestFinished(() => {
+      end.abort();
+    });
+    document.body.addEventListener(
+      't-leave',
+      (e) => {
+        heard.push({ panel: (e.target as Element).textContent, go: (e as CustomEvent<() => void>).detail });
+        e.preventDefault();
+      },
+      { signal: end.signal },
+    );
+    await tab('Details').click(); // it is shown: nothing goes
+    expect(heard).toEqual([]);
+    await tab('Bids').click();
+    expect([heard.map((h) => h.panel), values().tab]).toEqual([['Panel details'], 'details']);
+    heard[0]?.go();
+    await expect.poll(() => values().tab).toBe('bids');
+    expect(focused()?.textContent).toBe('Bids');
+    end.abort();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(values().tab).toBe('history');
   });
 
   it('one tab stop; arrows select with wrap; Home/End; the panel is labelled by its tab', async () => {

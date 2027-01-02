@@ -32,7 +32,7 @@ Theme an app by overriding tokens: `.t-root { --t-color-accent: #0f766e; }`. Eve
 AA contrast in both themes (checked in CI).
 
 Size (gzip, compiled with their CSS): tokens.css 0.93 KB, Dialog 1.76 KB, Button 1.26 KB, TextField 1.74 KB, DateField
-1.79 KB, Combobox 2.99 KB, MenuButton 2.87 KB, Tabs 1.76 KB, SplitPane 2.09 KB, Undock
-4.69 KB, UndockTabs 6.58 KB, ThemeRoot with Toaster and the English catalogue 2.58 KB.
+1.79 KB, Combobox 2.99 KB, MenuButton 2.87 KB, Tabs 1.90 KB, SplitPane 2.09 KB, Undock
+4.69 KB, UndockTabs 6.90 KB, ThemeRoot with Toaster and the English catalogue 2.58 KB.
 
 Licence: AGPL-3.0-only, or a commercial licence from the copyright holder.

@@ -263,6 +263,19 @@ describe('dialog', () => {
       await new Promise((done) => setTimeout(done, 50));
       expect(isOpen()).toBe(true);
     }
+    // where the browser closes it all the same, it is opened again, and nobody is asked
+    const heard = vi.fn();
+    document.body.addEventListener('t-leave', heard);
+    const dialog = document.querySelector('dialog')!;
+    for (let n = 0; n < 2; n++) {
+      dialog.dispatchEvent(new Event('cancel', { cancelable: false }));
+      dialog.close();
+      await new Promise((done) => setTimeout(done, 50));
+      expect(isOpen()).toBe(true);
+    }
+    document.body.removeEventListener('t-leave', heard);
+    expect(heard).not.toHaveBeenCalled();
+    await expect.element(page.getByTestId('closed')).toHaveTextContent('0');
   });
 
   // real presses of the mouse: what is beside a dialog is its ::backdrop, and a press there has the <dialog> as its target
