@@ -6,8 +6,10 @@ import {
   readPlace,
   readPlan,
   sheetsOf,
+  type FetchPicture,
   type PlaceOnPlan,
   type PlanOf,
+  type PlanSheet,
   type PlanSheets,
 } from '../src/lib/plans/index.js';
 import { arrange } from '../src/lib/plans/plan.js';
@@ -95,6 +97,22 @@ describe('what PlanView takes', () => {
       { id: ids(5), name: 'Roof', src: `/files/${ids(6)}`, small: undefined, width: 0, height: 0 },
     ]);
     expect(sheetsOf(null, (id) => id)).toEqual([]);
+  });
+
+  it('has addresses that are strings, also in its type, and functions where it is given some', () => {
+    let sheets = sheetsOf(plan, (id) => `/files/${id}`);
+    expect(sheets[0]?.src.startsWith('/files/')).toBe(true);
+    sheets = sheetsOf(plan, (id) => `/other/${id}`);
+    sheets = sheets.map((s) => ({ ...s, src: s.src.concat('?v=2') }));
+    expect(sheets[0]?.src).toBe(`/other/${ids(3)}?v=2`);
+    let fetched: PlanSheet[] = sheetsOf(plan, () => (signal) => Promise.resolve(signal.aborted ? '' : '/files/a'));
+    expect(fetched.map((s) => [typeof s.src, s.file])).toEqual([
+      ['function', ids(3)],
+      ['function', ids(6)],
+    ]);
+    // one of both, as an application's own function may give
+    fetched = sheetsOf(plan, (id): string | FetchPicture => `/files/${id}`);
+    expect(fetched[1]?.src).toBe(`/files/${ids(6)}`);
   });
 
   it('counts the last step that has any of the picture, and no further one', () => {

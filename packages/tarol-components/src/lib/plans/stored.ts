@@ -117,11 +117,18 @@ export function readPlace(value: unknown): PlaceOnPlan | undefined {
  * The sheets for PlanView and PlanPlacing. `picture` says where a file is; one address is signed for a while only, so it is
  * asked again whenever the sheets are. Or it gives a function that fetches the file, which is called once somebody sees it.
  */
-export const sheetsOf = <P extends string | FetchPicture>(
+export function sheetsOf<P extends string | FetchPicture>(
   plan: PlanSheets | null | undefined,
   picture: (id: string) => P,
-): (PlanSheet & { src: P; small?: P | undefined })[] =>
-  (plan?.sheets ?? []).map(({ id, name, picture: p }) => {
+): (PlanSheet & {
+  src: P extends string ? string : FetchPicture;
+  small?: (P extends string ? string : FetchPicture) | undefined;
+})[];
+export function sheetsOf(
+  plan: PlanSheets | null | undefined,
+  picture: (id: string) => string | FetchPicture,
+): PlanSheet[] {
+  return (plan?.sheets ?? []).map(({ id, name, picture: p }) => {
     const src = picture(p.id);
     return {
       id,
@@ -135,6 +142,7 @@ export const sheetsOf = <P extends string | FetchPicture>(
       ...(typeof src === 'function' ? { file: p.id } : {}),
     };
   });
+}
 
 /** Why a place doesn't count: the server's code. */
 export interface PlaceToDo {
