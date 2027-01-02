@@ -4,6 +4,25 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+* `/plans`: **one thing with several pins is counted once.** `PlanItem.thing` says which entries are one: the line, the switches, the states and "in here" count things, sheets, headings of the list and bubbles count pins, and
+  the line says "3 further pins", so that it adds up. Each says "pin 1 of 2"; `inside` may name a thing, whose pins then all count what is in it ([plans-4.md](docs/migration/plans-4.md)).
+* `/plans`: **"Another place"** in the card and the list with `PlanView`'s `further`: placing begins on the sheet, at the spot and as close as somebody looks. `PlanPlacing` has `start`, and `takeOff` may be a function of the entry.
+* `/plans`: **a plan to look at**: `PlanView` without `items` has no list, switch or number, and prints every sheet. `PlanThumbnail` is the small picture of a whole sheet, a link or a button that opens it, fetched once it is seen.
+* `/plans`: `upload` is told which picture is the small one (`how.small`; `SendingSheet`, `SendSheetPicture`), in `ScreenApp`'s `plans` too.
+
+### Changed
+
+* `PlanPlacing` keeps the entry that is being placed when `items` no longer has it, as one without a place: "Undo", "Next" and what is said stay right. It said that the entry isn't among these. Upgrade: an application that relied on that closes it itself.
+* `PlanViewProps.items` may be `undefined`. Upgrade: nothing, unless code reads it from the type.
+* Bundle budgets of `/plans` raised (SV-74): `PlanView` 27.1 kB, `PlanPlacing` 9.9 (16.4 alone), `PlanSheetsField` 22.8, `PlanCutout` 6.7.
+
+### Fixed
+
+* `placeToDo` looks at all the plans of a thing that is in the list for each of them: a place on a sheet of the second was `Place.SheetGone`. `placeOn` says "on another plan" for it. `PlaceCheck.ToDo` of Tarol.Plans does the same.
+* `PlanSheetsField` offers "Try again" for an upload that a busy server refused (`File.Busy`, 503), and then sends only what isn't there yet; it had only "Leave it out".
+
 ## [0.8.0]
 
 Tarol is in beta: used by real applications, and the API may still change before 1.0. The first pre-release is `0.8.0-beta.1`,

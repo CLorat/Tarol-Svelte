@@ -32,38 +32,48 @@
   let link = $state<HTMLElement>();
 </script>
 
-<SheetPicture {sheet} {name} {say} back={() => link}>
-  {#snippet around(picture: Snippet)}
-    {#snippet content()}
-      <!-- a long strip is no thread, and a high one isn't as high as the window -->
-      <span class="t-thumbnail-view" style:aspect-ratio={Math.min(4, Math.max(0.5, sheet.width / sheet.height))}>
-        {@render picture()}
-      </span>
-      <span class="t-thumbnail-name">{name}</span>
+<!-- one element, whatever it has to say: a cell of a grid -->
+<div class="t-thumbnail-all">
+  <SheetPicture {sheet} {name} {say} back={() => link}>
+    {#snippet around(picture: Snippet)}
+      {#snippet content()}
+        <!-- a long strip is no thread, and a high one isn't as high as the window -->
+        <span class="t-thumbnail-view" style:aspect-ratio={Math.min(4, Math.max(0.5, sheet.width / sheet.height))}>
+          {@render picture()}
+        </span>
+        <span class="t-thumbnail-name">{name}</span>
+      {/snippet}
+      {#if href !== undefined}
+        <a bind:this={link} class="t-thumbnail" {href} aria-label={say('plan.openNamed', { name })}>
+          {@render content()}
+        </a>
+      {:else if onopen}
+        <button
+          bind:this={link}
+          type="button"
+          class="t-thumbnail"
+          aria-label={say('plan.openNamed', { name })}
+          onclick={onopen}
+        >
+          {@render content()}
+        </button>
+      {:else}<div class="t-thumbnail">{@render content()}</div>{/if}
     {/snippet}
-    {#if href !== undefined}
-      <a bind:this={link} class="t-thumbnail" {href} aria-label={say('plan.openNamed', { name })}>
-        {@render content()}
-      </a>
-    {:else if onopen}
-      <button
-        bind:this={link}
-        type="button"
-        class="t-thumbnail"
-        aria-label={say('plan.openNamed', { name })}
-        onclick={onopen}
-      >
-        {@render content()}
-      </button>
-    {:else}<div class="t-thumbnail">{@render content()}</div>{/if}
-  {/snippet}
-</SheetPicture>
+  </SheetPicture>
+</div>
 
 <style>
+  .t-thumbnail-all {
+    position: relative;
+    display: grid;
+    gap: var(--t-space-2);
+    align-content: start;
+    inline-size: 100%;
+    max-inline-size: 20rem;
+  }
   .t-thumbnail {
     display: block;
     inline-size: 100%;
-    max-inline-size: 20rem;
     padding: 0;
     border: 1px solid var(--t-color-border-strong);
     border-radius: var(--t-radius-2);

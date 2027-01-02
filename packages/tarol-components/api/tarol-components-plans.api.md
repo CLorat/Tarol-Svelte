@@ -8,14 +8,14 @@ import { Catalogue } from '@clorat/tarol-design';
 import { Component } from 'svelte';
 import type { Form } from '@clorat/tarol-svelte';
 import type { Result } from '@clorat/tarol-client';
-import type { SendPicture } from '@clorat/tarol-richtext/editor';
+import type { Sending } from '@clorat/tarol-richtext/editor';
 import type { Snippet } from 'svelte';
 
 // @public
 export type FetchPicture = (signal: AbortSignal) => Promise<Blob | string>;
 
 // @public
-export function placeOn(place: PlaceOnPlan | null | undefined, here: Pick<PlanOf, 'of' | 'kind'>, plans: readonly PlanOf[]): Pick<PlanItem, 'place' | 'placed' | 'gone'>;
+export function placeOn(place: PlaceOnPlan | null | undefined, here: PlanOf, plans: readonly PlanOf[]): Pick<PlanItem, 'place' | 'placed' | 'gone'>;
 
 // @public
 export interface PlaceOnPlan {
@@ -85,6 +85,7 @@ export interface PlanItem {
     placed?: boolean | undefined;
     plan?: string | undefined;
     state?: string | undefined;
+    thing?: string | undefined;
 }
 
 // @public
@@ -145,7 +146,8 @@ export interface PlanPlacingProps {
     onplace: SavePlace;
     sheet?: string | undefined;
     sheets: readonly PlanSheet[];
-    takeOff?: boolean | undefined;
+    start?: PlanPlace | undefined;
+    takeOff?: boolean | ((item: PlanItem) => boolean) | undefined;
     zoom?: number | undefined;
 }
 
@@ -190,7 +192,7 @@ export interface PlanSheetsFieldProps {
     removed?: readonly StoredPlanSheet[] | undefined;
     required?: boolean | undefined;
     stored?: (() => PlanSheets | null | undefined) | undefined;
-    upload: SendPicture;
+    upload: SendSheetPicture;
 }
 
 // @public
@@ -198,6 +200,20 @@ export interface PlanState {
     key: string;
     name: string;
     tone?: PlanTone | undefined;
+}
+
+// @public
+export const PlanThumbnail: Component<PlanThumbnailProps, {}, "">;
+
+// @public
+export type PlanThumbnail = ReturnType<typeof PlanThumbnail>;
+
+// @public
+export interface PlanThumbnailProps {
+    href?: string | undefined;
+    onopen?: (() => void) | undefined;
+    plan?: string | undefined;
+    sheet: PlanSheet;
 }
 
 // @public
@@ -214,7 +230,8 @@ export interface PlanViewProps {
     at?: string | undefined;
     card?: Snippet<[PlanItem]> | undefined;
     filter?: PlanFilter | undefined;
-    items: readonly PlanItem[];
+    further?: ((item: PlanItem) => PlanItem | undefined) | undefined;
+    items?: readonly PlanItem[] | undefined;
     kinds?: readonly PlanKind[] | undefined;
     label: string;
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
@@ -241,6 +258,14 @@ export function readPlan(value: unknown): PlanSheets | undefined;
 
 // @public
 export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown> | undefined>;
+
+// @public
+export interface SendingSheet extends Sending {
+    readonly small: boolean;
+}
+
+// @public
+export type SendSheetPicture = (picture: Blob, how: SendingSheet) => Promise<string>;
 
 // @public
 export function sharePlanPictures(): void;
