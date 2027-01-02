@@ -282,6 +282,32 @@ describe('settings', () => {
     await expect.poll(() => sent(f).at(-1)).toEqual({ values: { 'Tarol:Mail:Password': '' } });
   });
 
+  it('asks before what was typed and not saved is lost: another section, a closed tab', async () => {
+    const f = fakeAdmin();
+    render(Host, { client: f.client });
+    const isHeld = (): boolean => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    const settings = page.getByRole('tab', { name: 'Settings' });
+    await settings.click();
+    await expect.element(mail()).toBeVisible();
+    const before = (mail().element() as HTMLInputElement).value;
+    expect(isHeld()).toBe(false);
+    await userEvent.fill(mail(), 'other.example.com');
+    expect(isHeld()).toBe(true);
+    await page.getByRole('tab', { name: 'Dead letters' }).click();
+    await question.getByRole('button', { name: 'Stay' }).click();
+    await expect.element(mail()).toHaveValue('other.example.com');
+    await userEvent.fill(mail(), before);
+    expect(isHeld()).toBe(false);
+    await userEvent.fill(mail(), 'other.example.com');
+    await save(0).click();
+    await expect.element(page.getByText('Saved.')).toBeInTheDocument();
+    await expect.poll(isHeld).toBe(false);
+    await page.getByRole('tab', { name: 'Dead letters' }).click();
+    await expect.element(settings).toHaveAttribute('aria-selected', 'false');
+    expect(question.query()).toBeNull();
+  });
+
   it('sends a test e-mail and says what the server answered', async () => {
     let wrong = true;
     const f = fakeAdmin((c) =>

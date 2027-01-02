@@ -2,11 +2,11 @@
   @component
   The technical settings (Tarol-Net's `AddAdminSettings`), a form per group: the mail server with a test e-mail, how long users
   are remembered. A group the deployment decided is shown and can't be changed; a stored password is never shown. Lowering a
-  number that deletes something is confirmed first (`admin.lower.<key>`).
+  number that deletes something is confirmed first (`admin.lower.<key>`). Who leaves with something unsaved is asked first.
 -->
 <script lang="ts">
   import { getTarol, query } from '@clorat/tarol-svelte';
-  import { QueryState } from '@clorat/tarol-components';
+  import { AskBeforeLeaving, QueryState } from '@clorat/tarol-components';
   import { Button, Checkbox, Dialog, getMessages, getToasts, TextField } from '@clorat/tarol-design';
   import { requests, type SettingView } from './api.js';
   import { refusal, under } from './entry.js';
@@ -102,6 +102,7 @@
   const error = (s: SettingView): string | undefined => (failed?.key === s.key ? failed.text : undefined);
 </script>
 
+<AskBeforeLeaving when={() => groups.some((g) => changed(g).length > 0)} />
 {#if none}
   <p>{t('admin.noSettings')}</p>
 {:else}

@@ -22,6 +22,7 @@ description: >-
 6. An incomplete erasure (409 `DataProtection.ErasureIncomplete`) is safe to repeat: the screen offers "Try again".
 7. The settings tab needs `AddAdminSettings()` in the backend, else it says there is nothing to change. A setting of your own shows its key
    until your catalogue has `admin.set.<key>`; with `admin.lower.<key>` a lower number is confirmed first (`{value}` is the new one).
+   Who leaves with something unsaved there is asked first: write no guard.
 
 ## Example
 
