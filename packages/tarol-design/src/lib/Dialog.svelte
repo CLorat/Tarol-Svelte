@@ -89,7 +89,8 @@
       return;
     }
     open = false;
-    opener?.focus();
+    // the browser gave the focus back when it closed. Whoever has gone on by now is not taken back
+    if (!dialog?.ownerDocument.querySelector(':focus')) opener?.focus();
     onclose?.();
   }
 </script>

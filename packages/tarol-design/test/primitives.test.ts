@@ -332,6 +332,23 @@ describe('dialog', () => {
     expect(isOpen()).toBe(true);
   });
 
+  it('gives the focus back once: whoever has gone on by then is not taken back', async () => {
+    render(DialogHost, {});
+    const open = page.getByRole('button', { name: 'Open' });
+    await open.click();
+    const dialog = document.querySelector('dialog')!;
+    const next = document.body.appendChild(document.createElement('button'));
+    const told = new Promise((done) => {
+      dialog.addEventListener('close', done, { once: true });
+    });
+    dialog.close();
+    expect(document.activeElement).toBe(open.element());
+    next.focus(); // before the browser says that it is closed, which it does a moment late
+    await told;
+    expect(document.activeElement).toBe(next);
+    next.remove();
+  });
+
   it.each(['the cross', 'a click beside it', 'Escape'])('opened again at once after %s it stays open', async (how) => {
     render(DialogHost, { closeOnBackdrop: true });
     await page.getByRole('button', { name: 'Open' }).click();

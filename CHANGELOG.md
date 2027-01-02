@@ -41,6 +41,7 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 ### Fixed
 
 * `placeToDo` looks at all the plans of a thing that is in the list for each of them: a place on a sheet of the second was `Place.SheetGone`. `placeOn` says "on another plan" for it. `PlaceCheck.ToDo` of Tarol.Plans does the same.
+* `Dialog` gives the focus back once. The browser says a moment late that a dialog was closed, and the dialog then took the focus again from whoever had gone on by keyboard in the meantime: Enter opened it a second time.
 * `PlanSheetsField` offers "Try again" for an upload that a busy server refused (`File.Busy`, 503), and then sends only what isn't there yet; it had only "Leave it out".
 
 ## [0.8.0]
