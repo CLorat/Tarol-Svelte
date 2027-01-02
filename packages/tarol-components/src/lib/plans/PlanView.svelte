@@ -1,12 +1,14 @@
 <!--
   @component
   A plan: one of several sheets (pictures) with a pin for each entry on it, and beside it the list that says the same. The
-  legend's kinds and states are switches, each with the number of entries it keeps, and the line above always says how many
-  of how many are shown. One thing with several pins is counted once there, and the line says how many pins are further ones. An entry that stands in something on the plan is counted at that pin; one that is on another plan,
-  not placed yet or no longer on the plan is in the list under that name, so the groups add up. Pins that would touch are one
-  bubble with their number, which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet;
-  "Large" fills the window. `at` shows one entry, `onspot` offers a spot for something new, and "Print" gives a page per
-  sheet with numbers and what they are. It knows no server: the entries are plain data.
+  legend's kinds and states are switches, each with the number of things it keeps, and the line above always says how many
+  of how many are shown. One thing with several pins is counted once there, and the line says how many pins are further ones.
+  An entry that stands in something on the plan is counted at that pin; one that is on another plan, not placed yet or no longer
+  on the plan is in the list under that name, so the groups add up. Pins that would touch are one bubble with their number,
+  which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet; "Large" fills the window. `at`
+  shows one entry, `onspot` offers a spot for something new, and "Print" gives a page per sheet with numbers and what they are.
+  Without `items` it is a drawing to look at: the sheets alone, on the screen and on paper. It knows no server: the entries are
+  plain data.
 -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
@@ -28,8 +30,11 @@
     label: string;
     /** Its sheets, in their order. */
     sheets: readonly PlanSheet[];
-    /** What stands on it and what belongs to it, in the order of the list. */
-    items: readonly PlanItem[];
+    /**
+     * What stands on it and what belongs to it, in the order of the list. Leave it out for a drawing on which nothing is meant to
+     * stand: then there is no list, no switch and no number, nothing is missed on an empty sheet, and every sheet is printed.
+     */
+    items?: readonly PlanItem[] | undefined;
     /** The kinds of entries: the first row of the legend. */
     kinds?: readonly PlanKind[] | undefined;
     /** The states: the second row. */
@@ -112,7 +117,7 @@
   let {
     label,
     sheets,
-    items,
+    items: entries,
     kinds = [],
     states = [],
     filter: given = $bindable(),
@@ -135,6 +140,7 @@
   const say = words();
   const pictures = picturesHere();
   const filter = $derived(given ?? {});
+  const items = $derived(entries ?? []);
   const id = $props.id();
   let root = $state<HTMLElement>();
   let view = $state<HTMLDivElement>();
@@ -169,6 +175,7 @@
   const share = (n: number, all: number | undefined): string =>
     isTold(n, all) && all > n ? say('plan.part', { n, total: all }) : count(n, all, less);
   const sheetText = ({ id: key, name }: PlanSheet): string => {
+    if (!entries) return name;
     const [n, all] = [onSheet.get(key)?.length ?? 0, told?.sheets?.[key]];
     if (isTold(n, all) && all > n) return say(several ? 'plan.pinsPart' : 'plan.sheetPart', { name, n, total: all });
     return say(several ? 'plan.pinsOf' : 'plan.sheetOf', { name, n: less && !isTold(n, all) ? count(n) : n });
@@ -819,7 +826,7 @@
 <section
   bind:this={root}
   {@attach measure}
-  class={['t-plan', { 't-plan-wide': wide, 't-plan-placing': placing !== undefined }]}
+  class={['t-plan', { 't-plan-wide': wide, 't-plan-only': !entries, 't-plan-placing': placing !== undefined }]}
   popover={large ? 'manual' : undefined}
   aria-label={label}
   onkeydown={escape}
@@ -841,82 +848,84 @@
       onclose={placed}
     />
   {/if}
-  <div class="t-plan-top">
-    <p class="t-plan-line">
-      <strong role="status" tabindex="-1">{line}</strong>
-      {#if chosen.length > 0}
-        <button type="button" class="t-plan-link" onclick={showAll}>{say('plan.showAll')}</button>
-      {/if}
-      {#if note}<span>{note}</span>{/if}
-    </p>
-    {#each [{ row: 'kinds', list: allKinds }, { row: 'states', list: allStates }] as const as { row, list } (row)}
-      {#if list.length > 0}
-        <div class="t-plan-legend" role="group" aria-label={say(`plan.${row}`)}>
-          {#each list as one (one.key)}
-            <button
-              type="button"
-              aria-pressed={filter[row]?.includes(one.key) === true}
-              onclick={() => {
-                press(row, one.key);
-              }}
-            >
-              {#if row === 'kinds'}
-                <span class="t-plan-symbol" aria-hidden="true">
-                  {#if symbol}{@render symbol(one.key)}{:else}{letters(one, one.name)}{/if}
-                </span>
-              {:else}<PlanSign tone={(one as PlanState).tone} />{/if}
-              {one.name}
-              <span class="t-plan-count">{keeps(row, one.key)}</span>
-            </button>
-          {/each}
-          {#if row === 'states'}{@render without()}{/if}
-        </div>
-      {/if}
-    {/each}
-    {#if allStates.length === 0}{@render without()}{/if}
-    {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
-    {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
-    {#if tooMany || (partly && total === undefined)}
-      <p class="t-plan-warn">
-        {say(tooMany && several ? 'plan.tooManyPins' : 'plan.tooMany', { n: tooMany ? mostPins : mine })}
+  {#if entries}
+    <div class="t-plan-top">
+      <p class="t-plan-line">
+        <strong role="status" tabindex="-1">{line}</strong>
+        {#if chosen.length > 0}
+          <button type="button" class="t-plan-link" onclick={showAll}>{say('plan.showAll')}</button>
+        {/if}
+        {#if note}<span>{note}</span>{/if}
       </p>
-    {:else if less}<p class="t-plan-warn">{say('plan.notAll', { n: mine, total })}</p>{/if}
-  </div>
+      {#each [{ row: 'kinds', list: allKinds }, { row: 'states', list: allStates }] as const as { row, list } (row)}
+        {#if list.length > 0}
+          <div class="t-plan-legend" role="group" aria-label={say(`plan.${row}`)}>
+            {#each list as one (one.key)}
+              <button
+                type="button"
+                aria-pressed={filter[row]?.includes(one.key) === true}
+                onclick={() => {
+                  press(row, one.key);
+                }}
+              >
+                {#if row === 'kinds'}
+                  <span class="t-plan-symbol" aria-hidden="true">
+                    {#if symbol}{@render symbol(one.key)}{:else}{letters(one, one.name)}{/if}
+                  </span>
+                {:else}<PlanSign tone={(one as PlanState).tone} />{/if}
+                {one.name}
+                <span class="t-plan-count">{keeps(row, one.key)}</span>
+              </button>
+            {/each}
+            {#if row === 'states'}{@render without()}{/if}
+          </div>
+        {/if}
+      {/each}
+      {#if allStates.length === 0}{@render without()}{/if}
+      {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
+      {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
+      {#if tooMany || (partly && total === undefined)}
+        <p class="t-plan-warn">
+          {say(tooMany && several ? 'plan.tooManyPins' : 'plan.tooMany', { n: tooMany ? mostPins : mine })}
+        </p>
+      {:else if less}<p class="t-plan-warn">{say('plan.notAll', { n: mine, total })}</p>{/if}
+    </div>
 
-  <div class="t-plan-beside">
-    {#if !wide}
-      <Button variant="secondary" aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}>
-        {say('plan.list')}
-      </Button>
-    {/if}
-    {#if wide || listOpen}
-      <button
-        type="button"
-        class="t-plan-skip"
-        onclick={() => root?.querySelector<HTMLElement>('.t-plan-side button')?.focus()}
-      >
-        {say('plan.skipList')}
-      </button>
-      <PlanList
-        {groups}
-        sheet={current?.id}
-        {at}
-        {say}
-        {share}
-        {about}
-        tone={(i: PlanItem) => stateOf(i)?.tone}
-        onpick={pick}
-        onpoint={point}
-      >
-        {#snippet opens(i: PlanItem)}
-          {const r = $derived(byKey.get(i.key))}
-          {@render way(i, say('plan.openNamed', { name: i.name }))}
-          {#if r?.mark && canPlace(i)}{@render mover(r, say('plan.placeNamed', { name: i.name }))}{/if}
-          {#if r && canAdd(r)}{@render adder(r, say('plan.anotherPlaceNamed', { name: i.name }))}{/if}
-        {/snippet}
-      </PlanList>
-    {/if}
-  </div>
+    <div class="t-plan-beside">
+      {#if !wide}
+        <Button variant="secondary" aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}>
+          {say('plan.list')}
+        </Button>
+      {/if}
+      {#if wide || listOpen}
+        <button
+          type="button"
+          class="t-plan-skip"
+          onclick={() => root?.querySelector<HTMLElement>('.t-plan-side button')?.focus()}
+        >
+          {say('plan.skipList')}
+        </button>
+        <PlanList
+          {groups}
+          sheet={current?.id}
+          {at}
+          {say}
+          {share}
+          {about}
+          tone={(i: PlanItem) => stateOf(i)?.tone}
+          onpick={pick}
+          onpoint={point}
+        >
+          {#snippet opens(i: PlanItem)}
+            {const r = $derived(byKey.get(i.key))}
+            {@render way(i, say('plan.openNamed', { name: i.name }))}
+            {#if r?.mark && canPlace(i)}{@render mover(r, say('plan.placeNamed', { name: i.name }))}{/if}
+            {#if r && canAdd(r)}{@render adder(r, say('plan.anotherPlaceNamed', { name: i.name }))}{/if}
+          {/snippet}
+        </PlanList>
+      {/if}
+    </div>
+  {:else if note}<p class="t-plan-top t-plan-hint">{note}</p>{/if}
 
   <div class="t-plan-side">
     {#if sheets.length > 1}
@@ -939,7 +948,9 @@
                 decoding="async"
               />{/if}
             <span>{s.name}</span>
-            <span class="t-plan-count">{share(onSheet.get(s.id)?.length ?? 0, told?.sheets?.[s.id])}</span>
+            {#if entries}<span class="t-plan-count">
+                {share(onSheet.get(s.id)?.length ?? 0, told?.sheets?.[s.id])}
+              </span>{/if}
           </button>
         {/each}
       </div>
@@ -1073,7 +1084,7 @@
             {/if}
           </div>
           {#if shows === 'loading'}<p class="t-plan-over t-plan-late">{say('plan.loading')}</p>
-          {:else if shows === 'picture' && standing.length === 0}<p class="t-plan-over">
+          {:else if entries && shows === 'picture' && standing.length === 0}<p class="t-plan-over">
               {(told?.sheets?.[current.id] ?? 0) > 0 ? sheetText(current) : say('plan.nothingHere')}
             </p>{/if}
 
@@ -1178,13 +1189,14 @@
 {#if printing && root}
   <Paper
     title={label}
-    line={[say('plan.printed', { date: say.day(new Date()) }), line, ...(note ? [note] : [])].join(' · ')}
+    line={[say('plan.printed', { date: say.day(new Date()) }), entries && line, note].filter(Boolean).join(' · ')}
     near={root}
     ready={() => pictures.idle()}
     ondone={() => (printing = false)}
   >
     <PlanPaper
       {sheets}
+      every={!entries}
       rows={pinned}
       {say}
       fits={(r: PlanRow) => fits(r, filter)}
@@ -1208,6 +1220,12 @@
   }
   .t-plan-wide {
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.5fr);
+  }
+  .t-plan-only {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .t-plan-only[popover] > .t-plan-side {
+    grid-row: 2;
   }
   .t-plan-wide > .t-plan-top,
   .t-plan-placing > :global(.t-placing) {

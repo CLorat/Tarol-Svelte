@@ -1,4 +1,4 @@
-<!-- A plan on paper: one sheet a page with numbers instead of pins, and what each number is. -->
+<!-- A plan on paper: one sheet a page with numbers instead of pins, and what each number is; or the sheets alone. -->
 <script lang="ts">
   import { addressOf, picturesHere } from './pictures.js';
   import { bundle, depth, isOn, mostPins, unit, type PlanRow, type PlanSheet } from './plan.js';
@@ -6,6 +6,7 @@
 
   let {
     sheets,
+    every = false,
     rows,
     say,
     fits,
@@ -13,6 +14,8 @@
     rest,
   }: {
     sheets: readonly PlanSheet[];
+    /** Also those with nothing on them: the drawing itself is what is wanted. */
+    every?: boolean;
     /** What has a spot of its own: also what only holds something that is shown. */
     rows: readonly PlanRow[];
     say: Say;
@@ -35,7 +38,7 @@
       const here = rows.flatMap((row) =>
         row.spot && isOn(row.spot, sheet) ? [{ row, x: row.spot.x, y: row.spot.y }] : [],
       );
-      if (here.length === 0) return [];
+      if (here.length === 0 && !every) return [];
       const marks = bundle(here.slice(0, mostPins), 550)
         .map((b) => ({ x: b[0]?.x ?? 0, y: b[0]?.y ?? 0, rows: b.map((p) => p.row) }))
         .sort((a, b) => a.y - b.y || a.x - b.x)
@@ -81,11 +84,13 @@
       </div>
     </div>
     {#if more}<p>{say(rows.some((r) => r.pin) ? 'plan.tooManyPins' : 'plan.tooMany', { n: mostPins })}</p>{/if}
-    <ol start={first}>
-      {#each marks.flatMap((m) => m.rows) as row (row.item.key)}
-        <li><strong>{row.item.name}</strong>{describe(row)}</li>
-      {/each}
-    </ol>
+    {#if marks.length > 0}
+      <ol start={first}>
+        {#each marks.flatMap((m) => m.rows) as row (row.item.key)}
+          <li><strong>{row.item.name}</strong>{describe(row)}</li>
+        {/each}
+      </ol>
+    {/if}
   </section>
 {/each}
 {#each rest as group (group.key)}
