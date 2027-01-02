@@ -9,7 +9,9 @@
   import { forget, freeName, limits, look, nameOf, prepare, Refused, sameName, type Drawing } from './drawing.js';
   import PlanFits from './PlanFits.svelte';
   import { holds } from './holds.js';
+  import { picturesHere, whenSeen, type Pictured } from './pictures.js';
   import type { PlanSheetsFieldProps } from './props.js';
+  import SheetPicture from './SheetPicture.svelte';
   import {
     readPlan,
     sameProportions,
@@ -202,21 +204,14 @@
 
   /** Where pictures are that were chosen here. They needn't be asked for. */
   const here: Record<string, string> = {};
-  const addresses: Record<string, string | Promise<string> | undefined> = {};
-  /** Where a picture is. Asked for once: an address is often signed, and another one each time. */
-  function addressOf(p: StoredPlanPicture): string | Promise<string> {
-    const file = p.small ?? p.id;
-    const known = here[p.id] ?? addresses[file];
-    if (known !== undefined) return known;
-    const made = picture(file);
-    addresses[file] = made;
-    // one that couldn't be had is asked for again the next time
-    if (typeof made !== 'string')
-      made.catch(() => {
-        addresses[file] = undefined;
-      });
-    return made;
-  }
+  // the list and the question about a new drawing show the same pictures
+  picturesHere();
+  /** A picture as it is stored: asked for once, when somebody sees it. */
+  const sheetOf = ({ id: file, small }: StoredPlanPicture): Pictured => ({
+    src: whenSeen(() => picture(file)),
+    small: small === undefined ? undefined : whenSeen(() => picture(small)),
+    file,
+  });
   function full(): boolean {
     const n = plan.sheets.length + coming.filter((c) => c.to === undefined).length;
     notice = n >= most ? say('Plan.TooManySheets', { max: most }) : undefined;
@@ -491,13 +486,10 @@
         {#each plan.sheets as s, i (s.id)}
           {const error = $derived(errorOf(s))}
           <li data-sheet={s.id}>
-            <span class="t-sheets-picture">
-              {#key s.picture.id}{#await addressOf(s.picture) then src}<img
-                    {src}
-                    alt=""
-                    decoding="async"
-                  />{:catch}<small>{say('plan.noPicture')}</small>{/await}{/key}
-            </span>
+            <div class="t-sheets-picture">
+              {const own = $derived(here[s.picture.id])}
+              <SheetPicture sheet={own === undefined ? sheetOf(s.picture) : { src: own }} name={s.name} {say} />
+            </div>
             <div class="t-sheets-name">
               <TextField
                 label={say('plan.name')}
@@ -555,7 +547,7 @@
                   {:else}
                     <PlanFits
                       name={s.name}
-                      before={picture(was.id)}
+                      before={{ id: s.id, name: '', ...old, ...sheetOf(was) }}
                       {old}
                       {drawing}
                       items={onSheet(s.id)}
@@ -656,14 +648,13 @@
     block-size: 4rem;
     border: 1px solid var(--t-color-border);
     border-radius: var(--t-radius-1);
-    background: #fff;
     overflow: hidden;
   }
-  img {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: contain;
+  /* the words and the button need more room than a picture */
+  .t-sheets-picture:has(> :global(div > button)) {
+    inline-size: 12rem;
+    block-size: auto;
+    border: 0;
   }
   .t-sheets-name {
     flex: 1 1 10rem;

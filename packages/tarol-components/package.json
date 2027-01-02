@@ -160,10 +160,11 @@
         "!.size/screenapp/ScreenPlan*-*.js",
         "!.size/screenapp/ScreenPlace-*.js",
         "!.size/screenapp/Plan*-*.js",
+        "!.size/screenapp/SheetPicture-*.js",
         "!.size/screenapp/screen-plans-*.js",
         "!.size/screenapp/words-placing-*.js"
       ],
-      "limit": "43.8 kB",
+      "limit": "44.1 kB",
       "gzip": true
     },
     {
@@ -174,10 +175,11 @@
         "!.size/screenapp/ScreenPlan*-*.js",
         "!.size/screenapp/ScreenPlace-*.js",
         "!.size/screenapp/Plan*-*.js",
+        "!.size/screenapp/SheetPicture-*.js",
         "!.size/screenapp/screen-plans-*.js",
         "!.size/screenapp/words-placing-*.js"
       ],
-      "limit": "36.9 kB",
+      "limit": "37.2 kB",
       "brotli": true
     },
     {
@@ -187,7 +189,7 @@
         ".size/screenapp/PlanPicture-*.js",
         ".size/screenapp/screen-plans-*.js"
       ],
-      "limit": "28.7 kB",
+      "limit": "32 kB",
       "gzip": true
     },
     {
@@ -197,7 +199,7 @@
         "!.size/planview/*.probe.js",
         "!.size/planview/PlanPlacing-*.js"
       ],
-      "limit": "22.3 kB",
+      "limit": "25.7 kB",
       "gzip": true
     },
     {
@@ -207,25 +209,25 @@
         "!.size/planview/*.probe.js",
         "!.size/planview/PlanPlacing-*.js"
       ],
-      "limit": "19.7 kB",
+      "limit": "22.7 kB",
       "brotli": true
     },
     {
       "name": "PlanCutout, /plans (with the words of both views)",
       "path": ".size/plancutout.js",
-      "limit": "4.1 kB",
+      "limit": "6.5 kB",
       "gzip": true
     },
     {
       "name": "PlanPlacing, loaded by PlanView when somebody places",
       "path": ".size/planview/PlanPlacing-*.js",
-      "limit": "9.5 kB",
+      "limit": "9.6 kB",
       "gzip": true
     },
     {
       "name": "PlanPlacing alone, /plans (for the page of one thing)",
       "path": ".size/planplacing.js",
-      "limit": "13.6 kB",
+      "limit": "15.7 kB",
       "gzip": true
     },
     {
@@ -234,7 +236,7 @@
         ".size/plansheets/*.js",
         "!.size/plansheets/*.probe.js"
       ],
-      "limit": "19.4 kB",
+      "limit": "22.2 kB",
       "gzip": true
     },
     {
@@ -244,7 +246,7 @@
         "!.size/plansheets/*.probe.js",
         "!.size/plansheets/PlanSheetsEditor-*.js"
       ],
-      "limit": "3.4 kB",
+      "limit": "3.6 kB",
       "gzip": true
     },
     {

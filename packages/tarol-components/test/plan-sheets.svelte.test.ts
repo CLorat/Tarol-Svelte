@@ -108,6 +108,7 @@ interface More {
   theme?: 'light' | 'dark';
   stored?: boolean;
   own?: boolean;
+  picture?: (id: string) => Promise<string>;
 }
 let app: ReturnType<typeof mount> | undefined;
 let held: () => PlanSheets | null;
@@ -430,7 +431,9 @@ describe('a new drawing', () => {
         'The new drawing of Ground floor lies half transparent over the old one. 1 entry that you may see stands there. Click or tap it for its name.',
       );
     await expect.element(page.getByText('Do the entries still fit?')).toHaveFocus();
-    expect(asked).toContain(ground.picture.id);
+    // the small one is there already; the large one comes when somebody looks closer
+    await expect.poll(() => question.element().querySelectorAll('.t-fits-old img').length).toBe(1);
+    await expect.poll(() => [...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
     const pins = [...question.element().querySelectorAll<HTMLElement>('[data-drawn]')];
     expect(pins.map((p) => [p.title, p.style.left, p.style.top])).toEqual([['Camera 1', '25%', '20%']]);
     const over = question.element().querySelector('.t-fits-new')!;
@@ -698,10 +701,7 @@ describe('found by who tried it', () => {
     addEventListener('unhandledrejection', caught);
     const { given } = await render({ items });
     const asked: string[] = [];
-    given.picture = ((id: string) => (
-      asked.push(id),
-      Promise.reject(new Error('offline'))
-    )) as unknown as typeof given.picture;
+    given.picture = (id: string) => (asked.push(id), Promise.reject(new Error('offline')));
     await userEvent.click(button('Remove Ground floor'));
     await userEvent.click(button('Put Ground floor back'));
     await expect.poll(() => document.querySelectorAll('.t-sheets-picture small').length).toBe(0);
@@ -712,13 +712,31 @@ describe('found by who tried it', () => {
     const props = { client, server, upload: server.upload, picture: given.picture, locale: 'en', words: en, items };
     app = mount(Sheets, { target: document.body, props });
     await expect.poll(() => document.querySelectorAll('.t-sheets-picture small').length).toBe(2);
-    expect(document.querySelector('.t-sheets-picture')?.textContent).toBe('The picture of this sheet can’t be shown.');
+    expect(document.querySelector('.t-sheets-picture small')?.textContent).toBe(
+      'The picture of this sheet can’t be shown.',
+    );
     await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
     await expect.poll(() => question().element().textContent).toContain('The picture of this sheet can’t be shown.');
     await new Promise((r) => setTimeout(r, 50));
     removeEventListener('unhandledrejection', caught);
     expect(errors).toEqual([]);
-    expect(asked).toEqual([ground.picture.small, upper.picture.id, ground.picture.id]);
+    // the question wants the large one, as the small one can't be had
+    expect([...new Set(asked)].sort()).toEqual([ground.picture.small, ground.picture.id, upper.picture.id].sort());
+    await userEvent.click(button('Try again: First floor'));
+    await expect.poll(() => asked.filter((id) => id === upper.picture.id).length).toBe(2);
+  });
+
+  it('asks for the old drawing again beside the new one', async () => {
+    let there = false;
+    await render({ items, picture: () => (there ? Promise.resolve(svg) : Promise.reject(new Error())) });
+    await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
+    await expect.poll(() => question().element().textContent).toContain('The picture of this sheet can’t be shown.');
+    there = true;
+    await userEvent.click(question().getByRole('button', { name: 'Try again', exact: true }));
+    await expect
+      .poll(() => question().element().querySelector<HTMLImageElement>('.t-fits-old img')?.naturalWidth)
+      .toBe(400);
+    await expect.element(question().getByRole('application')).toHaveFocus();
   });
 
   it('asks for an address once, also when the sheet is taken out and put back', async () => {
@@ -727,7 +745,7 @@ describe('found by who tried it', () => {
     await userEvent.click(button('Remove First floor'));
     await userEvent.click(button('Put First floor back'));
     await expect.poll(() => document.querySelectorAll('.t-sheets-picture img').length).toBe(2);
-    expect(asked).toEqual([ground.picture.small, upper.picture.id]);
+    await expect.poll(() => [...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
   });
 
   it('sends no small picture for one that was cancelled, nor anything for a sheet that was taken out', async () => {
@@ -889,7 +907,7 @@ describe('found by who tried it', () => {
     await userEvent.click(button('New'));
     expect(both()).toEqual([0, 1]);
     await expect.element(button('New')).toHaveAttribute('aria-pressed', 'true');
-    const named = () => question().element().querySelector('[role=status]')?.textContent;
+    const named = () => question().element().querySelector('.t-fits-view [role=status]')?.textContent;
     expect(named()).toBeUndefined();
     await userEvent.click(question().element().querySelectorAll('[data-drawn]')[1]!);
     expect(named()).toBe('Door');

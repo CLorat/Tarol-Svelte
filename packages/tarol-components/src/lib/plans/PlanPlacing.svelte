@@ -27,6 +27,8 @@
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
     /** Whether an entry can be taken off. Default `true`. */
     takeOff?: boolean | undefined;
+    /** There are more entries than these: what has no place yet is then at least as many ("40+"). */
+    more?: boolean | undefined;
     /** How much larger than the whole sheet an entry that has a place is shown at first, from 1. PlanView passes its own. */
     zoom?: number | undefined;
     /**
@@ -42,6 +44,8 @@
   import { tick, untrack } from 'svelte';
   import { PanZoom } from './pan-zoom.svelte.js';
   import { arrange, depth, letters, mostPins, nearTo, unit, ways, type Spot } from './plan.js';
+  import { addressOf, picturesHere, type Shows } from './pictures.js';
+  import PlanMissing from './PlanMissing.svelte';
   import PlanPicture from './PlanPicture.svelte';
   import PlanZoom from './PlanZoom.svelte';
   import { placingDe, placingEn } from './words-placing.js';
@@ -56,10 +60,12 @@
     onplace,
     mayPlace = () => true,
     takeOff = true,
+    more = false,
     zoom = 1,
     onclose,
   }: PlanPlacingProps = $props();
   const say = words({ en: placingEn, de: placingDe });
+  const pictures = picturesHere();
   const id = $props.id();
   let root = $state<HTMLElement>();
   let view = $state<HTMLDivElement>();
@@ -101,7 +107,8 @@
     () => false,
     true,
   );
-  let shows = $state<'loading' | 'picture' | 'nothing'>('loading');
+  let shows = $state<Shows>('loading');
+  let again = $state.raw<() => void>();
   /** The spot under the cross, as it is stored. */
   const spot = $derived<Spot>({ x: Math.round(look.x), y: Math.round(look.y) });
 
@@ -280,7 +287,9 @@
   }
 
   /** What has no place yet. */
-  const todo = $derived(rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && mayPlace(r.item)));
+  const todo = $derived(
+    rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && !r.item.holder && mayPlace(r.item)),
+  );
   /** The first of them after this one, or else the first of all. */
   const next = $derived.by(() => {
     const at = rows.findIndex((r) => r.item.key === item);
@@ -416,7 +425,13 @@
               if (s.id !== current.id) turn(s.id);
             }}
           >
-            {#if s.small !== undefined}<img src={s.small} alt="" loading="lazy" decoding="async" />{/if}
+            {#if s.small !== undefined}<img
+                src={addressOf(s.small)}
+                {@attach pictures.draw(s, 'small', true)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />{/if}
             {s.name}
           </button>
         {/each}
@@ -442,7 +457,7 @@
           style:height="{deep * look.scale}px"
           style:transform="translate({look.left}px, {look.top}px)"
         >
-          {#key current.id}<PlanPicture sheet={current} {look} bind:shows />{/key}
+          {#key current.id}<PlanPicture sheet={current} {look} bind:shows bind:again />{/key}
           {#each pins as r (r.item.key)}
             <!-- who can't see them hears what is near -->
             <span
@@ -459,15 +474,14 @@
           {/each}
         </div>
         {#if aims && !saving?.place}<span class="t-placing-cross"></span>{/if}
-        {#if shows !== 'picture'}
-          <span class={['t-placing-over', { 't-placing-late': shows === 'loading' }]}>
-            {say(shows === 'nothing' ? 'plan.noPicture' : 'plan.loading')}
-          </span>
+        {#if shows === 'loading'}
+          <span class="t-placing-over t-placing-late">{say('plan.loading')}</span>
         {/if}
         {#if tag}<span class="t-placing-over t-placing-name" aria-hidden="true">{tag}</span>{/if}
       </div>
       <PlanZoom {look} {say} />
     </div>
+    <PlanMissing aloud {shows} {say} onagain={() => again?.()} back={() => view} />
     <span id="{id}-keys" hidden>{say('plan.crossKeys')}</span>
     <span class="t-placing-hidden" role="status">{said}</span>
 
@@ -481,7 +495,7 @@
       {#if done}
         {#if holds}{say(`plan.${done.what}`, { name: done.name })}
         {:else if problem === undefined}{say('plan.isOther', { name: done.name })}{/if}
-        {#if todo.length > 0}{say('plan.toGo', { n: todo.length })}{/if}
+        {#if todo.length > 0}{say('plan.toGo', { n: more ? `${say.number(todo.length)}+` : todo.length })}{/if}
         {#if nudged && next}{say('plan.nextFirst', { next: say('plan.next', { name: next.item.name }) })}{/if}
       {/if}
     </p>

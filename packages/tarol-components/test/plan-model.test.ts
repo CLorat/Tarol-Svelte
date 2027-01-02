@@ -98,9 +98,9 @@ describe('a detail with something on its plan', () => {
     ]);
     // the sheets are in the record already
     expect(asked.filter((a) => a.startsWith('/rooms/')).length).toBe(1);
-    expect(plans.picture.mock.calls).toEqual([
-      [sheets.room.sheets[0]!.picture.id, { aggregate: 'Room', id: ids.room, field: 'plan' }],
-    ]);
+    await expect
+      .poll(() => plans.picture.mock.calls)
+      .toEqual([[sheets.room.sheets[0]!.picture.id, { aggregate: 'Room', id: ids.room, field: 'plan' }]]);
     await expectAccessible();
   });
 
@@ -122,7 +122,6 @@ describe('a detail with something on its plan', () => {
   it.each<[string, More]>([
     ['the plan has no sheet', { data: { ...world(), rooms: [{ ...world().rooms[0]!, plan: null }] } }],
     ['the app says nothing about pictures', { plans: undefined }],
-    ['the pictures can’t be had', { plans: { picture: () => Promise.reject(new Error('offline')) } }],
   ])('shows the tables where %s', async (_, more) => {
     render(`rooms/${ids.room}`, more);
     await expect.element(heading('Cameras')).toBeVisible();
@@ -130,6 +129,23 @@ describe('a detail with something on its plan', () => {
     await noPlan();
     // the field of the sheets is there again too
     expect([...document.querySelectorAll('.t-fields dt')].map((d) => d.textContent)).toContain('Plan');
+  });
+
+  it('stands without its pictures: what is where can still be read', async () => {
+    let offline = true;
+    render(`rooms/${ids.room}`, {
+      plans: {
+        picture: () => () => (offline ? Promise.reject(new Error('offline')) : fetch(svg).then((r) => r.blob())),
+      },
+    });
+    await expect.element(page.getByText('The picture of this sheet can’t be shown.')).toBeVisible();
+    expect((await groups())['Walls']).toEqual(['Camera door Cameras · In use']);
+    expect(page.getByRole('grid').query()).toBeNull();
+    offline = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect
+      .poll(() => document.querySelector<HTMLImageElement>('.t-plan-sheet img')?.naturalWidth)
+      .toBeGreaterThan(0);
   });
 
   it('shows the table, which says what is wrong, where the list can’t be read', async () => {
@@ -387,6 +403,7 @@ describe('a place in a detail', () => {
       `/rooms/${ids.room}`,
       `/buildings/${ids.building}`,
     ]);
+    await expect.poll(() => plans.picture.mock.calls.length).toBe(1);
     expect(plans.picture).toHaveBeenCalledExactlyOnceWith(sheets.room.sheets[0]!.picture.id, {
       aggregate: 'Room',
       id: ids.room,

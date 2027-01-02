@@ -14,7 +14,7 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
 ## Rules
 
 1. **The server's form and the view's are two.** A client generated from Tarol.Plans has `PlanSheets` and `PlaceOnPlan` from
-   here, with ids of files. `sheetsOf(plan, (id) => address)` makes the `sheets` of PlanView; `placeOn(place, here, plans)`
+   here, with ids of files. `sheetsOf(plan, (id) => address)` makes the `sheets` of PlanView, or with a function that fetches the file; `placeOn(place, here, plans)`
    gives an item its `place`, `placed` or `gone`. `placeToDo(place, plans)` says why a place doesn't count, with the server's code.
    A value that came from elsewhere as JSON is read with `readPlan` and `readPlace` (`undefined` if it is none).
 2. **Placing:** give PlanView `onplace(item, place)`, and `mayPlace(item)` if not everybody may place everything. It saves and
@@ -38,7 +38,7 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
    proportions keeps the sheet; another building or floor is a new sheet. The field does both.
 10. It takes JPEG, PNG and WebP, at most 50 sheets. A PDF is said to be one: a page has to be saved as a picture first.
 11. In `ScreenApp` give `plans={{ picture, upload }}`, no more: `picture(id, sheets)`, `upload(blob, how, sheets)`, where `sheets` says whose
-    they are (`{ aggregate, id, field, at }`). On whose plan a place may be, how many sheets there may be and which list stands on a plan is in the
+    they are (`{ aggregate, id, field, at }`). `picture` is called when somebody sees the picture, not before. On whose plan a place may be, how many sheets there may be and which list stands on a plan is in the
     model; a detail then has the PlanView itself. Write no page for it. Only where the model says `code`, or its manifest says nothing of
     plans, does a place need `on(field)`: everything whose plan it may be on. Without both the form says that the field has no input.
 
@@ -78,6 +78,17 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
   {items}
   onplace={mayPlace ? save : undefined}
 />
+```
+
+A file that needs the token: `picture` gives a function (here, in `PlanSheetsField` and in `plans` of `ScreenApp`) that is called once
+the picture is seen, for the large one with the first zoom. Throw a refusal: the page says it, with "Try again".
+
+```ts
+const picture = (id: string) => async (signal: AbortSignal) => {
+  const r = await client.run<FileAnswer>({ method: 'GET', path: `/files/${id}`, file: true }, { signal });
+  if (!r.ok) throw new Error(r.violation.kind);
+  return r.value.blob;
+};
 ```
 
 `cameras` comes from a `query` or `list` of the same client, which both actions read again. The sheets, in the building's form:

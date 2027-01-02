@@ -1,6 +1,7 @@
 // What a screen app gives for the plans of its forms and details (ScreenApp's `plans`). Only types for who loads no plan.
 import type { Sending } from '@clorat/tarol-richtext/editor';
-import type { PlanItem, PlanSheet } from './plan.js';
+import { whenSeen } from './pictures.js';
+import type { FetchPicture, PlanItem, PlanSheet } from './plan.js';
 import { sheetsOf, type PlanOf, type PlanSheets } from './stored.js';
 
 /** Which field is meant: one of a form, or one of a detail. */
@@ -43,10 +44,11 @@ export interface ScreenPlanOf extends PlanOf {
 /** What the app gives for the plans of its forms and details (ScreenApp's `plans`). */
 export interface ScreenPlans {
   /**
-   * Where a file is, by its id; a promise if the address has to be asked for. `sheets` says whose plan it is of, as far as the
-   * model or your own `on` does.
+   * Where a file is, by its id: its address, a promise if that has to be asked for, or a function that fetches the file, where an
+   * address can't say who is signed in. Called once somebody sees the picture, and for the large one once somebody zooms in.
+   * `sheets` says whose plan it is of, as far as the model or your own `on` does.
    */
-  readonly picture: (id: string, sheets?: ScreenPlanSheets) => string | Promise<string>;
+  readonly picture: (id: string, sheets?: ScreenPlanSheets) => string | FetchPicture | Promise<string>;
   /**
    * Stores a picture of a plan and gives its id, as for a formatted text. `sheets` says whose plan it is for, if the model does.
    * Without this function the sheets of a plan can't be changed in a form.
@@ -64,13 +66,9 @@ export interface ScreenPlans {
   readonly on?: ((field: ScreenPlanField) => Promise<readonly ScreenPlanOf[]>) | undefined;
 }
 
-/** The sheets with their addresses, which may have to be asked for. */
-export async function sheetsWith(
+/** The sheets with their pictures, each of which is asked for only when somebody sees it. */
+export const sheetsWith = (
   plan: PlanSheets | null | undefined,
   picture: ScreenPlans['picture'],
   whose?: ScreenPlanSheets,
-): Promise<PlanSheet[]> {
-  const ids = (plan?.sheets ?? []).flatMap(({ picture: p }) => (p.small === undefined ? [p.id] : [p.id, p.small]));
-  const at = new Map(await Promise.all(ids.map(async (id) => [id, await picture(id, whose)] as const)));
-  return sheetsOf(plan, (id) => at.get(id) ?? '');
-}
+): PlanSheet[] => sheetsOf(plan, (id) => whenSeen(() => picture(id, whose)));

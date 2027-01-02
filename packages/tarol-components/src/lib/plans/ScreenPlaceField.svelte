@@ -9,6 +9,7 @@
   import type { PlanItem, SavePlace } from './plan.js';
   import PlanPlacing from './PlanPlacing.svelte';
   import ScreenPlace from './ScreenPlace.svelte';
+  import { picturesHere } from './pictures.js';
   import { isUnknown, type Plans } from './model.js';
   import { sheetsWith, type ScreenPlanOf, type ScreenPlans } from './screen-plans.js';
   import { placeOn, readPlace, type PlaceOnPlan } from './stored.js';
@@ -40,6 +41,8 @@
     required: boolean;
   } = $props();
   const say = words({ en: placingEn, de: placingDe });
+  // where it is, and the plan to move it on, show the same picture
+  picturesHere();
   let root = $state<HTMLElement>();
   const place = $derived(readPlace(at(form.values, path)));
   // svelte-ignore state_referenced_locally
@@ -120,24 +123,20 @@
           />
         {/if}
         {#key now}
-          {#await sheetsWith(now.plan, picture, now.sheets) then sheets}
-            <PlanPlacing
-              {sheets}
-              items={itemsOf(now, all)}
-              item={own}
-              takeOff={nullable}
-              mayPlace={() => false}
-              onplace={putOn(now)}
-              onclose={close}
-            />
-            {#if tried}
-              <p class="t-place-error" role="alert">
-                {say('plan.openSpot', { put: say('plan.put'), cancel: say('plan.cancel') })}
-              </p>
-            {/if}
-          {:catch}
-            <p role="alert">{say('plan.failed')}</p>
-          {/await}
+          <PlanPlacing
+            sheets={sheetsWith(now.plan, picture, now.sheets)}
+            items={itemsOf(now, all)}
+            item={own}
+            takeOff={nullable}
+            mayPlace={() => false}
+            onplace={putOn(now)}
+            onclose={close}
+          />
+          {#if tried}
+            <p class="t-place-error" role="alert">
+              {say('plan.openSpot', { put: say('plan.put'), cancel: say('plan.cancel') })}
+            </p>
+          {/if}
         {/key}
       {:else}
         <div class="t-place-now">

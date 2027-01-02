@@ -25,23 +25,35 @@ export interface PlanState {
   tone?: PlanTone | undefined;
 }
 
+/**
+ * Fetches a picture, where an address can't say who is signed in: called when the picture is seen, and again by "Try again".
+ * It gives the file, or an address that works by itself for a while. `signal` ends it when nobody looks any more. When the
+ * picture can't be had (refused, not there, no connection) it throws. The view makes the address of the file and gives it back.
+ */
+export type FetchPicture = (signal: AbortSignal) => Promise<Blob | string>;
+
 /** A sheet: one picture of a plan. */
 export interface PlanSheet {
   /** Stable and unique: what `sheet` of a place names. */
   id: string;
   /** Its name, e.g. "Ground floor". */
   name: string;
-  /** The address of the picture. */
-  src: string;
+  /** The address of the picture, or a function that fetches it. Where there is a small one, only who zooms in gets this one. */
+  src: string | FetchPicture;
   /** The width of the picture in pixels. Together with `height` it also says how far down a place can be. */
   width: number;
   /** The height of the picture in pixels. */
   height: number;
   /**
    * The address of the same picture with 1,600 pixels on its longer side. Only this one is loaded until somebody zooms in,
-   * and it stands on the button of the sheet.
+   * and it stands on the button of the sheet. Or a function that fetches it, called for a button once that is in view.
    */
-  small?: string | undefined;
+  small?: string | FetchPicture | undefined;
+  /**
+   * What tells these pictures from others where `src` is a function, e.g. the id of the file: then they aren't fetched again when
+   * the sheets are read again. Without it another function is another picture. `sheetsOf` sets it.
+   */
+  file?: string | undefined;
 }
 
 /** A spot of a sheet, as it is stored: 10,000 is the width of the sheet, in the same unit across and down. */
@@ -80,6 +92,11 @@ export interface PlanItem {
   gone?: boolean | undefined;
   /** The address of its own plan, e.g. that of a room. */
   plan?: string | undefined;
+  /**
+   * It is no entry itself and only holds others: a room that your own filter leaves out, whose cameras are still "in here". Its
+   * pin is there as long as something in it is shown, says so, and is counted and listed nowhere.
+   */
+  holder?: boolean | undefined;
 }
 
 /**
@@ -108,6 +125,29 @@ export interface PlanNarrowed {
   text: string;
   /** Takes it back ("Show all"). */
   onclear: () => void;
+}
+
+/**
+ * How many there are, from who knows all of them, where not all are given to PlanView. What is missing, and what is less than is
+ * shown, PlanView counts itself, as at least that many ("40+").
+ */
+export interface PlanNumbers {
+  /** All entries that belong here, whatever the switches say. */
+  total: number;
+  /** The switches that the numbers below were counted with. They count only while those are on. Default: none. */
+  filter?: PlanFilter | undefined;
+  /** By the `key` of a kind: how many that switch keeps, with the switches of the other rows. */
+  kinds?: Readonly<Record<string, number>> | undefined;
+  /** The same by the `key` of a state. */
+  states?: Readonly<Record<string, number>> | undefined;
+  /** The same for "Without a place": everything that has no place of its own, whatever it stands in. */
+  without?: number | undefined;
+  /** By the `id` of a sheet: how many stand on it. */
+  sheets?: Readonly<Record<string, number>> | undefined;
+  /** How many stand in something on the plan, on another plan, were never placed, are no longer on it. */
+  groups?: Readonly<Partial<Record<'inside' | 'above' | 'unplaced' | 'gone', number>>> | undefined;
+  /** By the `key` of an entry on the plan: how many stand in it, as its pin says. */
+  holds?: Readonly<Record<string, number>> | undefined;
 }
 
 /** What a pin has for a kind, or for a thing without one: the kind's letters, else the first letter of the name. */
@@ -183,17 +223,25 @@ export function arrange(sheets: readonly PlanSheet[], items: readonly PlanItem[]
   });
 }
 
-/** Whether an entry passes the switches, without those of `except`. */
+/** Whether an entry passes the switches, without those of `except`. What only holds others is none. */
 export function fits(row: PlanRow, filter: PlanFilter, except?: keyof PlanFilter): boolean {
   const passes = (key: 'kinds' | 'states', value: string | undefined): boolean => {
     const on = filter[key] ?? [];
     return except === key || on.length === 0 || (value !== undefined && on.includes(value));
   };
   return (
+    !row.item.holder &&
     passes('kinds', row.item.kind) &&
     passes('states', row.item.state) &&
     (except === 'unplaced' || filter.unplaced !== true || row.mark !== undefined)
   );
+}
+
+/** Whether the same switches are on: in any order, and none of a row is an empty row. */
+export function sameFilter(one: PlanFilter = {}, other: PlanFilter = {}): boolean {
+  const written = (f: PlanFilter): string =>
+    JSON.stringify([[...(f.kinds ?? [])].sort(), [...(f.states ?? [])].sort(), f.unplaced === true]);
+  return written(one) === written(other);
 }
 
 /** The entries that stand in something on the plan, by the key of that. */

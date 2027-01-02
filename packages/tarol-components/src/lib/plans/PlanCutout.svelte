@@ -2,7 +2,8 @@
   @component
   Where one thing stands: a small piece of the sheet around its pin, and below it the words, e.g. "Building 2, Ground
   floor". For the thing's own page; it links to the plan, which opens at it (`at` of PlanView). It loads the small picture
-  where there is one. A place that doesn't count any more is said, not drawn.
+  where there is one; where a function fetches it, that is called once the cutout is in view. A place that doesn't count any more
+  is said, not drawn.
 -->
 <script module lang="ts">
   import type { PlanKind, PlanPlace, PlanSheet, PlanTone } from './plan.js';
@@ -32,27 +33,45 @@
 
 <script lang="ts">
   import { depth, isOn, letters, unit } from './plan.js';
+  import { addressOf, pictureOf, picturesHere, sizeOf, type Shows } from './pictures.js';
+  import PlanMissing from './PlanMissing.svelte';
   import PlanSign from './PlanSign.svelte';
   import { words } from './words.js';
 
   let { name, sheet, place, plan, kind, tone, href, onopen, zoom = 4 }: PlanCutoutProps = $props();
   const say = words();
   const on = $derived(sheet && isOn(place, sheet) ? sheet : undefined);
+  const size = $derived(on ? sizeOf(on) : 'src');
+  const key = $derived(on && pictureOf(on, size));
+  const pictures = picturesHere();
+  /** The picture that there is, and the one that couldn't be had. */
+  let drawn = $state.raw<unknown>();
+  let broken = $state.raw<unknown>();
+  let tries = $state(0);
+  const shows = $derived<Shows>(
+    !on || drawn === key || (tries === 0 && broken !== key) ? 'picture' : broken === key ? 'nothing' : 'again',
+  );
+  let link = $state<HTMLElement>();
   const where = $derived([plan, on ? on.name : say('plan.gone')].filter((s) => s !== undefined).join(', '));
 </script>
 
 {#snippet content()}
   {#if on}
     <span class="t-cutout-view">
-      <img
-        src={on.small ?? on.src}
-        alt=""
-        draggable="false"
-        decoding="async"
-        style:width="{zoom * 100}%"
-        style:aspect-ratio="{unit} / {depth(on)}"
-        style:translate="{-place.x / 100}% {(-100 * place.y) / depth(on)}%"
-      />
+      {#key tries}
+        <img
+          src={addressOf(on[size])}
+          {@attach pictures.draw(on, size, true)}
+          alt=""
+          draggable="false"
+          decoding="async"
+          style:width="{zoom * 100}%"
+          style:aspect-ratio="{unit} / {depth(on)}"
+          style:translate="{-place.x / 100}% {(-100 * place.y) / depth(on)}%"
+          onload={() => (drawn = key)}
+          onerror={() => (broken = key)}
+        />
+      {/key}
       <!-- drawn by the style: a letter is no part of the link's name -->
       <span class="t-cutout-pin" data-drawn={letters(kind, name)}>
         <PlanSign {tone} />
@@ -63,14 +82,34 @@
 {/snippet}
 
 {#if href !== undefined}
-  <a class="t-cutout" {href} aria-label="{say('plan.where', { name })}: {where}">{@render content()}</a>
+  <a bind:this={link} class="t-cutout" {href} aria-label="{say('plan.where', { name })}: {where}">
+    {@render content()}
+  </a>
 {:else if onopen}
-  <button type="button" class="t-cutout" aria-label="{say('plan.where', { name })}: {where}" onclick={onopen}>
+  <button
+    bind:this={link}
+    type="button"
+    class="t-cutout"
+    aria-label="{say('plan.where', { name })}: {where}"
+    onclick={onopen}
+  >
     {@render content()}
   </button>
 {:else}
   <div class="t-cutout" role="group" aria-label={say('plan.where', { name })}>{@render content()}</div>
 {/if}
+<!-- beside it: what stands in a link is read as its name -->
+<PlanMissing
+  {shows}
+  {name}
+  {say}
+  onagain={() => {
+    drawn = broken = undefined;
+    if (on) pictures.again(on);
+    tries++;
+  }}
+  back={() => link}
+/>
 
 <style>
   .t-cutout {

@@ -4,7 +4,10 @@
   import { untrack } from 'svelte';
   import type { Drawing } from './drawing.js';
   import { PanZoom } from './pan-zoom.svelte.js';
-  import { depth, letters, mostPins, nearTo, unit, ways, type PlanItem, type Spot } from './plan.js';
+  import { depth, letters, mostPins, nearTo, unit, ways, type PlanItem, type PlanSheet, type Spot } from './plan.js';
+  import type { Shows } from './pictures.js';
+  import PlanMissing from './PlanMissing.svelte';
+  import PlanPicture from './PlanPicture.svelte';
   import PlanZoom from './PlanZoom.svelte';
   import type { PlanSize } from './stored.js';
   import type { Say } from './words.js';
@@ -20,8 +23,8 @@
   }: {
     /** The name of the sheet. */
     name: string;
-    /** Where the old picture is. */
-    before: string | Promise<string>;
+    /** The sheet with the old picture. */
+    before: PlanSheet;
     old: PlanSize;
     drawing: Drawing;
     /** What stands on the sheet. */
@@ -36,6 +39,8 @@
     () => drawing.width,
     () => false,
   );
+  let shows = $state<Shows>('loading');
+  let again = $state.raw<() => void>();
   /** Which of the two is seen: where a wall moved, both of its lines are the same grey. */
   let shown = $state<'both' | 'onlyOld' | 'onlyNew'>('both');
   /** Where somebody has tapped, or with the keys what is in the middle: the entry there says its name. */
@@ -110,14 +115,9 @@
         style:height="{deep * look.scale}px"
         style:transform="translate({look.left}px, {look.top}px)"
       >
-        {#await before then src}<img
-            class={{ 't-fits-off': shown === 'onlyNew' }}
-            {src}
-            alt=""
-            draggable="false"
-          />{:catch}
-          <p class="t-fits-over">{say('plan.noPicture')}</p>
-        {/await}
+        <div class={['t-fits-old', { 't-fits-off': shown === 'onlyNew' }]}>
+          <PlanPicture sheet={before} {look} bind:shows bind:again />
+        </div>
         <img
           class={{ 't-fits-new': shown === 'both', 't-fits-off': shown === 'onlyOld' }}
           src={drawing.url}
@@ -139,6 +139,7 @@
     </div>
     <PlanZoom {look} {say} />
   </div>
+  <PlanMissing aloud {shows} {say} onagain={() => again?.()} back={() => view} />
   <div class="t-fits-actions">
     {#each [{ answer: 'yes', says: 'plan.fitsYes' }, { answer: 'no', says: 'plan.fitsNo' }, { answer: 'cancel', says: 'plan.cancel' }] as const as a (a.answer)}
       <Button
@@ -194,6 +195,7 @@
     top: 0;
     background: #fff;
   }
+  .t-fits-old,
   img {
     position: absolute;
     inset: 0;

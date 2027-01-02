@@ -1,7 +1,7 @@
 <script lang="ts">
   import { PlanView, type PlanFilter, type PlanItem, type PlanPlace, type SavePlace } from '@clorat/tarol-components/plans';
   import { getTarol } from '@clorat/tarol-svelte';
-  import { items as entries, kinds, sheets, states } from '../plans-demo.js';
+  import { fetchedSheets, items as entries, kinds, states } from '../plans-demo.js';
 
   // an application keeps these three in the address, so a plan can be sent
   let filter = $state.raw<PlanFilter>({});
@@ -23,7 +23,7 @@
 
 <PlanView
   label="Building 2"
-  {sheets}
+  sheets={fetchedSheets}
   {items}
   {kinds}
   {states}

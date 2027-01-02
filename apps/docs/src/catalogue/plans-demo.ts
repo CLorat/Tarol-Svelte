@@ -1,4 +1,4 @@
-import type { PlanItem, PlanKind, PlanSheet, PlanSheets, PlanState } from '@clorat/tarol-components/plans';
+import type { FetchPicture, PlanItem, PlanKind, PlanSheet, PlanSheets, PlanState } from '@clorat/tarol-components/plans';
 
 /** A drawing as a picture. An application gives the address of a JPEG, PNG or WebP. */
 const picture = (width: number, height: number, lines: string, texts: readonly (readonly [number, number, string])[]): string =>
@@ -31,6 +31,15 @@ const first = picture(1600, 1000, 'M60 60H1540V940H60ZM800 60V380M800 520V940M60
 export const sheets: PlanSheet[] = [
   { id: 'ground', name: 'Ground floor', src: ground, small: ground, width: 1600, height: 1000 },
   { id: 'first', name: 'First floor', src: first, small: first, width: 1600, height: 1000 },
+];
+/** As with a server that wants to know who asks: each picture is fetched once somebody sees it. */
+const fetched =
+  (address: string): FetchPicture =>
+  async (signal) =>
+    (await fetch(address, { signal })).blob();
+export const fetchedSheets: PlanSheet[] = [
+  { id: 'ground', name: 'Ground floor', file: 'ground', src: fetched(ground), small: fetched(ground), width: 1600, height: 1000 },
+  { id: 'first', name: 'First floor', file: 'first', src: fetched(first), small: fetched(first), width: 1600, height: 1000 },
 ];
 export const kinds: PlanKind[] = [
   { key: 'camera', name: 'Cameras', one: 'Camera', symbol: 'C' },
