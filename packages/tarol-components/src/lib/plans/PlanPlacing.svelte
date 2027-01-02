@@ -43,13 +43,13 @@
   import { Button, Combobox, NumberField } from '@clorat/tarol-design';
   import { tick, untrack } from 'svelte';
   import { PanZoom } from './pan-zoom.svelte.js';
-  import { arrange, depth, letters, mostPins, nearTo, unit, ways, type Spot } from './plan.js';
+  import { arrange, depth, letters, mostPins, nearTo, things, unit, ways, type Spot } from './plan.js';
   import { addressOf, picturesHere, type Shows } from './pictures.js';
   import PlanMissing from './PlanMissing.svelte';
   import PlanPicture from './PlanPicture.svelte';
   import PlanZoom from './PlanZoom.svelte';
   import { placingDe, placingEn } from './words-placing.js';
-  import { spotText, words } from './words.js';
+  import { pinName, spotText, words } from './words.js';
 
   let {
     sheets,
@@ -149,14 +149,14 @@
     if (slow) return say('plan.saving');
     if (!aims) return '';
     return [
-      ...(near ? [say('plan.spotNear', { name: near.item.name })] : []),
+      ...(near ? [say('plan.spotNear', { name: pinName(say, near) })] : []),
       ...(others.length >= mostPins ? [say('plan.shown', { n: mostPins, total: others.length + 1 })] : []),
     ].join(' · ');
   });
   const pins = $derived.by(() => {
     const own = saving?.place ?? stands;
     return [
-      ...(row && own?.sheet === current?.id ? [{ item: row.item, spot: own }] : []),
+      ...(row && own?.sheet === current?.id ? [{ ...row, spot: own }] : []),
       // the one it is about is never the one that is left out
       ...others.slice(0, mostPins - 1),
     ];
@@ -235,8 +235,8 @@
         return reasonOf(undefined, given.name);
       }
     })();
-    const named = (reason: string): string => say('plan.notSavedNamed', { name: given.name, reason });
-    saving = { place, unsaved: sent.then((no) => no && named(no.says)) };
+    const says = (reason: string): string => say('plan.notSavedNamed', { name: given.name, reason });
+    saving = { place, unsaved: sent.then((no) => no && says(no.says)) };
     const timer = setTimeout(() => (slow = true), 500);
     const no = await sent;
     clearTimeout(timer);
@@ -247,7 +247,7 @@
       problem =
         item === key
           ? [say('plan.notSaved', { reason: no.says }), ...(aims && no.again ? [no.again] : [])].join(' ')
-          : named(no.says);
+          : says(no.says);
       return false;
     }
     saved = { ...saved, [key]: { before, place } };
@@ -286,10 +286,13 @@
     if (item === key && !holds) await focusFirst();
   }
 
-  /** What has no place yet. */
+  /** What has no place yet: nothing that has one by another of its entries. */
   const todo = $derived(
-    rows.filter((r) => (r.group === 'unplaced' || r.group === 'gone') && !r.item.holder && mayPlace(r.item)),
+    rows.filter(
+      (r) => (r.group === 'unplaced' || r.group === 'gone') && r.without && !r.item.holder && mayPlace(r.item),
+    ),
   );
+  const toGo = $derived(things(todo));
   /** The first of them after this one, or else the first of all. */
   const next = $derived.by(() => {
     const at = rows.findIndex((r) => r.item.key === item);
@@ -361,7 +364,7 @@
   }
   const spots = $derived(
     rows.flatMap((r) =>
-      r.group === 'here' && r.item.key !== item ? [{ key: r.item.key, name: r.item.name, spot: r.spot }] : [],
+      r.group === 'here' && r.item.key !== item ? [{ key: r.item.key, name: pinName(say, r), spot: r.spot }] : [],
     ),
   );
   let like = $state<string | null>(null);
@@ -396,7 +399,7 @@
       clearTimeout(timer);
     };
   });
-  const title = $derived(row && say(stands ? 'plan.moveNamed' : 'plan.placeNamed', { name: row.item.name }));
+  const title = $derived(row && say(stands ? 'plan.moveNamed' : 'plan.placeNamed', { name: pinName(say, row) }));
 </script>
 
 <!-- the keys are for the whole of it, whatever has the focus -->
@@ -462,7 +465,7 @@
             <!-- who can't see them hears what is near -->
             <span
               aria-hidden="true"
-              title={r.item.name}
+              title={pinName(say, r)}
               class={['t-placing-pin', { 't-placing-own': r.item.key === item, 't-placing-near': aims && r === near }]}
               style:left="{(r.spot?.x ?? 0) / 100}%"
               style:top="{(100 * (r.spot?.y ?? 0)) / deep}%"
@@ -495,7 +498,7 @@
       {#if done}
         {#if holds}{say(`plan.${done.what}`, { name: done.name })}
         {:else if problem === undefined}{say('plan.isOther', { name: done.name })}{/if}
-        {#if todo.length > 0}{say('plan.toGo', { n: more ? `${say.number(todo.length)}+` : todo.length })}{/if}
+        {#if toGo > 0}{say('plan.toGo', { n: more ? `${say.number(toGo)}+` : toGo })}{/if}
         {#if nudged && next}{say('plan.nextFirst', { next: say('plan.next', { name: next.item.name }) })}{/if}
       {/if}
     </p>

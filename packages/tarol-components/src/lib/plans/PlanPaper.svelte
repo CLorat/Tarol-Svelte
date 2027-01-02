@@ -80,7 +80,7 @@
         {/each}
       </div>
     </div>
-    {#if more}<p>{say('plan.tooMany', { n: mostPins })}</p>{/if}
+    {#if more}<p>{say(rows.some((r) => r.pin) ? 'plan.tooManyPins' : 'plan.tooMany', { n: mostPins })}</p>{/if}
     <ol start={first}>
       {#each marks.flatMap((m) => m.rows) as row (row.item.key)}
         <li><strong>{row.item.name}</strong>{describe(row)}</li>

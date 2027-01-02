@@ -10,6 +10,7 @@
   import PlanFits from './PlanFits.svelte';
   import { holds } from './holds.js';
   import { picturesHere, whenSeen, type Pictured } from './pictures.js';
+  import { things } from './plan.js';
   import type { PlanSheetsFieldProps } from './props.js';
   import SheetPicture from './SheetPicture.svelte';
   import {
@@ -588,7 +589,7 @@
         <strong>{say('plan.removed')}</strong>
         <ul>
           {#each gone as s (s.id)}
-            {const n = $derived(onSheet(s.id).length)}
+            {const n = $derived(things(onSheet(s.id).map((item) => ({ item }))))}
             <li data-sheet={s.id}>
               <span class="t-sheets-name">
                 {s.name}

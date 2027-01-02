@@ -2,7 +2,7 @@
   @component
   A plan: one of several sheets (pictures) with a pin for each entry on it, and beside it the list that says the same. The
   legend's kinds and states are switches, each with the number of entries it keeps, and the line above always says how many
-  of how many are shown. An entry that stands in something on the plan is counted at that pin; one that is on another plan,
+  of how many are shown. One thing with several pins is counted once there, and the line says how many pins are further ones. An entry that stands in something on the plan is counted at that pin; one that is on another plan,
   not placed yet or no longer on the plan is in the list under that name, so the groups add up. Pins that would touch are one
   bubble with their number, which zooms in until they part. Drag, pinch, Ctrl and wheel, buttons and keys move the sheet;
   "Large" fills the window. `at` shows one entry, `onspot` offers a spot for something new, and "Print" gives a page per
@@ -87,6 +87,8 @@
     nearest,
     reveal,
     sameFilter,
+    thingOf,
+    things,
     unit,
     ways,
     worst,
@@ -134,15 +136,17 @@
   const rows = $derived(arrange(sheets, items));
   const byKey = $derived(new Map(rows.map((r) => [r.item.key, r])));
   const shown = $derived(rows.filter((r) => fits(r, filter)));
-  /** The entries that are given. */
-  const mine = $derived(items.filter((i) => !i.holder).length);
+  /** The things that are given. */
+  const mine = $derived(things(rows.filter((r) => !r.item.holder)));
+  /** One of them has several pins here: then a pin is no entry, and isn't called one. */
+  const several = $derived(rows.some((r) => r.pin));
   /** All there are, from outside. Fewer than are given can't be all. */
   const total = $derived(numbers && numbers.total >= mine ? numbers.total : undefined);
   const partly = $derived(total === undefined ? more : total > mine);
   /** Numbers that count: as long as something is missing, and for the switches that are on. */
   const told = $derived(numbers && partly && sameFilter(numbers.filter, filter) ? numbers : undefined);
   const isTold = (n: number, all: number | undefined): all is number => all !== undefined && all >= n;
-  /** A number of entries: how many there are, or, where nobody says it, at least as many as are given. */
+  /** A number of things: how many there are, or, where nobody says it, at least as many as are given. */
   const count = (n: number, all?: number, open = partly): string =>
     isTold(n, all) ? say.number(all) : say.number(n) + (open ? '+' : '');
   /** How many the switches keep of all there are, if it is known: the numbers of a row's own switches add up to it. */
@@ -152,22 +156,41 @@
     return filter.unplaced ? told?.without : total;
   });
   /** Something that the switches keep isn't here. What they leave out can be missing without anybody seeing less. */
-  const less = $derived(partly && kept !== shown.length);
+  const less = $derived(partly && kept !== things(shown));
   /** The same where they stand below it, or are drawn: "40 of 200". */
   const share = (n: number, all: number | undefined): string =>
     isTold(n, all) && all > n ? say('plan.part', { n, total: all }) : count(n, all, less);
   const sheetText = ({ id: key, name }: PlanSheet): string => {
     const [n, all] = [onSheet.get(key)?.length ?? 0, told?.sheets?.[key]];
-    if (!isTold(n, all)) return say('plan.sheetOf', { name, n: less ? count(n) : n });
-    return all > n ? say('plan.sheetPart', { name, n, total: all }) : say('plan.sheetOf', { name, n });
+    if (isTold(n, all) && all > n) return say(several ? 'plan.pinsPart' : 'plan.sheetPart', { name, n, total: all });
+    return say(several ? 'plan.pinsOf' : 'plan.sheetOf', { name, n: less && !isTold(n, all) ? count(n) : n });
   };
   /** What stands in some entries of the plan. */
   const within = (of: readonly PlanRow[]): { n: number; text: string; rows: PlanRow[]; exact: boolean } => {
-    const each = of.map(({ item: { key } }) => ({ rows: held.get(key) ?? [], all: told?.holds?.[key] }));
-    const n = each.reduce((sum, { rows: r, all }) => sum + (isTold(r.length, all) ? all : r.length), 0);
-    const given = each.flatMap((e) => e.rows);
-    const exact = !less || each.every((e) => isTold(e.rows.length, e.all));
-    return { n, text: say.number(n) + (exact ? '' : '+'), rows: given, exact: exact && given.length === n };
+    // what is in a room is in it once, whichever of its pins one looks at
+    const rooms = new Map<string, { rows: Set<PlanRow>; all: number | undefined }>();
+    for (const { item } of of) {
+      const inside = held.get(item.key) ?? [];
+      const all = told?.holds?.[item.key] ?? told?.holds?.[thingOf(item)];
+      const room = rooms.get(thingOf(item));
+      const both = new Set([...(room?.rows ?? []), ...inside]);
+      // pins that hold different things: nobody has said how many that are together
+      const same = !room || (both.size === inside.length && both.size === room.rows.size);
+      rooms.set(thingOf(item), {
+        rows: both,
+        all: same && all !== undefined ? Math.max(all, room?.all ?? 0) : undefined,
+      });
+    }
+    const given = [...new Set([...rooms.values()].flatMap((r) => [...r.rows]))];
+    let n = things(given);
+    const here = n;
+    let exact = true;
+    for (const { rows: inside, all } of rooms.values()) {
+      const some = things([...inside]);
+      if (isTold(some, all)) n += all - some;
+      else exact = !less;
+    }
+    return { n, text: say.number(n) + (exact ? '' : '+'), rows: given, exact: exact && here === n };
   };
 
   // ---- what is shown ----
@@ -175,7 +198,7 @@
   const held = $derived(holding(shown));
   /** What has a pin: an entry that fits, or that holds one. */
   const pinned = $derived(rows.filter((r) => r.group === 'here' && (fits(r, filter) || within([r]).n > 0)));
-  /** The entries of each sheet that fit. */
+  /** The pins of each sheet that fit. */
   const onSheet = $derived(
     new Map(sheets.map((s) => [s.id, shown.filter((r) => r.group === 'here' && r.spot?.sheet === s.id)])),
   );
@@ -218,10 +241,10 @@
   }
   const keeps = (row: 'kinds' | 'states', key: string): string =>
     count(
-      rows.filter((r) => r.item[row === 'kinds' ? 'kind' : 'state'] === key && fits(r, filter, row)).length,
+      things(rows.filter((r) => r.item[row === 'kinds' ? 'kind' : 'state'] === key && fits(r, filter, row))),
       told?.[row]?.[key],
     );
-  const unplaced = $derived(rows.filter((r) => r.mark && fits(r, filter, 'unplaced')).length);
+  const unplaced = $derived(things(rows.filter((r) => r.without && fits(r, filter, 'unplaced'))));
   /** The names of what is on. One that nobody knows, e.g. from an old link, still hides the rest: it goes by its key. */
   const names = (list: readonly PlanKind[], on: readonly string[] = []): string[] => [
     ...list.filter((k) => on.includes(k.key)).map((k) => k.name),
@@ -233,15 +256,22 @@
     ...names(allStates, filter.states),
     ...(filter.unplaced ? [say('plan.without')] : []),
   ]);
+  /** What the sheets and the headings of the list count besides: "3 further pins", so that it adds up. */
+  const further = $derived.by(() => {
+    const n = shown.length - things(shown);
+    const pins = shown.filter((r) => r.group === 'here');
+    // the same thing can also be listed without a pin, e.g. with a place that was lost
+    return n === 0 ? '' : `, ${say(pins.length - things(pins) === n ? 'plan.further' : 'plan.furtherRows', { n })}`;
+  });
   /** "9 of 200 shown: Overdue", or how many there are. */
   const line = $derived.by(() => {
     const all = narrowed?.total ?? total ?? mine;
-    if (chosen.length === 0 && !partly) return say('plan.all', { n: all });
+    if (chosen.length === 0 && !partly) return say('plan.all', { n: all }) + further;
     const of = say('plan.shown', {
-      n: shown.length,
+      n: things(shown),
       total: partly && total === undefined ? say('plan.many', { n: all }) : all,
     });
-    return chosen.length > 0 ? `${of}: ${chosen.join(', ')}` : of;
+    return of + further + (chosen.length > 0 ? `: ${chosen.join(', ')}` : '');
   });
   function showAll(): void {
     given = undefined;
@@ -281,12 +311,12 @@
   let onPaper = $state(false);
   /** An entry that is pointed at in the list. */
   let pointed = $state<string>();
-  /** The pin that stands for an entry: its own, or of what it stands in. */
-  const pinOf = (key: string | undefined): string | undefined => {
+  /** The pins that stand for an entry: its own, or those of what it stands in. */
+  const pinsOf = (key: string | undefined): readonly string[] => {
     const r = key === undefined ? undefined : byKey.get(key);
-    return r?.group === 'here' ? r.item.key : r?.holder?.key;
+    return r?.group === 'here' ? [r.item.key] : (r?.holders ?? []).map((h) => h.key);
   };
-  const marked = $derived(new Set([pinOf(at), pinOf(pointed)]));
+  const marked = $derived(new Set([...pinsOf(at), ...pinsOf(pointed)]));
 
   interface Pin {
     readonly key: string;
@@ -345,7 +375,7 @@
   const sums = (of: readonly PlanRow[], exact: boolean): string =>
     allStates
       .flatMap((s) => {
-        const n = of.filter((r) => r.item.state === s.key).length;
+        const n = things(of.filter((r) => r.item.state === s.key));
         return n > 0 ? [say('plan.holdsWith', { n: exact ? n : `${say.number(n)}+`, state: s.name })] : [];
       })
       .join(', ');
@@ -356,8 +386,8 @@
   };
   const markOf = (r: PlanRow): string | undefined => r.mark && say(`plan.${r.mark}`);
   const placeOf = (r: PlanRow): string | undefined =>
-    r.holder
-      ? say('plan.in', { name: r.holder.name })
+    r.holders?.[0]
+      ? say('plan.in', { name: r.holders[0].name })
       : r.group === 'above'
         ? r.item.above
           ? say('plan.on', { name: r.item.above.name })
@@ -366,6 +396,7 @@
   /** What an entry is besides its name, for the list, a pin's name and the print. The heading says "On another plan" already. */
   const about = (r: PlanRow): string[] =>
     [
+      r.pin && say('plan.pinOf', r.pin),
       oneOf(r.item),
       stateOf(r.item)?.name,
       r.group === 'above' && !r.item.above ? undefined : placeOf(r),
@@ -377,10 +408,11 @@
   const nameOf = (p: Pin): string => {
     const first = p.rows[0];
     if (p.rows.length === 1 && first) return [first.item.name, ...about(first)].join(', ');
-    const [own, inside] = [ownOf(p).length, within(p.rows)];
+    const [all, inside] = [ownOf(p), within(p.rows)];
+    const own = things(all);
     return [
-      // what only holds others has a pin in the bubble, but is none of the entries
-      say(own === p.rows.length ? 'plan.bundle' : 'plan.pins', { n: p.rows.length }),
+      // what only holds others has a pin in the bubble, but is none of the entries; and one entry can have several
+      say(own === p.rows.length ? 'plan.bundle' : 'plan.pins', { n: own < all.length ? all.length : p.rows.length }),
       own > 0 && own < p.rows.length ? say('plan.all', { n: own }) : '',
       inside.n > 0 ? say(own > 0 ? 'plan.bundleHolds' : 'plan.holds', { n: inside.text }) : '',
       sums(allOf(p), inside.exact),
@@ -416,7 +448,9 @@
   });
   /** Goes to an entry: its sheet, zoomed in, its pin in the middle. */
   function show(key: string): void {
-    const where = byKey.get(key)?.spot;
+    const r = byKey.get(key);
+    // what it stands in may have a pin on the sheet that is shown
+    const where = r?.holders?.find((h) => h.place?.sheet === current?.id)?.place ?? r?.spot;
     if (!where) return;
     if (where.sheet !== current?.id) {
       sheet = where.sheet;
@@ -431,7 +465,7 @@
     at = key;
   }
   function away(): void {
-    const key = pinOf(at) ?? stuck?.key;
+    const key = pinsOf(at)[0] ?? stuck?.key;
     const inCard = root?.querySelector('.t-plan-card')?.contains(root.ownerDocument.activeElement) === true;
     at = seen = listed = undefined;
     if (inCard) void focusPin(key);
@@ -588,7 +622,7 @@
   const beside = $derived.by(() => {
     if (look.width === 0) return undefined;
     if (look.width < 700) return 'below';
-    const p = spot ?? stuck ?? pins.find((x) => x.key === pinOf(at));
+    const p = spot ?? stuck ?? pins.find((x) => pinsOf(at).includes(x.key));
     const off = p ? look.left + p.x * look.scale - look.width / 2 : 0;
     // it changes sides only when the spot comes under it
     if (side === 'left' ? off < -20 : off > 20) side = side === 'left' ? 'right' : 'left';
@@ -801,7 +835,9 @@
     {#if at !== undefined && !atRow && items.length > 0}<p class="t-plan-warn">{say('plan.unknown')}</p>{/if}
     {#if failed !== undefined}<p class="t-plan-warn" role="alert">{failed}</p>{/if}
     {#if tooMany || (partly && total === undefined)}
-      <p class="t-plan-warn">{say('plan.tooMany', { n: tooMany ? mostPins : mine })}</p>
+      <p class="t-plan-warn">
+        {say(tooMany && several ? 'plan.tooManyPins' : 'plan.tooMany', { n: tooMany ? mostPins : mine })}
+      </p>
     {:else if less}<p class="t-plan-warn">{say('plan.notAll', { n: mine, total })}</p>{/if}
   </div>
 
@@ -966,7 +1002,7 @@
                 tabindex={p.key === stop ? 0 : -1}
                 draggable="false"
                 aria-label={nameOf(p)}
-                aria-expanded={p.key === pinOf(at) || p.key === stuck?.key}
+                aria-expanded={pinsOf(at).includes(p.key) || p.key === stuck?.key}
                 onfocus={() => (active = p.key)}
                 onclick={(e: MouseEvent) => {
                   press1(e, p);
@@ -1020,7 +1056,9 @@
               {const state = $derived(stateOf(atRow.item))}
               {const place = $derived(placeOf(atRow))}
               {const on = $derived(sheets.length > 1 && sheets.find((s) => s.id === atRow.spot?.sheet)?.name)}
-              {const what = $derived([oneOf(atRow.item), on].filter(Boolean).join(' · '))}
+              {const what = $derived(
+                [oneOf(atRow.item), on, atRow.pin && say('plan.pinOf', atRow.pin)].filter(Boolean).join(' · '),
+              )}
               <strong>{atRow.item.name}</strong>
               {#if what}<span>{what}</span>{/if}
               {#if state}<span class="t-plan-state"><PlanSign tone={state.tone} />{state.name}</span>{/if}

@@ -12,9 +12,15 @@ export const plansEn: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.all': '{n} entries',
   'plan.all.one': '1 entry',
   'plan.shown': '{n} of {total} shown',
+  'plan.further': '{n} further pins',
+  'plan.further.one': '1 further pin',
+  'plan.furtherRows': '{n} more in the list',
+  'plan.pinOf': 'pin {n} of {total}',
   'plan.many': 'more than {n}',
   'plan.tooMany':
     'More than {n} entries belong here, and not all of them are shown. Choose fewer with the switches above.',
+  'plan.tooManyPins':
+    'This sheet has more than {n} pins, and not all of them are drawn. Choose fewer with the switches above.',
   'plan.notAll': 'Only {n} of {total} entries are here. Choose fewer with the switches above.',
   'plan.showAll': 'Show all',
   'plan.without': 'Without a place',
@@ -28,6 +34,9 @@ export const plansEn: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.sheetOf': '{name}: {n} entries',
   'plan.sheetOf.one': '{name}: 1 entry',
   'plan.sheetPart': '{name}: {n} of {total} entries',
+  'plan.pinsOf': '{name}: {n} pins',
+  'plan.pinsOf.one': '{name}: 1 pin',
+  'plan.pinsPart': '{name}: {n} of {total} pins',
   'plan.part': '{n} of {total}',
   'plan.notListed': '{n} more are not listed here.',
   'plan.notListed.one': '1 more is not listed here.',
@@ -80,8 +89,14 @@ export const plansDe: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.all': '{n} Einträge',
   'plan.all.one': '1 Eintrag',
   'plan.shown': '{n} von {total} gezeigt',
+  'plan.further': '{n} weitere Markierungen',
+  'plan.further.one': '1 weitere Markierung',
+  'plan.furtherRows': '{n} weitere in der Liste',
+  'plan.pinOf': 'Markierung {n} von {total}',
   'plan.many': 'mehr als {n}',
   'plan.tooMany': 'Hierher gehören mehr als {n} Einträge, und nicht alle werden gezeigt. Wählen Sie oben weniger aus.',
+  'plan.tooManyPins':
+    'Dieses Blatt hat mehr als {n} Markierungen, und nicht alle werden gezeichnet. Wählen Sie oben weniger aus.',
   'plan.notAll': 'Hier sind nur {n} von {total} Einträgen. Wählen Sie oben weniger aus.',
   'plan.showAll': 'Alle zeigen',
   'plan.without': 'Ohne Platz',
@@ -95,6 +110,9 @@ export const plansDe: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.sheetOf': '{name}: {n} Einträge',
   'plan.sheetOf.one': '{name}: 1 Eintrag',
   'plan.sheetPart': '{name}: {n} von {total} Einträgen',
+  'plan.pinsOf': '{name}: {n} Markierungen',
+  'plan.pinsOf.one': '{name}: 1 Markierung',
+  'plan.pinsPart': '{name}: {n} von {total} Markierungen',
   'plan.part': '{n} von {total}',
   'plan.notListed': '{n} weitere stehen hier nicht.',
   'plan.notListed.one': '1 weiterer steht hier nicht.',
@@ -175,10 +193,14 @@ export function words(more: { readonly en: Catalogue; readonly de: Catalogue } =
   return Object.assign(say, { number, day, code });
 }
 
+/** The name of an entry, and which of its thing's pins it is if there are several. */
+export const pinName = (say: Say, { item, pin }: PlanRow): string =>
+  pin ? `${item.name}, ${say('plan.pinOf', pin)}` : item.name;
+
 /** What stands nearest to a spot, and where that is: "Near Camera 3, 50 % from the left, 20 % from the top". */
 export function spotText(say: Say, rows: readonly PlanRow[], s: Spot, deep: number): string {
   const percent = (v: number, of: number): string => say.number((100 * v) / of, { maximumFractionDigits: 1 });
   const where = say('plan.spotAt', { x: percent(s.x, unit), y: percent(s.y, deep) });
   const near = nearTo(rows, s);
-  return near ? `${say('plan.spotNear', { name: near.item.name })}, ${where}` : where;
+  return near ? `${say('plan.spotNear', { name: pinName(say, near) })}, ${where}` : where;
 }
