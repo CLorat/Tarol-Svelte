@@ -254,6 +254,28 @@ export function arrange(sheets: readonly PlanSheet[], items: readonly PlanItem[]
   });
 }
 
+/**
+ * What stands in each thing that some pins are of: once, whichever of its pins one looks at. `all` is how many that are, if who
+ * knows has said it (`holds`); of pins that hold different things nobody has said how many those are together.
+ */
+export function roomsOf(
+  pins: readonly PlanRow[],
+  held: ReadonlyMap<string, readonly PlanRow[]>,
+  holds: Readonly<Record<string, number>> = {},
+): readonly { readonly rows: readonly PlanRow[]; readonly all: number | undefined }[] {
+  const rooms = new Map<string, { rows: readonly PlanRow[]; all: number | undefined }>();
+  for (const { item } of pins) {
+    const thing = thingOf(item);
+    const rows = held.get(item.key) ?? [];
+    const all = holds[item.key] ?? holds[thing];
+    const room = rooms.get(thing);
+    const both = [...new Set([...(room?.rows ?? []), ...rows])];
+    const same = !room || (both.length === rows.length && both.length === room.rows.length);
+    rooms.set(thing, { rows: both, all: same && all !== undefined ? Math.max(all, room?.all ?? 0) : undefined });
+  }
+  return [...rooms.values()];
+}
+
 /** Whether an entry passes the switches, without those of `except`. What only holds others is none. */
 export function fits(row: PlanRow, filter: PlanFilter, except?: keyof PlanFilter): boolean {
   const passes = (key: 'kinds' | 'states', value: string | undefined): boolean => {

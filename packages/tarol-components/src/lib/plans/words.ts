@@ -78,6 +78,8 @@ export const plansEn: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.place': 'Place',
   'plan.move': 'Move',
   'plan.placeNamed': 'Place {name}',
+  'plan.anotherPlace': 'Another place',
+  'plan.anotherPlaceNamed': 'Another place for {name}',
   'plan.failed': 'That did not work.',
 });
 
@@ -155,6 +157,8 @@ export const plansDe: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.place': 'Einzeichnen',
   'plan.move': 'Verschieben',
   'plan.placeNamed': '{name} einzeichnen',
+  'plan.anotherPlace': 'Weitere Stelle',
+  'plan.anotherPlaceNamed': 'Weitere Stelle für {name}',
   'plan.failed': 'Das hat nicht geklappt.',
 });
 

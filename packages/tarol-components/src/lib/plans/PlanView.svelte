@@ -61,6 +61,12 @@
     mayPlace?: ((item: PlanItem) => boolean) | undefined;
     /** Whether somebody may take this entry off again. Default: every one that may be placed. */
     mayTakeOff?: ((item: PlanItem) => boolean) | undefined;
+    /**
+     * The entry for a further place of the thing that this one is, with a `key` of its own and the same `thing`; or `undefined` if
+     * it can have no more. With it and `onplace`, an entry that has a place has "Another place" too. It is asked again when
+     * somebody presses that, and its entry is given to `onplace`, whether or not it is among `items` by then.
+     */
+    further?: ((item: PlanItem) => PlanItem | undefined) | undefined;
     /** What the button for such a spot says. Default "New here". */
     spotLabel?: string | undefined;
     /** Draws the symbol of a kind (its `key`) in a pin, instead of its letters. */
@@ -86,6 +92,7 @@
     mostPins,
     nearest,
     reveal,
+    roomsOf,
     sameFilter,
     thingOf,
     things,
@@ -120,6 +127,7 @@
     onplace,
     mayPlace = () => true,
     mayTakeOff = () => true,
+    further,
     spotLabel,
     symbol,
     card,
@@ -167,26 +175,13 @@
   };
   /** What stands in some entries of the plan. */
   const within = (of: readonly PlanRow[]): { n: number; text: string; rows: PlanRow[]; exact: boolean } => {
-    // what is in a room is in it once, whichever of its pins one looks at
-    const rooms = new Map<string, { rows: Set<PlanRow>; all: number | undefined }>();
-    for (const { item } of of) {
-      const inside = held.get(item.key) ?? [];
-      const all = told?.holds?.[item.key] ?? told?.holds?.[thingOf(item)];
-      const room = rooms.get(thingOf(item));
-      const both = new Set([...(room?.rows ?? []), ...inside]);
-      // pins that hold different things: nobody has said how many that are together
-      const same = !room || (both.size === inside.length && both.size === room.rows.size);
-      rooms.set(thingOf(item), {
-        rows: both,
-        all: same && all !== undefined ? Math.max(all, room?.all ?? 0) : undefined,
-      });
-    }
-    const given = [...new Set([...rooms.values()].flatMap((r) => [...r.rows]))];
+    const rooms = roomsOf(of, held, told?.holds);
+    const given = [...new Set(rooms.flatMap((r) => r.rows))];
     let n = things(given);
     const here = n;
     let exact = true;
-    for (const { rows: inside, all } of rooms.values()) {
-      const some = things([...inside]);
+    for (const { rows: inside, all } of rooms) {
+      const some = things(inside);
       if (isTold(some, all)) n += all - some;
       else exact = !less;
     }
@@ -257,7 +252,7 @@
     ...(filter.unplaced ? [say('plan.without')] : []),
   ]);
   /** What the sheets and the headings of the list count besides: "3 further pins", so that it adds up. */
-  const further = $derived.by(() => {
+  const furtherPins = $derived.by(() => {
     const n = shown.length - things(shown);
     const pins = shown.filter((r) => r.group === 'here');
     // the same thing can also be listed without a pin, e.g. with a place that was lost
@@ -266,12 +261,12 @@
   /** "9 of 200 shown: Overdue", or how many there are. */
   const line = $derived.by(() => {
     const all = narrowed?.total ?? total ?? mine;
-    if (chosen.length === 0 && !partly) return say('plan.all', { n: all }) + further;
+    if (chosen.length === 0 && !partly) return say('plan.all', { n: all }) + furtherPins;
     const of = say('plan.shown', {
       n: things(shown),
       total: partly && total === undefined ? say('plan.many', { n: all }) : all,
     });
-    return of + further + (chosen.length > 0 ? `: ${chosen.join(', ')}` : '');
+    return of + furtherPins + (chosen.length > 0 ? `: ${chosen.join(', ')}` : '');
   });
   function showAll(): void {
     given = undefined;
@@ -479,6 +474,16 @@
       if (key === seen) return;
       seen = there ? key : undefined;
       if (there) show(key);
+    });
+  });
+
+  // an entry that is shown and then isn't among these any more, e.g. a place that was taken off: another one of its thing is
+  let shownThing: string | undefined;
+  $effect(() => {
+    const [key, r, now] = [at, atRow, rows];
+    untrack(() => {
+      if (r) shownThing = thingOf(r.item);
+      else if (key !== undefined && key === seen) at = now.find((x) => thingOf(x.item) === shownThing)?.item.key ?? at;
     });
   });
 
@@ -710,33 +715,58 @@
   /** The entry that is being placed: what does it is loaded then, and stands here instead of the view. */
   let placing = $state<string>();
   let Placing = $state.raw<typeof PlanPlacing>();
-  /** The entry whose button was pressed, while what places it is loaded. */
+  /** The entry for a further place that somebody began, whose button it was, and where they were looking. */
+  let another = $state.raw<{ readonly item: PlanItem; readonly of: string; readonly start: PlanPlace }>();
+  const toPlace = $derived(
+    another && another.item.key === placing && !byKey.has(placing)
+      ? items.flatMap((i) => (i.key === another?.of ? [i, another.item] : [i]))
+      : items,
+  );
+  /** The button that was pressed, while what places it is loaded. */
   let waits = $state<string>();
   /** What didn't work, in words. */
   let failed = $state<string>();
   const canPlace = (i: PlanItem): boolean => onplace !== undefined && sheets.length > 0 && mayPlace(i);
-  async function place(i: PlanItem): Promise<void> {
+  /** Whether the thing of an entry can have another place. One that has none gets its first. */
+  const canAdd = (r: PlanRow): boolean =>
+    onplace !== undefined && sheets.length > 0 && !r.mark && further?.(r.item) !== undefined;
+  const addOf = (key: string): string => `add ${key}`;
+  async function place({ item }: PlanRow, add = false): Promise<void> {
+    const { key } = item;
+    const button = add ? addOf(key) : key;
     failed = undefined;
-    waits = i.key;
+    waits = button;
     try {
       Placing ??= (await import('./PlanPlacing.svelte')).default;
       // the last one that was pressed
-      if (waits === i.key) placing = i.key;
+      if (waits === button) {
+        const one = add ? further?.(item) : item;
+        const [x, y] = look.at(look.width / 2, look.height / 2);
+        another =
+          add && one && current ? { item: one, of: key, start: { sheet: current.id, ...whole(x, y) } } : undefined;
+        placing = one?.key;
+      }
     } catch {
       failed = say('plan.failed');
     }
-    if (waits === i.key) waits = undefined;
+    if (waits === button) waits = undefined;
   }
   async function placed(unsaved?: Promise<string | undefined>): Promise<void> {
     // who didn't wait is told here if it wasn't saved
     void unsaved?.then((why) => (failed = why));
     const key = placing;
-    placing = undefined;
-    if (key === undefined || !byKey.has(key)) return;
-    choose(key);
-    show(key);
+    const from = another?.item.key === key ? another : undefined;
+    placing = another = undefined;
+    // a further place that wasn't taken, or was taken off again: back to the one it was for
+    const back = [key, from?.of].find((k) => k !== undefined && byKey.has(k));
+    if (back !== undefined) {
+      choose(back);
+      show(back);
+    }
     await tick();
-    root?.querySelector<HTMLElement>('.t-plan-card .t-plan-place')?.focus();
+    const card = root?.querySelector('.t-plan-card');
+    const button = card?.querySelector<HTMLElement>(back === key ? '.t-plan-place' : '.t-plan-add');
+    (button ?? root?.querySelector<HTMLElement>('.t-plan-line strong'))?.focus();
   }
 </script>
 
@@ -766,9 +796,21 @@
     class="t-plan-link t-plan-place"
     aria-label={name}
     aria-busy={waits === r.item.key || undefined}
-    onclick={() => place(r.item)}
+    onclick={() => place(r)}
   >
     {say(r.group === 'here' ? 'plan.move' : 'plan.place')}
+  </button>
+{/snippet}
+
+{#snippet adder(r: PlanRow, name?: string)}
+  <button
+    type="button"
+    class="t-plan-link t-plan-add"
+    aria-label={name}
+    aria-busy={waits === addOf(r.item.key) || undefined}
+    onclick={() => place(r, true)}
+  >
+    {say('plan.anotherPlace')}
   </button>
 {/snippet}
 
@@ -784,17 +826,17 @@
   onfocusout={left}
 >
   {#if Placing && placing !== undefined && onplace}
-    {const what = $derived(byKey.get(placing)?.item)}
     <Placing
       {sheets}
-      {items}
+      items={toPlace}
       {kinds}
       sheet={current?.id}
+      start={another?.start}
       zoom={look.zoom}
       bind:item={placing}
       {onplace}
       {mayPlace}
-      takeOff={what && mayTakeOff(what)}
+      takeOff={mayTakeOff}
       more={partly}
       onclose={placed}
     />
@@ -870,6 +912,7 @@
           {const r = $derived(byKey.get(i.key))}
           {@render way(i, say('plan.openNamed', { name: i.name }))}
           {#if r?.mark && canPlace(i)}{@render mover(r, say('plan.placeNamed', { name: i.name }))}{/if}
+          {#if r && canAdd(r)}{@render adder(r, say('plan.anotherPlaceNamed', { name: i.name }))}{/if}
         {/snippet}
       </PlanList>
     {/if}
@@ -1077,6 +1120,7 @@
               <div class="t-plan-actions">
                 {@render way(atRow.item)}
                 {#if canPlace(atRow.item)}{@render mover(atRow)}{/if}
+                {#if canAdd(atRow)}{@render adder(atRow)}{/if}
                 {#if atRow.item.plan !== undefined}<a class="t-plan-link" href={atRow.item.plan}>
                     {say('plan.openPlan')}
                   </a>{/if}
@@ -1279,7 +1323,7 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  .t-plan-place[aria-busy]::after {
+  .t-plan-link[aria-busy]::after {
     content: ' …';
   }
 

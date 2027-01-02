@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '@clorat/tarol-design/tokens.css';
-import type { PlanItem, PlanSheet, PlanViewProps } from '../src/lib/plans/index.js';
+import type { PlanFilter, PlanItem, PlanKind, PlanNumbers, PlanSheet, PlanState } from '../src/lib/plans/index.js';
 import { arrange, fits, holding, things } from '../src/lib/plans/plan.js';
 import { expectAccessible } from './axe.js';
 import Plan from './fixtures/Plan.svelte';
@@ -29,7 +29,18 @@ const items: PlanItem[] = [
   { key: 'c4', name: 'Camera 4', kind: 'camera', state: 'due', inside: 'r' },
   { key: 'c5', name: 'Camera 5', kind: 'camera', state: 'ok' },
 ];
-const building: PlanViewProps = {
+interface Given {
+  label: string;
+  sheets: PlanSheet[];
+  items: PlanItem[];
+  kinds: PlanKind[];
+  states: PlanState[];
+  filter?: PlanFilter;
+  sheet?: string;
+  at?: string | undefined;
+  numbers?: PlanNumbers;
+}
+const building: Given = {
   label: 'Building 2',
   sheets,
   items,
@@ -51,8 +62,8 @@ afterEach(async () => {
   app = undefined;
   document.body.innerHTML = '';
 });
-function render(change: Partial<PlanViewProps> = {}, more: { locale?: string; theme?: 'light' | 'dark' } = {}) {
-  const given = $state<PlanViewProps>({ ...building, ...change });
+function render(change: Partial<Given> = {}, more: { locale?: string; theme?: 'light' | 'dark' } = {}) {
+  const given = $state<Given>({ ...building, ...change });
   app = mount(Plan, { target: document.body, props: { ...more, given } });
   flushSync();
   return given;
@@ -145,15 +156,28 @@ describe('one thing with several pins', () => {
     render({
       items: [
         ...items.filter((i) => !i.key.startsWith('c1') && !i.key.startsWith('r')),
-        { key: 'c1:a', thing: 'c1', name: 'Camera 1', ...on(1000) },
-        { key: 'c1:b', thing: 'c1', name: 'Camera 1', ...on(1010) },
+        { key: 'c1:a', thing: 'c1', name: 'Camera 1', state: 'due', ...on(1000) },
+        { key: 'c1:b', thing: 'c1', name: 'Camera 1', state: 'due', ...on(1010) },
         { key: 'r:a', thing: 'r', name: 'Server room', ...on(1020) },
         { key: 'r:b', thing: 'r', name: 'Server room', ...on(1030) },
       ],
     });
-    expect(pinName('c1:a')).toBe('4 pins close together, 2 entries, 2 more in them, 1 Overdue, 1 In order');
+    expect(pinName('c1:a')).toBe('4 pins close together, 2 entries, 2 more in them, 2 Overdue, 1 In order');
     expect(drawn('c1:a')).toBe('4');
     await expectAccessible();
+  });
+
+  it('in a bubble with one that only holds others, its name has the number that is seen', () => {
+    render({
+      items: [
+        { key: 'c1:a', thing: 'c1', name: 'Camera 1', ...on(1000) },
+        { key: 'c1:b', thing: 'c1', name: 'Camera 1', ...on(1010) },
+        { key: 'r', name: 'Server room', holder: true, ...on(1020) },
+        { key: 'c3', name: 'Camera 3', inside: 'r' },
+      ],
+    });
+    expect(pinName('c1:a')).toBe('2 pins close together, 1 entry, 1 more in them');
+    expect(drawn('c1:a')).toBe('2');
   });
 
   it('with one pin for each thing nothing is said of pins', () => {
