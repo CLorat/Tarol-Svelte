@@ -37,6 +37,8 @@ import Button from './examples/Button.svelte';
 import Calendar from './examples/Calendar.svelte';
 import CalendarSource from './examples/Calendar.svelte?raw';
 import Checkbox from './examples/Checkbox.svelte';
+import AskBeforeLeaving from './examples/AskBeforeLeaving.svelte';
+import AskBeforeLeavingSource from './examples/AskBeforeLeaving.svelte?raw';
 import PageWindows from './examples/PageWindows.svelte';
 import PageWindowsSource from './examples/PageWindows.svelte?raw';
 import PhotoField from './examples/PhotoField.svelte';
@@ -375,6 +377,16 @@ export const pages: readonly CataloguePage[] = [
     keys: [['Tab', 'reaches the retry button of an error']],
   },
   { name: 'ChangeForm', example: ChangeForm, source: ChangeFormSource, keys: [['Enter', 'submits from any field']] },
+  {
+    name: 'AskBeforeLeaving',
+    example: AskBeforeLeaving,
+    source: AskBeforeLeavingSource,
+    keys: [
+      ['Enter', 'on "Stay", where the focus is: back to where it was'],
+      ['Tab', 'between "Stay", "Leave and lose it" and the cross'],
+      ['Escape', 'stays'],
+    ],
+  },
   { name: 'FormField', example: ChangeForm, source: ChangeFormSource, keys: [tab] },
   {
     name: 'FieldConflict',
