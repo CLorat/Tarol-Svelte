@@ -81,6 +81,8 @@ export class Pictures {
       };
       img.addEventListener('load', loaded);
       img.addEventListener('error', broken, true);
+      // another drawing than the one that stands there: what is shown on it now has nothing to do with that one
+      if (this.#all.get(key)?.url === undefined) img.removeAttribute('src');
       let eye: IntersectionObserver | undefined;
       // the same file by another function, after the sheets were read again, is there already, or on its way
       if (!seen || this.#all.has(key)) start();
@@ -153,6 +155,7 @@ export class Pictures {
     try {
       const got = await fetch(signal);
       if (signal.aborted) return;
+      if (got === '') throw new Error('no address');
       if (typeof got !== 'string') one.file = got;
       one.url = typeof got === 'string' ? got : URL.createObjectURL(got);
       this.#trim();
@@ -160,11 +163,7 @@ export class Pictures {
     } catch {
       if (signal.aborted) return;
       one.failed = performance.now();
-      for (const img of one.shown.keys()) {
-        // the sheet may have had another drawing before
-        img.removeAttribute('src');
-        img.dispatchEvent(new Event('error'));
-      }
+      for (const img of one.shown.keys()) img.dispatchEvent(new Event('error'));
     }
   }
   #leave(key: unknown, img: HTMLImageElement, mine: object): void {
@@ -207,4 +206,13 @@ export function picturesHere(): Pictures {
     own.close();
   });
   return own;
+}
+
+/**
+ * Lets every plan and cutout below the component that calls it, while it is made, share its pictures: in a list of cameras with a
+ * piece of the sheet each, a picture that a function fetches is fetched once, and not once for each of them. An address needs no
+ * such thing: the browser shares it. What is kept is given back when that component goes.
+ */
+export function sharePlanPictures(): void {
+  picturesHere();
 }

@@ -21,35 +21,60 @@
   } = $props();
   const pictures = picturesHere();
   let img = $state<HTMLImageElement>();
-  let zoomedIn = $state(false);
-  let drawn = $state(false);
-  /** The pictures that couldn't be had. */
+  /** An address that is signed anew is no other picture: the one before stays until that is there. */
+  const is = (size: 'small' | 'src'): unknown => (typeof sheet[size] === 'function' ? pictureOf(sheet, size) : size);
+  /** The large picture that somebody wanted more of than the small one has, or that stands in for the small one. */
+  let wanted = $state.raw<unknown>();
+  const large = $derived(wanted === is('src'));
+  /** The pictures that are there, and those that couldn't be had. */
+  let drawn = $state.raw<readonly unknown[]>([]);
   let broken = $state.raw<readonly unknown[]>([]);
-  /** How often each was asked for again. */
+  /** How often each was asked for again, and whether that is still going on. */
   let tries = $state({ small: 0, src: 0 });
+  let trying = $state(false);
   const noSmall = $derived(sheet.small === undefined || broken.includes(pictureOf(sheet, 'small')));
   const noLarge = $derived(broken.includes(pictureOf(sheet, 'src')));
   $effect.pre(() => {
+    const [some, all] = [drawn.includes(is('small')), drawn.includes(is('src'))];
     if (noLarge && noSmall) shows = 'nothing';
-    else if (drawn) shows = noLarge ? 'coarse' : 'picture';
-    else shows = tries.src > 0 ? 'again' : 'loading';
+    else if (trying && !all && !(some && (noLarge || !large))) shows = 'again';
+    else if (some || all) shows = noLarge ? 'coarse' : 'picture';
+    else shows = 'loading';
+    if (shows !== 'again') trying = false;
   });
+  function came(size: 'small' | 'src'): void {
+    drawn = [...drawn, is(size)];
+    if (size === 'small' && noSmall) {
+      // something else has fetched it: the large one isn't needed in its place any more, and can be had again too
+      broken = [];
+      wanted = undefined;
+    } else broken = broken.filter((key) => key !== pictureOf(sheet, size));
+  }
+  function failed(size: 'small' | 'src'): void {
+    broken = [...broken, pictureOf(sheet, size)];
+    drawn = drawn.filter((key) => key !== is(size));
+  }
   // the small picture does until somebody wants more of it than it has
   $effect(() => {
-    if (zoomedIn || look.scale === 0) return;
+    if (large || look.scale === 0) return;
     const small = Math.min(sheet.width, (1600 * sheet.width) / Math.max(sheet.width, sheet.height));
-    zoomedIn =
-      noSmall || (look.zoom > 1 && look.scale * unit * (img?.ownerDocument.defaultView?.devicePixelRatio ?? 1) > small);
+    if (
+      noSmall ||
+      (look.zoom > 1 && look.scale * unit * (img?.ownerDocument.defaultView?.devicePixelRatio ?? 1) > small)
+    )
+      wanted = is('src');
   });
   $effect.pre(() => {
     again = () => {
       if (shows === 'nothing') {
-        drawn = zoomedIn = false;
+        drawn = [];
+        wanted = undefined;
         tries.small++;
       }
       pictures.again(sheet);
       tries.src++;
       broken = [];
+      trying = true;
     };
   });
 </script>
@@ -63,21 +88,30 @@
       alt={sheet.name}
       draggable="false"
       decoding="async"
-      onload={() => (drawn = true)}
-      onerror={() => (broken = [...broken, pictureOf(sheet, 'small')])}
+      onload={() => {
+        came('small');
+      }}
+      onerror={() => {
+        failed('small');
+      }}
     />
   {/key}
 {/if}
-{#if zoomedIn && !noLarge}
+{#if large}
   {#key tries.src}
     <img
       src={addressOf(sheet.src)}
+      hidden={noLarge}
       {@attach pictures.draw(sheet, 'src', sheet.small === undefined)}
       alt={sheet.small === undefined ? sheet.name : ''}
       draggable="false"
       decoding="async"
-      onload={() => (drawn = true)}
-      onerror={() => (broken = [...broken, pictureOf(sheet, 'src')])}
+      onload={() => {
+        came('src');
+      }}
+      onerror={() => {
+        failed('src');
+      }}
     />
   {/key}
 {/if}

@@ -25,6 +25,8 @@
   } = $props();
 
   const pictures = picturesHere();
+  /** The sheets whose small picture can't be had. */
+  let noSmall = $state.raw<readonly string[]>([]);
 
   // numbers that would touch are one label, "3–5": so what stands together is numbered together
   const pages = $derived.by(() => {
@@ -53,14 +55,15 @@
       <h2>{sheet.name}</h2>
       <!-- as wide as the page, but never higher than what the lines above and a short list leave of it -->
       <div class="sheet" style:max-width="calc(min(17cm, 100vh - 6.5cm) * {unit / depth(sheet)})">
-        <!-- the small one is there already: it does when the large one doesn't come. None is fetched only to be printed where there is
-          a small one, which has 240 dots an inch: ten large ones would be a hundred megabytes -->
+        <!-- the small one is there already: it does when the large one doesn't come. None is fetched only to be printed where the
+          small one can be had, which has 240 dots an inch: ten large ones would be a hundred megabytes -->
         {#if sheet.small !== undefined}<img
             src={addressOf(sheet.small)}
             {@attach pictures.draw(sheet, 'small')}
             alt={sheet.name}
+            onerror={() => (noSmall = [...noSmall, sheet.id])}
           />{/if}
-        {#if typeof sheet.src === 'string' || sheet.small === undefined || pictures.has(sheet)}<img
+        {#if typeof sheet.src === 'string' || sheet.small === undefined || noSmall.includes(sheet.id) || pictures.has(sheet)}<img
             src={addressOf(sheet.src)}
             {@attach pictures.draw(sheet, 'src')}
             alt={sheet.small === undefined ? sheet.name : ''}

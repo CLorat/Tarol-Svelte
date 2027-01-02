@@ -4,6 +4,7 @@ export { default as PlanPlacing } from './PlanPlacing.svelte';
 export type { PlanPlacingProps } from './PlanPlacing.svelte';
 export { default as PlanSheetsField } from './PlanSheetsField.svelte';
 export type { PlanSheetsFieldProps } from './props.js';
+export { sharePlanPictures } from './pictures.js';
 export { default as PlanView } from './PlanView.svelte';
 export type { PlanViewProps } from './PlanView.svelte';
 export type {

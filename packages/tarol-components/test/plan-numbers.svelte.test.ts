@@ -17,6 +17,7 @@ interface Given {
   at?: string | undefined;
   more?: boolean;
   numbers?: PlanNumbers | undefined;
+  narrowed?: { total: number; text: string; onclear: () => void };
   onplace?: SavePlace;
 }
 const src = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"/>')}`;
@@ -239,6 +240,25 @@ describe('numbers from outside', () => {
     flushSync();
     expect(warning()).toBe('Only 4 of 4,300 entries are here. Choose fewer with the switches above.');
     expect(drawn('room')).toBe('1+');
+  });
+
+  it('know whether all without a place are here, where only those are asked for', () => {
+    const filter = { unplaced: true };
+    const given = render({ filter, numbers: { total: 4300, filter, without: 3, groups: { inside: 2, unplaced: 1 } } });
+    expect(line()).toBe('3 of 4,300 shown: Without a place');
+    expect(warning()).toBe('');
+    expect(chips().join()).toMatch(/Without a place 3$/);
+    given.numbers = { ...given.numbers!, without: 1200 };
+    flushSync();
+    expect(warning()).toBe('Only 4 of 4,300 entries are here. Choose fewer with the switches above.');
+    expect(chips().join()).toContain('Without a place 1,200');
+  });
+
+  it('are of what is left where the application itself has left some out, and the line says of how many', () => {
+    const onclear = vi.fn();
+    render({ numbers, narrowed: { total: 9000, text: 'Search: cam', onclear } });
+    expect(line()).toBe('4 of 9,000 shown: Search: cam');
+    expect(warning()).toBe('Only 4 of 4,300 entries are here. Choose fewer with the switches above.');
   });
 
   it('never say less than is drawn', () => {

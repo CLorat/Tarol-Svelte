@@ -19,6 +19,8 @@ description: >-
    signed in**, `src` and `small` are functions `(signal) => Promise<Blob | string>`, each called once somebody sees that
    picture. Throw what went wrong: the view says it, with "Try again". It makes the object URL, keeps it and gives it back: fetch
    nothing before, make no URL of your own. `file` is the picture's id, or it is fetched again whenever you make new functions.
+   Several `PlanCutout`s of one sheet fetch it once if the component around them calls `sharePlanPictures()` while it is made (not the
+   app's outermost one: what is kept is given back when that component goes).
 3. `items`: **everything that belongs to the plan, also what isn't on it**:
    `{ key, name, kind?, state?, note?, href?, place?, inside?, above?, placed?, gone?, plan?, holder? }`. One thing at two spots is two
    items with two keys.

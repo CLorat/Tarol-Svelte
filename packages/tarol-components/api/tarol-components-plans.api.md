@@ -243,15 +243,18 @@ export function readPlan(value: unknown): PlanSheets | undefined;
 export type SavePlace = (item: PlanItem, place: PlanPlace | undefined) => Promise<Result<unknown> | undefined>;
 
 // @public
+export function sharePlanPictures(): void;
+
+// @public
 export const sheetsDe: Catalogue;
 
 // @public
 export const sheetsEn: Catalogue;
 
 // @public
-export const sheetsOf: <P extends string | FetchPicture>(plan: PlanSheets | null | undefined, picture: (id: string) => P) => (PlanSheet & {
-    src: P;
-    small?: P | undefined;
+export function sheetsOf<P extends string | FetchPicture>(plan: PlanSheets | null | undefined, picture: (id: string) => P): (PlanSheet & {
+    src: P extends string ? string : FetchPicture;
+    small?: (P extends string ? string : FetchPicture) | undefined;
 })[];
 
 // @public

@@ -108,6 +108,7 @@ interface More {
   theme?: 'light' | 'dark';
   stored?: boolean;
   own?: boolean;
+  picture?: (id: string) => Promise<string>;
 }
 let app: ReturnType<typeof mount> | undefined;
 let held: () => PlanSheets | null;
@@ -700,10 +701,7 @@ describe('found by who tried it', () => {
     addEventListener('unhandledrejection', caught);
     const { given } = await render({ items });
     const asked: string[] = [];
-    given.picture = ((id: string) => (
-      asked.push(id),
-      Promise.reject(new Error('offline'))
-    )) as unknown as typeof given.picture;
+    given.picture = (id: string) => (asked.push(id), Promise.reject(new Error('offline')));
     await userEvent.click(button('Remove Ground floor'));
     await userEvent.click(button('Put Ground floor back'));
     await expect.poll(() => document.querySelectorAll('.t-sheets-picture small').length).toBe(0);
@@ -726,6 +724,19 @@ describe('found by who tried it', () => {
     expect([...new Set(asked)].sort()).toEqual([ground.picture.small, ground.picture.id, upper.picture.id].sort());
     await userEvent.click(button('Try again: First floor'));
     await expect.poll(() => asked.filter((id) => id === upper.picture.id).length).toBe(2);
+  });
+
+  it('asks for the old drawing again beside the new one', async () => {
+    let there = false;
+    await render({ items, picture: () => (there ? Promise.resolve(svg) : Promise.reject(new Error())) });
+    await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
+    await expect.poll(() => question().element().textContent).toContain('The picture of this sheet can’t be shown.');
+    there = true;
+    await userEvent.click(question().getByRole('button', { name: 'Try again', exact: true }));
+    await expect
+      .poll(() => question().element().querySelector<HTMLImageElement>('.t-fits-old img')?.naturalWidth)
+      .toBe(400);
+    await expect.element(question().getByRole('application')).toHaveFocus();
   });
 
   it('asks for an address once, also when the sheet is taken out and put back', async () => {

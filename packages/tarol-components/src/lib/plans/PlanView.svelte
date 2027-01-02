@@ -1000,13 +1000,6 @@
 
           <span class="t-plan-hidden" role="status">{said}</span>
         </div>
-        <PlanMissing
-          over
-          {shows}
-          {say}
-          onagain={() => again?.()}
-          back={() => view?.querySelector<HTMLElement>('[tabindex="0"]') ?? view}
-        />
         {#if spot}
           <div class={['t-plan-card', `t-plan-${beside ?? 'left'}`]}>
             <strong>{spotText(say, standing, spot, deep)}</strong>
@@ -1072,6 +1065,13 @@
           </div>
         {/if}
       </div>
+      <PlanMissing
+        aloud
+        {shows}
+        {say}
+        onagain={() => again?.()}
+        back={() => view?.querySelector<HTMLElement>('[tabindex="0"]') ?? view}
+      />
     {:else}
       <p>{say('plan.noSheet')}</p>
     {/if}
@@ -1535,6 +1535,9 @@
     .t-plan[popover] .t-plan-stage {
       flex-direction: row;
       grid-area: 1 / 2 / 3 / 3;
+    }
+    .t-plan[popover] .t-plan-side > :global(.t-plan-missing) {
+      grid-area: 3 / 1 / 4 / 3;
     }
     .t-plan[popover] .t-plan-view {
       min-inline-size: 0;

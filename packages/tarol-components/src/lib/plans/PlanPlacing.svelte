@@ -479,9 +479,9 @@
         {/if}
         {#if tag}<span class="t-placing-over t-placing-name" aria-hidden="true">{tag}</span>{/if}
       </div>
-      <PlanMissing over {shows} {say} onagain={() => again?.()} back={() => view} />
       <PlanZoom {look} {say} />
     </div>
+    <PlanMissing aloud {shows} {say} onagain={() => again?.()} back={() => view} />
     <span id="{id}-keys" hidden>{say('plan.crossKeys')}</span>
     <span class="t-placing-hidden" role="status">{said}</span>
 

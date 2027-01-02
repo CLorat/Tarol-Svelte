@@ -37,13 +37,17 @@
       if (!gone) ondone();
     };
     view.addEventListener('afterprint', done);
+    const pictures = async (): Promise<void> => {
+      await tick();
+      const all = [...paper.querySelectorAll('img')];
+      await ready();
+      await Promise.allSettled(all.map((i) => i.decode()));
+      // where the small one can't be had, which its `error` says in a moment, the large one comes in its place
+      await new Promise((said) => view.setTimeout(said));
+      if (!gone && paper.querySelectorAll('img').length > all.length) await pictures();
+    };
     // a picture that can't be had, or doesn't come, doesn't keep the rest from being printed
-    void Promise.race([
-      tick()
-        .then(ready)
-        .then(() => Promise.allSettled([...paper.querySelectorAll('img')].map((i) => i.decode()))),
-      new Promise((late) => view.setTimeout(late, 5000)),
-    ]).then(() => {
+    void Promise.race([pictures(), new Promise((late) => view.setTimeout(late, 5000))]).then(() => {
       if (!gone) view.print();
     });
     return () => {

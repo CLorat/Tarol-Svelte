@@ -1,6 +1,7 @@
 <!--
   Says that a picture can't be had, or only the small one, with the way to ask for it again. It is there as long as that
-  takes: what somebody has pressed keeps the focus, and gives it to `back` once the picture is there.
+  takes: what somebody has pressed keeps the focus, and gives it to `back` once the picture is there. It stands below the picture,
+  never over it: the pins are there, also without one.
 -->
 <script lang="ts">
   import { Button } from '@clorat/tarol-design';
@@ -11,7 +12,7 @@
   let {
     shows,
     name,
-    over = false,
+    aloud = false,
     say,
     onagain,
     back,
@@ -19,8 +20,8 @@
     shows: Shows;
     /** What the picture is of, where several stand side by side. */
     name?: string | undefined;
-    /** It stands on the picture, in the corner. */
-    over?: boolean;
+    /** It is said when it comes: below a plan. Of several in a list nobody wants to hear each. */
+    aloud?: boolean;
     say: Say;
     onagain: () => void;
     /** What gets the focus. */
@@ -36,12 +37,7 @@
   });
 </script>
 
-<!-- of several in a list nobody wants to hear each -->
-<div
-  bind:this={root}
-  class={['t-plan-missing', { 't-plan-missing-over': over, 't-plan-missing-none': !seen }]}
-  role={over ? 'status' : undefined}
->
+<div bind:this={root} class={['t-plan-missing', { 't-plan-missing-none': !seen }]} role={aloud ? 'status' : undefined}>
   {#if seen}
     <small>{say(shows === 'again' ? 'plan.loading' : shows === 'coarse' ? 'plan.coarse' : 'plan.noPicture')}</small>
     <Button
@@ -66,21 +62,9 @@
   small {
     font-size: inherit;
   }
-  .t-plan-missing-over {
-    position: absolute;
-    inset-block-start: var(--t-space-2);
-    inset-inline-start: var(--t-space-2);
-    max-inline-size: calc(100% - 4.5rem);
-    padding: var(--t-space-1) var(--t-space-1) var(--t-space-1) var(--t-space-3);
-    border: 1px solid var(--t-color-border-strong);
-    border-radius: var(--t-radius-2);
-    background: var(--t-color-bg);
-  }
   /* it takes no room, and no gap between its neighbours */
   .t-plan-missing-none {
     position: absolute;
-    padding: 0;
-    border: 0;
   }
   @media print {
     .t-plan-missing > :global(button) {

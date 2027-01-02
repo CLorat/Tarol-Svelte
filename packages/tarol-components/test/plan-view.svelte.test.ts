@@ -320,7 +320,7 @@ describe('what a plan shows', () => {
     await expect.element(page.getByText('The picture is loading.')).toBeVisible();
     given.sheet = 'ground';
     await expect.element(page.getByText('The picture of this sheet can’t be shown.')).toBeVisible();
-    expect(one('.t-plan-sheet img')).toBeNull();
+    expect(one('.t-plan-sheet img').checkVisibility()).toBe(false);
     given.sheet = 'cellar';
     flushSync();
     given.sheet = 'ground';

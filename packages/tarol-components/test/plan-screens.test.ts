@@ -111,6 +111,21 @@ describe('a detail', () => {
     expect(document.querySelector('.t-cutout img')).toBe(before);
   });
 
+  it('ends what is on its way when somebody goes to another page', async () => {
+    const [asked, ended] = [[] as string[], [] as string[]];
+    const picture = (id: string) => (signal: AbortSignal) => {
+      asked.push(id);
+      signal.addEventListener('abort', () => ended.push(id));
+      return new Promise<Blob>(() => undefined);
+    };
+    render('buildings', { plans: all({ picture }) });
+    const [ground, upper] = plan.sheets.map((s) => s.picture);
+    await expect.poll(() => [...new Set(asked)].sort()).toEqual([ground!.small, upper!.id].sort());
+    expect(ended).toEqual([]);
+    location.hash = '#/cameras';
+    await expect.poll(() => [...ended].sort()).toEqual([...asked].sort());
+  });
+
   it('says it for a picture that can’t be had', async () => {
     const errors = vi.fn((e: Event) => {
       e.preventDefault();
@@ -173,6 +188,23 @@ describe('a form', () => {
     await send('Place camera');
     await expect.poll(() => changes.length).toBe(1);
     expect(changes[0]?.body).toEqual({ place: { of: ids.annex, sheet: ids.barn, x: 5000, y: 5000 } });
+  });
+
+  it('shows the picture that the place has already, and doesn’t fetch it again', async () => {
+    const asked: string[] = [];
+    const picture = (id: string) => async () => {
+      asked.push(id);
+      return (await fetch(svg)).blob();
+    };
+    render('cameras', { place: there, plans: all({ picture }) });
+    await expect.poll(() => asked.length).toBe(1);
+    await start('Place camera');
+    await expect.poll(() => asked.length).toBe(2);
+    const dialog = page.getByRole('dialog').element();
+    await expect.poll(() => dialog.querySelector('img')?.naturalWidth).toBe(400);
+    await button('Move').click();
+    await expect.poll(() => dialog.querySelector<HTMLImageElement>('.t-placing-sheet img')?.naturalWidth).toBe(400);
+    expect(asked).toEqual([plan.sheets[0]!.picture.small, plan.sheets[0]!.picture.small]);
   });
 
   it('doesn’t go while the spot isn’t taken yet, and says what to press', async () => {

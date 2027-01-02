@@ -137,9 +137,9 @@
       </div>
       {#if near}<p class="t-fits-over" role="status">{near.name}</p>{/if}
     </div>
-    <PlanMissing over {shows} {say} onagain={() => again?.()} back={() => view} />
     <PlanZoom {look} {say} />
   </div>
+  <PlanMissing aloud {shows} {say} onagain={() => again?.()} back={() => view} />
   <div class="t-fits-actions">
     {#each [{ answer: 'yes', says: 'plan.fitsYes' }, { answer: 'no', says: 'plan.fitsNo' }, { answer: 'cancel', says: 'plan.cancel' }] as const as a (a.answer)}
       <Button

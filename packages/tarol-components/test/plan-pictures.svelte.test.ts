@@ -14,6 +14,7 @@ import {
 } from '../src/lib/plans/index.js';
 import { expectAccessible } from './axe.js';
 import Plan from './fixtures/Plan.svelte';
+import PlanCutouts from './fixtures/PlanCutouts.svelte';
 
 // named here: typescript-eslint can't read the types of a .svelte file
 interface View {
@@ -31,6 +32,13 @@ interface Cutout {
   plan?: string;
   href?: string;
 }
+interface Placing {
+  sheets: readonly PlanSheet[];
+  items: readonly PlanItem[];
+  item: string;
+  onplace: () => Promise<undefined>;
+  onclose: () => void;
+}
 
 const drawing = (bytes = 0): Blob =>
   new Blob(
@@ -47,7 +55,7 @@ class Files {
   bytes = 0;
   fail: Error | undefined;
   hold: Promise<void> = Promise.resolve();
-  answer: ((id: string) => Blob | string) | undefined;
+  answer: ((id: string) => Blob | string | Promise<Blob>) | undefined;
   readonly fetch =
     (id: string): FetchPicture =>
     async (signal) => {
@@ -58,6 +66,7 @@ class Files {
       return this.answer?.(id) ?? drawing(this.bytes);
     };
 }
+const svg = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"/>')}`;
 const building = (n: number): PlanSheets => ({
   sheets: Array.from({ length: n }, (_, i) => ({
     id: `s${String(i)}`,
@@ -123,11 +132,33 @@ function cutout(change: Partial<Cutout>, more: More = {}): Cutout {
   flushSync();
   return given;
 }
+function placing(files: Files, floors: number, more: More = {}): void {
+  const given = $state<Placing>({
+    sheets: sheetsOf(building(floors), files.fetch),
+    items,
+    item: 'c0',
+    onplace: () => Promise.resolve(undefined),
+    onclose: () => undefined,
+  });
+  app = mount(Plan, { target: document.body, props: { ...more, placing: given } });
+  flushSync();
+}
+/** The same building with other drawings on its first sheets. */
+const redrawn = (n: number): PlanSheets => ({
+  sheets: building(n).sheets.map((s) => ({ ...s, picture: { ...s.picture, id: 'new', small: 'newSmall' } })),
+});
 const images = (within = '.t-plan-sheet') => [...document.querySelectorAll<HTMLImageElement>(`${within} img`)];
 const drawn = (within?: string) => images(within).filter((i) => i.naturalWidth > 0).length;
 const button = (name: string | RegExp) => page.getByRole('button', { name, exact: true });
 const sheet = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}:`) });
-const missing = () => document.querySelector('.t-plan-stage [role=status]:not(.t-plan-hidden)')?.textContent.trim();
+const missing = () => document.querySelector('.t-plan .t-plan-missing')?.textContent.trim();
+const loading = () => page.getByText('The picture is loading.');
+/** What a finger would meet in the middle of an element, if that isn't the element. */
+const covers = (e: Element): Element | undefined => {
+  const { left, top, width, height } = e.getBoundingClientRect();
+  const met = document.elementFromPoint(left + width / 2, top + height / 2);
+  return met && !e.contains(met) ? met : undefined;
+};
 const rest = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 const later = (): [Promise<void>, () => void] => {
   let go = (): void => undefined;
@@ -165,10 +196,55 @@ describe('what is fetched', () => {
     await rest();
     expect([images()[0], before!.src]).toEqual([before, src]);
     expect(files.asked).toEqual(['small0']);
-    const other = building(1).sheets.map((s) => ({ ...s, picture: { ...s.picture, id: 'new', small: 'newSmall' } }));
-    given.sheets = sheetsOf({ sheets: other }, files.fetch);
-    await expect.poll(() => before!.src).not.toBe(src);
-    expect(files.asked).toEqual(['small0', 'newSmall']);
+    given.sheets = sheetsOf(redrawn(1), files.fetch);
+    await expect.poll(() => files.asked).toEqual(['small0', 'newSmall']);
+    await expect.poll(() => drawn()).toBe(1);
+    expect(before!.src).not.toBe(src);
+  });
+
+  it('leaves nothing of the drawing before while another one is on its way', async () => {
+    const files = new Files();
+    const given = view(files, {}, {}, 2);
+    await expect.poll(() => drawn()).toBe(1);
+    while (!files.asked.includes('large0')) await userEvent.click(button('Zoom in'));
+    await expect.poll(() => drawn()).toBe(2);
+    await userEvent.click(button('Whole sheet'));
+    const [hold, go] = later();
+    files.hold = hold;
+    files.asked.length = 0;
+    given.sheets = sheetsOf(redrawn(2), files.fetch);
+    given.items = [{ key: 'c9', name: 'Camera 9', place: { sheet: 's0', x: 2500, y: 2500 } }];
+    flushSync();
+    expect(document.querySelector('[data-pin="c9"]')).not.toBeNull();
+    expect([...images(), ...images('.t-plan-sheets')].map((i) => i.getAttribute('src'))).toEqual([null, null, null]);
+    await expect.element(loading()).toBeVisible();
+    go();
+    await expect.poll(() => drawn()).toBe(1);
+    await expect.element(loading()).not.toBeInTheDocument();
+    // somebody looked closely at the one before, not at this one
+    expect(files.asked).toEqual(['newSmall']);
+  });
+
+  it('keeps an address that is signed anew on the screen until the new one is there', async () => {
+    const signed = (n: number): PlanSheet[] => [
+      {
+        id: 's0',
+        name: 'Floor',
+        src: `${svg}#a${String(n)}`,
+        small: `${svg}#b${String(n)}`,
+        width: 4000,
+        height: 2000,
+      },
+    ];
+    const given = view(new Files(), { sheets: signed(1) });
+    for (let i = 0; i < 8; i++) await userEvent.click(button('Zoom in'));
+    await expect.poll(() => drawn()).toBe(2);
+    const before = images();
+    given.sheets = signed(2);
+    flushSync();
+    expect(images()).toEqual(before);
+    await rest(600);
+    expect([drawn(), loading().query()]).toEqual([2, null]);
   });
 
   it('is still on its way when the sheets are read again meanwhile', async () => {
@@ -245,6 +321,29 @@ describe('what is fetched', () => {
     expect(large()).toEqual(['large1']);
   });
 
+  it('stays as long as something shows it, however much that is', async () => {
+    const files = new Files();
+    files.bytes = 0.4 * mostBytes;
+    view(files);
+    await expect.poll(() => drawn('.t-plan-sheets')).toBe(3);
+    await rest();
+    expect(live.size).toBe(3);
+    await userEvent.click(sheet('Floor 1'));
+    await expect.poll(() => drawn()).toBe(1);
+    expect(files.asked.length).toBe(3);
+  });
+
+  it('is only the small ones in view where somebody places, too', async () => {
+    const files = new Files();
+    placing(files, 10, { width: '340px' });
+    await expect.poll(() => drawn('.t-placing-sheet')).toBe(1);
+    await rest();
+    expect(files.asked.length).toBeLessThan(5);
+    document.querySelector('.t-placing-sheets')!.scrollLeft = 10_000;
+    await expect.poll(() => files.asked).toContain('small9');
+    expect(files.asked).not.toContain('small5');
+  });
+
   it('is the same picture while somebody places', async () => {
     const files = new Files();
     view(files, { onplace: () => Promise.resolve(undefined) });
@@ -273,7 +372,7 @@ describe('what is fetched', () => {
     await userEvent.click(sheet('Floor 0'));
     await expect.poll(() => files.asked).toEqual(['large0', 'large1', 'large0']);
     await expect.poll(() => drawn()).toBe(1);
-    expect(missing()).toBe('');
+    await expect.poll(missing).toBe('');
     // those are the application's: it gives them back
     await unmount(app!);
     app = undefined;
@@ -325,7 +424,7 @@ describe('what can’t be had', () => {
     await userEvent.click(sheet('Floor 1'));
     await expect.poll(() => drawn()).toBe(1);
     expect(files.asked).toEqual(['small1']);
-    expect(missing()).toBe('');
+    await expect.poll(missing).toBe('');
   });
 
   it('says it when only the small one is there, and gets the large one', async () => {
@@ -339,8 +438,122 @@ describe('what can’t be had', () => {
     files.fail = undefined;
     await userEvent.click(button('Try again'));
     await expect.poll(() => drawn()).toBe(2);
-    expect(missing()).toBe('');
+    await expect.poll(missing).toBe('');
     expect(files.asked.filter((id) => id.endsWith('0'))).toEqual(['small0', 'large0', 'large0']);
+  });
+
+  it.each(['function', 'address'])('keeps the focus if the large one fails again, by %s', async (by) => {
+    const files = new Files();
+    const change = {
+      sheets: [
+        { id: 's0', name: 'Floor 0', src: `${location.origin}/none.png`, small: svg, width: 4000, height: 2000 },
+      ],
+    };
+    view(files, by === 'address' ? change : {});
+    await expect.poll(() => drawn()).toBe(1);
+    files.fail = new TypeError('Failed to fetch');
+    const coarse = page.getByText('Only the small picture of this sheet can be shown.');
+    while (!coarse.query()) await userEvent.click(button('Zoom in'));
+    const [hold, go] = later();
+    files.hold = hold;
+    const words: (string | undefined)[] = [];
+    const seen = new MutationObserver(() => words.push(missing()));
+    seen.observe(document.querySelector('.t-plan .t-plan-missing')!, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+    await userEvent.click(button('Try again'));
+    if (by === 'function') {
+      await expect.element(loading()).toBeVisible();
+      await expect.element(button('Try again')).toHaveFocus();
+      await expect.element(button('Try again')).toHaveAttribute('aria-busy', 'true');
+      // the small one is still there
+      expect(drawn()).toBe(1);
+    }
+    go();
+    await expect.poll(() => words[0]).toContain('The picture is loading.');
+    await expect.element(coarse).toBeVisible();
+    await expect.element(button('Try again')).toHaveFocus();
+    await expect.element(button('Try again')).not.toHaveAttribute('aria-busy');
+    seen.disconnect();
+  });
+
+  it('isn’t said any more once something else has fetched it', async () => {
+    const files = new Files();
+    files.fail = new TypeError('Failed to fetch');
+    view(files, { onplace: () => Promise.resolve(undefined) }, {}, 1);
+    const words = page.getByText('The picture of this sheet can’t be shown.');
+    await expect.element(words).toBeVisible();
+    await rest(1100);
+    files.fail = undefined;
+    await userEvent.click(document.querySelector('[data-pin="c0"]')!);
+    await userEvent.click(button('Move'));
+    await expect.poll(() => drawn('.t-placing-sheet')).toBe(1);
+    await userEvent.click(button('Cancel'));
+    await expect.poll(() => drawn()).toBeGreaterThan(0);
+    await expect.poll(missing).toBe('');
+  });
+
+  it('is an empty address, too, and can be asked for again', async () => {
+    const files = new Files();
+    files.answer = () => '';
+    view(files, {}, {}, 1);
+    await expect.element(button('Try again')).toBeVisible();
+    files.answer = undefined;
+    files.asked.length = 0;
+    await userEvent.click(button('Try again'));
+    await expect.poll(() => drawn()).toBe(1);
+    await expect.poll(missing).toBe('');
+    expect(files.asked).toEqual(['small0']);
+  });
+
+  it('is asked for again where somebody places, too', async () => {
+    const files = new Files();
+    files.fail = new Error();
+    placing(files, 1);
+    await expect.element(page.getByText('The picture of this sheet can’t be shown.')).toBeVisible();
+    files.fail = undefined;
+    await userEvent.click(button('Try again'));
+    await expect.poll(() => drawn('.t-placing-sheet')).toBe(1);
+    await expect.element(page.getByRole('application')).toHaveFocus();
+  });
+
+  it.each([360, 1100])('covers no pin and no cross at %i pixels', async (width) => {
+    await page.viewport(width, 800);
+    const gone = `${location.origin}/nothing-there.png`;
+    const grid = Array.from({ length: 40 }, (_, i): PlanItem => ({
+      key: `c${String(i)}`,
+      name: `Camera ${String(i)}`,
+      place: { sheet: 's0', x: 500 + 1285 * (i % 8), y: 200 + 1150 * Math.floor(i / 8) },
+    }));
+    const at = (small: string): PlanSheet[] => [
+      { id: 's0', name: 'Floor', src: gone, small, width: 4000, height: 2000 },
+    ];
+    const given = view(new Files(), { sheets: at(svg), items: grid });
+    const free = async () => {
+      // the view is measured a moment after it is there
+      await expect.poll(() => document.querySelectorAll('[data-pin]').length).toBeGreaterThan(20);
+      expect([...document.querySelectorAll('[data-pin]')].map(covers).filter(Boolean)).toEqual([]);
+    };
+    await expect.poll(() => drawn()).toBe(1);
+    await free();
+    while (!missing()) await userEvent.click(button('Zoom in'));
+    await userEvent.click(button('Whole sheet'));
+    await expect.element(page.getByText('Only the small picture of this sheet can be shown.')).toBeVisible();
+    await free();
+    given.sheets = at(gone);
+    await expect.element(page.getByText('The picture of this sheet can’t be shown.')).toBeVisible();
+    await free();
+    await unmount(app!);
+    const files = new Files();
+    files.fail = new Error();
+    placing(files, 1, { locale: 'de' });
+    await expect.element(button('Noch einmal versuchen')).toBeVisible();
+    const [cross, box] = ['.t-placing-cross', '.t-plan-missing'].map((s) =>
+      document.querySelector(s)!.getBoundingClientRect(),
+    );
+    expect(box!.top >= cross!.bottom || box!.bottom <= cross!.top || box!.right <= cross!.left).toBe(true);
   });
 
   it('is a file that is no picture, too, and nothing is kept of it', async () => {
@@ -359,8 +572,7 @@ describe('what can’t be had', () => {
     const given = view(files, {}, {}, 1);
     await expect.poll(() => drawn()).toBe(1);
     files.fail = new Error();
-    const other = building(1).sheets.map((s) => ({ ...s, picture: { ...s.picture, id: 'new', small: 'newSmall' } }));
-    given.sheets = sheetsOf({ sheets: other }, files.fetch);
+    given.sheets = sheetsOf(redrawn(1), files.fetch);
     await expect.element(button('Try again')).toBeVisible();
     expect(drawn()).toBe(0);
   });
@@ -378,7 +590,7 @@ describe('what can’t be had', () => {
     expect(images()[0]).not.toBe(before);
     given.sheets = [{ ...given.sheets[0]!, src: good, small: undefined }];
     await expect.poll(() => drawn()).toBe(1);
-    expect(missing()).toBe('');
+    await expect.poll(missing).toBe('');
   });
 
   it('keeps the pins where they are while nothing is there', async () => {
@@ -424,6 +636,31 @@ describe('a cutout', () => {
     await expect.element(button(/Try again/)).not.toBeInTheDocument();
   });
 
+  it('shares its picture with the others where the page says so', async () => {
+    const files = new Files();
+    const names = ['Camera 0', 'Camera 1', 'Camera 2'];
+    const cutouts = names.map((name) => ({ name, sheet: one(files), place: { sheet: 's0', x: 5000, y: 2500 } }));
+    app = mount(PlanCutouts, { target: document.body, props: { cutouts, share: false } });
+    await expect.poll(() => drawn('.t-cutout')).toBe(3);
+    expect(files.asked.length).toBe(3);
+    await unmount(app);
+    expect(live.size).toBe(0);
+    files.asked.length = 0;
+    files.fail = new Error();
+    app = mount(PlanCutouts, { target: document.body, props: { cutouts } });
+    await expect.element(button('Try again: Camera 1')).toBeVisible();
+    expect(files.asked).toEqual(['small0']);
+    // one try is for all of them
+    files.fail = undefined;
+    await userEvent.click(button('Try again: Camera 1'));
+    await expect.poll(() => drawn('.t-cutout')).toBe(3);
+    await expect.element(button(/Try again/)).not.toBeInTheDocument();
+    expect([files.asked, live.size]).toEqual([['small0', 'small0'], 1]);
+    await unmount(app);
+    app = undefined;
+    expect(live.size).toBe(0);
+  });
+
   it('has nothing to try again where the place doesn’t count any more', async () => {
     const files = new Files();
     files.fail = new Error();
@@ -458,6 +695,59 @@ describe('paper', () => {
     dispatchEvent(new Event('afterprint'));
     await tick();
   });
+
+  it.each(['refused', 'no picture'])('has the large one where the small one is %s', async (how) => {
+    const files = new Files();
+    const bad = new Blob(['{}'], { type: 'application/json' });
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    files.answer = (id) => {
+      // it takes its time, and the print waits for it
+      if (!id.startsWith('small')) return rest(300).then(() => drawing());
+      if (how === 'refused') throw new Error();
+      return bad;
+    };
+    // the last sheet's button is out of view: nobody has asked for its small one before
+    const far: PlanItem = { key: 'far', name: 'Far', place: { sheet: 's9', x: 1, y: 1 } };
+    view(files, { items: [items[0]!, far] }, { width: '200px' }, 10);
+    await expect.poll(() => drawn()).toBe(1);
+    expect(files.asked).not.toContain('small9');
+    const printed: boolean[][] = [];
+    print.mockImplementation(() => {
+      printed.push(
+        [...document.querySelectorAll('.t-paper .sheet')].map((s) =>
+          [...s.querySelectorAll('img')].some((i) => i.naturalWidth > 0),
+        ),
+      );
+    });
+    await userEvent.click(button('Print'));
+    await expect.poll(() => printed).toEqual([[true, true]]);
+    expect(files.asked).toContain('large9');
+    dispatchEvent(new Event('afterprint'));
+    await tick();
+  });
+
+  it.each(['a small one', 'no small one'])(
+    'takes the words away from a sheet with %s that it has fetched',
+    async (has) => {
+      const files = new Files();
+      files.fail = new TypeError('Failed to fetch');
+      const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+      const sheets = sheetsOf(building(1), files.fetch);
+      view(files, { sheets: has === 'a small one' ? sheets : sheets.map((s) => ({ ...s, small: undefined })) });
+      await expect.element(button('Try again')).toBeVisible();
+      await rest(1100);
+      files.fail = undefined;
+      files.asked.length = 0;
+      await userEvent.click(button('Print'));
+      await expect.poll(() => print.mock.calls.length).toBe(1);
+      dispatchEvent(new Event('afterprint'));
+      await expect.poll(() => drawn()).toBe(1);
+      await expect.poll(missing).toBe('');
+      await rest();
+      // the large one was only wanted in the place of the small one
+      expect(files.asked).toEqual([has === 'a small one' ? 'small0' : 'large0']);
+    },
+  );
 });
 
 it.each(['light', 'dark'] as const)('fits a phone and has no axe violation, in German, %s', async (theme) => {
@@ -473,7 +763,9 @@ it.each(['light', 'dark'] as const)('fits a phone and has no axe violation, in G
     again.element().getBoundingClientRect(),
   ];
   expect(zoomed.right).toBeLessThanOrEqual(box.right);
-  expect(zoomed.bottom).toBeLessThanOrEqual(box.bottom);
+  // below the sheet, near it
+  expect(zoomed.top - box.bottom).toBeGreaterThan(0);
+  expect(zoomed.top - box.bottom).toBeLessThan(60);
   await expectAccessible();
   await page.screenshot({ path: `../.vitest/attachments/missing-${theme}.png` });
   await unmount(app!);
