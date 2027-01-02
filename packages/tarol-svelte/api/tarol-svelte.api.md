@@ -169,7 +169,7 @@ export interface Form<I, T> {
     readonly formError: Violation | undefined;
     hold(open: () => boolean, discard?: () => void): () => void;
     readonly pending: boolean;
-    register(path: string): () => void;
+    register(path: string, blank?: unknown): () => void;
     requestCode(): Promise<void>;
     readonly requestId: string | undefined;
     reset(values?: I): void;

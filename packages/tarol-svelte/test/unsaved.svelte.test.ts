@@ -75,6 +75,22 @@ describe('without a view', () => {
     expect(f.unsaved).toBe(true);
   });
 
+  it('what a field writes where nobody entered anything is nothing, as long as nothing is saved there', () => {
+    const f = form();
+    const blank = { width: null, lit: false };
+    f.register('size', blank);
+    f.register('agreed', false);
+    f.values.size = { ...blank };
+    f.values.agreed = false;
+    expect(f.unsaved).toBe(false);
+    f.values.size = { width: null, lit: true } as Input['size'];
+    expect(f.unsaved).toBe(true);
+    f.reset({ ...empty, agreed: true });
+    expect(f.unsaved).toBe(false);
+    f.values.agreed = false;
+    expect(f.unsaved).toBe(true);
+  });
+
   it('what a form is given at the start is no input', () => {
     const f = form({}, { ...empty, title: 'Vase' });
     expect(f.unsaved).toBe(false);

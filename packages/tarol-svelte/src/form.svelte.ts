@@ -110,8 +110,10 @@ export interface Form<I, T> {
    * Declares that a field shows this path (`FormField` calls it); returns the undo. A client rule's error on a path no
    * field shows and the input has no value for (an id the change builder adds) goes to {@link Form.formError} on submit.
    * With `.*` at its end the field shows all that is below the path too: a formatted text's `text.<part>` from the server.
+   * `blank` is what the field writes where nobody entered anything, if that isn't empty: `false` of a box, a record with a box
+   * in it. Where nothing is saved it isn't {@link Form.unsaved}; where somebody can say no, leave it out.
    */
-  register(path: string): () => void;
+  register(path: string, blank?: unknown): () => void;
   /** Marks a field as touched and checks it against its rules (call it on blur). */
   touch(path: string): void;
   /** Checks every field with rules; `true` when none fails. */
@@ -248,6 +250,8 @@ export function changeForm<I extends object, T = undefined>(
   // what is saved, by member: the input the form began with, then what was sent or what the server has (`from`)
   let saved = $state.raw(contents(begun));
   let held = $state.raw<readonly { readonly open: () => boolean; readonly discard: (() => void) | undefined }[]>([]);
+  // what fields write where nobody entered anything, by path, as text
+  let blanks = $state.raw<Readonly<Record<string, string>>>({});
   /** Whether the draft holds the input: then it isn't lost. */
   let kept = $state(false);
   // option `draft` (TS-20): restore, keep while the user types, drop on success and reset
@@ -369,6 +373,7 @@ export function changeForm<I extends object, T = undefined>(
       return Object.keys({ ...saved, ...now }).some(
         (k) =>
           (now[k] ?? nothing) !== (saved[k] ?? nothing) &&
+          !(now[k] === blanks[k] && (saved[k] ?? nothing) === nothing) &&
           !(kept && !((values as Record<string, unknown>)[k] instanceof Blob)),
       );
     },
@@ -388,7 +393,8 @@ export function changeForm<I extends object, T = undefined>(
     get requestId() {
       return requestId;
     },
-    register(path) {
+    register(path, blank) {
+      if (blank !== undefined) blanks = { ...untrack(() => blanks), ...contents({ [path]: blank }) };
       shown[path] = (shown[path] ?? 0) + 1;
       return () => {
         shown[path] = (shown[path] ?? 1) - 1;
