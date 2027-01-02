@@ -16,7 +16,8 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
   the browser asks. By itself in `ChangeForm`, `CommandForm` and `ScreenApp`, with a router by paths or by the hash; never when nothing was changed or after a save ([leaving.md](docs/migration/leaving.md)).
 * `<AskBeforeLeaving when={() => …} />` for anything else that would be lost, and `mayLeave()` for a way of the application's own, such as signing out.
 * `changeForm`: `form.unsaved`, and `form.hold(open, discard?)` for a field that holds something which isn't in the values. `PlanSheetsField` does so for a question nobody has answered, an upload that failed and one on its way.
-* `Dialog`: a `t-leave` event before somebody closes it; who prevents it keeps it open.
+* `Dialog`, `Tabs`: a `t-leave` event before somebody closes the dialog, or another tab takes the panel away; who prevents it keeps it.
+* `form.register(path, blank?)`: what a field writes where nobody entered anything (`false` of a box) isn't unsaved.
 
 ### Changed
 
@@ -25,11 +26,16 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `PlanViewProps.items` may be `undefined`. Upgrade: nothing, unless code reads it from the type.
 * Forms ask before somebody leaves them (above). Upgrade: nothing; take out a question of your own, or switch this one off with `ChangeForm`'s `ask={false}` or `ScreenApp`'s `ask={(command) => …}`. A double of `Form` needs `unsaved` and `hold`, and a language
   of your own the messages `ui.leaveTitle`, `ui.leaveWhy`, `ui.leave` and `ui.stay`. An end-to-end test that types and then goes elsewhere has to answer.
+  **Values that your code sets in `form.values` count as typed:** give what is saved with `from` or `form.reset(values)`, or the form asks although nobody typed. A link whose own `onclick` does something else than leave is asked about too: make it a button.
+* Another tab of `Tabs` asks too, if a form in the panel that goes has something unsaved. Upgrade: name the tab in `keep` if its form should stay, or if its `changeForm` is made outside of the tabs: that keeps its values, and the question
+  would say that they are lost.
+* `AdminApp`: the settings ask before what was typed there is lost. Upgrade: nothing.
+* `CommandForm`: the ticked values of a list of choices are sent in the order of the boxes, no longer in the order somebody ticked them. Upgrade: nothing, unless the backend reads something from that order.
 * `form.reset()` also drops what fields hold, and its values count as saved.
 * "Skip to content" of `AppShell` moves the focus and no longer writes `#t-main` into the address: where the hash is the route that was another page, and what was typed was gone. Upgrade: nothing, unless something reads that hash.
 * `PlanPlacing` leaves the focus where it is when it opens below a choice (a select, an input, radio buttons, tabs) that has it: who goes through several plans with the arrow keys stays there. Opened by a button it takes the focus as before.
 * The button that puts a sheet back is called "Put back Roof" for a screen reader, as it reads, and no longer "Put Roof back". Upgrade: a test that looks for the old name.
-* Bundle budgets raised (SV-75): `ChangeForm` + `FormField` 5.6 kB, `CommandForm` 15.1, `ScreenApp` 46.1, svelte bindings 5.9, `Dialog` 2.3, `ScanInput` 5.7, `ThemeRoot` 4.35, tarol-design 23.4.
+* Bundle budgets raised (SV-75): `ChangeForm` + `FormField` 5.7 kB, `CommandForm` 15.2, `ScreenApp` 46.2, svelte bindings 5.9, `Dialog` 2.3, `ScanInput` 5.7, `ThemeRoot` 4.35, tarol-design 23.5.
 * Bundle budgets of `/plans` raised (SV-74): `PlanView` 27.3 kB, `PlanPlacing` 10.5 (17 alone), `PlanSheetsField` 22.8, `PlanCutout` 6.7.
 
 ### Fixed
