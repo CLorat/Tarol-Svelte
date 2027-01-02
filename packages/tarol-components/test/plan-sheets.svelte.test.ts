@@ -149,6 +149,8 @@ const names = (): string[] => (held()?.sheets ?? []).map((s) => s.name);
 const said = (): string => document.querySelector('.t-sheets [role=status]')?.textContent ?? '';
 const alerts = (): string[] =>
   [...document.querySelectorAll('.t-sheets [role=alert]')].map((a) => a.textContent.replace(/\s+/g, ' ').trim());
+const shownPictures = (): number =>
+  [...document.querySelectorAll<HTMLImageElement>('.t-sheets-picture img')].filter((i) => i.naturalWidth > 0).length;
 /** Presses the button and chooses files in what it opens. */
 async function choose(name: string, ...files: File[]): Promise<HTMLInputElement> {
   const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
@@ -759,6 +761,8 @@ describe('found by who tried it', () => {
     };
     addEventListener('unhandledrejection', caught);
     const { given } = await render({ items });
+    // a picture that is still on its way would be asked for from the one that fails
+    await expect.poll(() => shownPictures()).toBe(2);
     const asked: string[] = [];
     given.picture = (id: string) => (asked.push(id), Promise.reject(new Error('offline')));
     await userEvent.click(button('Remove Ground floor'));
