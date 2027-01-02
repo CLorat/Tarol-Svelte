@@ -33,6 +33,7 @@
     /**
      * What stands on it and what belongs to it, in the order of the list. Leave it out for a drawing on which nothing is meant to
      * stand: then there is no list, no switch and no number, nothing is missed on an empty sheet, and every sheet is printed.
+     * Give those from before while they are read again: an empty list says that all of them have gone.
      */
     items?: readonly PlanItem[] | undefined;
     /** The kinds of entries: the first row of the legend. */
@@ -69,7 +70,9 @@
     /**
      * The entry for a further place of the thing that this one is, with a `key` of its own and the same `thing`; or `undefined` if
      * it can have no more. With it and `onplace`, an entry that has a place has "Another place" too. It is asked again when
-     * somebody presses that, and its entry is given to `onplace`, whether or not it is among `items` by then.
+     * somebody presses that, and its entry is given to `onplace`, whether or not it is among `items` by then. The `key` is the one
+     * that the place has in `items` once it is saved: if the server makes the ids, keep which of them is which. One that an entry
+     * with a place has already is an error, for that place would be moved.
      */
     further?: ((item: PlanItem) => PlanItem | undefined) | undefined;
     /** What the button for such a spot says. Default "New here". */
@@ -88,6 +91,7 @@
   import { PanZoom } from './pan-zoom.svelte.js';
   import Paper from './Paper.svelte';
   import {
+    apart as near,
     arrange,
     bundle,
     depth,
@@ -163,10 +167,20 @@
   /** A number of things: how many there are, or, where nobody says it, at least as many as are given. */
   const count = (n: number, all?: number, open = partly): string =>
     isTold(n, all) ? say.number(all) : say.number(n) + (open ? '+' : '');
-  /** How many the switches keep of all there are, if it is known: the numbers of a row's own switches add up to it. */
+  /**
+   * How many the switches keep of all there are, if it is known: the numbers of a row's own switches add up to it. A thing whose
+   * entries have several of them is in each: of those that are here it is known.
+   */
   const kept = $derived.by(() => {
-    for (const row of ['kinds', 'states'] as const)
-      if (filter[row]?.length) return filter[row].reduce((sum, key) => sum + (told?.[row]?.[key] ?? NaN), 0);
+    for (const [row, of] of [
+      ['kinds', 'kind'],
+      ['states', 'state'],
+    ] as const)
+      if (filter[row]?.length)
+        return filter[row].reduce(
+          (sum, key) => sum + (told?.[row]?.[key] ?? NaN) - things(shown.filter((r) => r.item[of] === key)),
+          things(shown),
+        );
     return filter.unplaced ? told?.without : total;
   });
   /** Something that the switches keep isn't here. What they leave out can be missing without anybody seeing less. */
@@ -336,7 +350,7 @@
   // the steps are coarse: while somebody zooms, the bubbles don't change with every frame
   const step = $derived(look.whole * (onPaper ? 0.6 : 2 ** (Math.floor(Math.log2(look.zoom) * 4) / 4)));
   const coarse = $derived(view?.ownerDocument.defaultView?.matchMedia('(pointer: coarse)').matches === true);
-  const apart = $derived(coarse ? 46 : 34);
+  const apart = $derived(coarse ? 46 : near);
   const pins = $derived.by((): Pin[] => {
     if (step <= 0) return [];
     const spots = standing.map((row) => ({ row, x: row.spot?.x ?? 0, y: row.spot?.y ?? 0 }));
@@ -484,13 +498,21 @@
     });
   });
 
-  // an entry that is shown and then isn't among these any more, e.g. a place that was taken off: another one of its thing is
+  // an entry that is shown and then isn't among these any more, e.g. a place that was taken off: another one of its thing is,
+  // in the card only. Somebody is looking at the sheet, so that stays as it is, and the one on it goes before the others
+  let calm = false;
   let shownThing: string | undefined;
   $effect(() => {
     const [key, r, now] = [at, atRow, rows];
     untrack(() => {
       if (r) shownThing = thingOf(r.item);
-      else if (key !== undefined && key === seen) at = now.find((x) => thingOf(x.item) === shownThing)?.item.key ?? at;
+      else if (key !== undefined && key === seen) {
+        const rest = now.filter((x) => thingOf(x.item) === shownThing);
+        const other = rest.find((x) => x.group === 'here' && x.spot?.sheet === current?.id) ?? rest[0];
+        if (!other) return;
+        calm = true;
+        at = seen = other.item.key;
+      }
     });
   });
 
@@ -643,6 +665,10 @@
   // below a narrow view the card can be out of the window, and so can the plan that a link leads to
   $effect(() => {
     if (carded === undefined || beside !== 'below') return;
+    if (calm) {
+      calm = false;
+      return;
+    }
     void tick().then(() => {
       view?.scrollIntoView({ block: 'nearest' });
       root?.querySelector('.t-plan-card')?.scrollIntoView({ block: 'nearest' });
@@ -734,11 +760,20 @@
   /** What didn't work, in words. */
   let failed = $state<string>();
   const canPlace = (i: PlanItem): boolean => onplace !== undefined && sheets.length > 0 && mayPlace(i);
+  /** The entry for a further place of a thing. Under the key of one that has a place, that one would be moved. */
+  const furtherOf = ({ item }: PlanRow): PlanItem | undefined => {
+    const one = further?.(item);
+    const there = one && byKey.get(one.key);
+    if (there && !there.mark)
+      throw new Error(`PlanView: further gave a key that has a place ${JSON.stringify(one.key)}`);
+    return one;
+  };
   /** Whether the thing of an entry can have another place. One that has none gets its first. */
   const canAdd = (r: PlanRow): boolean =>
-    onplace !== undefined && sheets.length > 0 && !r.mark && further?.(r.item) !== undefined;
+    onplace !== undefined && sheets.length > 0 && !r.mark && furtherOf(r) !== undefined;
   const addOf = (key: string): string => `add ${key}`;
-  async function place({ item }: PlanRow, add = false): Promise<void> {
+  async function place(r: PlanRow, add = false): Promise<void> {
+    const { item } = r;
     const { key } = item;
     const button = add ? addOf(key) : key;
     failed = undefined;
@@ -747,7 +782,7 @@
       Placing ??= (await import('./PlanPlacing.svelte')).default;
       // the last one that was pressed
       if (waits === button) {
-        const one = add ? further?.(item) : item;
+        const one = add ? furtherOf(r) : item;
         const [x, y] = look.at(look.width / 2, look.height / 2);
         another =
           add && one && current ? { item: one, of: key, start: { sheet: current.id, ...whole(x, y) } } : undefined;

@@ -12,12 +12,12 @@ Labels as in the [philosophy](../architecture/philosophy.md).
 |---|---|
 | `PlanItem.thing` (new) | what tells a thing that has several entries: those with the same are one (§2). Default: its `key` |
 | `PlanItem.inside` | may name a `thing`: each of its pins counts what is in it. A `key` works as before |
-| `PlanNumbers` | counts things; `sheets` counts pins; `holds` takes a `thing` too |
+| `PlanNumbers` | counts things; `sheets` counts pins, and `groups` the rows under a heading of the list, as that counts them; `holds` takes a `thing` too |
 | `PlanView`'s `further` (new) | the entry for a further place of a thing: "Another place" in the card and the list (§3) |
 | `PlanView`'s `items` | may be left out: a plan to look at (§5) |
 | `PlanPlacing`'s `start` (new) | where the cross begins for an entry without a place, as close as `zoom` says. `PlanView` sets it for a further place |
 | `PlanPlacing`'s `takeOff` | `true` or `false` as before, **or a function** of the entry, so that it is right after "Next" too |
-| `PlanPlacing`, an entry that goes | is kept without a place until it is closed (§4) |
+| `PlanPlacing`, an entry that goes | is kept without a place until it is closed, and if nobody took it off here, that is said (§4) |
 | `placeToDo`, `placeOn` | a thing that is in the list once for each of its plans has the place if one of them has it (§6) |
 | `PlanThumbnail`, `PlanThumbnailProps` (new) | the small picture of a whole sheet that opens it (§5) |
 | `SendingSheet`, `SendSheetPicture` (new), `PlanSheetsFieldProps.upload`, `ScreenPlans.upload` | `how.small` says which picture is the small one (§7). `SendingSheet` is in the main entry too |
@@ -30,8 +30,12 @@ numbers are the ones from before, and pass. What it can meet:
 * **Several entries for one thing, as the skill said before ("two items with two keys")**, are still counted as several until they have the same `thing`.
 * **`PlanPlacing` whose entry is taken out of `items`** said "The entry you were looking for is not among these." It goes on with the entry, without a place. Who wants it to close
   does that.
+* **While `items` are read again, give those from before.** An empty list says that all have gone: `PlanView` loses the entry that is shown, as before, and `PlanPlacing` says for that moment that somebody else took its entry off.
+* **With `further`, the `key` of the entry it gives is the one that the place has in `items` once it is saved.** If the server makes the ids, the application keeps which of them is which `key`. Under another key the place is drawn twice,
+  and "Undo" goes to one that nobody knows. A `key` that an entry with a place has already is an error, as two entries with one key are: that place would be moved.
 * **`PlanView` after placing** puts the focus on the line above if the entry and its thing are gone. It lost the focus.
-* **An entry that is shown (`at`) and then goes**, while another one of its thing is there: `at` becomes that one. Without another one it is said as before.
+* **An entry that is shown (`at`) and then goes**, while another one of its thing is there: `at` becomes that one, the one on the sheet in view if there is one. Only the card changes: neither the sheet nor the page moves.
+  Without another one it is said as before.
 * **Types.** `PlanViewProps.items` can be `undefined`: who reads it from the props type asks first. `how` has one member more, so an `upload` that somebody calls themselves with the type of the field needs
   `small`. One that is given changes nothing: a `SendPicture` still fits. The second parameter of `placeOn` may have its `plan`.
 * **An upload that the server refuses with 503** has "Try again", where it had only "Leave it out".
@@ -66,11 +70,15 @@ thing the first one. `mayPlace` isn't asked: who may not move a place may still 
 Placing stands in the view as for "Move". It begins on the sheet that somebody was looking at, with the middle of what they saw under the cross and as many times as large; who places something without a place
 still begins with the whole sheet. "Cancel" and "Undo" lead back to the entry it came from, with the focus on "Another place".
 
+Who chose the entry in the list has its own pin in the middle, and so under the cross. A second pin there would be one bubble with the first that never parts. So as long as the cross is where it began, and
+that is no further from a pin of the same thing than pins are apart, "Camera 1 stands here already. Choose another spot for the further one." stands there, and "Put it here" and Enter wait. A tap counts at once, as everywhere.
+
 ## 4. An entry that goes while it is placed
 
 A place that is taken off is no entry any more where places are entries. `PlanPlacing` keeps the one that is being placed, at its old place among the others and without a spot, until it is closed or goes on to the next one.
 So "Camera 1 is taken off." stays, "Undo" gives `onplace` the same entry with its old place, "Put it here" works, and it isn't taken for somebody else's change. What somebody else does to the spot that was saved is still
-said. It isn't counted among those without a place, for the application no longer says so, and "Next" never offers another entry of the same thing.
+said. If somebody else took the entry off while it is being moved, that is said at once: "Somebody else has taken Camera 1 off in the meantime. The spot is kept, so you can put it there again." So putting it again is a decision; the same is said of an entry
+that stays in `items` and has lost its place. It isn't counted among those without a place, for the application no longer says so, and "Next" never offers another entry of the same thing.
 
 ## 5. A plan to look at, and its small picture
 
@@ -85,7 +93,7 @@ small picture, when it is seen; below a component that calls `sharePlanPictures(
 A building can have a drawing of its rooms and one of its network, and is in `plans` once for each. `placeToDo` asked the first one only, and a place on the second was `Place.SheetGone`. It asks all of them; if none has the place, it
 says the most that can be said: `Place.OffSheet`, then `Place.SheetGone`, then `Place.NotHere` with the kind, then `Place.NotHere`. `placeOn` says "on another plan" for a place on the other one if `here` has the plan that is shown.
 
-`PlaceCheck.ToDo` of Tarol.Plans does the same, in a pull request of its own; the six new samples in `test/corpus/plans/place.json` are in both repositories, byte for byte. Neither needs the other one to be released first.
+`PlaceCheck.ToDo` of Tarol.Plans does the same, in a pull request of its own; the seven new samples in `test/corpus/plans/place.json` are in both repositories, byte for byte. Neither needs the other one to be released first.
 
 ## 7. Uploads
 
@@ -101,14 +109,14 @@ says the most that can be said: `Place.OffSheet`, then `Place.SheetGone`, then `
 
 | Bundle | Before | Now | Budget before | Budget now |
 |---|---|---|---|---|
-| `PlanView` | 25.68 kB | 27.07 kB | 25.7 | 27.1 (brotli 22.69 → 23.9, 22.7 → 24) |
+| `PlanView` | 25.68 kB | 27.22 kB | 25.7 | 27.3 (brotli 22.69 → 24.0, 22.7 → 24.1) |
 | `PlanCutout` | 6.43 | 6.63 | 6.5 | 6.7 |
 | `PlanThumbnail` | | 5.84 | | 5.9 |
-| `PlanPlacing`, loaded by `PlanView` | 9.57 | 9.82 | 9.6 | 9.9 |
-| `PlanPlacing` alone | 15.69 | 16.33 | 15.7 | 16.4 |
+| `PlanPlacing`, loaded by `PlanView` | 9.57 | 10.40 | 9.6 | 10.5 |
+| `PlanPlacing` alone | 15.69 | 16.89 | 15.7 | 17 |
 | `PlanSheetsField`, all of it | 22.18 | 22.68 | 22.2 | 22.8 |
 | `PlanSheetsField` before it is shown | 3.51 | 3.71 | 3.6 | 3.8 |
-| what a detail with something on its plan loads | 31.96 | 33.39 | 32 | 33.5 |
+| what a detail with something on its plan loads | 31.96 | 33.54 | 32 | 33.6 |
 
 `ScreenApp` (44.0), `CommandForm` (13.0) and the rest stay within theirs. The budgets wait for the owner (SV-74).
 
@@ -116,20 +124,24 @@ says the most that can be said: `Place.OffSheet`, then `Place.SheetGone`, then `
 
 In Chromium, against data and functions of the tests themselves.
 
-* `test/plan-things.svelte.test.ts` (18): the line, the switches, the list and the bubbles add up; which pin it is, in the pin, the list, the card and on paper; a room with several pins; a holder; a lost place; numbers from outside; too many pins; 360 px in German with axe, light
+* `test/plan-things.svelte.test.ts` (21): the line, the switches, the list and the bubbles add up; which pin it is, in the pin, the list, the card and on paper; a room with several pins; a holder; a lost place; numbers from outside; too many pins, on paper too; an entry in two states with numbers from outside; the shown pin that goes, with others on two sheets, and on a phone; 360 px in German with axe, light
   and dark.
-* `test/plan-further.svelte.test.ts` (17): where "Another place" is and where not, where placing begins, back to where one was, undone and put again, refused, not read yet; an entry that goes by taking it off and by somebody else; `takeOff` as a function; 360 px in German with axe, light and dark.
+* `test/plan-further.svelte.test.ts` (26): where "Another place" is and where not, where placing begins, back to where one was, not on its own pin, under a key that has a place, undone and put again, refused, not read yet; an entry that goes by taking it off and by somebody else; `takeOff` as a function; 360 px in German with axe, light and dark.
 * `test/plan-only.svelte.test.ts` (15): no word of entries, by keys, the whole window, all sheets on paper; the small picture as a link, a button and neither, fetched once and only when it is seen, missing and tried again; 360 px in German with axe, light and dark.
-* `test/plan-stored.test.ts`: the samples of a thing with two plans, three of which failed on the code before, and `placeOn`. `test/plan-sheets.svelte.test.ts`: busy, which picture is the small one, only that again, and too large.
+* `test/plan-stored.test.ts`: the seven samples of a thing with two plans, three of which failed on the code before, and `placeOn`. `test/plan-sheets.svelte.test.ts`: busy, which picture is the small one, only that again, and too large.
 * `test/plan-placing.svelte.test.ts`: the one test that had an entry go was changed, as §1 says. `test/plan.test.ts`: a row has several holders.
 * The catalogue has a page for `PlanThumbnail` with a plan to look at: axe and no shift of the layout, light and dark, and its four pictures for the comparison. The 16 pictures of the other pages about plans are the same as before.
 
 Twenty-five deliberate mistakes in the code, one at a time, each fail at least one of these tests; three of them only after a test was added or corrected for it.
 
-Looked at in screenshots: the card with "Another place" and placing a further pin, at 1,100 px in English, light, and at 360 px in German, dark; the page of `PlanThumbnail`, light and dark.
+Looked at in screenshots: the card with "Another place" and placing a further pin, at 1,100 px in English, light, and at 360 px in German, dark, also with the cross on the thing's own pin and after somebody else took a pin off; the page of `PlanThumbnail`, light and dark.
+
+A review by somebody else tried other things. What it found has a test that failed on the code before: the cross on the thing's own pin, a pin that somebody else took off, the sheet that turned by itself, a key that has a place, and a false
+"Only 3 of 40 entries are here" where a thing has two states. Seven mistakes it made on purpose were noticed by no test; each has one now, and with those in what was changed they are twenty-one more that are noticed.
 
 ## 10. Limits
 
+* A server that gives the new place an id of its own isn't noticed by the view: the application says which `key` it is (§1).
 * "Pin 1 of 2" counts the pins on the plan that is shown, over all its sheets, and of the entries that are given: where an application sends only some, it is the number of those.
 * A new place appears in the view once the application gives it. Who presses "Done" before that is back at the entry it came from.
 * `further` is asked for every row of the list that is open and for the card: it should answer from what is there.
@@ -145,7 +157,7 @@ Suppressions: none. Lint configuration: unchanged.
 |---|---|---|
 | "This camera looks at two gates; show it at both" | two entries with two keys and one `thing` | one `key` for both (an error); two entries without `thing`; a number behind the name |
 | "The server room spans two floors; what is in it?" | `inside: '<thing of the room>'` | the same camera given twice, once for each floor |
-| "Let people add a second place" | `further`, and `onplace` saves an entry whose key it doesn't know as a new place | a button of one's own that opens `PlanPlacing` in a dialog; a place saved before somebody has put it somewhere |
+| "Let people add a second place" | `further`, and `onplace` saves an entry whose key it doesn't know as a new place | a button of one's own that opens `PlanPlacing` in a dialog; a place saved before somebody has put it somewhere; the key of the entry itself; the new place given back under another id |
 | "Show the wiring scheme in the same way" | `PlanView` without `items` | `items={[]}`; an `<img>` with a zoom of one's own |
 | "A row of the building's drawings that open" | `PlanThumbnail` with `href` or `onopen` | the large pictures as thumbnails; `PlanCutout` with a made-up place |
 | "The building has a plan of its rooms and one of its network" | it is in `plans` twice, and `here` has the plan that is shown | one `PlanSheets` made of both |

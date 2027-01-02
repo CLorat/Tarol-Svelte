@@ -37,6 +37,8 @@ export const placingEn: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.changed':
     'Somebody else has changed this entry in the meantime. The spot is kept: see where it stands now, and try again.',
   'plan.sheetLost': 'The sheet you were on is no longer in the plan. Choose the spot anew.',
+  'plan.isGone': 'Somebody else has taken {name} off in the meantime. The spot is kept, so you can put it there again.',
+  'plan.onItself': '{name} stands here already. Choose another spot for the further one.',
   'plan.openSpot': 'The spot is not taken yet. Press “{put}” or “{cancel}” first.',
   Network: 'There is no connection.',
   'Place.NotHere': 'It no longer belongs on this plan.',
@@ -81,6 +83,9 @@ export const placingDe: Catalogue = /* @__PURE__ */ defineMessages({
   'plan.changed':
     'Jemand anderes hat diesen Eintrag inzwischen geändert. Die Stelle bleibt: Sehen Sie nach, wo er jetzt steht, und versuchen Sie es noch einmal.',
   'plan.sheetLost': 'Das Blatt, auf dem Sie waren, gibt es im Plan nicht mehr. Wählen Sie die Stelle neu.',
+  'plan.isGone':
+    'Jemand anderes hat {name} inzwischen vom Plan genommen. Die Stelle bleibt, Sie können den Eintrag wieder einzeichnen.',
+  'plan.onItself': '{name} steht hier schon. Wählen Sie für die weitere Stelle eine andere.',
   'plan.openSpot': 'Die Stelle ist noch nicht übernommen. Drücken Sie zuerst „{put}“ oder „{cancel}“.',
   Network: 'Es gibt keine Verbindung.',
   'Place.NotHere': 'Der Eintrag gehört nicht mehr auf diesen Plan.',

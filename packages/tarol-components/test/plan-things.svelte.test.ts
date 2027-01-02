@@ -246,6 +246,65 @@ describe('one thing with several pins', () => {
     expect(pinName('r:a')).toContain('2+ more in them');
   });
 
+  it('is in each state that its entries have, and nothing is missing if all that the switches keep are here', () => {
+    const two: PlanItem[] = [
+      { key: 'a', thing: 'x', name: 'X', state: 'due', ...on(1000) },
+      { key: 'b', thing: 'x', name: 'X', state: 'ok', ...on(3000) },
+    ];
+    const filter = { states: ['due', 'ok'] };
+    const given = render({ items: two, filter, numbers: { total: 40, filter, states: { due: 1, ok: 1 } } });
+    expect(all('.t-plan-warn')).toEqual([]);
+    expect(headings()).toEqual(['The ground floor 2']);
+    given.numbers = { total: 40, filter, states: { due: 2, ok: 1 } };
+    flushSync();
+    expect(all('.t-plan-warn').length).toBe(1);
+  });
+
+  it('whose shown pin goes has another one in the card, one on the sheet in view if it can, and the sheet stays', async () => {
+    const pins: PlanItem[] = [
+      { key: 'b', thing: 'x', name: 'X', ...on(2000, 'first') },
+      { key: 'a', thing: 'x', name: 'X', ...on(1000) },
+      { key: 'c', thing: 'x', name: 'X', ...on(9000) },
+      { key: 'd', name: 'D', ...on(5000) },
+    ];
+    const given = render({ items: pins, sheet: 'ground', at: 'a' });
+    const sheet = () => document.querySelector<HTMLElement>('.t-plan-sheet')!.style.transform;
+    await expect
+      .element(page.getByRole('group', { name: 'X' }).getByText('The ground floor · pin 2 of 3'))
+      .toBeVisible();
+    const before = sheet();
+    given.items = pins.filter((i) => i.key !== 'a');
+    flushSync();
+    await expect
+      .element(page.getByRole('group', { name: 'X' }).getByText('The ground floor · pin 2 of 2'))
+      .toBeVisible();
+    expect([given.at, given.sheet, sheet()]).toEqual(['c', 'ground', before]);
+    // the last one here: the card says where the other is, and nobody is taken there
+    given.items = [pins[0]!, pins[3]!];
+    flushSync();
+    await expect.element(page.getByRole('group', { name: 'X' }).getByText('The first floor')).toBeVisible();
+    expect([given.at, given.sheet, sheet()]).toEqual(['b', 'ground', before]);
+    // and without another one it is said that it isn’t here
+    given.items = [pins[3]!];
+    flushSync();
+    expect(given.at).toBe('b');
+    expect(all('.t-plan-warn')).toEqual(['The entry you were looking for is not among these.']);
+  });
+
+  it('on a phone the page isn’t scrolled to a card that only changed', async () => {
+    await page.viewport(360, 500);
+    const given = render({ at: 'c1:a' });
+    await expect.poll(() => scrollY).toBeGreaterThan(0);
+    window.scrollTo(0, 0);
+    given.items = items.filter((i) => i.key !== 'c1:a');
+    flushSync();
+    await expect.poll(() => given.at).toBe('c1:b');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(scrollY).toBe(0);
+    given.at = 'c2';
+    await expect.poll(() => scrollY).toBeGreaterThan(0);
+  });
+
   it('is printed with a number for each pin, which says which one it is', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     render();
@@ -259,7 +318,7 @@ describe('one thing with several pins', () => {
     window.dispatchEvent(new Event('afterprint'));
   });
 
-  it('says of a sheet with too many pins that not all are drawn, and not that there are as many entries', () => {
+  it('says of a sheet with too many pins that not all are drawn, and not that there are as many entries', async () => {
     render({
       items: Array.from({ length: 1200 }, (_, i) => ({
         key: String(i),
@@ -272,6 +331,11 @@ describe('one thing with several pins', () => {
     expect(all('.t-plan-warn')).toEqual([
       'This sheet has more than 1,000 pins, and not all of them are drawn. Choose fewer with the switches above.',
     ]);
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    await userEvent.click(button('Print'));
+    await expect.poll(() => print.mock.calls.length).toBe(1);
+    expect(text(document.querySelector('.t-paper .whole + p')!)).toContain('more than 1,000 pins');
+    window.dispatchEvent(new Event('afterprint'));
   });
 
   for (const theme of ['light', 'dark'] as const)

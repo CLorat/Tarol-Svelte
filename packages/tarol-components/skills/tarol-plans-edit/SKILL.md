@@ -9,7 +9,7 @@ description: >-
 
 # tarol-plans-edit
 
-How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clorat/tarol-components/plans`.
+Showing a plan: skill `tarol-plans`. All of this comes from `@clorat/tarol-components/plans`.
 
 ## Rules
 
@@ -21,13 +21,15 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
 2. **Placing:** give PlanView `onplace(item, place)`, and `mayPlace(item)` if not everybody may place everything. It saves and
    returns the client's `Result`; `place` is `undefined` when the entry is taken off. PlanView then has "Place" and "Move", and
    loads what does it with the first press. Give the changed item back in `items`; one that is gone after taking it off may be left out.
-   **More places for one thing:** `further={(i) => mayAdd(i) ? { key: crypto.randomUUID(), thing: i.thing ?? i.key, name: i.name } : undefined}`
-   gives "Another place"; `onplace` then gets that entry: a `key` that isn't saved yet is a new place.
-3. A refusal and a lost connection keep the spot and say why: return the `Result`, don't throw and don't show it yourself. Words for
-   your own codes come from the app's messages.
+   While `items` are read again give the old ones: an empty list says that somebody has taken all off.
+   **More places for one thing:** `further={(i) => mayAdd(i) ? { key: crypto.randomUUID(), thing: i.thing ?? i.key, name: i.name, kind: i.kind } : undefined}`
+   gives "Another place"; `onplace` then gets that entry: a `key` that isn't saved yet is a new place. **Save the place under that `key`, and give
+   it back in `items` under it**; if the server makes the ids, keep a map from its id to the `key`.
+3. A refusal and a lost connection keep the spot and say why: return the `Result`, don't throw and don't show it yourself; words for
+   your own codes are the app's messages.
 4. Save on the **entry**, with its version: two people who place two things don't meet, and who moves the same one as somebody else is
-   told. Save with `action`: after `Stream.VersionConflict` it reads the entries again before it answers, so the next try can work; with
-   `client.change` you have to do that, or every try is refused. Don't save the whole plan.
+   told. Save with `action`: after `Stream.VersionConflict` it reads the entries again before it answers, so the next try can work.
+   Don't save the whole plan.
 5. Taking off is a request of its own, without a place. One route with `{ place: null }` is refused by a server that wants a place there.
 6. `PlanPlacing` is the same alone, for the page of one thing: `sheets`, `items` (**all** of the plan, for "Same spot as"),
    `bind:item` (its key), `onplace`, `onclose(unsaved)`. Who doesn't wait for a slow connection leaves before it is saved: then `unsaved` is a promise of
@@ -44,7 +46,7 @@ How a plan is shown is in the skill `tarol-plans`. All of this comes from `@clor
 11. In `ScreenApp` give `plans={{ picture, upload }}`, no more: `picture(id, sheets)`, `upload(blob, how, sheets)`, where `sheets` says whose
     they are (`{ aggregate, id, field, at }`). On whose plan a place may be, how many sheets there may be and which list stands on a plan is in the
     model; a detail then has the PlanView itself. Write no page for it. Only where the model says `code`, or its manifest says nothing of
-    plans, does a place need `on(field)`: everything whose plan it may be on. Without both the form says that the field has no input.
+    plans, does a place need `on(field)`: everything whose plan it may be on.
 
 ## Example
 
@@ -95,7 +97,7 @@ const picture = (id: string) => async (signal: AbortSignal) => {
 };
 ```
 
-`cameras` comes from a `query` or `list` of the same client, which both actions read again. The sheets, in the building's form:
+`cameras` comes from a `query` or `list`, which both actions read again. The sheets, in the building's form:
 
 ```svelte
 <ChangeForm {form} submitLabel="Save plan" {busy}>
@@ -112,8 +114,9 @@ const picture = (id: string) => async (signal: AbortSignal) => {
 | `client.change` with the version, and nothing that reads again | "Put it here" is refused for ever after somebody else's change: use `action` |
 | no version | who saves last overwrites the other one without a word |
 | only the placed entries in `items` | "Next" has nothing to go on with |
+| `further` with the `key` of an entry that has a place | an error: that place would be moved |
+| a new place that comes back under the server's id | it is drawn twice, and "Undo" goes to a key nobody knows |
 | `ChangeForm` without `busy` | the plan is saved without the picture that is still on its way |
-| the picture's bytes in the plan | the plan has ids; `upload` stores the file |
 | `PlanSheets` given to PlanView's `sheets` | a type error: use `sheetsOf` |
 
 ## Notes

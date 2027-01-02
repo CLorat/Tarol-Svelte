@@ -9,14 +9,16 @@ All notable changes to the tarol-svelte packages. The format follows Keep a Chan
 * `/plans`: **one thing with several pins is counted once.** `PlanItem.thing` says which entries are one: the line, the switches, the states and "in here" count things, sheets, headings of the list and bubbles count pins, and
   the line says "3 further pins", so that it adds up. Each says "pin 1 of 2"; `inside` may name a thing, whose pins then all count what is in it ([plans-4.md](docs/migration/plans-4.md)).
 * `/plans`: **"Another place"** in the card and the list with `PlanView`'s `further`: placing begins on the sheet, at the spot and as close as somebody looks. `PlanPlacing` has `start`, and `takeOff` may be a function of the entry.
+  The `key` that `further` gives is the one that the place has in `items` once it is saved; one that has a place already is an error. Nothing is put on the thing's own pin before somebody has chosen a spot.
 * `/plans`: **a plan to look at**: `PlanView` without `items` has no list, switch or number, and prints every sheet. `PlanThumbnail` is the small picture of a whole sheet, a link or a button that opens it, fetched once it is seen.
 * `/plans`: `upload` is told which picture is the small one (`how.small`; `SendingSheet`, `SendSheetPicture`), in `ScreenApp`'s `plans` too.
 
 ### Changed
 
-* `PlanPlacing` keeps the entry that is being placed when `items` no longer has it, as one without a place: "Undo", "Next" and what is said stay right. It said that the entry isn't among these. Upgrade: an application that relied on that closes it itself.
+* `PlanPlacing` keeps the entry that is being placed when `items` no longer has it, as one without a place: "Undo", "Next" and what is said stay right. It said that the entry isn't among these. If somebody else took it off, that is said, and the spot is kept. Upgrade: an application that relied on that closes it itself; give the
+  `items` from before while they are read again, not an empty list.
 * `PlanViewProps.items` may be `undefined`. Upgrade: nothing, unless code reads it from the type.
-* Bundle budgets of `/plans` raised (SV-74): `PlanView` 27.1 kB, `PlanPlacing` 9.9 (16.4 alone), `PlanSheetsField` 22.8, `PlanCutout` 6.7.
+* Bundle budgets of `/plans` raised (SV-74): `PlanView` 27.3 kB, `PlanPlacing` 10.5 (17 alone), `PlanSheetsField` 22.8, `PlanCutout` 6.7.
 
 ### Fixed
 

@@ -140,7 +140,8 @@ export interface PlanNarrowed {
 
 /**
  * How many there are, from who knows all of them, where not all are given to PlanView. What is missing, and what is less than is
- * shown, PlanView counts itself, as at least that many ("40+"). One thing with several pins is one, except on sheets.
+ * shown, PlanView counts itself, as at least that many ("40+"). One thing with several pins is one, except on sheets and in
+ * `groups`: those are the headings of the list, where every entry is a row.
  */
 export interface PlanNumbers {
   /** All things that belong here, whatever the switches say. */
@@ -167,6 +168,8 @@ export const letters = (kind: PlanKind | undefined, name: string): string =>
 
 /** The width of every sheet in its own unit. */
 export const unit = 10_000;
+/** How far pins are apart at least, in pixels: a pin is that wide. Closer ones are one bubble. */
+export const apart = 34;
 /** The most pins drawn on a sheet. */
 export const mostPins = 1000;
 

@@ -40,6 +40,7 @@ interface Given {
   items: readonly PlanItem[];
   onplace?: SavePlace | undefined;
   mayPlace?: (item: PlanItem) => boolean;
+  further?: (item: PlanItem) => PlanItem;
   onopen?: () => void;
   at?: string;
 }
@@ -75,6 +76,14 @@ const title = () => text('.t-placing strong');
 const pins = () => [...document.querySelectorAll('[data-pin]')].map((p) => p.getAttribute('aria-label'));
 const active = () => document.activeElement?.textContent.trim();
 const card = (name: string) => page.getByRole('group', { name });
+/** What is said at once. One is always there, for the picture. */
+const alerts = () =>
+  [...document.querySelectorAll('[role=alert]')].map((e) => e.textContent.trim()).filter((says) => says !== '');
+/** Chooses another spot than the one where the cross began: that of the thing itself, when it was chosen before. */
+async function elsewhere() {
+  await expect.element(page.getByRole('application')).toHaveFocus();
+  await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
+}
 
 describe('a further place', () => {
   it('is offered beside Move, and in the list, for what has a place and can have one more', async () => {
@@ -172,9 +181,81 @@ describe('a further place', () => {
     expect(onplace).not.toHaveBeenCalled();
   });
 
+  it('isn’t put on the thing’s own pin, where the cross begins after it was chosen, before somebody has chosen a spot', async () => {
+    render();
+    await userEvent.click(button(/^Camera 1/).first());
+    await userEvent.click(card('Camera 1').getByRole('button', { name: 'Another place' }));
+    const view = page.getByRole('application');
+    await expect.element(view).toHaveFocus();
+    await expect.element(view).toHaveAccessibleDescription(/Camera 1 stands here already\. Choose another spot/);
+    await expect.element(button('Put it here')).toHaveAttribute('aria-disabled', 'true');
+    await expectAccessible();
+    await userEvent.click(button('Put it here'), { force: true });
+    view.element().focus();
+    await userEvent.keyboard('{Enter}');
+    // nor beside it, as long as the two would be one bubble, by zooming alone
+    await userEvent.keyboard('{+}{Enter}');
+    expect(onplace).not.toHaveBeenCalled();
+    // the smallest step is a choice
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await expect.element(view).not.toHaveAccessibleDescription(/stands here already/);
+    await userEvent.keyboard('{Enter}');
+    await expect.element(page.getByText(/Camera 1 is placed/)).toBeVisible();
+    expect(onplace.mock.calls[0]?.[1]?.x).toBeGreaterThan(1000);
+  });
+
+  it('a tap counts there all the same, and so does a start beside every pin of the thing', async () => {
+    render({ at: 'c1:a' });
+    await userEvent.click(button('Another place'));
+    await userEvent.click(page.getByRole('application'));
+    await expect.element(page.getByText(/Camera 1 is placed/)).toBeVisible();
+    await unmount(app!);
+    // near another thing, and beside its own
+    render({ at: 'c2' });
+    await userEvent.click(button('Close'));
+    await userEvent.click(button('Another place for Camera 1'));
+    await expect.element(button('Put it here')).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button('Put it here'));
+    expect(onplace.mock.calls[0]?.[1]).toEqual({ sheet: 'ground', x: 5000, y: 2000 });
+  });
+
+  it('stands beside its source among the others, and the cross stays where it is for the next one', async () => {
+    // before the application has read it: from then on its own order counts
+    render({ at: 'c2' }, { read: () => undefined });
+    await userEvent.click(button('Another place'));
+    await userEvent.click(page.getByRole('combobox', { name: 'Same spot as' }));
+    await expect.element(page.getByRole('option', { name: 'Camera 2, The ground floor' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    page.getByRole('application').element().focus();
+    await elsewhere();
+    const left = page.getByLabelText('From the left, %');
+    const there = (left.element() as HTMLInputElement).value;
+    await userEvent.click(button('Put it here'));
+    await userEvent.click(button('Next: Door 2'));
+    await expect.element(left).toHaveValue(Number(there));
+    expect(Number(there)).toBeGreaterThan(50);
+  });
+
+  it('“Same spot as” says which pin of a thing it is', async () => {
+    const one = { key: 'c1:b', thing: 'c1', name: 'Camera 1', ...on(3000) };
+    render({ items: [...items, one], at: 'c2' });
+    await userEvent.click(button('Move'));
+    await userEvent.click(page.getByRole('combobox', { name: 'Same spot as' }));
+    await expect.element(page.getByRole('option', { name: 'Camera 1, pin 2 of 2, The ground floor' })).toBeVisible();
+  });
+
+  it('under the key of one that has a place is an error, for that one would be moved', () => {
+    const given: Given = $state({ label: 'Building 2', sheets, items, onplace, further: (i: PlanItem) => i });
+    expect(() => {
+      app = mount(Plan, { target: document.body, props: { given } });
+      flushSync();
+    }).toThrow('PlanView: further gave a key that has a place "c1:a"');
+  });
+
   it('can be undone at once: it goes, which is nobody else’s change, and can be put again', async () => {
     const given = render({ at: 'c1:a' });
     await userEvent.click(button('Another place'));
+    await elsewhere();
     await userEvent.click(button('Put it here'));
     await userEvent.click(button('Undo'));
     await expect.element(page.getByText('Camera 1 is taken off. 2 are not placed yet.')).toBeVisible();
@@ -196,6 +277,7 @@ describe('a further place', () => {
     let says: string | undefined = 'Place.NotHere';
     render({ at: 'c1:a' }, { answer: () => says });
     await userEvent.click(button('Another place'));
+    await elsewhere();
     await userEvent.click(button('Put it here'));
     await expect.element(page.getByRole('alert')).toHaveTextContent('Not saved. It no longer belongs on this plan.');
     expect(title()).toBe('Another place for Camera 1');
@@ -208,6 +290,7 @@ describe('a further place', () => {
     let then: () => void = () => undefined;
     const given = render({ at: 'c1:a' }, { read: (t) => (then = t) });
     await userEvent.click(button('Another place'));
+    await elsewhere();
     await userEvent.click(button('Put it here'));
     await expect.element(page.getByText(/Camera 1 is placed/)).toBeVisible();
     await userEvent.click(button('Done'));
@@ -228,6 +311,7 @@ describe('a further place', () => {
       await expectAccessible();
       await userEvent.click(button('Weitere Stelle'));
       await expect.poll(title).toBe('Weitere Stelle für Camera 1');
+      await expect.element(page.getByText(/^Camera 1 steht hier schon\./)).toBeVisible();
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
       await expectAccessible();
     });
@@ -246,6 +330,7 @@ describe('an entry that goes while it is placed', () => {
     expect(onplace.mock.lastCall).toEqual([expect.objectContaining({ key: 'c1:b' }), both[1]!.place]);
     await userEvent.click(button('Move'));
     await userEvent.click(button('Take off'));
+    expect(alerts()).toEqual([]);
     await userEvent.click(button('Done'));
     await expect.poll(() => given.at).toBe('c1:a');
     await expect.element(card('Camera 1')).toBeVisible();
@@ -268,6 +353,70 @@ describe('an entry that goes while it is placed', () => {
     await userEvent.click(button('Take off'));
     await expect.element(page.getByText('Camera 1 is taken off. 1 is not placed yet.')).toBeVisible();
     await expect.element(button(/^Next/)).not.toBeInTheDocument();
+  });
+
+  it('is said of one that somebody else took off while it is moved, and putting it again is a choice', async () => {
+    const given = $state<Given>({ label: 'Building 2', sheets, items: both, onplace, at: 'c1:b' });
+    onplace.mockReset();
+    onplace.mockResolvedValue(ok);
+    app = mount(Plan, { target: document.body, props: { given } });
+    flushSync();
+    await userEvent.click(button('Move'));
+    await expect.poll(title).toBe('Move Camera 1, pin 2 of 2');
+    given.items = both.filter((i) => i.key !== 'c1:b');
+    flushSync();
+    expect(alerts()).toEqual([
+      'Somebody else has taken Camera 1 off in the meantime. The spot is kept, so you can put it there again.',
+    ]);
+    // it is said as long as it holds, also when the others are read again
+    given.items = [...given.items];
+    flushSync();
+    expect(alerts().length).toBe(1);
+    given.items = both;
+    flushSync();
+    expect(alerts()).toEqual([]);
+    given.items = both.filter((i) => i.key !== 'c1:b');
+    flushSync();
+    await userEvent.click(button('Put it here'));
+    await expect.element(page.getByText(/Camera 1 is placed/)).toBeVisible();
+    expect(onplace.mock.lastCall?.[1]).toEqual(both[1]!.place);
+    expect(alerts()).toEqual([]);
+  });
+
+  it('is said too when it stays as an entry without a place, and not of one on another plan', () => {
+    const given = alone('c2');
+    given.items = items.map((i) => (i.key === 'c2' ? { ...i, place: undefined } : i));
+    flushSync();
+    expect(alerts().length).toBe(1);
+    // one that is on another plan now wasn’t taken off
+    given.items = items;
+    flushSync();
+    given.items = items.map((i) => (i.key === 'c2' ? { ...i, place: undefined, placed: true } : i));
+    flushSync();
+    expect(alerts()).toEqual([]);
+  });
+
+  it('is said of a further one too, once it was among the entries', async () => {
+    const given = $state<Given>({
+      label: 'Building 2',
+      sheets,
+      items,
+      at: 'c1:a',
+      further: (i) => ({ key: crypto.randomUUID(), thing: i.thing, name: i.name }),
+      onplace: (i, place) => {
+        given.items = [...items, { ...i, place }];
+        return Promise.resolve(ok);
+      },
+    });
+    app = mount(Plan, { target: document.body, props: { given } });
+    flushSync();
+    await userEvent.click(button('Another place'));
+    await elsewhere();
+    await userEvent.click(button('Put it here'));
+    await userEvent.click(button('Move'));
+    given.items = items;
+    flushSync();
+    expect(alerts().join()).toContain('Somebody else has taken Camera 1 off');
   });
 
   /** PlanPlacing alone, whose application takes entries out. */
@@ -293,11 +442,14 @@ describe('an entry that goes while it is placed', () => {
     flushSync();
     expect(title()).toBe('Place Camera 2');
     await expect.element(button('Take off')).not.toBeInTheDocument();
+    expect(alerts().length).toBe(1);
     await userEvent.click(button('Put it here'));
     expect(save.mock.calls[0]?.[0]).toMatchObject({ key: 'c2', place: undefined });
     expect(save.mock.calls[0]?.[1]).toEqual({ sheet: 'ground', x: 5000, y: 2000 });
     // it isn't read yet, and stands where it was put all the same
     await expect.element(page.getByText('Camera 2 is placed. 2 are not placed yet.')).toBeVisible();
+    // it is at its old place among the others
+    await expect.element(button('Next: Door 2')).toBeVisible();
     expect(document.querySelectorAll('.t-placing-own').length).toBe(1);
     // and once it is read, and somebody else takes it away, that is their change
     given.items = items;
@@ -321,6 +473,40 @@ describe('an entry that goes while it is placed', () => {
     flushSync();
     expect(title()).toBeUndefined();
     expect(text('.t-placing p')).toBe('The entry you were looking for is not among these.');
+  });
+
+  it('isn’t called somebody else’s doing if it was taken off here, whenever the application reads it', async () => {
+    let answer: () => void = () => undefined;
+    const given = alone('c2', {
+      onplace: () =>
+        new Promise((done) => {
+          answer = () => {
+            done(ok);
+          };
+        }),
+    });
+    const without = items.filter((i) => i.key !== 'c2');
+    // before the answer
+    await userEvent.click(button('Take off'));
+    given.items = without;
+    flushSync();
+    expect(alerts()).toEqual([]);
+    answer();
+    await expect.element(page.getByText(/Camera 2 is taken off/)).toBeVisible();
+    await userEvent.click(button('Undo'));
+    answer();
+    await expect.element(page.getByText(/Camera 2 is back/)).toBeVisible();
+    given.items = items;
+    flushSync();
+    // and long after it, when it is being placed again
+    await userEvent.click(button('Move'));
+    await userEvent.click(button('Take off'));
+    answer();
+    await userEvent.click(button('Place'));
+    given.items = without;
+    flushSync();
+    expect(title()).toBe('Place Camera 2');
+    expect(alerts()).toEqual([]);
   });
 
   it('asks of each entry whether it can be taken off', () => {

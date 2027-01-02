@@ -189,7 +189,7 @@
         ".size/screenapp/PlanPicture-*.js",
         ".size/screenapp/screen-plans-*.js"
       ],
-      "limit": "33.5 kB",
+      "limit": "33.6 kB",
       "gzip": true
     },
     {
@@ -199,7 +199,7 @@
         "!.size/planview/*.probe.js",
         "!.size/planview/PlanPlacing-*.js"
       ],
-      "limit": "27.1 kB",
+      "limit": "27.3 kB",
       "gzip": true
     },
     {
@@ -209,7 +209,7 @@
         "!.size/planview/*.probe.js",
         "!.size/planview/PlanPlacing-*.js"
       ],
-      "limit": "24 kB",
+      "limit": "24.1 kB",
       "brotli": true
     },
     {
@@ -227,13 +227,13 @@
     {
       "name": "PlanPlacing, loaded by PlanView when somebody places",
       "path": ".size/planview/PlanPlacing-*.js",
-      "limit": "9.9 kB",
+      "limit": "10.5 kB",
       "gzip": true
     },
     {
       "name": "PlanPlacing alone, /plans (for the page of one thing)",
       "path": ".size/planplacing.js",
-      "limit": "16.4 kB",
+      "limit": "17 kB",
       "gzip": true
     },
     {

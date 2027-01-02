@@ -3393,7 +3393,7 @@
         "optional": false,
         "bindable": false,
         "default": null,
-        "doc": "The plan's entries, with the one that is placed: as in PlanView. One that is no longer here while it is placed is kept as one without a place, e.g. a further place of a thing that was taken off."
+        "doc": "The plan's entries, with the one that is placed: as in PlanView. One that is no longer here while it is placed is kept as one without a place, e.g. a further place of a thing that was taken off; if nobody did that here, it is said. So give those from before while they are read again: an empty list says that all of them have gone."
       },
       {
         "name": "item",
@@ -3425,7 +3425,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "Where the cross begins for an entry without a place, as close as `zoom` says. Default: the middle of the whole `sheet`."
+        "doc": "Where the cross begins for an entry without a place, as close as `zoom` says. Default: the middle of the whole `sheet`. If a pin of the same thing is there, nothing is put before somebody has chosen another spot."
       },
       {
         "name": "onplace",
@@ -3649,7 +3649,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "What stands on it and what belongs to it, in the order of the list. Leave it out for a drawing on which nothing is meant to stand: then there is no list, no switch and no number, nothing is missed on an empty sheet, and every sheet is printed."
+        "doc": "What stands on it and what belongs to it, in the order of the list. Leave it out for a drawing on which nothing is meant to stand: then there is no list, no switch and no number, nothing is missed on an empty sheet, and every sheet is printed. Give those from before while they are read again: an empty list says that all of them have gone."
       },
       {
         "name": "kinds",
@@ -3769,7 +3769,7 @@
         "optional": true,
         "bindable": false,
         "default": null,
-        "doc": "The entry for a further place of the thing that this one is, with a `key` of its own and the same `thing`; or `undefined` if it can have no more. With it and `onplace`, an entry that has a place has \"Another place\" too. It is asked again when somebody presses that, and its entry is given to `onplace`, whether or not it is among `items` by then."
+        "doc": "The entry for a further place of the thing that this one is, with a `key` of its own and the same `thing`; or `undefined` if it can have no more. With it and `onplace`, an entry that has a place has \"Another place\" too. It is asked again when somebody presses that, and its entry is given to `onplace`, whether or not it is among `items` by then. The `key` is the one that the place has in `items` once it is saved: if the server makes the ids, keep which of them is which. One that an entry with a place has already is an error, for that place would be moved."
       },
       {
         "name": "spotLabel",
