@@ -431,7 +431,14 @@ describe('names, order, out and back', () => {
   });
 
   it('takes one out, says what stands there, and puts it back where it was, as it was', async () => {
-    const items = [on('Camera 1', ground.id), on('Camera 2', ground.id), on('Door', upper.id)];
+    // a camera with two pins there is one entry
+    const camera = on('Camera 1', ground.id);
+    const items = [
+      { ...camera, thing: 'c1' },
+      { ...camera, key: 'c1:b', thing: 'c1' },
+      on('Camera 2', ground.id),
+      on('Door', upper.id),
+    ];
     await render({ plan: [ground, upper, roof], items });
     await userEvent.click(button('Remove Ground floor'));
     expect(names()).toEqual(['First floor', 'Roof']);
@@ -465,7 +472,12 @@ describe('a new drawing', () => {
   const items = [on('Camera 1', ground.id), on('Door', upper.id), { ...on('Lamp', ground.id), gone: true }];
 
   it('asks whether the entries still fit, over the old one, and sends nothing before the answer', async () => {
-    const { server, asked } = await render({ items });
+    // a thing with two pins is one entry, and both are shown
+    const two = [
+      ...items.map((i) => (i.key === 'Camera 1' ? { ...i, thing: 'c1' } : i)),
+      { key: 'c1:b', thing: 'c1', name: 'Camera 1', place: { sheet: ground.id, x: 7500, y: 1000 } },
+    ];
+    const { server, asked } = await render({ items: two });
     const input = await choose('New drawing for Ground floor', await drawn('new.png', 2000, 1000));
     expect(input.multiple).toBe(false);
     const question = page.getByRole('group', { name: 'Do the entries still fit?' });
@@ -479,7 +491,10 @@ describe('a new drawing', () => {
     await expect.poll(() => question.element().querySelectorAll('.t-fits-old img').length).toBe(1);
     await expect.poll(() => [...asked].sort()).toEqual([ground.picture.small, upper.picture.id]);
     const pins = [...question.element().querySelectorAll<HTMLElement>('[data-drawn]')];
-    expect(pins.map((p) => [p.title, p.style.left, p.style.top])).toEqual([['Camera 1', '25%', '20%']]);
+    expect(pins.map((p) => [p.title, p.style.left, p.style.top])).toEqual([
+      ['Camera 1', '25%', '20%'],
+      ['Camera 1', '75%', '20%'],
+    ]);
     const over = question.element().querySelector('.t-fits-new')!;
     expect(getComputedStyle(over).opacity).toBe('0.5');
     await new Promise((r) => setTimeout(r, 100));
