@@ -40,7 +40,7 @@
     "prettier-plugin-svelte": "4.2.0",
     "publint": "0.3.25",
     "size-limit": "14.3.0",
-    "svelte": "5.63.0",
+    "svelte": "5.64.0",
     "svelte-check": "4.8.2",
     "svelte-eslint-parser": "1.13.0",
     "testcontainers": "12.2.4",

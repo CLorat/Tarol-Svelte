@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "@size-limit/file": "14.3.0",
-    "svelte": "5.63.0"
+    "svelte": "5.64.0"
   },
   "size-limit": [
     {
