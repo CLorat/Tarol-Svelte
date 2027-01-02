@@ -997,6 +997,61 @@ describe('found by who tried it', () => {
   });
 });
 
+describe('what is lost when somebody leaves', () => {
+  const asked = page.getByRole('dialog', { name: 'Leave without saving?' });
+  const isHeld = (): boolean => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  const unsaved = (): boolean => (app as unknown as { theForm: () => { unsaved: boolean } }).theForm().unsaved;
+  const reset = (): void => {
+    (app as unknown as { theForm: () => { reset: () => void } }).theForm().reset();
+    flushSync();
+  };
+
+  it('a question that nobody has answered, until it is', async () => {
+    await render({ items: [on('Camera 1', ground.id)] });
+    expect([unsaved(), isHeld()]).toEqual([false, false]);
+    await choose('New drawing for Ground floor', await drawn('new.png', 400, 200));
+    await expect.element(button('Yes, they fit')).toBeVisible();
+    expect([unsaved(), isHeld()]).toEqual([true, true]);
+    // the form as it is has nothing to send for it
+    expect(names()).toEqual(['Ground floor', 'First floor']);
+    await userEvent.click(button('Cancel'));
+    expect([unsaved(), isHeld()]).toEqual([false, false]);
+  });
+
+  it('an upload on its way, and one that failed, until it is left out', async () => {
+    const { server } = await render();
+    let go!: () => void;
+    server.hold = new Promise((done) => (go = done));
+    server.fail = () => Object.assign(new Error('no'), { code: 'Network' });
+    await choose('Add sheets', await drawn('Attic.png', 30, 20));
+    await expect.element(page.getByRole('progressbar', { name: 'Attic' })).toBeVisible();
+    expect([unsaved(), isHeld()]).toEqual([true, true]);
+    go();
+    await expect.element(button('Leave it out')).toBeVisible();
+    expect([unsaved(), isHeld()]).toEqual([true, true]);
+    await userEvent.click(button('Leave it out'));
+    expect([unsaved(), isHeld()]).toEqual([false, false]);
+    expect(asked.query()).toBeNull();
+  });
+
+  it('“Discard changes” of an application drops what is asked, failed and on its way', async () => {
+    const { server } = await render({ items: [on('Camera 1', ground.id)] });
+    await choose('New drawing for Ground floor', await drawn('new.png', 400, 200));
+    await expect.element(button('Yes, they fit')).toBeVisible();
+    let go!: () => void;
+    server.hold = new Promise((done) => (go = done));
+    await choose('Add sheets', await drawn('Attic.png', 30, 20));
+    await expect.element(page.getByRole('progressbar', { name: 'Attic' })).toBeVisible();
+    reset();
+    expect([unsaved(), names()]).toEqual([false, ['Ground floor', 'First floor']]);
+    expect(document.querySelector('[data-coming]')).toBeNull();
+    go();
+    await new Promise((done) => setTimeout(done, 200));
+    // what arrives afterwards isn't added
+    expect([unsaved(), names()]).toEqual([false, ['Ground floor', 'First floor']]);
+  });
+});
+
 describe('with the server', () => {
   const refuse = (errors: Record<string, string[]>): Result<unknown> => ({
     ok: false,

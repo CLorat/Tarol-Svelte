@@ -25,6 +25,8 @@
   let busy = $state(false);
   /** What the form would send. */
   export const held = (): PlanSheets | null => $state.snapshot(form.values.plan);
+  /** The form itself. */
+  export const theForm = (): typeof form => form;
 </script>
 
 <ThemeRoot {locale} {theme} motion="reduce" messages={words}>
