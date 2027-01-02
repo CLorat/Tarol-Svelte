@@ -512,6 +512,25 @@ describe('who says what', () => {
     expect(await next).toBe(true);
   });
 
+  it('another way right after an answer, before the question is gone: “Stay” is asked anew, “Leave” goes that way', async () => {
+    open('path');
+    await title.fill('Green');
+    const press = (name: string): void => {
+      (question.getByRole('button', { name }).element() as HTMLElement).click();
+    };
+    const first = mayLeave();
+    await asks();
+    press('Stay');
+    const second = mayLeave();
+    expect(await first).toBe(false);
+    await asks();
+    press('Leave and lose it');
+    const third = mayLeave();
+    expect(await second).toBe(false);
+    expect(await third).toBe(true);
+    await asksNot();
+  });
+
   it('mayLeave asks about a part of the page only', async () => {
     open('path');
     await title.fill('Green');

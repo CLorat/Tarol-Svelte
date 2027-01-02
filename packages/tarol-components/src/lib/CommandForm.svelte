@@ -197,8 +197,11 @@
                     const now = ((at(form.values, name) as string[] | null) ?? []).filter((x) => x !== o.value);
                     // in the order of the boxes: unticked and ticked again it is as it was
                     const all = options(s.of ?? s).map((x) => x.value);
-                    const place = (x: string): number => all.indexOf(x);
-                    setAt(form.values, name, on ? [...now, o.value].sort((a, b) => place(a) - place(b)) : now);
+                    setAt(
+                      form.values,
+                      name,
+                      on ? [...now, o.value].sort((a, b) => all.indexOf(a) - all.indexOf(b)) : now,
+                    );
                     form.touch(name);
                   }
                 }

@@ -18,6 +18,8 @@
   export function look(): void {
     if (!isNeeded()) open = false;
   }
+  /** Whether another way may still take the place of this one: somebody is being asked, or has said "leave" just now. */
+  export const stands = (): boolean => open || leaves;
   $effect(look);
 </script>
 

@@ -51,7 +51,7 @@ Default Svelte 5 components bound to Tarol data, built from `@clorat/tarol-desig
 | `PageWindows` | passed to `ScreenApp` (`windows={PageWindows}`): a button in every page's corner opens the page in a browser window of its own, e.g. on a second screen; a link followed there leads the app's window, one with `data-t-stay` the window's own page. A page with a part in a window (`Undock`, `UndockTabs`) is kept while the app goes on |
 | `AppShell` | skip link, header, named navigation beside the page (it stays in view while the page scrolls, and scrolls by itself when it is higher than the window), main landmark; below 40rem a menu button in the header opens the navigation, the header's `actions` and the foot as a full-screen site menu (or `navPosition="bottom"`: a bottom bar); the menu's `navHead` and `navFoot`, and with `navClosed` a toggle that closes it to its icons on wider screens |
 
-Size (gzip, compiled, without Svelte and the other @clorat packages): DataTable 2.26 KB, ChangeForm + FormField 5.62 KB,
+Size (gzip, compiled, without Svelte and the other @clorat packages): DataTable 2.26 KB, ChangeForm + FormField 5.63 KB,
 QueryState 1.48 KB, AppShell 4.16 KB, PlanView 27.2 KB (and 10.4 KB when somebody places), PlanSheetsField 3.7 KB (22.7 KB once it is shown),
 ScreenApp 46 KB (and 33.5 KB for a detail with something on its plan).
 

@@ -18,9 +18,7 @@ let asked:
   | {
       go: () => void;
       stay: () => void;
-      /** What it stands in. */
-      readonly target: Element;
-      readonly look: () => void;
+      readonly question: { readonly look: () => void; readonly stands: () => boolean };
       /** The answer: it is given by the question, or by what took the question away. */
       readonly end: (leaves: boolean) => void;
     }
@@ -38,13 +36,13 @@ const ofPage = (node: Element): boolean =>
   node.ownerDocument === document || !document.querySelector('.t-page, .t-page-away');
 
 function ask(doc: Document, lost: () => Holder[], go: () => void, stay = (): void => undefined): void {
-  if (asked?.target.isConnected) {
+  if (asked?.question.stands()) {
     // somebody tries again while the question stands: the last way counts
     asked.stay();
     Object.assign(asked, { go, stay });
     return;
   }
-  // it went with what was around it
+  // it went with what was around it, or somebody has just said "stay"
   asked?.end(false);
   const first = lost().find((h) => h.node.ownerDocument === doc) ?? lost()[0];
   const end = (leaves: boolean): void => {
@@ -64,16 +62,15 @@ function ask(doc: Document, lost: () => Holder[], go: () => void, stay = (): voi
     end(false);
   };
   doc.defaultView?.addEventListener('pagehide', gone);
-  const target = first?.node.ownerDocument === doc ? (first.node.closest('.t-root') ?? doc.body) : doc.body;
   const question = mount(LeaveQuestion, {
-    target,
+    target: first?.node.ownerDocument === doc ? (first.node.closest('.t-root') ?? doc.body) : doc.body,
     context: first?.context ?? new Map(),
     props: {
       isNeeded: () => lost().length > 0,
       onanswer: end,
     },
-  });
-  const one = { go, stay, target, look: (question as { look: () => void }).look, end };
+  }) as NonNullable<typeof asked>['question'];
+  const one = { go, stay, question, end };
   asked = one;
 }
 
@@ -217,7 +214,7 @@ export function asksFirst(when: () => boolean): (node: Element) => () => void {
     return () => {
       holders.delete(holder);
       for (const end of ends) end();
-      asked?.look();
+      asked?.question.look();
     };
   };
 }

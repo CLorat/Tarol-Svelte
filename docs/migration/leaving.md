@@ -105,9 +105,9 @@ catalogue now asks. It found no other one, and neither did reading every `aria-l
 | `ThemeRoot` | 4.25 | 4.32 | 4.25 | 4.35 |
 | `ScanInput` | 5.6 | 5.67 | 5.6 | 5.7 |
 | tarol-design, everything | 23.2 | 23.46 | 23.2 | 23.5 |
-| `ChangeForm` + `FormField` | 3.6 | 5.62 | 3.6 | 5.7 |
-| `CommandForm` | 13.1 | 15.17 | 13.1 | 15.2 |
-| `ScreenApp` | 44.1 | 46.18 | 44.1 | 46.2 (brotli 38.85, 37.2 → 38.9) |
+| `ChangeForm` + `FormField` | 3.6 | 5.63 | 3.6 | 5.7 |
+| `CommandForm` | 13.1 | 15.18 | 13.1 | 15.2 |
+| `ScreenApp` | 44.1 | 46.19 | 44.1 | 46.2 (brotli 38.84, 37.2 → 38.9) |
 
 "Before" is the budget, which each of them nearly filled. `Tabs`, `AppShell`, `PageWindows`, `AdminApp` and everything of `/plans` stay within theirs. The budgets wait for the owner (SV-75).
 
@@ -116,13 +116,13 @@ catalogue now asks. It found no other one, and neither did reading every `aria-l
 In Chromium, against data and functions of the tests themselves, unless it says otherwise.
 
 * `tarol-svelte/test/unsaved.svelte.test.ts` (15 tests): changed and changed back, ways of being empty, lists, records and files, a save, a refusal, what the server has anew, a conflict, `reset`, `draft` with a storage that works and one that refuses, `hold`, a field's `blank`.
-* `tarol-components/test/leaving.svelte.test.ts` (58, some of them for both routers): a link by mouse and by key, with Ctrl and the like, and one that is gone when somebody answers; a tab; what isn't asked; back where nobody can stop it; a hash that code sets, with and without the Navigation API; closing the tab; Escape three times in a row,
+* `tarol-components/test/leaving.svelte.test.ts` (45, some of them for both routers): a link by mouse and by key, with Ctrl and the like, and one that is gone when somebody answers; a tab; what isn't asked; back where nobody can stop it; a hash that code sets, with and without the Navigation API; closing the tab; Escape three times in a row,
   the cross, a click beside a dialog; only what is in the dialog; several forms are one question; another way while it stands; `ask={false}`; `AskBeforeLeaving`; `mayLeave`; saved while it stands; a phone in German; axe.
 * `tarol-components/test/leaving-screens.test.ts`: the forms of `ScreenApp`, opened and closed untouched, each kind of input changed and changed back, after a save, a new record, `ask` for a command, a page that goes to a window, changes there and comes back, its window closed while the question stands, a record with a box, a formatted text.
 * `plan-sheets.svelte.test.ts`, `plan-placing.svelte.test.ts`, `plan-screens.test.ts`: §1's last rows; those about the focus and the name of the button failed on the code before. `tarol-design/test/primitives.test.ts`: `t-leave`, and a dialog that the browser closes whatever a page says; `widgets.test.ts`: that of `Tabs`. `tarol-admin/test/admin.test.ts`: the settings.
 * `apps/docs/e2e/catalogue.spec.ts`: the browser's real way back with a router by the hash and one by the path, and closing the tab. Run in Chromium, and by hand in the Firefox and the WebKit of Playwright. The page of `AskBeforeLeaving`, light and dark, and its four pictures; the 232 others are as before.
 
-Sixty deliberate mistakes in the code, one at a time, each fail at least one of these tests; many of them only after a test was added or corrected for it, and two lines that no test needed are gone.
+Sixty-one deliberate mistakes in the code, one at a time, each fail at least one of these tests; many of them only after a test was added or corrected for it, and two lines that no test needed are gone.
 
 ## 9. Limits
 
