@@ -70,7 +70,9 @@ describe('whether a place counts', () => {
       n++;
       const sheets = sheetsOf(here.plan, (id) => id);
       const [row] = arrange(sheets, [{ key: 'a', name: 'A', ...placeOn(c.place, here, c.on) }]);
-      expect([c.name, row?.group]).toEqual([c.name, c.says === undefined ? 'here' : 'gone']);
+      // of a thing with two plans the first one is shown
+      const counts = placeToDo(c.place, [here]) ? 'above' : 'here';
+      expect([c.name, row?.group]).toEqual([c.name, c.says === undefined ? counts : 'gone']);
     }
     expect(n).toBeGreaterThan(12);
   });
@@ -138,5 +140,14 @@ describe('what PlanView takes', () => {
     // the same id of another kind is another thing
     expect(placeOn({ ...at(building, ids(2)), kind: 'Room' }, building, all)).toEqual({ gone: true });
     expect(placeOn(null, building, all)).toEqual({});
+    // a building with two plans: what stands on the other one isn't gone from this one
+    const network: PlanOf = { ...building, plan: { sheets: [plan.sheets[1]!] } };
+    const rooms: PlanOf = { ...building, plan: { sheets: [plan.sheets[0]!] } };
+    const both = [rooms, network];
+    expect(placeOn(at(building, ids(5)), rooms, both)).toEqual({ placed: true });
+    expect(placeOn(at(building, ids(5)), network, both)).toEqual({ place: { sheet: ids(5), x: 1, y: 2 } });
+    expect(placeOn(at(building, ids(9)), rooms, both)).toEqual({ place: { sheet: ids(9), x: 1, y: 2 } });
+    // without its plan nobody knows which one is shown
+    expect(placeOn(at(building, ids(5)), { of: ids(1), kind: 'Building' }, both)).toHaveProperty('place');
   });
 });
